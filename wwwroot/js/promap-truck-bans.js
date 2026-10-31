@@ -1,9 +1,8 @@
 /*
  * Truck driving bans on the navigation map (web and the app's WebView).
  *
- * Countries with an approved ban in force right now are painted dark red: solid for a
- * nationwide ban (impassable for the truck), lighter with a dashed border when the ban
- * covers only some roads. Bans come from /api/truck-bans (approved on /truck-bans), their
+ * Countries with a ban in force now or starting in the next 24 hours get a red dashed
+ * border; a ban in force adds a light red fill (stronger when nationwide). Bans come from /api/truck-bans (approved on /truck-bans), their
  * local times are evaluated in each country's time zone, and a ban only counts for a truck
  * heavier than the country's limit (#navWeight). Re-evaluated every minute, reloaded
  * every 30 minutes. Clicking a painted country shows the time window and affected roads.
@@ -69,22 +68,47 @@
         return result;
     }
 
+    // Bans starting within the next 24 hours (not yet in force), by country, with the first start.
+    function upcomingBans(now = new Date()) {
+        const result = new Map();
+        for (let minutes = 15; minutes <= 24 * 60; minutes += 15) {
+            const at = new Date(now.getTime() + minutes * 60000);
+            for (const [code, bans] of activeBans(at)) {
+                if (!result.has(code)) result.set(code, { at, bans });
+            }
+        }
+        return result;
+    }
+
+    function clock(date, timeZone) {
+        return new Intl.DateTimeFormat("sr-Latn-RS", { timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+    }
+
+    // Every country with a ban now or in the next 24 hours gets the red dashed border; a ban in
+    // force also gets a light red fill and a thicker line (nationwide stronger than regional).
     function render() {
         const map = state.map;
         const source = map?.getSource(SOURCE);
-        if (!source || !state.countries) return;
+        if (!source || !state.countries || !state.calendar) return;
         const active = activeBans();
+        const soon = upcomingBans();
+        const zones = new Map(state.calendar.countries.map((c) => [c.countryCode, c.timeZone]));
         const features = state.countries.features
-            .filter((f) => active.has(f.properties.code))
+            .filter((f) => active.has(f.properties.code) || soon.has(f.properties.code))
             .map((f) => {
-                const bans = active.get(f.properties.code);
+                const code = f.properties.code;
+                const now = active.get(code);
+                const later = soon.get(code);
+                const bans = now ?? later.bans;
                 return {
                     ...f,
                     properties: {
                         ...f.properties,
-                        // Nationwide when any ban in force covers the whole country.
+                        status: now ? "active" : "soon",
+                        // Nationwide when any ban covers the whole country.
                         nationwide: bans.some((b) => !b.regional),
-                        summary: bans.map((b) => `${b.start}–${b.end}${b.regional ? " (deo puteva)" : ""}`).join(", "),
+                        summary: (now ? "U toku: " : `Počinje ${clock(later.at, zones.get(code) ?? "Europe/Belgrade")}: `) +
+                            bans.map((b) => `${b.start}–${b.end}${b.regional ? " (deo puteva)" : ""}`).join(", "),
                         info: bans.map((b) => b.info).filter(Boolean).join("\n\n"),
                     },
                 };
@@ -104,24 +128,35 @@
         const before = firstOverlayLayerId(map);
         // Every country with a ban in force: only a red dashed border, the map stays readable.
         // The fill is invisible but still catches the tap that opens the ban details.
+        const isActive = ["==", ["get", "status"], "active"];
         map.addLayer({
             id: FILL,
             type: "fill",
             source: SOURCE,
-            paint: { "fill-color": RED, "fill-opacity": 0 },
+            // Transparent for upcoming bans: it still catches the tap that opens the details.
+            paint: {
+                "fill-color": RED,
+                "fill-opacity": ["case", isActive, ["case", ["to-boolean", ["get", "nationwide"]], 0.16, 0.08], 0],
+            },
         }, before);
         map.addLayer({
             id: LINE,
             type: "line",
             source: SOURCE,
-            paint: { "line-color": RED_LINE, "line-width": 2.2, "line-dasharray": [3, 2] },
+            paint: {
+                "line-color": RED_LINE,
+                "line-width": ["case", isActive, 3, 2],
+                "line-opacity": ["case", isActive, 1, 0.8],
+                "line-dasharray": [3, 2],
+            },
         }, before);
 
         map.on("click", FILL, (event) => {
             const p = event.features?.[0]?.properties;
             if (!p || !window.maplibregl) return;
             state.popup?.remove();
-            const title = p.nationwide === true || p.nationwide === "true" ? "Zabrana vožnje kamiona" : "Delimična zabrana vožnje";
+            const kind = p.nationwide === true || p.nationwide === "true" ? "Zabrana vožnje kamiona" : "Delimična zabrana vožnje";
+            const title = p.status === "active" ? kind : `${kind} (uskoro)`;
             const box = document.createElement("div");
             box.style.maxWidth = "260px";
             box.innerHTML = `<strong>${title}: ${p.name}</strong><div>${p.summary} (lokalno vreme)</div>`;

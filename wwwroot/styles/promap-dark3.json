@@ -2,7 +2,7 @@
   "version": 8,
   "name": "ProMap Cargo Orbis-Inspired Dark Navigation",
   "metadata": {
-    "promap:style-version": "2026-10-31-v22-navigation-roads",
+    "promap:style-version": "2026-10-31-v23-water",
     "promap:cartography": "orbis-inspired-local-pmtiles",
     "promap:road-group": "roads",
     "promap:coverage": "Europe PMTiles",
@@ -208,33 +208,47 @@
       "type": "fill",
       "source": "openmaptiles",
       "source-layer": "water",
-      "paint": {
-        "fill-color": "#123f50",
-        "fill-opacity": 0.98
-      }
-    },
-    {
-      "id": "waterway",
-      "type": "line",
-      "source": "openmaptiles",
-      "source-layer": "water",
       "filter": [
         "match",
         [
-          "get",
-          "kind"
+          "geometry-type"
         ],
         [
-          "river",
-          "canal",
-          "stream",
-          "ditch"
+          "Polygon",
+          "MultiPolygon"
         ],
         true,
         false
       ],
       "paint": {
-        "line-color": "#2a7180",
+        "fill-color": "#15536b",
+        "fill-opacity": 1,
+        "fill-antialias": true
+      }
+    },
+    {
+      "id": "water-shore",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "minzoom": 9,
+      "filter": [
+        "match",
+        [
+          "geometry-type"
+        ],
+        [
+          "Polygon",
+          "MultiPolygon"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#2f8ba6",
         "line-width": [
           "interpolate",
           [
@@ -243,18 +257,142 @@
           [
             "zoom"
           ],
-          7,
-          0.5,
           9,
-          0.7,
-          11,
-          1,
+          0.4,
           13,
-          1.5,
-          16,
-          2.5
+          0.9,
+          17,
+          1.6
         ],
-        "line-opacity": 0.9
+        "line-opacity": 0.75
+      }
+    },
+    {
+      "id": "waterway-stream",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "minzoom": 12,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "stream",
+          "ditch",
+          "drain"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#2a7d93",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.4,
+          14,
+          0.9,
+          16,
+          1.8,
+          18,
+          3
+        ],
+        "line-opacity": 0.85
+      }
+    },
+    {
+      "id": "waterway-canal",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "minzoom": 10,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "canal"
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#2d86a0",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          0.6,
+          13,
+          1.4,
+          16,
+          3.5,
+          18,
+          6
+        ]
+      }
+    },
+    {
+      "id": "waterway",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "minzoom": 6,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "river"
+      ],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#2f8fab",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          0.6,
+          9,
+          1.1,
+          12,
+          2.2,
+          14,
+          3.6,
+          16,
+          6.5,
+          18,
+          11
+        ]
       }
     },
     {
@@ -3419,7 +3557,7 @@
           ]
         ],
         "text-font": [
-          "Noto Sans Regular"
+          "Noto Sans Italic"
         ],
         "text-size": [
           "interpolate",
@@ -3430,18 +3568,20 @@
             "zoom"
           ],
           7,
-          9,
           10,
           10,
+          11,
           14,
-          12
+          13,
+          17,
+          15
         ],
         "text-max-width": 10
       },
       "paint": {
-        "text-color": "#d9e8e5",
-        "text-halo-color": "#091318",
-        "text-halo-width": 1.5
+        "text-color": "#9fd8e6",
+        "text-halo-color": "#071a20",
+        "text-halo-width": 1.6
       }
     },
     {
@@ -3466,7 +3606,7 @@
       ],
       "layout": {
         "symbol-placement": "line",
-        "symbol-spacing": 400,
+        "symbol-spacing": 350,
         "text-field": [
           "coalesce",
           [
@@ -3492,14 +3632,16 @@
           11,
           10,
           15,
-          12
+          13,
+          18,
+          15
         ],
         "text-letter-spacing": 0.1
       },
       "paint": {
-        "text-color": "#7fb6c2",
-        "text-halo-color": "#091318",
-        "text-halo-width": 1.2
+        "text-color": "#9fd8e6",
+        "text-halo-color": "#071a20",
+        "text-halo-width": 1.4
       }
     },
     {

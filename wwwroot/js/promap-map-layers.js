@@ -11,7 +11,7 @@
     const LOCAL_MAPLIBRE_CSS = "/lib/maplibre-gl/dist/maplibre-gl.css";
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
     const LOCAL_LEAFLET_BRIDGE_JS = "/lib/maplibre-gl-leaflet/leaflet-maplibre-gl.js";
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v15";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v16";
     const DEFAULT_ARCHIVE_URL = "/maps/europe.pmtiles";
     const LOCAL_MAPLIBRE_CSS_ID = "promap-shared-maplibre-css";
 
@@ -144,9 +144,10 @@
         if (!window.__promapPmtilesProtocolRegistered) {
             const protocol = new pmtiles.Protocol();
 
+            // Labels in Latin script (promap-latin-tiles.js), the raw tiles otherwise.
             maplibregl.addProtocol(
                 "pmtiles",
-                protocol.tile,
+                window.ProMapLatinTiles ? window.ProMapLatinTiles.handler(protocol) : protocol.tile,
             );
 
             window.__promapPmtilesProtocol = protocol;

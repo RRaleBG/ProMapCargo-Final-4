@@ -147,7 +147,7 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v15";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v16";
 
     const LOCAL_MAPLIBRE_CSS_ID = "promap-local-maplibre-css";
 
@@ -996,7 +996,8 @@ window.ProMap = window.ProMap || {};
         }
 
         const protocol = new window.pmtiles.Protocol();
-        maplibregl.addProtocol("pmtiles", protocol.tile);
+        // Labels in Latin script (promap-latin-tiles.js), the raw tiles otherwise.
+        maplibregl.addProtocol("pmtiles", window.ProMapLatinTiles ? window.ProMapLatinTiles.handler(protocol) : protocol.tile);
         window.__promapPmtilesProtocol = protocol;
         window.__promapPmtilesProtocolRegistered = true;
         console.info("[ProMap Navigation] PMTiles protocol registered.");

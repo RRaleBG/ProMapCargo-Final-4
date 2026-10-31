@@ -31,6 +31,12 @@ public partial class NavigationViewModel
         NextManeuverRoad = Latin(!string.IsNullOrWhiteSpace(next.RoadName)
             ? next.RoadName!
             : !string.IsNullOrWhiteSpace(next.RoadRef) ? next.RoadRef! : next.Instruction);
+        // The road being driven now: the one the previous maneuver turned onto.
+        var current = nextIndex > 0 ? RouteManeuvers[nextIndex - 1] : null;
+        CurrentRoadName = Latin(current is null ? ""
+            : !string.IsNullOrWhiteSpace(current.RoadName) && !string.IsNullOrWhiteSpace(current.RoadRef) ? $"{current.RoadRef} · {current.RoadName}"
+            : !string.IsNullOrWhiteSpace(current.RoadName) ? current.RoadName!
+            : current.RoadRef ?? "");
         NextManeuverDistanceShort = nextDistanceMeters is null
             ? "—"
             : FormatDistance(nextDistanceMeters.Value);

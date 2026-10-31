@@ -1,4 +1,4 @@
-﻿(function (window) {
+(function (window) {
     "use strict";
 
     window.ProMap = window.ProMap || {};
@@ -19,7 +19,7 @@
 
             const protocol = new window.pmtiles.Protocol();
 
-            maplibregl.addProtocol("pmtiles", protocol.tile);
+            maplibregl.addProtocol("pmtiles", window.ProMapLatinTiles ? window.ProMapLatinTiles.handler(protocol) : protocol.tile);
 
             window.__promapPmtilesProtocol = protocol;
 

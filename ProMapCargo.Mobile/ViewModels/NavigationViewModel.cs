@@ -159,6 +159,26 @@ public partial class NavigationViewModel : ViewModelBase
     // Read once when navigation opens (the fleet record does not change while driving).
     private double maxSpeedKmh = TruckProfileProvider.DefaultMaxSpeedKmh;
 
+    private string currentRoadName = string.Empty;
+
+    /// <summary>Road being driven now (TomTom-style chip above the trip bar).</summary>
+    public string CurrentRoadName
+    {
+        get => currentRoadName;
+        private set
+        {
+            if (SetProperty(ref currentRoadName, value))
+            {
+                RaisePropertyChanged(nameof(HasCurrentRoadName));
+            }
+        }
+    }
+
+    public bool HasCurrentRoadName => !string.IsNullOrWhiteSpace(CurrentRoadName);
+
+    /// <summary>The truck's maximum speed from its profile, shown as a speed sign by the speedometer.</summary>
+    public string MaxSpeedText => $"{maxSpeedKmh:0}";
+
     public bool IsOverSpeedLimit
     {
         get => isOverSpeedLimit;
@@ -738,6 +758,7 @@ public partial class NavigationViewModel : ViewModelBase
     public async Task LoadInitialRouteAsync()
     {
         maxSpeedKmh = truckProfiles.Get().MaxSpeedKmh;
+        RaisePropertyChanged(nameof(MaxSpeedText));
 
         // Load the offline package in the background, so the first search or route
         // without signal does not wait for it (reading it takes a few seconds).

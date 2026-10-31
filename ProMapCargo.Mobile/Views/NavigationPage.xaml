@@ -185,6 +185,25 @@
                             SemanticProperties.Description="Poništi rutu"
                             Source="nav_reset.svg"
                             Style="{StaticResource PmMapFloatingButton}" />
+                        <!--  The truck's maximum speed (vehicle profile) as a speed-limit sign  -->
+                        <Border
+                            BackgroundColor="White"
+                            HeightRequest="48"
+                            HorizontalOptions="Center"
+                            IsVisible="{Binding HasRoute}"
+                            SemanticProperties.Description="{Binding MaxSpeedText, StringFormat='Najveća brzina kamiona {0} km/h'}"
+                            Stroke="#DC2626"
+                            StrokeShape="Ellipse"
+                            StrokeThickness="5"
+                            WidthRequest="48">
+                            <Label
+                                FontFamily="OpenSansSemibold"
+                                FontSize="17"
+                                HorizontalTextAlignment="Center"
+                                Text="{Binding MaxSpeedText}"
+                                TextColor="#111827"
+                                VerticalTextAlignment="Center" />
+                        </Border>
                         <!--  Current speed bubble (bottom-left, like TomTom)  -->
                         <Border
                             BackgroundColor="{StaticResource MapGlass}"
@@ -271,6 +290,25 @@
 
 
                 </Grid>
+
+                <!--  Road being driven now (TomTom-style chip above the trip bar)  -->
+                <Border
+                    Padding="14,6"
+                    BackgroundColor="{StaticResource MapGlass}"
+                    HorizontalOptions="Center"
+                    InputTransparent="True"
+                    IsVisible="{Binding HasCurrentRoadName}"
+                    Stroke="{StaticResource StrokeStrong}"
+                    StrokeShape="RoundRectangle 16"
+                    StrokeThickness="1">
+                    <Label
+                        FontFamily="OpenSansSemibold"
+                        FontSize="14"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="1"
+                        Text="{Binding CurrentRoadName}"
+                        TextColor="{StaticResource TextPrimary}" />
+                </Border>
 
                 <!--  Full width down to the bottom edge: cancels the overlay padding  -->
                 <Border

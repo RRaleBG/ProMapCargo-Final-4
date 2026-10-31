@@ -50,9 +50,68 @@ public sealed class PlaceIndex
     public const int FormatVersion = 2;
     private static readonly byte[] Magic = "PMPL"u8.ToArray();
 
+    // Word-prefix index: the first 2 and 3 letters of every word of a name -> the entries with
+    // such a word. A search checks only the entries of its most selective typed word instead of
+    // all of them (Koridor 10: 378,000 places, 15 ms per keystroke on a PC before, far more on a
+    // phone). Built on the first search.
+    private readonly Lazy<Dictionary<string, int[]>> prefixIndex;
+
     public PlaceIndex(IReadOnlyList<PlaceEntry> entries)
     {
         Entries = entries;
+        prefixIndex = new Lazy<Dictionary<string, int[]>>(BuildPrefixIndex, LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    private Dictionary<string, int[]> BuildPrefixIndex()
+    {
+        var buckets = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            foreach (var word in Entries[i].Key.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                for (var length = 2; length <= Math.Min(3, word.Length); length++)
+                {
+                    var prefix = word[..length];
+                    if (!buckets.TryGetValue(prefix, out var list))
+                    {
+                        buckets[prefix] = list = [];
+                    }
+
+                    // A name with the same word twice is listed once.
+                    if (list.Count == 0 || list[^1] != i)
+                    {
+                        list.Add(i);
+                    }
+                }
+            }
+        }
+
+        return buckets.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal);
+    }
+
+    /// <summary>Entries that can match every typed word: the smallest bucket among the words, all entries for one-letter words.</summary>
+    private IEnumerable<PlaceEntry> Candidates(string[] nameTokens)
+    {
+        int[]? best = null;
+        foreach (var token in nameTokens)
+        {
+            if (token.Length < 2)
+            {
+                continue;
+            }
+
+            if (!prefixIndex.Value.TryGetValue(token[..Math.Min(3, token.Length)], out var bucket))
+            {
+                return [];
+            }
+
+            if (best is null || bucket.Length < best.Length)
+            {
+                best = bucket;
+            }
+        }
+
+        return best is null ? Entries : best.Select(i => Entries[i]);
     }
 
     public IReadOnlyList<PlaceEntry> Entries { get; }
@@ -99,7 +158,7 @@ public sealed class PlaceIndex
         var fullKey = string.Join(' ', nameTokens);
         var matches = new List<PlaceMatch>();
 
-        foreach (var entry in Entries)
+        foreach (var entry in Candidates(nameTokens))
         {
             if (!AllPrefixes(entry.Key, nameTokens))
             {

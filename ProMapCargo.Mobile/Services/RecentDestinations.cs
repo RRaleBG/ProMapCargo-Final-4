@@ -20,7 +20,14 @@ public static class RecentDestinations
             var json = Preferences.Default.Get(PreferencesKey, string.Empty);
             return string.IsNullOrWhiteSpace(json)
                 ? []
-                : JsonSerializer.Deserialize<List<RecentDestination>>(json) ?? [];
+                // Entries saved before search results were Latin are shown in Latin too.
+                : (JsonSerializer.Deserialize<List<RecentDestination>>(json) ?? [])
+                    .Select(item => item with
+                    {
+                        Title = ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(item.Title),
+                        Address = item.Address is null ? null : ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(item.Address),
+                    })
+                    .ToList();
         }
         catch (Exception)
         {
@@ -40,7 +47,7 @@ public static class RecentDestinations
             .Where(item => Math.Abs(item.Latitude - latitude) > 0.001 || Math.Abs(item.Longitude - longitude) > 0.001)
             .ToList();
 
-        items.Insert(0, new RecentDestination(title.Trim(), latitude, longitude, DateTimeOffset.Now, address));
+        items.Insert(0, new RecentDestination(ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(title.Trim()), latitude, longitude, DateTimeOffset.Now, address));
 
         try
         {
