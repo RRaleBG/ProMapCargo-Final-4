@@ -105,7 +105,7 @@ Endpoints:
 - PostGIS: `localhost:5432`, database `promapcargo`, user `promap`
 - OSRM: `http://localhost:5001`
 
-The OSRM container now expects a preprocessed Europe truck dataset at `osm/europe-truck.osrm*`, generated from `osm/europe-latest.osm.pbf` with `profiles/osrm/truck.lua`.
+The OSRM container serves `osm/srbija-zapadni-balkan.osrm*` (standard `car.lua` profile), built by `pwsh scripts/build-server-graph.ps1`; truck rules live in the PostGIS router.
 
 By default, the web maps now use the local Europe PMTiles archive, while Monitoring can switch between Europe and Serbia archives.
 

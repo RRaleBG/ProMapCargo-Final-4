@@ -302,7 +302,9 @@ public sealed class RouteDispatch
 }
 public enum PositionSource
 {
-    Gps, Network, Ip, LastKnown, Manual
+    Gps, Network, Ip, LastKnown, Manual,
+    /// <summary>From the company's vehicle tracking (e.g. iTrack), not from our phone app.</summary>
+    Telematics
 }
 public enum PositionQuality
 {

@@ -143,6 +143,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CountryLocator>();
         services.AddSingleton<TruckBanSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
+        // Live vehicle positions from the company's iTrack share link (off without a token).
+        services.AddSingleton<ITrackSyncService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
+        services.AddHttpClient(ITrackSyncService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+
         services.AddHttpClient(TruckBanSyncService.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);

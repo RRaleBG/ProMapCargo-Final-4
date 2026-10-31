@@ -26,6 +26,14 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
         }
 
         var vehicles = await vehiclesQuery.ToListAsync(ct);
+        // Vehicles without a running trip: their newest position (phone or vehicle tracking, last 7 days).
+        var vehicleIds = vehicles.Select(x => x.Id).ToList();
+        var since = DateTimeOffset.UtcNow.AddDays(-7);
+        var lastPositions = await db.VehiclePositionEvents.AsNoTracking()
+            .Where(x => x.CompanyId == c && vehicleIds.Contains(x.VehicleId) && x.Timestamp >= since)
+            .GroupBy(x => x.VehicleId)
+            .Select(g => g.OrderByDescending(x => x.Timestamp).First())
+            .ToDictionaryAsync(x => x.VehicleId, ct);
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var tripsQuery = db.Trips.AsNoTracking().Where(x => x.CompanyId == c && x.Status != TripStatus.Cancelled);
         if (dispatchVehicleIds is { Count: > 0 })
@@ -79,9 +87,9 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
                     Driver = v.CurrentDriverId is { } d && drivers.TryGetValue(d, out var name) ? name : null,
                     Status = v.Status == VehicleStatus.Maintenance ? "maintenance" : trip is null ? "available" : "active",
                     HasAlert = openAlerts.Any(a => a.VehicleId == v.Id),
-                    Lat = trip?.CurrentLatitude,
-                    Lon = trip?.CurrentLongitude,
-                    SpeedKmh = trip?.CurrentSpeedKmh,
+                    Lat = trip?.CurrentLatitude ?? lastPositions.GetValueOrDefault(v.Id)?.Latitude,
+                    Lon = trip?.CurrentLongitude ?? lastPositions.GetValueOrDefault(v.Id)?.Longitude,
+                    SpeedKmh = trip?.CurrentSpeedKmh ?? lastPositions.GetValueOrDefault(v.Id)?.SpeedKmh,
                     TripId = trip?.Id,
                     Route = trip is null ? null : Route(trip),
                 };

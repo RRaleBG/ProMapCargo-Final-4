@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-10-31, phone test pass (previous: 2026-10-30).
+Last review: 2026-10-31 evening, profile and user menu (previous: 2026-10-31 phone test pass).
 
 ## Mobile: done 2026-10-17 (not committed), tested on the emulator (Pixel 7, API 36)
 
@@ -96,11 +96,18 @@ Server / web
 - Stale `Pages\Fleet` and `tmp\` entries in `ProMapCargo.Api.csproj`; `copy-lucide.cjs` moved to `scripts/` where `npm run icons:build` looks for it.
 
 ## Not used: decide before removing
-- `.github/.tools/` (302 tracked files, 111 MB: a local dotnet-script install) and the Notepad++ installer in git history: `git rm -r --cached .github/.tools`; shrinking `.git` (2.9 GB) needs `git filter-repo` and a force push.
-- `.agents/`, `apm_modules/`, `apm.yml`, `apm.lock.yaml`, `skills-lock.json` (727 tracked files, AI agent tooling, not used by the app or the build).
-- `scripts/start-osrm.*`, `scripts/start-dev.*`, `scripts/install-osrm-service.ps1`, `scripts/prepare-local-map-assets.*`, `profiles/osrm/truck.lua`: the old local OSRM setup; docker-compose and `build-server-graph.ps1` replaced it.
-- `osm/serbia-latest.osm.pbf` (240 MB) duplicates `osm/geofabrik/serbia-latest.osm.pbf`; `osm/balkans-hungary-slovakia.*` (7 MB) is referenced by nothing.
+- Shrinking `.git` (2.9 GB, old `.github/.tools` and the Notepad++ installer are still in history) needs `git filter-repo` and a force push: only on an explicit go-ahead.
+- `osm/serbia-latest.osm.pbf` (Sep 22) is an older copy of `osm/geofabrik/serbia-latest.osm.pbf` (Oct 11) but still the default `-Pbf` of `Tools/OfflineBundleBuilder/build-offline-package.ps1`; switching the default changes the Serbia package data (road data: go-ahead first).
 - `.vs/` (212 MB) and `bin/obj` folders are local build output (ignored, can be deleted any time).
+
+## Done 2026-10-31 evening (not committed)
+- [x] Profile (`/Account/Manage`) was a static mock: "Sačuvaj profil" only showed a toast, name/phone/user id/sessions/2FA/activity were made up. Now a real form (`OnPostAsync`, `[BindProperty]`, validation, antiforgery): name, e-mail (also the user name), phone via `IAccountAdminService.UpdateOwnProfileAsync` (unique e-mail, linked driver follows, audit `User.UpdateOwnProfile`), cookie refreshed so the header shows the new name at once. Photo uploads on choosing it. Security: change password, e-mail confirmed or not, sign-out; access: real roles and permissions.
+- [x] Header: the user chip always said "Administrator" (`IsAuthenticated ?? true && ...` precedence bug). Now full name + role, photo or initials, and a menu with Moj nalog, Administracija and Greške sa telefona (administrator), Podešavanja, Odjava (POST). The sidebar "SISTEM" block is gone; signed-out users keep Prijava/Registracija there.
+- [x] Removed from git, kept on disk and ignored: `.github/.tools`, `.agents`, `apm.yml`, `apm.lock.yaml`, `skills-lock.json` (1,031 files). Deleted the old local OSRM setup (`scripts/start-osrm.*`, `start-dev.*`, `install-osrm-service.ps1`, `prepare-local-map-assets.*`, `profiles/osrm/truck.lua`) and `osm/balkans-hungary-slovakia.*`; README OSRM line fixed.
+- [x] iTrack (company vehicle tracking, only for dispatch and administrators): `Services/ITrackSyncService.cs` signs in with the share-link token (JSON API behind the share link, no scraping), every 15 s reads the shared vehicles and their positions, matches them to ours by registration ("PŽ 047-BV" = "PZ047BV"), creates a missing vehicle, stores new fixes as `PositionSource.Telematics` through `IGpsTelemetryService` (no driver, no EES days). Token: `ITRACK_SHARE_TOKEN` in `.env` (compose passes `Telematics__ITrack__ShareToken`); company: `Telematics:ITrack:CompanyId` or the only company. Praćenje shows vehicles without a trip at their last position (7 days). Live positions now go to a fleet-only SignalR group (`company:{id}:fleet`), so drivers' phones no longer receive any vehicle positions.
+- [ ] iTrack share token expires 2026-12-31 (login reply `expiry`): renew the link in iTrack and replace `ITRACK_SHARE_TOKEN`.
+- [ ] Run iTrack sync in one API only: Docker and a Visual Studio run at the same time both store the fixes (duplicates).
+- [ ] Demo data: `Data/DemoDataSeeder.cs` fills vehicles, drivers, orders in Development; decide when to stop seeding and clear demo rows (only with a go-ahead, never road data).
 
 ## Done 2026-10-31 night (not committed)
 

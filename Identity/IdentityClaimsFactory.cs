@@ -28,6 +28,11 @@ public sealed class IdentityClaimsFactory(
             identity.AddClaim(new Claim("display_name", user.DisplayName));
         }
 
+        if (!string.IsNullOrWhiteSpace(user.ProfileImageUrl))
+        {
+            identity.AddClaim(new Claim("profile_image", user.ProfileImageUrl));
+        }
+
         var roleIds = await db.UserRoles
             .AsNoTracking()
             .Where(x => x.UserId == user.Id)

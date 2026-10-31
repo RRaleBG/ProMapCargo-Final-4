@@ -225,6 +225,21 @@
         );
     }
 
+    // The user menu (<details>) closes on a click outside it and on Escape.
+    function initializeUserMenu() {
+        const menu = document.querySelector("[data-user-menu]");
+        if (!menu) return;
+        document.addEventListener("click", (event) => {
+            if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && menu.open) {
+                menu.open = false;
+                menu.querySelector("summary")?.focus();
+            }
+        });
+    }
+
     function initializeUnhandledErrors() {
         window.addEventListener("unhandledrejection", (event) => {
             const error = event.reason;
@@ -240,6 +255,7 @@
         initializeDoubleSubmitProtection();
         initializeReveal();
         initializeSidebar();
+        initializeUserMenu();
         initializeUnhandledErrors();
         await root.alerts?.refresh?.();
         root.events?.emit("app:ready");

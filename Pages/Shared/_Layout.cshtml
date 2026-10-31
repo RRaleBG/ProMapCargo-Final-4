@@ -25,6 +25,11 @@
     var canFleet = canDispatch || Can("vehicles.manage") || Can("drivers.manage");
     var canFinance = canDispatch || Can("finance.manage");
     var isDriverOnly = signedIn && User.IsInRole("Driver") && !User.IsInRole("Administrator") && !canFleet;
+    // Top-right user menu: full name from the display_name claim, the main role under it.
+    var userName = User.FindFirst("display_name")?.Value ?? User.Identity?.Name ?? "";
+    var userImage = User.FindFirst("profile_image")?.Value;
+    var userInitials = string.Concat(userName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
+    var userRole = User.IsInRole("Administrator") ? "Administrator" : User.IsInRole("Dispatcher") ? "Dispečer" : User.IsInRole("Driver") ? "Vozač" : "Korisnik";
 }
 
 <!DOCTYPE html>
@@ -204,55 +209,20 @@
                     }
 
                 </nav>
+                @if (!signedIn)
+                {
                 <div class="pm-sidebar-footer">
-
                     <div class="pm-nav-section">
-                        @if (User.Identity?.IsAuthenticated ?? false)
-                        {
-                            <span class="pm-nav-section-title">SISTEM</span>
-                            <a asp-page="/Account/Manage/Index"
-                               class="pm-nav-item @(currentPage == "/Account/Manage/Index" ? "active" : "")">
-                                <i class="pm-nav-icon" data-lucide="user-round" aria-hidden="true"></i><span class="pm-nav-label">Profil</span>
-                            </a>
-                            @if (User.IsInRole("Administrator"))
-                            {
-                                <a asp-page="/Account/Admin/Index"
-                                   class="pm-nav-item @((currentPage == "/Account/Admin/Index" || currentPage == "/Account/Admin") ? "active" : "")">
-                                    <i class="pm-nav-icon" data-lucide="settings-2" aria-hidden="true"></i>
-                                    <span class="pm-nav-label">Administracija</span>
-                                </a>
-                                <a asp-page="/MobileErrors/Index"
-                                   class="pm-nav-item @(currentPage == "/MobileErrors/Index" ? "active" : "")">
-                                    <i class="pm-nav-icon" data-lucide="bug" aria-hidden="true"></i>
-                                    <span class="pm-nav-label">Greške sa telefona</span>
-                                </a>
-                            }
-
-
-                            <a asp-page="/Settings/Index"
-                               class="pm-nav-item @(currentPage == "/Settings/Index" ? "active" : "")">
-                                <i class="pm-nav-icon" data-lucide="settings" aria-hidden="true"></i><span class="pm-nav-label">Podešavanja</span>
-                            </a>
-
-                            <a asp-page="/Account/Logout"
-                               class="pm-nav-item @(currentPage == "/Account/Logout" ? "active" : "")">
-                                <i class="pm-nav-icon" data-lucide="log-out" aria-hidden="true"></i><span class="pm-nav-label">Odjava</span>
-                            </a>
-                        }
-                        else
-                        {
-                            <span class="pm-nav-section-title">LOGIN</span>
-                            <a asp-page="/Login/Index" class="pm-nav-item @(currentPage == "/Login/Index" ? "active" : "")">
-                                <i class="pm-nav-icon" data-lucide="log-in" aria-hidden="true"></i><span class="pm-nav-label">Prijava</span>
-                            </a>
-
-                            <a asp-page="/Account/Register"
-                               class="pm-nav-item @(currentPage == "/Account/Register" ? "active" : "")">
-                                <i class="pm-nav-icon" data-lucide="user-plus" aria-hidden="true"></i><span class="pm-nav-label">Registracija</span>
-                            </a>
-                        }
+                        <span class="pm-nav-section-title">LOGIN</span>
+                        <a asp-page="/Login/Index" class="pm-nav-item @(currentPage == "/Login/Index" ? "active" : "")">
+                            <i class="pm-nav-icon" data-lucide="log-in" aria-hidden="true"></i><span class="pm-nav-label">Prijava</span>
+                        </a>
+                        <a asp-page="/Account/Register" class="pm-nav-item @(currentPage == "/Account/Register" ? "active" : "")">
+                            <i class="pm-nav-icon" data-lucide="user-plus" aria-hidden="true"></i><span class="pm-nav-label">Registracija</span>
+                        </a>
                     </div>
                 </div>
+                }
             </div>
         </aside>
 
@@ -283,33 +253,57 @@
                         <span class="pm-notification-badge" data-alert-count hidden>0</span>
                     </a>
 
-                    @if (User.Identity?.IsAuthenticated ?? true && User.IsInRole("Administrator"))
+                    @if (signedIn)
                     {
-                        <a asp-page="/Account/Manage/Index" class="pm-user">
-                            <span class="pm-user-avatar">MP</span>
-                            <span class="pm-user-copy"><strong>Administrator</strong><small>Fleet Operations</small></span>
-                            <i class="pm-user-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+                        <details class="pm-user-menu" data-user-menu>
+                            <summary class="pm-user" aria-label="Meni korisnika">
+                                <span class="pm-user-avatar">
+                                    @if (!string.IsNullOrWhiteSpace(userImage))
+                                    {
+                                        <img src="@userImage" alt="" />
+                                    }
+                                    else
+                                    {
+                                        @userInitials
+                                    }
+                                </span>
+                                <span class="pm-user-copy"><strong>@userName</strong><small>@userRole</small></span>
+                                <i class="pm-user-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+                            </summary>
+                            <div class="pm-user-dropdown" role="menu">
+                                <div class="pm-user-dropdown-head">
+                                    <strong>@userName</strong>
+                                    <small>@User.Identity?.Name</small>
+                                </div>
+                                <a asp-page="/Account/Manage/Index" role="menuitem" class="@(currentPage == "/Account/Manage/Index" ? "active" : "")">
+                                    <i data-lucide="user-round" aria-hidden="true"></i><span>Moj nalog</span>
+                                </a>
+                                @if (User.IsInRole("Administrator"))
+                                {
+                                    <a asp-page="/Account/Admin/Index" role="menuitem" class="@(currentPage.StartsWith("/Account/Admin") ? "active" : "")">
+                                        <i data-lucide="settings-2" aria-hidden="true"></i><span>Administracija</span>
+                                    </a>
+                                    <a asp-page="/MobileErrors/Index" role="menuitem" class="@(currentPage == "/MobileErrors/Index" ? "active" : "")">
+                                        <i data-lucide="bug" aria-hidden="true"></i><span>Greške sa telefona</span>
+                                    </a>
+                                }
+                                <a asp-page="/Settings/Index" role="menuitem" class="@(currentPage == "/Settings/Index" ? "active" : "")">
+                                    <i data-lucide="settings" aria-hidden="true"></i><span>Podešavanja</span>
+                                </a>
+                                <form method="post" asp-page="/Account/Logout">
+                                    <button type="submit" role="menuitem" class="pm-user-dropdown-logout">
+                                        <i data-lucide="log-out" aria-hidden="true"></i><span>Odjava</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </details>
+                    }
+                    else
+                    {
+                        <a asp-page="/Login/Index" class="pm-topbar-action" aria-label="Prijava">
+                            <i data-lucide="log-in" aria-hidden="true"></i>
                         </a>
                     }
-                    else if (User.Identity?.IsAuthenticated ?? true && !User.IsInRole("User"))
-                    {
-                        <a asp-page="/Account/Manage/Index" class="pm-user">
-                            <span class="pm-user-avatar">UU</span>
-                            <span class="pm-user-copy">
-                                <strong>@User.Identity?.Name</strong><small>
-                                Fleet
-                                Operations
-                            </small>
-                        </span>
-                        <i class="pm-user-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
-                    </a>
-                }
-                    else
-                {
-                    <a asp-page="/Login/Index" class="pm-topbar-action" aria-label="Prijava">
-                        <i data-lucide="log-in" aria-hidden="true"></i>
-                    </a>
-                }
             </div>
         </header>
 

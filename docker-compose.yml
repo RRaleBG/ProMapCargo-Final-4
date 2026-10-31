@@ -67,6 +67,8 @@ services:
       MobileAuth__Audience: ProMapCargo.Mobile
       MobileAuth__SigningKey: promapcargo-mobile-change-this-signing-key-2026
       Seed__Enabled: "true"
+      # Live vehicle positions from the iTrack share link (token in .env, off when empty).
+      Telematics__ITrack__ShareToken: ${ITRACK_SHARE_TOKEN:-}
       DOTNET_gcServer: "1"
       DOTNET_GCHeapHardLimitPercent: "75"
       DOTNET_ThreadPool_MinThreads: "8"

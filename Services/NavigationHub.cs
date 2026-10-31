@@ -35,17 +35,25 @@ public sealed class NavigationHub(
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
     }
 
-    public Task JoinCompany()
+    public async Task JoinCompany()
     {
         if (!current.CompanyId.HasValue)
         {
-            return Task.CompletedTask;
+            return;
         }
 
-        return Groups.AddToGroupAsync(
+        await Groups.AddToGroupAsync(
             Context.ConnectionId,
             $"company:{current.CompanyId}");
+
+        // Vehicle positions go only to dispatch and administrators, not to the drivers' phones.
+        if (current.Can("dispatch.manage") || current.Can("trips.manage") || current.Can("orders.manage") || current.Can("vehicles.manage"))
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, FleetGroup(current.CompanyId.Value));
+        }
     }
+
+    public static string FleetGroup(Guid companyId) => $"company:{companyId}:fleet";
 
     public async Task JoinTrip(Guid tripId)
     {

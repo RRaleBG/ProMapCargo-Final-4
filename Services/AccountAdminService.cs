@@ -16,6 +16,7 @@ public interface IAccountAdminService
     Task<AccountAdminOperationResult> TogglePermissionAsync(Guid roleId, string permission, bool grant, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> CreateUserAsync(AccountAdminCreateUserInput input, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken);
+    Task<AccountAdminOperationResult> UpdateOwnProfileAsync(ApplicationUser user, string displayName, string email, string? phoneNumber, CancellationToken cancellationToken);
 }
 
 public sealed class AccountAdminService(
@@ -472,6 +473,44 @@ public sealed class AccountAdminService(
         await SyncLinkedDriverAsync(user, cancellationToken).ConfigureAwait(false);
         await WriteAuditAsync("User.Update", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName }, cancellationToken).ConfigureAwait(false);
         return AccountAdminOperationResult.Ok("Korisnik je ažuriran.");
+    }
+
+    /// <summary>The signed-in user's own name, e-mail (also the user name) and phone; roles stay as they are.</summary>
+    public async Task<AccountAdminOperationResult> UpdateOwnProfileAsync(ApplicationUser user, string displayName, string email, string? phoneNumber, CancellationToken cancellationToken)
+    {
+        displayName = displayName.Trim();
+        email = email.Trim();
+        if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(email))
+        {
+            return AccountAdminOperationResult.Fail("Ime i email su obavezni.");
+        }
+
+        var existing = await userManager.FindByEmailAsync(email).ConfigureAwait(false);
+        if (existing is not null && existing.Id != user.Id)
+        {
+            return AccountAdminOperationResult.Fail("Email već koristi drugi korisnik.");
+        }
+
+        var phone = Clean(phoneNumber);
+        if (!string.Equals(user.PhoneNumber, phone, StringComparison.Ordinal))
+        {
+            user.PhoneNumber = phone;
+            user.PhoneNumberConfirmed = false;
+        }
+
+        user.DisplayName = displayName;
+        user.Email = email;
+        user.UserName = email;
+
+        var result = await userManager.UpdateAsync(user).ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            return AccountAdminOperationResult.Fail(string.Join("; ", result.Errors.Select(x => x.Description)));
+        }
+
+        await SyncLinkedDriverAsync(user, cancellationToken).ConfigureAwait(false);
+        await WriteAuditAsync("User.UpdateOwnProfile", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName, user.PhoneNumber }, cancellationToken).ConfigureAwait(false);
+        return AccountAdminOperationResult.Ok("Profil je sačuvan.");
     }
 
     public async Task<AccountAdminOperationResult> TogglePermissionAsync(Guid roleId, string permission, bool grant, CancellationToken cancellationToken)
