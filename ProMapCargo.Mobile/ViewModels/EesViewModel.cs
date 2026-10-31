@@ -54,6 +54,8 @@ public sealed class EesViewModel : ViewModelBase
 
     public bool HasReport => report is not null;
 
+    public bool HasNoPeriods => report is not null && report.Status.Periods.Count == 0;
+
     public bool IsBusy
     {
         get => isBusy;
@@ -171,7 +173,7 @@ public sealed class EesViewModel : ViewModelBase
             IsBusy = false;
             foreach (var name in new[]
                      {
-                         nameof(HasReport), nameof(UsedText), nameof(RemainingText), nameof(UsedProgress), nameof(LevelText),
+                         nameof(HasReport), nameof(HasNoPeriods), nameof(UsedText), nameof(RemainingText), nameof(UsedProgress), nameof(LevelText),
                          nameof(LevelColor), nameof(WhereText), nameof(CanStayText), nameof(NextEntryText), nameof(HasNextEntry),
                          nameof(WindowText), nameof(FreesUpText), nameof(IsFleetMode), nameof(IsDriverMode),
                      })

@@ -539,13 +539,13 @@ public sealed class DashboardViewModel : ViewModelBase
     {
         var actions = new List<HomeAction>();
         var ees = portal?.EuStay;
-        var eesDetail = ees is null ? "90/180 dana" : $"{ees.DaysUsed}/90 · ostalo {ees.DaysRemaining}";
+        var eesDetail = ees is null ? "90/180 dana" : $"{ees.DaysUsed}/90 dana";
         var eesAlert = ees is not null && ees.DaysRemaining <= 30;
 
         if (!sessionService.IsSignedIn)
         {
             actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg", true));
-            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
             actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
             actions.Add(new("login", "Prijava", "Tura i dispečer", "ic_tab_profile.svg"));
             actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
@@ -573,7 +573,7 @@ public sealed class DashboardViewModel : ViewModelBase
 
             actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg"));
             actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
             actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
         }
         else
@@ -584,7 +584,7 @@ public sealed class DashboardViewModel : ViewModelBase
             actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
             actions.Add(new("messages", "Poruke", "Dispečer", "ic_tab_messages.svg"));
             actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
             actions.Add(new("call", "Pozovi", "Dispečera", "ic_phone.svg"));
             actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
         }

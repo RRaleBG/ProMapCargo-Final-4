@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
     <Style TargetType="ActivityIndicator">
@@ -624,7 +624,8 @@
         <Setter Property="FontFamily" Value="OpenSansSemibold" />
         <Setter Property="CornerRadius" Value="22" />
         <Setter Property="HeightRequest" Value="44" />
-        <Setter Property="Padding" Value="15" />
+        <!--  Horizontal only: 15 on every side left 14 dp for the text and cut "j" in "Moja lokacija".  -->
+        <Setter Property="Padding" Value="15,0" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="BorderColor" Value="{StaticResource StrokeStrong}" />
         <Setter Property="BorderWidth" Value="1" />

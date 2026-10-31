@@ -244,10 +244,10 @@
 
 /* ---- Embedded mobile: truck marker for the driver's position ---- */
 .pm-mobile-truck-marker {
-  width: 34px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   pointer-events: none;
-  filter: drop-shadow(0 0 6px rgba(3, 23, 18, 0.85));
+  filter: drop-shadow(0 3px 6px rgba(3, 23, 18, 0.9));
 }
 
 .pm-mobile-truck-marker svg {
@@ -255,20 +255,17 @@
   height: 100%;
 }
 
-.pm-mobile-truck-marker .trailer {
-  fill: #ecfdf5;
-  stroke: #031712;
+.pm-mobile-truck-marker .halo {
+  fill: rgba(16, 185, 129, 0.18);
+  stroke: rgba(87, 240, 189, 0.55);
   stroke-width: 2;
 }
 
-.pm-mobile-truck-marker .cab {
-  fill: #10b981;
+.pm-mobile-truck-marker .arrow {
+  fill: #57f0bd;
   stroke: #031712;
-  stroke-width: 2;
-}
-
-.pm-mobile-truck-marker .glass {
-  fill: #031712;
+  stroke-width: 3;
+  stroke-linejoin: round;
 }
 
 /* ---- Final destination: red marker with a pulsing glow (web and app) ---- */

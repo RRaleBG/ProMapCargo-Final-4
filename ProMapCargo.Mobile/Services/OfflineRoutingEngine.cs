@@ -258,9 +258,10 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             {
                 Lat = match.Entry.Lat,
                 Lon = match.Entry.Lon,
-                DisplayName = string.IsNullOrWhiteSpace(match.Entry.Context)
+                // Same as the server: Serbian Cyrillic place names shown in Latin.
+                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.Entry.Context)
                     ? match.Entry.Name
-                    : $"{match.Entry.Name}, {match.Entry.Context}",
+                    : $"{match.Entry.Name}, {match.Entry.Context}"),
                 Type = match.Entry.Kind == PlaceKind.Street ? "street" : "place",
             })
             .ToList();

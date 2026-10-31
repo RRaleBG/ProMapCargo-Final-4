@@ -68,6 +68,8 @@ public partial class NavigationViewModel
             destinationLabel = item.Title;
         }
         suppressSearch = false;
+        // A place was picked: an error about the field typed before it no longer applies.
+        ErrorMessage = string.Empty;
         ReplaceItems(Suggestions, []);
         RaisePropertyChanged(nameof(HasSuggestions));
     }

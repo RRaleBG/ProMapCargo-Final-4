@@ -27,9 +27,10 @@ public partial class NavigationViewModel
     {
         var next = RouteManeuvers[nextIndex];
         NextManeuverKind = (next.Type ?? "").Trim().ToLowerInvariant();
-        NextManeuverRoad = !string.IsNullOrWhiteSpace(next.RoadName)
+        // Street names come from the map data in Cyrillic; the app (banner, voice) is in Latin.
+        NextManeuverRoad = Latin(!string.IsNullOrWhiteSpace(next.RoadName)
             ? next.RoadName!
-            : !string.IsNullOrWhiteSpace(next.RoadRef) ? next.RoadRef! : next.Instruction;
+            : !string.IsNullOrWhiteSpace(next.RoadRef) ? next.RoadRef! : next.Instruction);
         NextManeuverDistanceShort = nextDistanceMeters is null
             ? "—"
             : FormatDistance(nextDistanceMeters.Value);
@@ -185,7 +186,7 @@ public partial class NavigationViewModel
         if (CurrentLocation is null)
         {
             var first = RouteManeuvers[0];
-            NextManeuverInstruction = first.Instruction;
+            NextManeuverInstruction = Latin(first.Instruction);
             NextManeuverDistanceText = "Čeka se GPS";
             NextManeuverType = ToManeuverLabel(first.Type);
             NextManeuverSymbol = ToManeuverSymbol(first.Type);
@@ -262,7 +263,7 @@ public partial class NavigationViewModel
         }
 
         nextManeuverDistanceMeters = nextDistance;
-        NextManeuverInstruction = nextManeuver.Instruction;
+        NextManeuverInstruction = Latin(nextManeuver.Instruction);
         NextManeuverDistanceText = nextDistance < 1000
             ? $"Za {nextDistance:0} m"
             : $"Za {nextDistance / 1000:0.0} km";
@@ -407,4 +408,6 @@ public partial class NavigationViewModel
             _ => "↑"
         };
     }
+
+    private static string Latin(string? text) => ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(text);
 }

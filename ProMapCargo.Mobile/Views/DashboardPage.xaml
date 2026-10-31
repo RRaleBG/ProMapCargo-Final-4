@@ -142,14 +142,14 @@
                         AlignContent="Start"
                         BindableLayout.ItemsSource="{Binding HomeActions}"
                         Direction="Row"
-                        JustifyContent="Start"
+                        JustifyContent="SpaceBetween"
                         Wrap="Wrap">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:HomeAction">
                                 <Border
-                                    Margin="0,0,8,8"
+                                    Margin="0,0,0,8"
                                     Padding="12,10"
-                                    FlexLayout.Basis="31.5%"
+                                    FlexLayout.Basis="32%"
                                     HeightRequest="96"
                                     Style="{StaticResource PmTile}">
                                     <Border.Triggers>
@@ -170,6 +170,7 @@
                                         </Border>
                                         <Label
                                             Grid.Row="1"
+                                            FontSize="12.5"
                                             Style="{StaticResource PmTileLabel}"
                                             Text="{Binding Title}" />
                                         <Label

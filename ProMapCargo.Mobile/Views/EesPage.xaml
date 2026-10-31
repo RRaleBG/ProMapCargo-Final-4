@@ -83,6 +83,10 @@
                     <VerticalStackLayout Spacing="8">
                         <Label Style="{StaticResource PmRowTitleLabel}" Text="Boravci u Šengenu" />
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="Iz GPS-a telefona; dan ulaska i dan izlaska se računaju ceo." />
+                        <Label
+                            IsVisible="{Binding HasNoPeriods}"
+                            Style="{StaticResource PmBodyLabel}"
+                            Text="Nema dana u Šengenu u poslednjih 180 dana." />
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Periods}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:EesListItem">

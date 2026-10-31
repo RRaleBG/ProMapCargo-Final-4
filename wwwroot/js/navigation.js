@@ -147,7 +147,7 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261030-promap-dark-v14";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v15";
 
     const LOCAL_MAPLIBRE_CSS_ID = "promap-local-maplibre-css";
 
@@ -4405,22 +4405,22 @@ window.ProMap = window.ProMap || {};
         element.innerHTML =
             '<span class="promap-gps-marker-core"></span>';
 
-        // In the app the vehicle is a truck seen from above, nose up, turned with the
-        // heading and lying flat on the tilted map.
+        // In the app the vehicle is a navigation arrow turned with the heading. It faces the
+        // screen (pitchAlignment "viewport"): a shape lying flat on the map was squashed
+        // into a thin bar by the 68 degree camera tilt.
         if (state.mobileMode) {
             element.className = "pm-mobile-truck-marker";
             element.innerHTML =
-                '<svg viewBox="0 0 40 64" aria-hidden="true">' +
-                '<rect class="trailer" x="6" y="22" width="28" height="40" rx="4"/>' +
-                '<rect class="cab" x="8" y="4" width="24" height="18" rx="7"/>' +
-                '<rect class="glass" x="11" y="7" width="18" height="6" rx="2"/>' +
+                '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+                '<circle class="halo" cx="32" cy="34" r="26"/>' +
+                '<path class="arrow" d="M32 6 L52 54 L32 43 L12 54 Z"/>' +
                 '</svg>';
 
             return new maplibregl.Marker({
                 element,
                 anchor: "center",
                 rotationAlignment: "map",
-                pitchAlignment: "map",
+                pitchAlignment: "viewport",
             })
                 .setLngLat([longitude, latitude])
                 .addTo(state.map);

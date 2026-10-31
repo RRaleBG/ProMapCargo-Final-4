@@ -76,6 +76,15 @@ public sealed class PlaceIndex
             matches = Match(nameTokens, [], nearLat, nearLon);
         }
 
+        // Serbian name of a foreign city ("Budimpešta", "Beč"): the map data has the local name
+        // (Budapest, Wien). Those cities and towns come first, above a village of the same name.
+        foreach (var local in PlaceAliases.LocalNamesFor(string.Join(' ', nameTokens)))
+        {
+            matches.AddRange(Match(Tokens(local), [], nearLat, nearLon)
+                .Where(match => match.Entry.Kind is PlaceKind.City or PlaceKind.Town && match.Entry.Key == TextNormalizer.Key(local))
+                .Select(match => match with { Score = match.Score + 120 }));
+        }
+
         // One result per name and place: a border crossing is mapped once per direction,
         // a parking lot as a node and an area.
         return matches

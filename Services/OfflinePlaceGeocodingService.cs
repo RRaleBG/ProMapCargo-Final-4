@@ -25,9 +25,10 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
             {
                 Lat = match.Entry.Lat,
                 Lon = match.Entry.Lon,
-                DisplayName = string.IsNullOrWhiteSpace(match.Entry.Context)
+                // Serbian places are named in Cyrillic in the map data; the apps show Latin.
+                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.Entry.Context)
                     ? match.Entry.Name
-                    : $"{match.Entry.Name}, {match.Entry.Context}",
+                    : $"{match.Entry.Name}, {match.Entry.Context}"),
                 Type = match.Entry.Kind == PlaceKind.Street ? "street" : match.Entry.Kind.ToString().ToLowerInvariant(),
                 Class = match.Entry.Kind switch
                 {
