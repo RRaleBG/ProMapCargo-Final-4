@@ -652,7 +652,7 @@
 
         state.currentBasemapArchive =
             state.currentBasemapArchive === "/maps/europe.pmtiles"
-                ? "/maps/serbia.pmtiles"
+                ? "/maps/serbia-nav.pmtiles"
                 : "/maps/europe.pmtiles";
 
         try {
@@ -670,7 +670,7 @@
         } catch (error) {
             state.currentBasemapArchive =
                 state.currentBasemapArchive === "/maps/europe.pmtiles"
-                    ? "/maps/serbia.pmtiles"
+                    ? "/maps/serbia-nav.pmtiles"
                     : "/maps/europe.pmtiles";
 
             console.error(error);

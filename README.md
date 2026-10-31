@@ -53,17 +53,11 @@ Then run `docker compose up --build`. The final version uses PostgreSQL snake_ca
 
 ## Run locally
 
-1. Make sure local map archives exist in `wwwroot/maps`:
-   - `wwwroot/maps/serbia.pmtiles`
-   - `wwwroot/maps/europe.pmtiles`
+1. Map archives in `wwwroot/maps` (`europe.pmtiles` up to zoom 12 for the web, the
+   `*-nav.pmtiles` regions up to zoom 14 for navigation) and the server graph are built by
+   `pwsh scripts/update-all.ps1` and `pwsh scripts/build-server-graph.ps1` (see CLAUDE.md).
 
-   Generate or refresh Serbia PMTiles with:
-
-   `./scripts/build-serbia-pmtiles.ps1`
-
-2. Build Europe truck OSRM data once after refreshing `osm/europe-latest.osm.pbf`:
-
-   `./scripts/build-europe-osrm-truck.ps1`
+2. (Optional) Offline region packages for the phones: `pwsh Tools/OfflineBundleBuilder/build-region.ps1 -Region all`.
 
 3. Start infrastructure:
 
@@ -74,9 +68,7 @@ Then run `docker compose up --build`. The final version uses PostgreSQL snake_ca
    `dotnet restore ProMapCargo.sln`
    `dotnet build ProMapCargo.sln`
 
-5. Import the Europe routing graph so truck routing follows the same Europe network:
-
-   `dotnet run --project Importer -- ./osm/europe-latest.osm.pbf`
+5. The routing graph is imported by `scripts/build-server-graph.ps1 -Import` (Serbia and the Western Balkans).
 
 6. Start the API:
 
@@ -103,7 +95,7 @@ The Docker stack includes:
 Required local map/runtime assets for the `api` container:
 
 - `wwwroot/styles/promap-dark3.json`
-- `wwwroot/maps/serbia.pmtiles`
+- `wwwroot/maps/*-nav.pmtiles` (navigation regions, zoom 14)
 - `wwwroot/maps/europe.pmtiles`
 - self-hosted frontend libraries and glyphs under `wwwroot/lib` and `wwwroot/fonts`
 

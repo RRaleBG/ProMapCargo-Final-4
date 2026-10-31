@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-10-30, full project + production pass (previous: 2026-10-17).
+Last review: 2026-10-31, phone test pass (previous: 2026-10-30).
 
 ## Mobile: done 2026-10-17 (not committed), tested on the emulator (Pixel 7, API 36)
 
@@ -73,6 +73,34 @@ Last review: 2026-10-30, full project + production pass (previous: 2026-10-17).
 - [x] Phone: system splash is empty (only one start-up screen, MainPage); home screen "Brzi pristup" tiles per role (driver, dispatcher/administrator, not signed in); old Upravljanje block, menu grid and Troškovi card replaced by tiles.
 - [x] Architecture: `BusinessService` split by area (`Services/Business/BusinessService.*.cs`) behind `IVehicleService`, `IDriverService`, `IOrderService`, `ITripService`, `IFleetDashboardService`; pages and `BusinessController` depend on the interfaces. EES uses `IEesRepository` (Dapper) + `IEesService`.
 - [x] Tests: `Tests/ProMapCargo.Tests` (xUnit, 12 tests: EES rule, truck ban time zones).
+
+## Next sprint (2026-10-31)
+
+Phone / navigation
+- [ ] Release signing on the phone: uninstall the debug build once (offline maps and sign-in are lost), install the release APK; from then on updates come from the server ("Ažuriraj").
+- [ ] Offline maps on the phones: "Ažuriraj" to the zoom-14 maps (rivers, detail); check rivers and lakes on the road.
+- [ ] Drive test with real GPS: snapping of the arrow to the route, reroute, voice timing, speed (indoors the GPS drifts).
+- [ ] Speed limits per road: the graph has no maxspeed; needs maxspeed in the importer and the offline packages (road data: only with a go-ahead). Today the sign shows the truck's maximum speed from its profile.
+- [ ] Truck ban on the route itself: warn when the ETA in a country falls inside a ban (calendar and country locator exist).
+- [ ] Night/day map style, lane arrows from OSM turn:lanes, junction view for motorway exits, POI icons (fuel, truck parking) along the route.
+
+Server / web
+- [ ] Forms Vehicles/New, Drivers/New, Orders/New stay on the JSON API (shared with the phone); add server-side paging to lists over 500 rows.
+- [ ] Health of the offline packages: a test that routes Beograd-Budimpešta on koridor-10 and Beograd-Sarajevo on zapadni-balkan after every rebuild.
+- [ ] Production run on the server: HTTPS (reverse proxy), `docker-compose.prod.yml` secrets, backups of Postgres, then remove `usesCleartextTraffic`.
+- [ ] Tests for the services (DriverAppService, FinanceService, EesService with a test database).
+
+## Not used: removed 2026-10-31
+- `wwwroot/maps/serbia.pmtiles` (232 MB, OpenMapTiles schema: blank with the Protomaps style; Monitoring now uses `serbia-nav.pmtiles`), `wwwroot/maps/belgrade.mvt`.
+- `scripts/build-serbia-pmtiles.*`, `scripts/build-europe-osrm-truck.*`, `scripts/apply-local-map.ps1`; README updated.
+- Stale `Pages\Fleet` and `tmp\` entries in `ProMapCargo.Api.csproj`; `copy-lucide.cjs` moved to `scripts/` where `npm run icons:build` looks for it.
+
+## Not used: decide before removing
+- `.github/.tools/` (302 tracked files, 111 MB: a local dotnet-script install) and the Notepad++ installer in git history: `git rm -r --cached .github/.tools`; shrinking `.git` (2.9 GB) needs `git filter-repo` and a force push.
+- `.agents/`, `apm_modules/`, `apm.yml`, `apm.lock.yaml`, `skills-lock.json` (727 tracked files, AI agent tooling, not used by the app or the build).
+- `scripts/start-osrm.*`, `scripts/start-dev.*`, `scripts/install-osrm-service.ps1`, `scripts/prepare-local-map-assets.*`, `profiles/osrm/truck.lua`: the old local OSRM setup; docker-compose and `build-server-graph.ps1` replaced it.
+- `osm/serbia-latest.osm.pbf` (240 MB) duplicates `osm/geofabrik/serbia-latest.osm.pbf`; `osm/balkans-hungary-slovakia.*` (7 MB) is referenced by nothing.
+- `.vs/` (212 MB) and `bin/obj` folders are local build output (ignored, can be deleted any time).
 
 ## Done 2026-10-31 night (not committed)
 

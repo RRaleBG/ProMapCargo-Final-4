@@ -28,25 +28,21 @@
   </ItemGroup>
   <!-- The importer and MAUI app are separate projects nested below this project. -->
   <ItemGroup>
-    <Compile Remove="Pages\Fleet\**" />
     <Compile Remove="ProMapCargo.Mobile\**\*.cs" />
     <Compile Remove="Importer\**\*.cs" />
     <Compile Remove="OfflineRouting\**\*.cs" />
     <Compile Remove="Tools\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
-    <EmbeddedResource Remove="Pages\Fleet\**" />
     <EmbeddedResource Remove="ProMapCargo.Mobile\**" />
     <EmbeddedResource Remove="Importer\**" />
     <EmbeddedResource Remove="OfflineRouting\**" />
     <EmbeddedResource Remove="Tools\**" />
     <EmbeddedResource Remove="Tests\**" />
-    <Content Remove="Pages\Fleet\**" />
     <Content Remove="ProMapCargo.Mobile\**" />
     <Content Remove="Importer\**" />
     <Content Remove="OfflineRouting\**" />
     <Content Remove="Tools\**" />
     <Content Remove="Tests\**" />
-    <None Remove="Pages\Fleet\**" />
     <None Remove="ProMapCargo.Mobile\**" />
     <None Remove="Importer\**" />
     <None Remove="OfflineRouting\**" />
@@ -60,7 +56,6 @@
     <Content Remove="wwwroot\maps\pmtiles.exe" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="tmp\" />
     <Folder Include="wwwroot\icons\" />
     <Folder Include="wwwroot\uploads\profiles\" />
   </ItemGroup>
