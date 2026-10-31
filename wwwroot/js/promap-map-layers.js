@@ -11,7 +11,7 @@
     const LOCAL_MAPLIBRE_CSS = "/lib/maplibre-gl/dist/maplibre-gl.css";
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
     const LOCAL_LEAFLET_BRIDGE_JS = "/lib/maplibre-gl-leaflet/leaflet-maplibre-gl.js";
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20260924-promap-dark-v12";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261030-promap-dark-v14";
     const DEFAULT_ARCHIVE_URL = "/maps/europe.pmtiles";
     const LOCAL_MAPLIBRE_CSS_ID = "promap-shared-maplibre-css";
 
@@ -196,7 +196,8 @@
         container,
         archiveUrl,
         center,
-        zoom) {
+        zoom,
+        maxPitch = 0) {
         const maplibregl = await ensureLibraries();
         const style = await buildStyle(archiveUrl);
 
@@ -217,8 +218,10 @@
             dragRotate: false,
             keyboard: true,
             touchZoomRotate: true,
+            // Only the navigation camera tilts the map; fleet maps stay flat.
+            touchPitch: false,
 
-            maxPitch: 0,
+            maxPitch,
         });
 
         await new Promise((resolve, reject) => {
@@ -330,6 +333,7 @@
             archiveUrl,
             center,
             zoom,
+            options.maxPitch ?? 0,
         );
 
         /*

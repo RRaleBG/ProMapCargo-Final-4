@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProMapCargo.Mobile", "ProMa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProMapCargo.OfflineRouting", "OfflineRouting\ProMapCargo.OfflineRouting.csproj", "{9AF2D8FD-0F57-4045-A8F4-27152EC98B83}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ProMapCargo.Tests", "Tests\ProMapCargo.Tests\ProMapCargo.Tests.csproj", "{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -70,9 +74,24 @@ Global
 		{9AF2D8FD-0F57-4045-A8F4-27152EC98B83}.Release|x64.Build.0 = Release|Any CPU
 		{9AF2D8FD-0F57-4045-A8F4-27152EC98B83}.Release|x86.ActiveCfg = Release|Any CPU
 		{9AF2D8FD-0F57-4045-A8F4-27152EC98B83}.Release|x86.Build.0 = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|x64.Build.0 = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Debug|x86.Build.0 = Debug|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|x64.ActiveCfg = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|x64.Build.0 = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|x86.ActiveCfg = Release|Any CPU
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{0D6CE42C-CDCD-4FD4-9AB9-6E0A3629D161} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {6359DFEF-5904-48EA-8F36-7C2479068545}

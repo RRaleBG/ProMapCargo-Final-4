@@ -2,7 +2,7 @@
   "version": 8,
   "name": "ProMap Cargo Orbis-Inspired Dark Navigation",
   "metadata": {
-    "promap:style-version": "2026-09-25-v20-bridges-tunnels-oneway",
+    "promap:style-version": "2026-10-30-v21-navigation-zoom",
     "promap:cartography": "orbis-inspired-local-pmtiles",
     "promap:road-group": "roads",
     "promap:coverage": "Europe PMTiles",
@@ -35,9 +35,7 @@
         34,
         45,
         72
-      ],
-      "minzoom": 0,
-      "maxzoom": 12
+      ]
     },
     "route-main": {
       "type": "geojson",
@@ -123,7 +121,7 @@
           "#4a4536",
           "#223c37"
         ],
-        "fill-opacity": 0.56
+        "fill-opacity": 0.46
       }
     },
     {
@@ -379,7 +377,9 @@
           14,
           5.8,
           17,
-          7
+          9.1,
+          19,
+          16.38
         ],
         "line-opacity": 0.96
       }
@@ -424,7 +424,9 @@
           14,
           5.8,
           17,
-          7
+          9.1,
+          19,
+          16.38
         ],
         "line-opacity": 1
       }
@@ -467,7 +469,9 @@
           13,
           4,
           16,
-          5.3
+          6.89,
+          19,
+          12.4
         ],
         "line-opacity": 0.96
       }
@@ -510,7 +514,9 @@
           13,
           4,
           16,
-          5.3
+          6.89,
+          19,
+          12.4
         ],
         "line-opacity": 1
       }
@@ -553,7 +559,9 @@
           14,
           3.5,
           17,
-          4.8
+          6.24,
+          19,
+          11.23
         ],
         "line-opacity": 0.96
       }
@@ -596,7 +604,9 @@
           14,
           2.9,
           17,
-          4.2
+          5.46,
+          19,
+          9.83
         ],
         "line-opacity": 1
       }
@@ -639,7 +649,9 @@
           14,
           3,
           17,
-          4.4
+          5.72,
+          19,
+          10.3
         ],
         "line-opacity": 0.96
       }
@@ -682,7 +694,9 @@
           14,
           2.15,
           17,
-          3.8
+          4.94,
+          19,
+          8.89
         ],
         "line-opacity": [
           "interpolate",
@@ -743,7 +757,9 @@
           15,
           3,
           17,
-          4
+          5.2,
+          19,
+          9.36
         ],
         "line-opacity": 0.96
       }
@@ -786,7 +802,9 @@
           14,
           1.85,
           17,
-          3.3
+          4.29,
+          19,
+          7.72
         ],
         "line-opacity": [
           "interpolate",
@@ -848,9 +866,11 @@
           14,
           1.05,
           16,
-          1.55,
+          2.02,
           18,
-          2.25
+          2.93,
+          19,
+          5.27
         ],
         "line-opacity": [
           "interpolate",
@@ -914,9 +934,11 @@
           14,
           0.72,
           16,
-          1.15,
+          1.49,
           18,
-          1.7
+          2.21,
+          19,
+          3.98
         ],
         "line-opacity": 0.68
       }
@@ -961,7 +983,9 @@
           14,
           0.65,
           17,
-          1.5
+          1.95,
+          19,
+          3.51
         ],
         "line-opacity": 0.58
       }
@@ -3332,11 +3356,11 @@
             "zoom"
           ],
           14,
-          "#173d36",
+          "#14302b",
           16,
-          "#286054",
+          "#1d4039",
           18,
-          "#3e8b76"
+          "#27534a"
         ],
         "fill-extrusion-height": [
           "coalesce",
@@ -3354,7 +3378,7 @@
           ],
           0
         ],
-        "fill-extrusion-opacity": 0.88,
+        "fill-extrusion-opacity": 0.7,
         "fill-extrusion-vertical-gradient": true
       }
     },

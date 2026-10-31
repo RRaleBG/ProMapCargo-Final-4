@@ -6,10 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using ProMapCargo.Api.Models;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Pages.Account;
 
 [AllowAnonymous]
+[EnableRateLimiting(RateLimits.SignIn)]
 public sealed class ResetPasswordModel(UserManager<ApplicationUser> userManager) : PageModel
 {
     [BindProperty]

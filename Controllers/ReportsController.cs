@@ -11,6 +11,7 @@ namespace ProMapCargo.Api.Controllers;
 /// <summary>/reports: key figures and the four report types, as JSON or CSV.</summary>
 [ApiController]
 [Authorize(Policy = "AppOrMobile")]
+[RequirePermission("finance.manage", "dispatch.manage", "audit.read")]
 [Route("api/reports")]
 public sealed class ReportsController(ProMapCargoDbContext db, ICurrentUserContext current, ReportQueries queries) : ControllerBase
 {

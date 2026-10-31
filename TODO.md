@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-10-17 evening, full web + mobile pass (previous: 2026-10-15).
+Last review: 2026-10-30, full project + production pass (previous: 2026-10-17).
 
 ## Mobile: done 2026-10-17 (not committed), tested on the emulator (Pixel 7, API 36)
 
@@ -31,6 +31,82 @@ Last review: 2026-10-17 evening, full web + mobile pass (previous: 2026-10-15).
 - [x] Driver view checked as vozac@vozac.com (seed password): only his trip, no price/percent/budget/vehicle history, assignment refused (409).
 - [ ] "Dodaj trošak" from the trip details (Finance expense form preset to the trip) not done.
 
+## Mobile and orders: done 2026-10-19 morning (not committed)
+
+- [x] Trip route on the phone starts at the loading address of the order (`TripRoutePoints`); after loading it runs from the GPS position to the next open stop. Stops without coordinates are looked up by address.
+- [x] "Novi nalog": route tabs Utovar | Dodaj tačku | Istovar, location search per stop (`api/geocode`) that fills the coordinates; 0/0 refused in the form and on the server.
+- [x] Orders page: the `--orders-*` colour variables were missing (everything bright white); restored on the project tokens, type weights like the other lists.
+- [x] Administrator / dispatcher on the phone: chat with every driver (Poruke), all company trips with details (Tura), account info (Profil), unread badge for drivers' messages.
+- [ ] Order "4" (2026-10-19) was saved with 0/0 coordinates for both stops: open it, pick the locations from the search and save.
+- [ ] Start-up exception on the phone not reproduced (logcat clean on the installed Debug build); waiting for the message or a screenshot.
+- [ ] New mobile features not yet tried on the phone (needs a build and install from Visual Studio).
+
+## Navigation fixes: 2026-10-19 afternoon, finished 2026-10-30 (not committed)
+
+- [x] Driver role keeps only `navigation.live` (`finance.manage`, `vehicles.manage` removed in the DB and in `Data/DemoDataSeeder.cs`).
+- [x] Reroute: a route that starts at the truck (or within 300 m of it) is watched for deviations right away; off route = 50 m for 3 fixes, 10 s cooldown (phone and web).
+- [x] Trip not yet at loading: route truck → loading first, then loading → unloading on its own (within 150 m of loading).
+- [x] Distance to the turn: maneuver positions measured along the drawn line (same measure as progress), not the server's edge lengths.
+- [x] Speed: the GPS (Doppler) speed is shown unsmoothed. A truck speedometer reads a few km/h high by design, so a small difference remains.
+- [x] Map style no longer caps tiles at zoom 12 (`promap-dark3.json`, style cache `v13`): each map uses its own max zoom.
+- [x] River drawn too wide: the five `*-nav.pmtiles` were cut again at zoom 14 from Protomaps build 20261029 (2026-10-30, ~8 GB, checksums rewritten). Routing packages untouched. Phones must update their maps in "Offline mape".
+- [ ] `Data/DemoDataSeeder.cs` is not in git: `.gitignore` `/data/` matches `Data/` on Windows. Ask before changing the ignore rule.
+- [x] `nav-fixes.diff` and `web-nav-fix.diff` deleted (2026-10-30).
+- [ ] Phone crash reported 2026-10-20 not reproduced (no crash in logcat); waiting for when it happens.
+
+## Done 2026-10-30 (not committed)
+
+- [x] Phone navigation camera: the map was created with `maxPitch: 0` (`promap-map-layers.js`), so the 60° tilt never applied. Navigation now passes `maxPitch: 72`, camera tilt 68°, zoom 17.6 / 17.1 / 16.5 by speed, 17.8 before a turn. Fleet maps stay flat (`touchPitch: false`).
+- [x] Map style v21 (cache `v14`): roads wider from zoom 16 (stop added at 19) so they read at the navigation zoom; 3D buildings darker and 0.7 opacity; landcover 0.46.
+- [x] Disk: deleted `osm/europe-latest.osm.pbf` (35 GB, only used by the old `build-europe-osrm-truck.sh`), the old `osm/serbia-latest.osrm*` (Docker serves `srbija-zapadni-balkan.osrm`), `rebuild.log`, the applied `.diff` files; untracked `dummy`, `claude`, `trip-network.txt`, `account-admin-users-form.png`, `.playwright-mcp/`. `osm/` 45 → 12 GB.
+- [x] `Program.cs` 893 → 40 lines: `Infrastructure/` (`DotEnvFile`, `DatabaseServiceCollectionExtensions`, `DatabaseInitializer`, `ServiceCollectionExtensions`, `WebApplicationExtensions`) and `Identity/` (`ApplicationUser`/`ApplicationRole`/`RolePermission` out of `Models/BusinessModels.cs`, `IdentityClaimsFactory`, `IdentityEmailSender`, `IdentityServiceCollectionExtensions`, `IdentitySeeder`). Permission policies come from `AccountAdminService.PermissionCatalog` (was a second copy).
+- [x] Bug: `SeedAdministratorUserAsync` had `previousEmail == email`, so every start **deleted admin@admin.com and created it again** with a new Id (lost roles links, audit/user references). Removed in `IdentitySeeder`.
+- [x] EF Core logged every SQL command to the console in every environment; now only in Development.
+
+## Done 2026-10-30 evening (not committed; developer accepted every proposal)
+
+- [x] Security: global `FallbackPolicy` (sign-in required); `[AllowAnonymous]` only on login/register/reset, public home, the phone's navigation shell, map/package catalogs, truck bans, geocode, restrictions, routing, mobile-auth, `/health`. Rate limits (`Infrastructure/RateLimits.cs`): routing 30/min, search 120/min, sign-in 20/min per user or IP. CSRF for cookie API calls (`ApiAntiforgeryFilter` + `wwwroot/js/core/csrf.js`, verified: no token 400, token 200; bearer calls unaffected). Refresh tokens stored as SHA-256 (old plain tokens accepted once), refresh refused for inactive or locked users. Upload content checked by file signature. Forwarded headers only from private networks / `ForwardedHeaders:KnownProxies`.
+- [x] Production: `docker-compose.prod.yml` (Production, secrets from env, no seed, Postgres/OSRM not published), `Dockerfile` no longer forces Development and has a `HEALTHCHECK`; `/health` (Postgres, OSRM degraded). Unused `Microsoft.SemanticKernel*` and `Itinero` removed from the API.
+- [x] Loading: Brotli/Gzip response compression, `Cache-Control` (versioned assets a year immutable, `/lib` `/fonts` a week, the rest revalidated), output cache 60 s for the map and package catalogs.
+- [x] Truck bans: all 278 bans were `pending`, so web map and phones showed **none**. Bans from truckban.eu now go live automatically (`TruckBans:AutoApprove`, default on; an administrator can still reject), and a ban cancelled at the source stops showing.
+- [x] EES / Schengen 90-180 (`Services/Ees`, `Sql/11-ees.sql`, `api/ees`): days per driver and country from the phone's GPS (`driver_country_days`, positions now carry `driver_id`), days without a fix between two Schengen days count, manual stays, rolling 180-day window, score 0-100, "can stay until", "next entry from", days that free up. Web: driver details; phone: EES page and home tile; driver portal "EU 90/180" now uses it (was EU instead of Schengen list and planned routes instead of driven days).
+- [x] Phone: system splash is empty (only one start-up screen, MainPage); home screen "Brzi pristup" tiles per role (driver, dispatcher/administrator, not signed in); old Upravljanje block, menu grid and Troškovi card replaced by tiles.
+- [x] Architecture: `BusinessService` split by area (`Services/Business/BusinessService.*.cs`) behind `IVehicleService`, `IDriverService`, `IOrderService`, `ITripService`, `IFleetDashboardService`; pages and `BusinessController` depend on the interfaces. EES uses `IEesRepository` (Dapper) + `IEesService`.
+- [x] Tests: `Tests/ProMapCargo.Tests` (xUnit, 12 tests: EES rule, truck ban time zones).
+
+## Done 2026-10-31 night (not committed)
+
+- [x] Every API controller is thin: data access and rules moved to services with interfaces (`IDriverAppService`, `IComplianceService`, `IFinanceService`, `IAlertService`, `IChatService`, `IOperationsService`, `IModerationService`, `IMobileErrorService`, `ITripRouteService`, `IGpsTelemetryService`, `IStoredFileService`, `IRestrictionAdminService`). Outcomes are exceptions (`Services/ServiceExceptions.cs`) mapped once by `ServiceExceptionFilter` to 400/401/404/409. No controller takes `ProMapCargoDbContext` any more.
+- [x] Fixed on the way: `api/operations` bound the entity from the body (a client could post an already approved cost or another company's driver/trip); `api/driver/trips/{id}/start` restarted completed/cancelled trips; driver route accept/reject ran a synchronous query inside LINQ.
+- [x] EF Core migrations: `Data/Migrations/*_Baseline` (32 tables, matches the database). An existing database is recorded as baseline on start, an empty one is created by `MigrateAsync`; schema changes from now on: `dotnet ef migrations add <Name>`.
+- [x] Minified scripts and styles outside Development (`scripts/minify-assets.mjs`, `MinifiedAssetsMiddleware`, Docker `assets` stage): navigation.js 42 -> 22.6 KB, promap.css 101 -> 80 KB (Brotli).
+- [x] `NavigationViewModel` split into partial files (Search, Simulation, Gps, Routing, Guidance, Geometry); main file 2,351 -> 788 lines, no logic change.
+- [x] Local start from Visual Studio: database host `postgres`/`localhost` -> `127.0.0.1` (localhost resolved to [::1], Docker publishes IPv4 only); `Routing:OsrmBaseUrl` -> `127.0.0.1:5001`.
+- [x] Out-of-coverage routes (driver report 2026-10-30, Beograd - Budimpešta): the offline catalog carries each package's bounds; the app names the region to download ("Koridor 10") instead of a generic message.
+- [x] App 1.1 (build 2) signed and published (`app-releases/`, now mounted into the API container): phones offer "Ažuriraj".
+- [ ] Phone over adb: TLS refused, the phone must be paired again (Bežično otklanjanje grešaka -> Upari uređaj kodom).
+- [ ] Rivers on the phone: maps were rebuilt at z14; check after "Ažuriraj" in Offline mape (headless Chrome cannot render the WebGL map for a screenshot).
+- [ ] Forms (Vehicles/New, Drivers/New, Orders/New) stay on the JSON API: the same endpoints serve the phone, validation and CSRF are on the server; moving them to OnPost would duplicate the rules.
+
+## Architecture (2026-10-30 review, discuss first)
+
+A1. **Data access is mixed.** 13 controllers and `Pages/MobileErrors` take `ProMapCargoDbContext` or `NpgsqlDataSource` directly and hold business rules (Alerts, Chat, Compliance, Driver, Files, Finance, MobileErrors, Moderation, NavigationTelemetry, Operations, Reports, RestrictionAdmin, TripRouting). Proposal: controllers and page models call only services; services own the rules and validation.
+A2. *(partly done 2026-10-30: area interfaces over BusinessService)* **Repository.** EF Core `DbContext` is already a unit of work with `DbSet` repositories; a generic `IRepository<T>` over it adds nothing. Proposal: per area a service with an interface (`ITripService`, `IOrderService`, `IVehicleService`, `IDriverService`) that uses the `DbContext`; Dapper/SQL stays in the existing repositories (`PostGisRoutingRepository`, `PostgresRestrictionRepository`, `TruckBanRepository`). `BusinessService` (1,604 lines) splits along those areas.
+A3. *(partly done 2026-10-30)* **Interfaces.** Only routing, geocoding, restrictions and account admin have one. Add them for the services above and the `*Queries` classes, so pages and controllers are testable.
+A4. **Razor Pages.** 19 of 30 page models only seed the first load (`InitialDataPageModel.Seed`) and every write goes through `/api/...` with JavaScript; `OnPost` exists only in Account pages and MobileErrors. Either choice is valid, the mix is the problem. Proposal: keep the API + JS for live screens (Monitoring, Navigation, Dispatch), move plain forms (Vehicles/New, Drivers/New, Orders/New, Account) to `OnPostAsync` with `[BindProperty]`, validation and anti-forgery; shared form markup into partials.
+A5. **Feature folders.** `Models/BusinessModels.cs` (619 lines) holds every entity and DTO; split per area (`Fleet/`, `Orders/`, `Trips/`, `Finance/`) with entity configuration in `IEntityTypeConfiguration<T>` classes instead of one `OnModelCreating`.
+A6. *(done 2026-10-30)* **Unused packages:** `Microsoft.SemanticKernel`, `Microsoft.SemanticKernel.Agents.Core` and `Itinero` are referenced by the API but not used by its code (publish size, attack surface).
+A7. **Schema:** no EF migrations; `DatabaseInitializer` runs `Sql/07..10` on every start. Proposal: baseline migration once, then migrations for every schema change.
+A8. **Mobile:** `NavigationViewModel` 2,351 lines, `DashboardViewModel` 909; split into services (guidance, voice, rerouting). Views use code-behind for clicks where commands would do.
+
+## Production checklist (2026-10-30)
+
+- Security: global `FallbackPolicy` (item 2), rate limiter on routing/geocoding/login/mobile-auth (item 3), prod compose and secrets (item 4), hashed refresh tokens (item 5), HTTPS on the server then drop `usesCleartextTraffic` (item 6), `Cookie.SecurePolicy = Always` behind HTTPS, anti-forgery on cookie-authenticated `POST /api/...` (SameSite=Lax is the only CSRF guard now), `Dockerfile` sets `ASPNETCORE_ENVIRONMENT=Development` (remove), upload type check by content not only extension, map/bundle downloads are anonymous (bandwidth abuse).
+- Reliability: health checks (`/health` with Postgres + OSRM) for Docker/load balancer, structured logs with request id, `IHttpClientFactory` resilience (retry/timeout) for OSRM, graceful shutdown of hosted services.
+- Loading: response compression (Brotli) for HTML/JSON/JS, long `Cache-Control` for `asp-append-version` assets, styles, fonts and PMTiles (immutable per file name), `navigation.js` (5,095 lines) and `promap.css` (19,400 lines) bundled and minified, `AsNoTracking` on read queries, output cache for catalogs (`/api/map-packages`, `/api/offline-routing-bundles`).
+- Networking: SignalR with WebSockets only behind the proxy, `ForwardedHeaders` limited to the real proxy (now trusts any), OSRM and Postgres not published on the host in production.
+- Data: Postgres backups (the routing graph can be rebuilt, users and orders cannot), DataProtection keys persisted (done in compose).
+
 ## P1: security and correctness
 
 0. **User admin (`Services/AccountAdminService.cs`), new 2026-10-17:**
@@ -38,10 +114,10 @@ Last review: 2026-10-17 evening, full web + mobile pass (previous: 2026-10-15).
    - `CreateUserAsync` / `UpdateUserAsync` assign `RoleNames` with only `users.manage`: a user manager can still make someone (or himself) Administrator. Role changes there must need `roles.manage`, and Administrator only from an Administrator.
    - Role permissions are global (roles are shared), so `permissions.manage` in one company changes every company.
 1. ~~Handlers without permission checks~~: fixed, each handler now checks its permission.
-2. **Pages and APIs without sign-in.** 14 pages (Alerts, Audit, Compliance, Dispatch, Driver, Drivers, Finance, Moderation, Monitoring, Orders, Reports, Trips, Trips/new, Vehicles) and the controllers Alerts, Business, TruckBans have no `[Authorize]`. Fix: global `FallbackPolicy` (authenticated user), `[AllowAnonymous]` on Login/Register/ForgotPassword/ResetPassword/Lockout/AccessDenied, public files, map packages, offline bundles and mobile-auth. The developer asked on 2026-10-13 to leave `[Authorize]` off for now: ask before changing.
-3. **`POST /api/routing/route` is anonymous and can run up to 300 s.** Fix: ASP.NET rate limiter on routing (and geocoding).
-4. **docker-compose is a dev setup:** `ASPNETCORE_ENVIRONMENT=Development`, `MobileAuth__SigningKey` and `POSTGRES_PASSWORD` in git, `Seed__Enabled=true` (admin@admin.com / Admin123!). Fix: `docker-compose.prod.yml` with secrets from `.env`, no seed.
-5. **Refresh tokens stored in plain text** (`Services/MobileTokenService.cs:44`, lookup at :72). Fix: store the SHA-256 hash. Schema unchanged (same column), existing phones sign in again once.
+2. *(done 2026-10-30, FallbackPolicy)* **Pages and APIs without sign-in.** 14 pages (Alerts, Audit, Compliance, Dispatch, Driver, Drivers, Finance, Moderation, Monitoring, Orders, Reports, Trips, Trips/new, Vehicles) and the controllers Alerts, Business, TruckBans have no `[Authorize]`. Fix: global `FallbackPolicy` (authenticated user), `[AllowAnonymous]` on Login/Register/ForgotPassword/ResetPassword/Lockout/AccessDenied, public files, map packages, offline bundles and mobile-auth. The developer asked on 2026-10-13 to leave `[Authorize]` off for now: ask before changing.
+3. *(done 2026-10-30, rate limiter)* **`POST /api/routing/route` is anonymous and can run up to 300 s.** Fix: ASP.NET rate limiter on routing (and geocoding).
+4. *(done 2026-10-30, docker-compose.prod.yml)* **docker-compose is a dev setup:** `ASPNETCORE_ENVIRONMENT=Development`, `MobileAuth__SigningKey` and `POSTGRES_PASSWORD` in git, `Seed__Enabled=true` (admin@admin.com / Admin123!). Fix: `docker-compose.prod.yml` with secrets from `.env`, no seed.
+5. *(done 2026-10-30)* **Refresh tokens stored in plain text** (`Services/MobileTokenService.cs:44`, lookup at :72). Fix: store the SHA-256 hash. Schema unchanged (same column), existing phones sign in again once.
 
 ## P2: mobile
 
@@ -62,10 +138,10 @@ Last review: 2026-10-17 evening, full web + mobile pass (previous: 2026-10-15).
 
 ## P3: maintenance
 
-10. **No test project.** Candidates: `PostGisAStarRouter`, `TruckEdgeEvaluator`, `OfflineRouter` with a small test graph (xUnit).
+10. *(started 2026-10-30: Tests/ProMapCargo.Tests)* **No test project.** Candidates: `PostGisAStarRouter`, `TruckEdgeEvaluator`, `OfflineRouter` with a small test graph (xUnit).
 11. **`.git` is 3 GB.** History has `pmtiles.exe`, a Notepad++ installer under `Pages/`, `.github/.tools/.store`. Still tracked: `.github/.tools/dotnet-script.exe` and `.playwright-mcp/*` (already in `.gitignore`, needs `git rm -r --cached`). History rewrite (`git filter-repo`) only with explicit consent.
 12. **Local `dotnet run` does not match CLAUDE.md:** `.env` uses `Host=postgres`, `appsettings.json` has `OsrmBaseUrl` `:5090` while OSRM runs on `:5001`. Fix: `appsettings.Development.json` with localhost values.
-13. **Build warnings:** `KnownNetworks` obsolete (`Program.cs:35`, use `KnownIPNetworks`), `IndexModel.Page` hides `PageModel.Page()`, CS8602 in `RoutingController.cs:564`, `IpAddressLocationService.cs:58`, `OsrmRoutingService.cs:30`, unused `hub` in `BusinessServices.cs:9`.
+13. **Build warnings:** `IndexModel.Page` hides `PageModel.Page()`, CS8602 in `RoutingController.cs:564`, `IpAddressLocationService.cs:58`, `OsrmRoutingService.cs:30`, unused `hub` in `BusinessServices.cs:9`.
 14. **npm dev tooling:** 7 advisories (5 high, 2 moderate: `braces`, `postcss-selector-parser`) in the Tailwind build chain. Not shipped to users; update Tailwind/PostCSS. GitHub Dependabot alert #2 not readable with the current token.
 
 ## Refactoring candidates (larger, discuss first)

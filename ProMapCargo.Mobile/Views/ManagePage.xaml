@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Upravljanje (Administrator / dispatch): Flota, Vozači, Finansije, Korisnici i prava.
+  One list, a tap opens the actions of the row (ManageViewModel).
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.ManagePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:ManageViewModel"
+    Title="Upravljanje"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False">
+    <RefreshView
+        Command="{Binding RefreshCommand}"
+        IsRefreshing="{Binding IsPullRefreshing}"
+        RefreshColor="{StaticResource Brand}">
+        <ScrollView>
+            <VerticalStackLayout
+                Padding="16,20,16,24"
+                MaximumWidthRequest="720"
+                Spacing="12">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <ImageButton
+                        BackgroundColor="{StaticResource SurfaceOverlay}"
+                        Clicked="OnBackClicked"
+                        SemanticProperties.Description="Nazad"
+                        Source="ic_back.svg"
+                        Style="{StaticResource PmMapFloatingButton}" />
+                    <VerticalStackLayout
+                        Grid.Column="1"
+                        Spacing="0"
+                        VerticalOptions="Center">
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{Binding Title}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Status}" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label Style="{StaticResource PmMutedLabel}" Text="{Binding Hint}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ManageItem">
+                            <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ManageViewModel}}, Path=OpenItemCommand}" CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Title}" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Detail}" />
+                                    </VerticalStackLayout>
+                                    <Label
+                                        Grid.Column="1"
+                                        IsVisible="{Binding HasBadge}"
+                                        Style="{StaticResource PmChipNeutralLabel}"
+                                        Text="{Binding Badge}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

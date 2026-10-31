@@ -66,6 +66,11 @@ public sealed class ProfileViewModel : ViewModelBase
 
     public bool ShowNotDriver => session.IsSignedIn && isNotDriver;
 
+    /// <summary>Administrator / dispatcher: what the account can do on the phone instead of driver documents.</summary>
+    public string NotDriverText => session.IsDispatch
+        ? $"{session.CurrentSession?.User.Email} · {string.Join(", ", session.CurrentSession?.User.Roles ?? [])}. Na telefonu: sve ture firme (Tura), razgovor sa svakim vozačem (Poruke), navigacija i offline mape."
+        : "Nalog nije povezan sa vozačem, pa nema dokumenata ni vozila.";
+
     public string Name => profile?.FullName ?? session.CurrentSession?.User.DisplayName ?? "Niste prijavljeni";
 
     public string Initials => Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2)
@@ -198,7 +203,7 @@ public sealed class ProfileViewModel : ViewModelBase
             StatusText = status;
             foreach (var name in new[]
                      {
-                         nameof(IsSignedIn), nameof(ShowSignIn), nameof(HasProfile), nameof(ShowNotDriver), nameof(Name),
+                         nameof(IsSignedIn), nameof(ShowSignIn), nameof(HasProfile), nameof(ShowNotDriver), nameof(NotDriverText), nameof(Name),
                          nameof(Initials), nameof(Subtitle), nameof(CompletedTripsText), nameof(CompletedThisMonthText),
                          nameof(DocumentWarningsText), nameof(HasDocumentProblem), nameof(HasVehicle), nameof(VehicleTitle),
                          nameof(VehicleDetail), nameof(AccountText),

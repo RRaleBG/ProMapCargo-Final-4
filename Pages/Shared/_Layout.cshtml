@@ -1,4 +1,5 @@
 @inject IWebHostEnvironment Environment
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
     var pageTitle = ViewData["Title"]?.ToString() ?? "ProMap Cargo";
@@ -15,6 +16,15 @@
         string.Equals(currentPage, "/Navigation/Index", StringComparison.OrdinalIgnoreCase) &&
         (string.Equals(request.Query["mobile"], "1", StringComparison.Ordinal) ||
          string.Equals(request.Query["embedded"], "1", StringComparison.Ordinal));
+
+    // Menu by role: Administrator everything, dispatch its areas, a driver only his own pages.
+    // (Not signed in: the menu stays as before; the data needs a sign-in anyway.)
+    var signedIn = User.Identity?.IsAuthenticated ?? false;
+    bool Can(string permission) => !signedIn || User.IsInRole("Administrator") || User.HasClaim("permission", permission);
+    var canDispatch = Can("dispatch.manage") || Can("trips.manage") || Can("orders.manage");
+    var canFleet = canDispatch || Can("vehicles.manage") || Can("drivers.manage");
+    var canFinance = canDispatch || Can("finance.manage");
+    var isDriverOnly = signedIn && User.IsInRole("Driver") && !User.IsInRole("Administrator") && !canFleet;
 }
 
 <!DOCTYPE html>
@@ -33,6 +43,12 @@
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
+    @if (signedIn)
+    {
+        @* Antiforgery token for the API calls of the page (core/csrf.js sends it as X-CSRF-TOKEN). *@
+        <meta name="promap-csrf" content="@Antiforgery.GetAndStoreTokens(ViewContext.HttpContext).RequestToken" />
+    }
+    <script src="~/js/core/csrf.js" asp-append-version="true"></script>
     <script src="~/js/core/initial-data.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Head", required: false)
@@ -69,6 +85,29 @@
                 </div>
 
                 <nav class="pm-navigation" aria-label="Glavna navigacija">
+                    @if (isDriverOnly)
+                    {
+                        <!-- Driver: only his own trip, costs, navigation (the rest is for dispatch). -->
+                        <div class="pm-nav-section">
+                            <div class="pm-nav-section-title">VOZAČ</div>
+                            <a asp-page="/Driver/Index" class="pm-nav-item @(currentPage == "/Driver/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="id-card" aria-hidden="true"></i><span class="pm-nav-label">Moj portal</span>
+                            </a>
+                            <a asp-page="/Trips/Index" class="pm-nav-item @(currentPage == "/Trips/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Moje ture</span>
+                            </a>
+                            <a asp-page="/Finance/Index" class="pm-nav-item @(currentPage == "/Finance/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="wallet" aria-hidden="true"></i><span class="pm-nav-label">Moji troškovi</span>
+                            </a>
+                            <a asp-page="/Navigation/Index" class="pm-nav-item @(currentPage == "/Navigation/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="navigation" aria-hidden="true"></i><span class="pm-nav-label">Navigacija</span><span class="pm-nav-live pm-tw-chip-live">GPS</span>
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                    @if (canDispatch)
+                    {
                     <div class="pm-nav-section">
                         <div class="pm-nav-section-title">OPERACIJE</div>
                         <a asp-page="/Dispatch/Index"
@@ -83,7 +122,10 @@
                             <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Ture</span>
                         </a>
                     </div>
+                    }
 
+                    @if (canFleet)
+                    {
                     <div class="pm-nav-section">
                         <div class="pm-nav-section-title">FLEET</div>
                         <a asp-page="/Vehicles/Index"
@@ -99,13 +141,19 @@
                                 <i class="pm-nav-icon" data-lucide="navigation" aria-hidden="true"></i><span class="pm-nav-label">Navigacija</span><span class="pm-nav-live pm-tw-chip-live">GPS</span>
                             </a>
                     </div>
+                    }
 
                     <div class="pm-nav-section">
                         <div class="pm-nav-section-title">KONTROLA</div>
+                        @if (canDispatch)
+                        {
                         <a asp-page="/Messages/Index"
                            class="pm-nav-item @(currentPage == "/Messages/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="message-square" aria-hidden="true"></i><span class="pm-nav-label">Poruke</span><span class="pm-nav-count info" data-message-count hidden>0</span>
                         </a>
+                        }
+                        @if (canDispatch || Can("alerts.manage") || Can("compliance.manage"))
+                        {
                         <a asp-page="/Alerts/Index"
                            class="pm-nav-item @(currentPage == "/Alerts/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="triangle-alert" aria-hidden="true"></i><span class="pm-nav-label">Upozorenja</span><span class="pm-nav-count danger" data-alert-count
@@ -115,19 +163,31 @@
                            class="pm-nav-item @(currentPage == "/Moderation/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="shield-check" aria-hidden="true"></i><span class="pm-nav-label">Moderacija</span>
                         </a>
+                        }
+                        @if (Can("audit.read"))
+                        {
                         <a asp-page="/Audit/Index" class="pm-nav-item @(currentPage == "/Audit/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="scan-line" aria-hidden="true"></i><span class="pm-nav-label">Revizija</span>
                         </a>
+                        }
+                        @if (canFleet || Can("compliance.manage"))
+                        {
                         <a asp-page="/Compliance/Index"
                            class="pm-nav-item @(currentPage == "/Compliance/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="clipboard-check" aria-hidden="true"></i><span class="pm-nav-label">Usklađenost</span>
                         </a>
+                        }
+                        @if (canDispatch)
+                        {
                         <a asp-page="/Monitoring/Index"
                            class="pm-nav-item @(currentPage == "/Monitoring/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="activity" aria-hidden="true"></i><span class="pm-nav-label">Praćenje</span>
                         </a>
+                        }
                     </div>
 
+                    @if (canFinance)
+                    {
                     <div class="pm-nav-section">
                         <div class="pm-nav-section-title">ANALITIKA</div>
                         <a asp-page="/Finance/Index"
@@ -140,6 +200,8 @@
                                aria-hidden="true"></i><span class="pm-nav-label">Izveštaji</span>
                         </a>
                     </div>
+                    }
+                    }
 
                 </nav>
                 <div class="pm-sidebar-footer">

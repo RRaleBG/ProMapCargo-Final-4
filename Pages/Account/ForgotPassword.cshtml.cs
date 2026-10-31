@@ -7,10 +7,13 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Pages.Account;
 
 [AllowAnonymous]
+[EnableRateLimiting(RateLimits.SignIn)]
 public sealed class ForgotPasswordModel(
     UserManager<ApplicationUser> userManager,
     IIdentityEmailSender emailSender) : PageModel

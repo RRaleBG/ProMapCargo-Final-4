@@ -20,4 +20,6 @@ public sealed record MobileUserDto(
     [property: JsonPropertyName("companyId")] Guid? CompanyId,
     [property: JsonPropertyName("email")] string Email,
     [property: JsonPropertyName("displayName")] string DisplayName,
-    [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles);
+    [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles,
+    // What the account may do (role permissions); the phone shows only these screens.
+    [property: JsonPropertyName("permissions")] IReadOnlyList<string> Permissions);

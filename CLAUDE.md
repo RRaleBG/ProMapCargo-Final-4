@@ -29,7 +29,10 @@ dotnet build ProMapCargo.sln
 dotnet run --project ProMapCargo.Api.csproj
 ```
 
-- Admin login (dev, seeded in `Program.cs` `SeedAdministratorUserAsync`): `admin@admin.com` / `Admin123!`
+- Admin login (dev, seeded by `Identity/IdentitySeeder.cs`): `admin@admin.com` / `Admin123!`
+- Tests: `dotnet test Tests/ProMapCargo.Tests` (EES 90/180 rule, truck ban time zones).
+- Production: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` with `POSTGRES_PASSWORD`, `MOBILE_AUTH_SIGNING_KEY`, `PUBLIC_ORIGIN` set (no seeding, DB/OSRM not published). Health: `/health`.
+- Startup code: `Program.cs` only wires `Infrastructure/` (DB, services, pipeline) and `Identity/` (Identity, JWT, policies, seeding).
 - The phone reaches the API via the PC's LAN address (default `http://192.168.1.2:8080/`, changeable in the app's Settings; emulator uses `10.0.2.2`).
 
 ## Mobile

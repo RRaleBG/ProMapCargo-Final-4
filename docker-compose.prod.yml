@@ -1,0 +1,27 @@
+# Production on top of docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Secrets come from the environment or a .env file next to this file (never from git):
+#   POSTGRES_PASSWORD, MOBILE_AUTH_SIGNING_KEY (at least 32 characters), PUBLIC_ORIGIN (https://...)
+# No seeded accounts, Production error pages, database and OSRM only on the internal network.
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports: !reset []
+
+  osrm:
+    ports: !reset []
+
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=promapcargo;Username=promap;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PROMAP_POSTGRES: Host=postgres;Port=5432;Database=promapcargo;Username=promap;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      MobileAuth__SigningKey: ${MOBILE_AUTH_SIGNING_KEY:?set MOBILE_AUTH_SIGNING_KEY}
+      Cors__Origins__0: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
+      Cors__Origins__1: ""
+      Cors__Origins__2: ""
+      Seed__Enabled: "false"
+      Seed__DemoData: "false"

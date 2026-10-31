@@ -1,12 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace ProMapCargo.Api.Controllers;
 
+[AllowAnonymous]
 [ApiController]
 [Route("api/map-packages")]
 public sealed class MapPackagesController(IWebHostEnvironment environment) : ControllerBase
 {
+    [OutputCache(Duration = 60)]
     [HttpGet]
     public ActionResult<IReadOnlyList<MapPackageDto>> Get()
     {

@@ -6,6 +6,8 @@
     const state = {
         initialized: false,
         activeTab: "basic",
+        // Route tab: loading | middle | unloading.
+        stopTab: "loading",
         stopIndex: 0,
         stopTypes: [
             ["Loading", "Utovar"],
@@ -163,12 +165,66 @@
         };
     }
 
+    // ---- Route tabs: Utovar | Dodaj tačku | Istovar ----
+    // Saved in that order, so the route (and the driver's navigation) starts at the loading address.
+    const stopGroups = ["loading", "middle", "unloading"];
+    const stopGroupLabels = {
+        loading: { add: "Dodaj utovar", hint: "Adresa utovara je početak rute vozača u aplikaciji.", empty: "Dodajte adresu utovara.", type: "Loading" },
+        middle: { add: "Dodaj usputnu tačku", hint: "Granica, odmor, gorivo ili druga tačka između utovara i istovara.", empty: "Nema usputnih tačaka.", type: "Border" },
+        unloading: { add: "Dodaj istovar", hint: "Adresa istovara je cilj rute.", empty: "Dodajte adresu istovara.", type: "Unloading" }
+    };
+
+    function stopGroupOf(type) {
+        if (type === "Loading" || type === "LoadingAndUnloading") return "loading";
+        if (type === "Unloading") return "unloading";
+        return "middle";
+    }
+
+    function cardGroup(card) {
+        return stopGroupOf(card.querySelector('[data-stop-field="type"]')?.value || "Other");
+    }
+
+    function orderedStopCards() {
+        const cards = getStopCards();
+        return stopGroups.flatMap(group => cards.filter(card => cardGroup(card) === group));
+    }
+
+    function setStopTab(group) {
+        state.stopTab = stopGroups.includes(group) ? group : "loading";
+        renderStopTabs();
+    }
+
+    function renderStopTabs() {
+        const cards = getStopCards();
+        document.querySelectorAll("[data-stop-tab]").forEach(tab => {
+            const active = tab.dataset.stopTab === state.stopTab;
+            tab.classList.toggle("is-active", active);
+            tab.setAttribute("aria-selected", String(active));
+        });
+        stopGroups.forEach(group => {
+            const count = document.querySelector(`[data-stop-count="${group}"]`);
+            if (count) count.textContent = String(cards.filter(card => cardGroup(card) === group).length);
+        });
+        cards.forEach(card => { card.hidden = cardGroup(card) !== state.stopTab; });
+
+        const labels = stopGroupLabels[state.stopTab];
+        const visible = cards.filter(card => !card.hidden).length;
+        if ($("addStopLabel")) $("addStopLabel").textContent = labels.add;
+        if ($("stopTabHint")) $("stopTabHint").textContent = visible === 0 ? labels.empty : labels.hint;
+    }
+
+    function addStopInTab() {
+        const card = createStop({ type: stopGroupLabels[state.stopTab].type });
+        renderStopTabs();
+        card?.querySelector('[data-stop-field="search"]')?.focus();
+    }
+
     function collectStops() {
-        return getStopCards().map(readStop);
+        return orderedStopCards().map(readStop);
     }
 
     function validateStops(showToast = true) {
-        const cards = getStopCards();
+        const cards = orderedStopCards();
 
         if (cards.length < 2) {
             if (showToast) {
@@ -219,6 +275,12 @@
                 valid = false;
             }
 
+            // 0 / 0 is not a place: the driver's navigation would have no start or destination.
+            if (!stop.latitude && !stop.longitude) {
+                setFieldError(card.querySelector('[data-stop-field="search"]'), "Izaberite lokaciju iz pretrage (koordinate nisu popunjene).");
+                valid = false;
+            }
+
             if (!/^[A-Z]{2}$/.test(stop.countryCode || "")) {
                 setFieldError(fields.country, "Država mora biti ISO kod od 2 slova.");
                 valid = false;
@@ -234,6 +296,9 @@
 
         if (!valid && showToast) {
             setActiveTab("stops");
+            // Show the tab of the first stop with an error.
+            const firstInvalid = cards.find(card => [...card.querySelectorAll(".pm-error")].some(error => !error.hidden));
+            if (firstInvalid) setStopTab(cardGroup(firstInvalid));
             toast("warning", "Proverite označena polja u transportnoj ruti.");
         }
 
@@ -323,7 +388,22 @@
             option.textContent = label;
             type.input.appendChild(option);
         });
-        type.input.addEventListener("change", () => updateStopCardTitle(card, index));
+        type.input.addEventListener("change", () => {
+            updateStopCardTitle(card, index);
+            // Another type may belong to another tab: follow the card there.
+            setStopTab(cardGroup(card));
+        });
+
+        // Location search: picking a suggestion fills the coordinates (the driver's route needs them).
+        const search = createField(index, "search", "Pretraga lokacije * (mesto, firma, adresa)");
+        search.input.autocomplete = "off";
+        search.input.placeholder = "npr. Novi Sad, Primorska 84";
+        const results = document.createElement("div");
+        results.className = "pm-stop-search-results";
+        results.hidden = true;
+        search.wrapper.classList.add("pm-stop-search");
+        search.wrapper.appendChild(results);
+        bindLocationSearch(card, search.input, results);
 
         const name = createField(index, "name", "Naziv *");
         const city = createField(index, "city", "Grad");
@@ -345,8 +425,8 @@
         const grid3 = document.createElement("div");
         grid3.className = "pm-form-grid pm-form-grid-3 pm-mt-4";
         const planned = createField(index, "planned", "Planirano vreme", "datetime-local");
-        const latitude = createField(index, "latitude", "Latitude *", "number");
-        const longitude = createField(index, "longitude", "Longitude *", "number");
+        const latitude = createField(index, "latitude", "Latitude * (iz pretrage)", "number");
+        const longitude = createField(index, "longitude", "Longitude * (iz pretrage)", "number");
         latitude.input.step = "any";
         longitude.input.step = "any";
         grid3.append(planned.wrapper, latitude.wrapper, longitude.wrapper);
@@ -354,7 +434,7 @@
         const notes = createField(index, "notes", "Napomena", "textarea");
         notes.input.rows = 3;
 
-        body.append(grid1, grid2, grid3, notes.wrapper);
+        body.append(search.wrapper, grid1, grid2, grid3, notes.wrapper);
         card.append(header, body);
 
         setStopValues(card, data);
@@ -368,12 +448,68 @@
 
             card.remove();
             renumberStops();
+            renderStopTabs();
             updateReview();
         });
 
         container.appendChild(card);
         renumberStops();
+        renderStopTabs();
         return card;
+    }
+
+    // Suggestions from api/geocode (installed place index); a pick fills name, address, city
+    // and coordinates of the stop.
+    function bindLocationSearch(card, input, results) {
+        let timer = 0;
+        let lastQuery = "";
+
+        const hide = () => { results.hidden = true; results.replaceChildren(); };
+        const pick = (place) => {
+            const set = (field, value) => {
+                const element = card.querySelector(`[data-stop-field="${field}"]`);
+                if (element) element.value = value;
+            };
+            const parts = String(place.displayName || "").split(",").map(part => part.trim()).filter(Boolean);
+            set("latitude", Number(place.lat).toFixed(6));
+            set("longitude", Number(place.lon).toFixed(6));
+            set("address", place.displayName || "");
+            // A place (city, town, village) is its own city; a company or street lies in the last part.
+            const isPlace = ["city", "town", "village", "hamlet", "suburb"].includes(place.type);
+            if (!stopValue(card, "city") && parts.length) set("city", isPlace ? parts[0] : parts[parts.length - 1]);
+            if (!stopValue(card, "name") && parts.length) set("name", parts[0]);
+            input.value = place.displayName || "";
+            setFieldError(input, "");
+            hide();
+            updateReview();
+        };
+
+        input.addEventListener("input", () => {
+            window.clearTimeout(timer);
+            const query = input.value.trim();
+            if (query.length < 2) { hide(); return; }
+            timer = window.setTimeout(async () => {
+                lastQuery = query;
+                try {
+                    const response = await fetch(`/api/geocode?q=${encodeURIComponent(query)}&limit=6`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+                    const places = response.ok ? await response.json() : [];
+                    if (query !== lastQuery) return;
+                    results.replaceChildren(...(places.length ? places.map(place => {
+                        const option = document.createElement("button");
+                        option.type = "button";
+                        option.className = "pm-stop-search-option";
+                        option.textContent = place.displayName;
+                        option.addEventListener("click", () => pick(place));
+                        return option;
+                    }) : [Object.assign(document.createElement("div"), { className: "pm-help pm-stop-search-empty", textContent: "Nema rezultata. Unesite mesto ili koordinate ručno." })]));
+                    results.hidden = false;
+                } catch {
+                    hide();
+                }
+            }, 300);
+        });
+        input.addEventListener("keydown", event => { if (event.key === "Escape") hide(); });
+        input.addEventListener("blur", () => window.setTimeout(hide, 200));
     }
 
     function createField(index, field, label, type = "text") {
@@ -429,6 +565,7 @@
         set("latitude", data.latitude);
         set("longitude", data.longitude);
         set("notes", data.notes || "");
+        set("search", data.address || data.name || "");
 
         if (data.plannedAt) {
             const date = new Date(data.plannedAt);
@@ -690,15 +827,15 @@
             button.addEventListener("click", () => setActiveTab(button.dataset.orderPrev));
         });
 
-        $("addStop")?.addEventListener("click", () => {
-            createStop({ type: "Other" });
-            setActiveTab("stops");
-        });
+        $("addStop")?.addEventListener("click", addStopInTab);
 
-        document.querySelectorAll("[data-stop-kind]").forEach(button => {
-            button.addEventListener("click", () => {
-                createStop({ type: button.dataset.stopKind || "Other" });
-                setActiveTab("stops");
+        // "Dodaj tačku" adds a point right away when there is none yet.
+        document.querySelectorAll("[data-stop-tab]").forEach(tab => {
+            tab.addEventListener("click", () => {
+                setStopTab(tab.dataset.stopTab);
+                if (tab.dataset.stopTab === "middle" && !getStopCards().some(card => cardGroup(card) === "middle")) {
+                    addStopInTab();
+                }
             });
         });
 
@@ -817,8 +954,8 @@
             updateReview();
         },
         addStop() {
-            createStop({ type: "Other" });
             setActiveTab("stops");
+            addStopInTab();
         },
         collectStops,
         buildPayload,

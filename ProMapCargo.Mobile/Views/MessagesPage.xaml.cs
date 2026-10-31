@@ -39,6 +39,18 @@ public partial class MessagesPage : ContentPage
         base.OnDisappearing();
     }
 
+    // Dispatch: "Nazad" from a conversation goes back to the list of drivers.
+    protected override bool OnBackButtonPressed()
+    {
+        if (viewModel.ShowConversationHeader)
+        {
+            viewModel.BackToThreadsCommand.Execute(null);
+            return true;
+        }
+
+        return false;
+    }
+
     // Back in the app on this screen: what came meanwhile shows and counts as read.
     private void OnAppResumed(object? sender, EventArgs e)
         => SafeUi.Run(() => viewModel.LoadAsync());

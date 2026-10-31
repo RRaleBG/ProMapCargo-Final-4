@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 namespace ProMapCargo.Api.Models;
 
 public sealed class Company
@@ -17,26 +16,6 @@ public sealed class Company
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
-public sealed class ApplicationUser : IdentityUser<Guid>
-{
-    public Guid? CompanyId { get; set; }
-    public string DisplayName { get; set; } = "";
-    public string? ProfileImageUrl { get; set; }
-    public bool IsActive { get; set; } = true;
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
-    public Company? Company { get; set; }
-}
-
-public sealed class ApplicationRole : IdentityRole<Guid>
-{
-}
-
-public sealed class RolePermission
-{
-    public Guid RoleId { get; set; }
-    public string Permission { get; set; } = "";
-    public ApplicationRole? Role { get; set; }
-}
 public enum DriverStatus
 {
     Active, Inactive, OnLeave, Suspended
@@ -339,6 +318,8 @@ public sealed class VehiclePositionEvent
         get;
         set;
     }
+    /// <summary>Driver whose phone sent the position (Sql/11-ees.sql); null on older rows.</summary>
+    public Guid? DriverId { get; set; }
     public double Latitude { get; set; }
     public double Longitude { get; set; }
     public double? AccuracyMeters { get; set; }

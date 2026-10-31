@@ -118,8 +118,11 @@ public static class MauiProgram
         builder.Services.AddTransient<MapInstallViewModel>();
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<TripDetailsViewModel>();
+        builder.Services.AddTransient<CompanyTripsViewModel>();
         builder.Services.AddTransient<ExpenseViewModel>();
         builder.Services.AddTransient<ExpensesViewModel>();
+        builder.Services.AddTransient<EesViewModel>();
+        builder.Services.AddTransient<ManageViewModel>();
         builder.Services.AddTransient<MessagesViewModel>();
         builder.Services.AddTransient<ProfileViewModel>();
         builder.Services.AddTransient<LoginPage>();
@@ -130,6 +133,8 @@ public static class MauiProgram
         builder.Services.AddTransient<TripDetailsPage>();
         builder.Services.AddTransient<ExpensePage>();
         builder.Services.AddTransient<ExpensesPage>();
+        builder.Services.AddTransient<EesPage>();
+        builder.Services.AddTransient<ManagePage>();
         builder.Services.AddTransient<MessagesPage>();
         builder.Services.AddTransient<ProfilePage>();
 

@@ -25,8 +25,25 @@ public sealed class ErrorReporter
     private const string DeviceIdKey = "device.id";
     private const int MaxQueued = 100;
     private readonly ApiClient apiClient;
-    private readonly string queuePath = Path.Combine(FileSystem.AppDataDirectory, "error-queue.json");
-    private readonly object sync = new();
+    // Resolved when needed: a crash can come before MAUI is up (FileSystem not ready yet).
+    private static string QueuePath
+    {
+        get
+        {
+            string directory;
+            try
+            {
+                directory = FileSystem.AppDataDirectory;
+            }
+            catch (Exception)
+            {
+                directory = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+            }
+
+            return Path.Combine(directory, "error-queue.json");
+        }
+    }
+    private static readonly object Sync = new();
     private int flushing;
 
     public ErrorReporter(ApiClient apiClient)
@@ -66,7 +83,7 @@ public sealed class ErrorReporter
     {
         get
         {
-            lock (sync)
+            lock (Sync)
             {
                 return Load().Count;
             }
@@ -83,7 +100,7 @@ public sealed class ErrorReporter
         try
         {
             List<ErrorReport> pending;
-            lock (sync)
+            lock (Sync)
             {
                 pending = Load();
             }
@@ -95,7 +112,7 @@ public sealed class ErrorReporter
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             await apiClient.SendErrorReportsAsync(pending, timeout.Token).ConfigureAwait(false);
-            lock (sync)
+            lock (Sync)
             {
                 // Keep what was added while sending.
                 Save(Load().Skip(pending.Count).ToList());
@@ -111,11 +128,18 @@ public sealed class ErrorReporter
         }
     }
 
-    private void Enqueue(ErrorReport report)
+    /// <summary>
+    /// A crash before the app is built (start-up, DI, platform): written to the queue on the phone
+    /// and sent with the next start. Works without an instance.
+    /// </summary>
+    public static void RecordCrash(Exception exception, string screen)
+        => Enqueue(Create("crash", screen, exception.Message, exception.ToString()));
+
+    private static void Enqueue(ErrorReport report)
     {
         try
         {
-            lock (sync)
+            lock (Sync)
             {
                 var queue = Load();
                 queue.Add(report);
@@ -153,12 +177,12 @@ public sealed class ErrorReporter
         return id;
     }
 
-    private List<ErrorReport> Load()
+    private static List<ErrorReport> Load()
     {
         try
         {
-            return File.Exists(queuePath)
-                ? JsonSerializer.Deserialize<List<ErrorReport>>(File.ReadAllText(queuePath)) ?? []
+            return File.Exists(QueuePath)
+                ? JsonSerializer.Deserialize<List<ErrorReport>>(File.ReadAllText(QueuePath)) ?? []
                 : [];
         }
         catch (Exception)
@@ -167,5 +191,5 @@ public sealed class ErrorReporter
         }
     }
 
-    private void Save(List<ErrorReport> queue) => File.WriteAllText(queuePath, JsonSerializer.Serialize(queue));
+    private static void Save(List<ErrorReport> queue) => File.WriteAllText(QueuePath, JsonSerializer.Serialize(queue));
 }

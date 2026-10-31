@@ -1,0 +1,18 @@
+[
+  {
+    "id": "demo-height-001",
+    "name": "Visinsko ograničenje 3.80 m",
+    "type": "maxheight",
+    "maxHeightMeters": 3.80,
+    "center": [44.8178, 20.4573],
+    "radiusMeters": 120
+  },
+  {
+    "id": "demo-weight-001",
+    "name": "Demo zona – ograničenje 7.50 t",
+    "type": "maxweight",
+    "maxWeightTons": 7.50,
+    "center": [44.8040, 20.4650],
+    "radiusMeters": 120
+  }
+]

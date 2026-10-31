@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Options;
+using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Pages;
 
@@ -33,6 +34,15 @@ public abstract class InitialDataPageModel : PageModel
         }
         catch (UnauthorizedAccessException)
         {
+            return null;
+        }
+        catch (KeyNotFoundException)
+        {
+            return null;
+        }
+        catch (PermissionDeniedException)
+        {
+            // Not this user's data (e.g. a driver on a fleet page): the page shows nothing.
             return null;
         }
     }

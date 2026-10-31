@@ -239,21 +239,30 @@
                         </p>
                     </div>
 
-                    <div class="pm-card-actions pm-stop-actions" style="display:flex; gap:.5rem; flex-wrap:wrap; justify-content:flex-end;">
-                        <button type="button" class="pm-btn pm-btn-secondary" data-stop-kind="Unloading">
-                            ISTOVAR
-                        </button>
-                        <button id="addStop" type="button" class="pm-btn pm-btn-secondary">
-                            <i data-lucide="plus" aria-hidden="true"></i>
-                            + DODAJ TAČKU
-                        </button>
-                        <button type="button" class="pm-btn pm-btn-secondary" data-stop-kind="Loading">
-                            UTOVAR
-                        </button>
-                    </div>
                 </div>
 
+                <!-- Route in three parts: the driver's route starts at the loading address. -->
+                <nav class="pm-stop-tabs" role="tablist" aria-label="Delovi rute">
+                    <button type="button" class="pm-stop-tab is-active" role="tab" aria-selected="true" data-stop-tab="loading">
+                        <i data-lucide="package" aria-hidden="true"></i> Utovar <span class="pm-stop-tab-count" data-stop-count="loading">0</span>
+                    </button>
+                    <button type="button" class="pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="middle">
+                        <i data-lucide="plus" aria-hidden="true"></i> Dodaj tačku <span class="pm-stop-tab-count" data-stop-count="middle">0</span>
+                    </button>
+                    <button type="button" class="pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="unloading">
+                        <i data-lucide="package-check" aria-hidden="true"></i> Istovar <span class="pm-stop-tab-count" data-stop-count="unloading">0</span>
+                    </button>
+                </nav>
+
                 <div id="stops" class="pm-card-body"></div>
+
+                <div class="pm-stop-tab-footer">
+                    <p class="pm-help" id="stopTabHint">Adresa utovara je početak rute vozača u aplikaciji.</p>
+                    <button id="addStop" type="button" class="pm-btn pm-btn-secondary">
+                        <i data-lucide="plus" aria-hidden="true"></i>
+                        <span id="addStopLabel">Dodaj utovar</span>
+                    </button>
+                </div>
 
                 <footer class="pm-card-footer">
                     <div class="pm-page-actions">

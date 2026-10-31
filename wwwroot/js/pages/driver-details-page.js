@@ -145,6 +145,85 @@
         fill(details);
     }
 
+    // ---- EES / Schengen 90-180 days ----
+    const eesUrl = `/api/ees/drivers/${encodeURIComponent(driverId)}`;
+    const EES_LEVEL = {
+        ok: { label: "U redu", css: "ok" },
+        warning: { label: "Pažnja", css: "warning" },
+        critical: { label: "Kritično", css: "critical" },
+        overstay: { label: "Prekoračenje", css: "critical" },
+    };
+
+    function dateOnly(value) {
+        return value ? new Date(`${value}T00:00:00`).toLocaleDateString("sr-Latn-RS") : "—";
+    }
+
+    function renderEes(report) {
+        const summary = document.getElementById("eesSummary");
+        const periods = document.getElementById("eesPeriods");
+        const stays = document.getElementById("eesStays");
+        if (!summary || !report) return;
+
+        const s = report.status;
+        const level = EES_LEVEL[String(s.level).toLowerCase()] || EES_LEVEL.ok;
+        summary.innerHTML = `
+            <div class="pm-ees-gauge pm-ees-${level.css}" style="--ees-used:${Math.min(100, Math.round(s.usedDays * 100 / 90))}%">
+                <strong>${s.usedDays}</strong><span>/ 90 dana</span>
+            </div>
+            <div class="pm-driver-detail-grid">
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Preostalo</div><div class="pm-driver-detail-value">${s.remainingDays} dana · skor ${s.score}/100</div></div>
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Stanje</div><div class="pm-driver-detail-value"><span class="pm-ees-badge pm-ees-${level.css}">${level.label}</span> ${s.inSchengenNow ? "· sada u Šengenu" : "· van Šengena"}</div></div>
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Može da ostane do</div><div class="pm-driver-detail-value">${s.canStayUntil ? dateOnly(s.canStayUntil) : "Ne sme da uđe"}</div></div>
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Sledeći ulazak moguć</div><div class="pm-driver-detail-value">${s.nextEntryPossibleOn ? dateOnly(s.nextEntryPossibleOn) : "Odmah"}</div></div>
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Period računanja</div><div class="pm-driver-detail-value">${dateOnly(s.windowStart)} – ${dateOnly(s.today)}</div></div>
+                <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Oslobađa se u 30 dana</div><div class="pm-driver-detail-value">${s.freesUp.length} dana</div></div>
+            </div>`;
+
+        periods.innerHTML = s.periods.length
+            ? `<div class="pm-driver-detail-label">Boravci u Šengenu (poslednjih 180 dana)</div><ul class="pm-ees-list">${s.periods.slice().reverse().map(p =>
+                `<li>${dateOnly(p.from)} – ${dateOnly(p.to)} <strong>${p.days} d</strong></li>`).join("")}</ul>`
+            : '<div class="pm-driver-detail-value">Nema dana u Šengenu u poslednjih 180 dana.</div>';
+
+        stays.innerHTML = report.manualStays.length
+            ? `<div class="pm-driver-detail-label">Ručno uneti boravci</div><ul class="pm-ees-list">${report.manualStays.map(m =>
+                `<li>${dateOnly(m.enteredOn)} – ${m.exitedOn ? dateOnly(m.exitedOn) : "i dalje"} ${m.note ? "· " + escapeHtml(m.note) : ""}
+                 <button type="button" class="pm-btn pm-btn-sm" data-ees-delete="${escapeHtml(m.id)}">Obriši</button></li>`).join("")}</ul>`
+            : "";
+    }
+
+    async function loadEes() {
+        const seeded = window.ProMapCargo?.initialData?.take?.(eesUrl);
+        renderEes(seeded !== undefined ? seeded : await http.get(eesUrl));
+    }
+
+    document.getElementById("eesStayForm")?.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+            await http.post(`${eesUrl}/stays`, {
+                enteredOn: form.get("enteredOn"),
+                exitedOn: form.get("exitedOn") || null,
+                note: form.get("note") || null,
+            });
+            event.currentTarget.reset();
+            renderEes(await http.get(eesUrl));
+        } catch (error) {
+            window.ProMapCargo?.toast?.error(error?.message || "Boravak nije sačuvan.");
+        }
+    });
+
+    document.getElementById("eesStays")?.addEventListener("click", async function (event) {
+        const id = event.target?.closest?.("[data-ees-delete]")?.dataset.eesDelete;
+        if (!id || !confirm("Obrisati ovaj boravak?")) return;
+        await http.delete(`/api/ees/stays/${encodeURIComponent(id)}`);
+        renderEes(await http.get(eesUrl));
+    });
+
+    loadEes().catch(function () {
+        const summary = document.getElementById("eesSummary");
+        if (summary) summary.innerHTML = '<div class="pm-driver-detail-value">EES podaci trenutno nisu dostupni.</div>';
+    });
+
     load().catch(function (loadError) {
         const container = document.getElementById("driverTripDetails");
         if (container) {

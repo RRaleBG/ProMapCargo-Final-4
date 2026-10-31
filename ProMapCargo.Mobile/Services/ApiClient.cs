@@ -211,6 +211,60 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public Task MarkChatReadAsync(CancellationToken cancellationToken)
         => SendDriverActionAsync("api/chat/me/read", null, cancellationToken);
 
+    /// <summary>Unread messages: from dispatch for a driver, from all drivers for dispatch.</summary>
+    public async Task<int> GetUnreadChatCountAsync(CancellationToken cancellationToken)
+        => (await GetAsync<ChatUnread>("api/chat/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
+
+    // ---- Dispatch (administrator / dispatcher on the phone) ----
+
+    public async Task<IReadOnlyList<ChatThread>> GetChatThreadsAsync(CancellationToken cancellationToken)
+        => await GetAsync<List<ChatThread>>("api/chat/threads", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<IReadOnlyList<ChatMessage>> GetDriverConversationAsync(Guid driverId, CancellationToken cancellationToken)
+        => await GetAsync<List<ChatMessage>>($"api/chat/drivers/{driverId:D}", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<ChatMessage?> SendToDriverAsync(Guid driverId, string text, CancellationToken cancellationToken)
+        => await PostAsync<object, ChatMessage>($"api/chat/drivers/{driverId:D}", new { text }, cancellationToken, requireBody: false, maxAttempts: 1).ConfigureAwait(false);
+
+    public Task MarkDriverChatReadAsync(Guid driverId, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/chat/drivers/{driverId:D}/read", null, cancellationToken);
+
+    // ---- EES / Schengen 90-180 ----
+
+    public async Task<EesDriverReport?> GetMyEesAsync(CancellationToken cancellationToken)
+        => await GetAsync<EesDriverReport>("api/ees/me", cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<EesDriverSummary>> GetEesDriversAsync(CancellationToken cancellationToken)
+        => await GetAsync<List<EesDriverSummary>>("api/ees/drivers", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public Task AddMyEesStayAsync(DateOnly enteredOn, DateOnly? exitedOn, string? note, CancellationToken cancellationToken)
+        => PostJsonAsync("api/ees/me/stays", new { enteredOn, exitedOn, note }, cancellationToken);
+
+    /// <summary>Any endpoint as raw JSON (administration screens).</summary>
+    public async Task<JsonElement?> GetJsonAsync(string uri, CancellationToken cancellationToken)
+        => await GetAsync<JsonElement>(uri, cancellationToken).ConfigureAwait(false);
+
+    /// <summary>An action with a JSON body (one attempt: a change must not be sent twice).</summary>
+    public Task PostJsonAsync(string uri, object? body, CancellationToken cancellationToken)
+        => PostAsync<object?, JsonElement>(uri, body, cancellationToken, requireBody: false, maxAttempts: 1);
+
+    public async Task PutJsonAsync(string uri, object body, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PutAsJsonAsync(serverEndpointService.CreateUri(uri), body, SerializerOptions, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw CreateHttpRequestException(response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+    }
+
+    /// <summary>A list endpoint as raw JSON (/api/business/* sends entities with enums as numbers).</summary>
+    public async Task<IReadOnlyList<JsonElement>> GetJsonListAsync(string uri, CancellationToken cancellationToken)
+        => await GetAsync<List<JsonElement>>(uri, cancellationToken).ConfigureAwait(false) ?? [];
+
+    /// <summary>A trip of the company as dispatch sees it (web "Detalji ture").</summary>
+    public async Task<JsonElement?> GetTripDetailsAsync(Guid tripId, CancellationToken cancellationToken)
+        => await GetAsync<JsonElement>($"api/business/trips/{tripId:D}/details", cancellationToken).ConfigureAwait(false);
+
     /// <summary>Errors of this phone for the administrator (MobileErrorsController).</summary>
     public Task SendErrorReportsAsync(IReadOnlyList<ErrorReport> reports, CancellationToken cancellationToken)
         => SendDriverActionAsync("api/mobile/errors", reports, cancellationToken);

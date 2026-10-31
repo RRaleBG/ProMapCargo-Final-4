@@ -18,6 +18,9 @@ public sealed record TripStopItem(
     bool IsNext,
     bool IsLast);
 
+/// <summary>A tile of the home screen (Brzi pristup); Key is handled by DashboardPage.</summary>
+public sealed record HomeAction(string Key, string Title, string Detail, string Icon, bool Highlight = false);
+
 public sealed record DriverTripListItem(
     Guid Id,
     string Title,
@@ -99,6 +102,7 @@ public sealed class DashboardViewModel : ViewModelBase
         NavigateToNextStopCommand = new Command(NavigateToNextStop, () => NextStop?.Latitude is not null && NextStop.Longitude is not null);
         CallDispatchCommand = new Command(CallDispatch);
         OpenTripDetailsCommand = new Command<DriverTripListItem>(OpenTripDetails);
+        BuildHomeActions();
 
         telemetry.StatusChanged += (_, _) => RaisePropertyChanged(nameof(GpsStatusText));
     }
@@ -245,7 +249,8 @@ public sealed class DashboardViewModel : ViewModelBase
                 return "Zarada nije dostupna.";
             }
 
-            var earning = financial.DriverEarningAmount is decimal amount ? $"Zarada {FormatMoney(amount, financial.Currency)} · " : "";
+            var earning = (financial.TransportPrice is decimal price ? $"Cena ture {FormatMoney(price, financial.Currency)} · " : "") +
+                          (financial.DriverEarningAmount is decimal amount ? $"Zarada {FormatMoney(amount, financial.Currency)} · " : "");
             return $"{earning}Dnevnice {FormatMoney(financial.AllowanceAmount, financial.Currency)} · isplaćeno {FormatMoney(financial.PaidOutAmount, financial.Currency)} · na čekanju {FormatMoney(financial.PendingAmount, financial.Currency)}{Environment.NewLine}{AdvanceText(financial)}";
         }
     }
@@ -499,9 +504,109 @@ public sealed class DashboardViewModel : ViewModelBase
             isNotDriver = true;
             await telemetry.SetTripAsync(null, null, running: false).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(() => ApplyPortal(null, null));
+            if (sessionService.IsDispatch)
+            {
+                // Messages of all drivers live (badge on Poruke, notifications) from the home screen on.
+                _ = chat.StartDispatchAsync();
+                _ = chat.RefreshUnreadAsync(CancellationToken.None);
+            }
+
             await LoadFleetSummaryAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>Administrator / dispatcher on the phone: the whole company instead of one driver's trip.</summary>
+    public bool IsDispatch => sessionService.IsDispatch;
+
+    // Upravljanje tiles, each only with its permission (the server checks again).
+    public bool ShowManage => sessionService.IsSignedIn && (sessionService.CanManageFleet || sessionService.CanManageFinance || sessionService.CanManageUsers);
+
+    public bool CanManageFleet => sessionService.CanManageFleet;
+
+    public bool CanManageFinance => sessionService.CanManageFinance;
+
+    public bool CanManageUsers => sessionService.CanManageUsers;
+
+    /// <summary>Brzi pristup: the tiles this role can use, in the order a driver or dispatcher needs them.</summary>
+    public ObservableCollection<HomeAction> HomeActions { get; } = [];
+
+    public string HomeActionsTitle => !sessionService.IsSignedIn ? "Bez prijave"
+        : sessionService.IsAdministrator ? "Administrator"
+        : sessionService.IsDispatch ? "Dispečer"
+        : "Vozač";
+
+    private void BuildHomeActions()
+    {
+        var actions = new List<HomeAction>();
+        var ees = portal?.EuStay;
+        var eesDetail = ees is null ? "90/180 dana" : $"{ees.DaysUsed}/90 · ostalo {ees.DaysRemaining}";
+        var eesAlert = ees is not null && ees.DaysRemaining <= 30;
+
+        if (!sessionService.IsSignedIn)
+        {
+            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg", true));
+            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("login", "Prijava", "Tura i dispečer", "ic_tab_profile.svg"));
+            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+        }
+        else if (sessionService.IsDispatch && !sessionService.IsDriver)
+        {
+            actions.Add(new("trip", "Ture firme", "Sve ture", "ic_tab_trip.svg", true));
+            actions.Add(new("messages", "Poruke", "Svi vozači", "ic_tab_messages.svg"));
+            actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));
+            if (sessionService.CanManageFleet)
+            {
+                actions.Add(new("manage:fleet", "Flota", "Vozila", "ic_truck.svg"));
+                actions.Add(new("manage:drivers", "Vozači", "Profili", "ic_tab_profile.svg"));
+            }
+
+            if (sessionService.CanManageFinance)
+            {
+                actions.Add(new("manage:finance", "Finansije", "Troškovi", "ic_receipt.svg"));
+            }
+
+            if (sessionService.CanManageUsers)
+            {
+                actions.Add(new("manage:users", "Korisnici", "Uloge i prava", "ic_tab_profile.svg"));
+            }
+
+            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg"));
+            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+        }
+        else
+        {
+            actions.Add(new("navigation", "Navigacija", HasNextStop ? "Do sledeće stanice" : "Ruta za kamion", "ic_tab_navigation.svg", true));
+            actions.Add(new("trip", "Moja tura", HasTrip ? TripStatusText : "Nema ture", "ic_tab_trip.svg"));
+            actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
+            actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
+            actions.Add(new("messages", "Poruke", "Dispečer", "ic_tab_messages.svg"));
+            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("maps", "Offline mape", "Bez signala", "ic_map.svg"));
+            actions.Add(new("call", "Pozovi", "Dispečera", "ic_phone.svg"));
+            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+        }
+
+        if (!actions.SequenceEqual(HomeActions))
+        {
+            ReplaceItems(HomeActions, actions);
+        }
+
+        RaisePropertyChanged(nameof(HomeActionsTitle));
+    }
+
+    public ICommand OpenManageCommand { get; } = new Command<string>(mode =>
+        SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.GetManageRoute(mode))));
+
+    public string NotDriverTitle => sessionService.IsDispatch
+        ? (sessionService.IsAdministrator ? "Administrator · cela firma" : "Dispečer · cela firma")
+        : "Nalog nije povezan sa vozačem";
+
+    public string NotDriverText => sessionService.IsDispatch
+        ? "Tura: sve ture firme sa detaljima. Poruke: razgovor sa svakim vozačem. Navigacija i offline mape rade kao i za vozača."
+        : "Ovaj nalog nema profil vozača. Profil pravi dispečer na webu (Vozači → Novi vozač).";
 
     private async Task LoadFleetSummaryAsync(CancellationToken cancellationToken)
     {
@@ -574,6 +679,8 @@ public sealed class DashboardViewModel : ViewModelBase
         {
             RaisePropertyChanged(name);
         }
+
+        BuildHomeActions();
     }
 
     private void RaiseSessionProperties()
@@ -582,9 +689,16 @@ public sealed class DashboardViewModel : ViewModelBase
         RaisePropertyChanged(nameof(IsSignedIn));
         RaisePropertyChanged(nameof(ShowSignIn));
         RaisePropertyChanged(nameof(ShowNotDriver));
+        RaisePropertyChanged(nameof(NotDriverTitle));
+        RaisePropertyChanged(nameof(NotDriverText));
+        RaisePropertyChanged(nameof(ShowManage));
+        RaisePropertyChanged(nameof(CanManageFleet));
+        RaisePropertyChanged(nameof(CanManageFinance));
+        RaisePropertyChanged(nameof(CanManageUsers));
         RaisePropertyChanged(nameof(ShowNoTrip));
         RaisePropertyChanged(nameof(HasTrip));
         RaisePropertyChanged(nameof(GpsStatusText));
+        BuildHomeActions();
     }
 
     // ---- Driver actions (need the server; the page asks for confirmation first) ----
@@ -692,18 +806,19 @@ public sealed class DashboardViewModel : ViewModelBase
 
     private void NavigateToNextStop()
     {
-        if (NextStop is not { Latitude: { } lat, Longitude: { } lon } stop)
+        // Until loading: from the loading address of the order to the next stop (unloading).
+        var (start, destination) = TripRoutePoints.For(portal?.Stops ?? [], NextStop);
+        if (destination is not { Latitude: { } lat, Longitude: { } lon } stop)
         {
             return;
         }
 
         savedRouteStore.Clear();
-        NavigationRequests.RouteTo(new RecentDestination(
-            StopTitle(stop),
-            lat,
-            lon,
-            DateTimeOffset.Now,
-            StopAddress(stop)));
+        NavigationRequests.RouteTo(
+            new RecentDestination(StopTitle(stop), lat, lon, DateTimeOffset.Now, StopAddress(stop)),
+            start is null
+                ? null
+                : new RecentDestination(StopTitle(start), start.Latitude ?? 0, start.Longitude ?? 0, DateTimeOffset.Now, StopAddress(start)));
         SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Navigation));
     }
 
@@ -745,6 +860,7 @@ public sealed class DashboardViewModel : ViewModelBase
         truckBans = TruckBanSummary.Build(calendar, DateTimeOffset.Now);
         RaisePropertyChanged(nameof(TruckBansSummary));
         RaisePropertyChanged(nameof(TruckBansBadge));
+        BuildHomeActions();
         RaisePropertyChanged(nameof(TruckBanActiveNow));
         RaisePropertyChanged(nameof(TruckBansDetails));
     }

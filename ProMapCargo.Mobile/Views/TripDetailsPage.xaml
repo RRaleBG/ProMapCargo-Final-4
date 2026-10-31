@@ -35,6 +35,53 @@
                         </VerticalStackLayout>
                     </Grid>
 
+                    <!--  Administrator / dispatcher: all trips of the company, a tap shows the details  -->
+                    <VerticalStackLayout IsVisible="{Binding ShowCompanyTrips}" Spacing="10">
+                        <Label Style="{StaticResource PmSectionTitleLabel}" Text="Ture firme" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Company.Status}" />
+
+                        <Border IsVisible="{Binding Company.HasDetail}" Style="{StaticResource PmHeroBorder}">
+                            <VerticalStackLayout Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <Label Style="{StaticResource PmSectionTitleLabel}" Text="{Binding Company.DetailTitle}" VerticalOptions="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{Binding Company.CloseDetailCommand}"
+                                        Style="{StaticResource PmGhostButton}"
+                                        Text="Zatvori" />
+                                </Grid>
+                                <Label Style="{StaticResource PmBodyLabel}" Text="{Binding Company.DetailText}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Company.Trips}" Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CompanyTripItem">
+                                    <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:CompanyTripsViewModel}}, Path=OpenTripCommand}" CommandParameter="{Binding .}" />
+                                        </Border.GestureRecognizers>
+                                        <VerticalStackLayout Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Title}" />
+                                                <Label Grid.Column="1" Style="{StaticResource PmChipNeutralLabel}" Text="{Binding Status}" />
+                                            </Grid>
+                                            <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Detail}" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                <ProgressBar
+                                                    HeightRequest="6"
+                                                    Progress="{Binding ProgressValue}"
+                                                    ProgressColor="{StaticResource Brand}"
+                                                    VerticalOptions="Center" />
+                                                <Label Grid.Column="1" Style="{StaticResource PmRowDetailLabel}" Text="{Binding ProgressText}" />
+                                            </Grid>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+
                     <Border IsVisible="{Binding HasNoTrip}" Style="{StaticResource PmCardBorder}">
                         <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
                             <Border Style="{StaticResource PmRowIcon}">

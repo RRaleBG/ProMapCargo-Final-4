@@ -15,6 +15,13 @@ public static class AppNavigation
     public const string TripDetails = "trip-details";
     public const string Expense = "expense";
     public const string Expenses = "expenses";
+    public const string Ees = "ees";
+    public const string Trip = "//dashboard/trip";
+    public const string Messages = "//dashboard/messages";
+    // Administrator / dispatch: Upravljanje (?mode=fleet|drivers|finance|users).
+    public const string Manage = "manage";
+
+    public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 
     public static string GetTripDetailsRoute(Guid tripId)
         => $"{TripDetails}?tripId={tripId:D}";

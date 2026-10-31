@@ -27,6 +27,44 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
 
     public bool IsDriver => CurrentSession?.User.Roles.Any(role => string.Equals(role, "Driver", StringComparison.OrdinalIgnoreCase)) == true;
 
+    public bool IsAdministrator => HasRole("Administrator");
+
+    /// <summary>
+    /// Administrator (all rights) or a role with the permission. A session saved before the
+    /// server sent permissions falls back to the Dispatcher role for dispatch permissions.
+    /// </summary>
+    public bool Can(string permission)
+    {
+        if (CurrentSession?.User is not { } user)
+        {
+            return false;
+        }
+
+        if (IsAdministrator)
+        {
+            return true;
+        }
+
+        return user.Permissions is { } permissions
+            ? permissions.Contains(permission, StringComparer.OrdinalIgnoreCase)
+            : HasRole("Dispatcher") && permission is not ("users.manage" or "roles.manage" or "permissions.manage" or "users.read" or "audit.read");
+    }
+
+    /// <summary>Administrator or dispatch: the whole company (all trips, chat with every driver, fleet).</summary>
+    public bool IsDispatch => Can("dispatch.manage") || Can("trips.manage");
+
+    /// <summary>Vehicles and drivers, pairing of driver, truck and trailer.</summary>
+    public bool CanManageFleet => Can("vehicles.manage") || Can("drivers.manage") || Can("dispatch.manage");
+
+    /// <summary>Costs of all drivers, approving and rejecting them.</summary>
+    public bool CanManageFinance => Can("finance.manage") || Can("dispatch.manage");
+
+    /// <summary>Accounts, roles and rights: only the Administrator.</summary>
+    public bool CanManageUsers => IsAdministrator;
+
+    private bool HasRole(string role)
+        => CurrentSession?.User.Roles.Any(x => x.Equals(role, StringComparison.OrdinalIgnoreCase)) == true;
+
     public string LastStatus { get; private set; } = "Niste prijavljeni.";
 
     /// <summary>Signed in, signed out, or the server ended the session.</summary>

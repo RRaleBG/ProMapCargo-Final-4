@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services.Ees;
 
 namespace ProMapCargo.Api.Services;
 
@@ -8,7 +9,7 @@ namespace ProMapCargo.Api.Services;
 public sealed record DriverPortal(object? Data);
 
 /// <summary>Data of the /driver portal: active trip, stops and the dispatch phone.</summary>
-public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserContext current)
+public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserContext current, IEesService ees)
 {
     /// <summary>Null when the request has no company context.</summary>
     public async Task<DriverPortal?> PortalAsync(CancellationToken ct)
@@ -69,7 +70,7 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             .Select(x => new { x.Id, x.TripId, Status = x.Status.ToString(), x.CreatedAt, x.SentAt })
             .FirstOrDefaultAsync(ct);
 
-        var rolling = BuildRollingEuStay(routeCountries, stops);
+        var rolling = EuStay(await ees.ForDriverAsync(driver.Id, ct));
         var spent = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment)).Sum(x => x.Amount);
         var driverPaid = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.PaymentMethod is "cash" or "driver-card").Sum(x => x.Amount);
         var allowances = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category == TransportCostCategory.Allowance).Sum(x => x.Amount);
@@ -131,6 +132,7 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                 AdvanceSpentAmount = advance.Spent,
                 AdvanceBalance = advance.Balance,
                 DriverEarningAmount = tripOrder is null ? null : BusinessService.DriverEarning(tripOrder),
+                TransportPrice = tripOrder?.TransportPrice,
             },
             EuStay = rolling,
             DriverHistory = historyTrips.Where(x => x.DriverId == driver.Id).Select(x => new
@@ -202,64 +204,39 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             : "Ruta nije dostupna";
     }
 
-    private static object BuildRollingEuStay(IReadOnlyList<RouteCountrySegment> segments, IReadOnlyList<TransportStop> stops)
+    /// <summary>
+    /// The phone's "EU 90/180" card (same JSON as before): the EES count from the driver's GPS
+    /// days and manual stays (Services/Ees), plus score and the dates the app can show.
+    /// </summary>
+    private static object? EuStay(EesDriverReport? report)
     {
-        var euCountries = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        if (report is null)
         {
-            "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT",
-            "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"
-        };
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.Date);
-        var start = today.AddDays(-179);
-        var euDays = new HashSet<DateOnly>();
-
-        foreach (var segment in segments.Where(x => euCountries.Contains(x.CountryCode)))
-        {
-            var entryAt = segment.EstimatedEntry ?? segment.EstimatedExit ?? DateTimeOffset.UtcNow;
-            var exitAt = segment.EstimatedExit ?? segment.EstimatedEntry ?? DateTimeOffset.UtcNow;
-            var entry = DateOnly.FromDateTime(entryAt.UtcDateTime.Date);
-            var exit = DateOnly.FromDateTime(exitAt.UtcDateTime.Date);
-            for (var day = entry; day <= exit; day = day.AddDays(1))
-            {
-                if (day >= start && day <= today)
-                {
-                    euDays.Add(day);
-                }
-            }
+            return null;
         }
 
-        foreach (var stop in stops.Where(x => x.CountryCode is { Length: > 0 } code && euCountries.Contains(code)))
+        var s = report.Status;
+        var status = s.Level switch
         {
-            var moment = stop.CompletedAt ?? stop.ArrivedAt ?? stop.PlannedAt;
-            if (moment is null)
-            {
-                continue;
-            }
-
-            var day = DateOnly.FromDateTime(moment.Value.UtcDateTime.Date);
-            if (day >= start && day <= today)
-            {
-                euDays.Add(day);
-            }
-        }
-
-        var daysUsed = euDays.Count;
-        var remaining = Math.Max(0, 90 - daysUsed);
-        var status = remaining switch
-        {
-            <= 0 => "Limit je dostignut",
-            <= 10 => $"Preostaje još {remaining} dana u EU",
-            _ => $"Iskorišćeno {daysUsed} od 90 dana u poslednjih 180"
+            EesLevel.Overstay => $"Prekoračenje: {s.UsedDays} od 90 dana",
+            _ when s.RemainingDays <= 0 => "Limit je dostignut",
+            EesLevel.Critical or EesLevel.Warning => $"Preostaje još {s.RemainingDays} dana u Šengenu",
+            _ => $"Iskorišćeno {s.UsedDays} od 90 dana u poslednjih 180",
         };
 
         return new
         {
-            DaysUsed = daysUsed,
-            DaysRemaining = remaining,
-            WindowStart = start,
-            WindowEnd = today,
+            DaysUsed = s.UsedDays,
+            DaysRemaining = s.RemainingDays,
+            WindowStart = s.WindowStart,
+            WindowEnd = s.Today,
             StatusText = status,
-            Countries = segments.Select(x => x.CountryCode).Where(euCountries.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            Countries = report.Countries,
+            s.Score,
+            Level = s.Level.ToString(),
+            s.CanStayUntil,
+            s.NextEntryPossibleOn,
+            s.InSchengenNow,
         };
     }
 }

@@ -1,13 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace ProMapCargo.Api.Controllers;
 
+[AllowAnonymous]
 [ApiController]
 [Route("api/offline-routing-bundles")]
 public sealed class OfflineRoutingBundlesController(IWebHostEnvironment environment) : ControllerBase
 {
+    [OutputCache(Duration = 60)]
     [HttpGet]
     public ActionResult<IReadOnlyList<OfflineRoutingBundleCatalogItem>> Get()
     {
@@ -36,6 +40,7 @@ public sealed class OfflineRoutingBundlesController(IWebHostEnvironment environm
                 var places = placesFiles[key];
                 var country = ToCountryCode(key);
                 var generatedAt = graph.LastWriteTimeUtc > places.LastWriteTimeUtc ? graph.LastWriteTimeUtc : places.LastWriteTimeUtc;
+                var bounds = ReadBounds(graph.FullName);
 
                 return new OfflineRoutingBundleCatalogItem(
                     Id: key,
@@ -50,7 +55,11 @@ public sealed class OfflineRoutingBundlesController(IWebHostEnvironment environm
                     PlacesSizeBytes: places.Length,
                     ChecksumSha256: FileChecksum.Read(graph.FullName) ?? string.Empty,
                     GeneratedAtUtc: generatedAt,
-                    PlacesChecksumSha256: FileChecksum.Read(places.FullName));
+                    PlacesChecksumSha256: FileChecksum.Read(places.FullName),
+                    MinLat: bounds?.MinLat,
+                    MinLon: bounds?.MinLon,
+                    MaxLat: bounds?.MaxLat,
+                    MaxLon: bounds?.MaxLon);
             })
             .OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -110,5 +119,18 @@ public sealed class OfflineRoutingBundlesController(IWebHostEnvironment environm
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
         return string.Join(' ', tokens.Select(token => char.ToUpperInvariant(token[0]) + token[1..].ToLowerInvariant()));
+    }
+
+    private static ProMapCargo.OfflineRouting.GraphBundle.Header? ReadBounds(string path)
+    {
+        try
+        {
+            using var stream = System.IO.File.OpenRead(path);
+            return ProMapCargo.OfflineRouting.GraphBundle.ReadHeader(stream);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or EndOfStreamException)
+        {
+            return null; // older or broken package: listed without bounds
+        }
     }
 }

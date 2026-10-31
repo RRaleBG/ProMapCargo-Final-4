@@ -1,0 +1,182 @@
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Mvc;
+using ProMapCargo.Api.Routing;
+using ProMapCargo.Api.Services;
+using ProMapCargo.Api.Services.Ees;
+
+namespace ProMapCargo.Api.Infrastructure;
+
+public static class ServiceCollectionExtensions
+{
+    public const string FrontendCorsPolicy = "Frontend";
+
+    /// <summary>MVC controllers, Razor Pages, SignalR, CORS and proxy headers.</summary>
+    public static IServiceCollection AddProMapWeb(this IServiceCollection services, IConfiguration configuration)
+    {
+        // A missing permission is 403 (PermissionDeniedException), never 401.
+        services.AddControllers(options =>
+        {
+            options.Filters.Add<PermissionDeniedFilter>();
+            options.Filters.Add<ServiceExceptionFilter>();
+            options.Filters.Add<ApiAntiforgeryFilter>();
+        });
+        services.AddAntiforgery(options => options.HeaderName = ApiAntiforgeryFilter.HeaderName);
+        services.AddRazorPages(options => options.Conventions.AddPageRoute("/Account/Register", "/register"));
+        // Pages by role (RolePageFilter): a driver typing a fleet address goes to his portal.
+        services.Configure<MvcOptions>(options => options.Filters.Add<RolePageFilter>());
+        services.AddProblemDetails();
+        services.AddMemoryCache();
+        services.AddHttpContextAccessor();
+        services.AddSignalR();
+
+        // X-Forwarded-* only from a reverse proxy on the local/Docker network (or the ones in
+        // ForwardedHeaders:KnownProxies); anyone else could fake the client IP the rate limits use.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+            foreach (var network in new[] { "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128" })
+            {
+                options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
+
+            foreach (var proxy in configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+            {
+                options.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+            }
+        });
+
+        // HTML, JSON, JS, CSS and the map style shrink 5-10x; map archives and packages are
+        // already compressed and served with Range requests, so they stay as they are.
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+            options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+            options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes
+                .Concat(["application/geo+json", "image/svg+xml", "application/problem+json"]);
+        });
+        services.AddOutputCache();
+        services.AddProMapRateLimits();
+        services.AddProMapHealthChecks();
+
+        // Blank entries let docker-compose.prod.yml switch off the development origins.
+        var configuredOrigins = (configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
+            .Where(origin => !string.IsNullOrWhiteSpace(origin))
+            .ToArray();
+        string[] corsOrigins = configuredOrigins.Length > 0 ? configuredOrigins : ["http://localhost:3000", "http://localhost:5173"];
+
+        services.AddCors(options => options.AddPolicy(FrontendCorsPolicy, policy => policy
+            .WithOrigins(corsOrigins)
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials()));
+
+        return services;
+    }
+
+    /// <summary>Fleet business logic, page queries, accounts and background jobs.</summary>
+    public static IServiceCollection AddProMapApplication(this IServiceCollection services)
+    {
+        services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        services.AddSingleton<UserPresenceTracker>();
+        // One scoped BusinessService behind the area interfaces callers depend on.
+        services.AddScoped<BusinessService>();
+        services.AddScoped<IVehicleService>(sp => sp.GetRequiredService<BusinessService>());
+        services.AddScoped<IDriverService>(sp => sp.GetRequiredService<BusinessService>());
+        services.AddScoped<IOrderService>(sp => sp.GetRequiredService<BusinessService>());
+        services.AddScoped<ITripService>(sp => sp.GetRequiredService<BusinessService>());
+        services.AddScoped<IFleetDashboardService>(sp => sp.GetRequiredService<BusinessService>());
+        // Read side of the web pages: used by the API controllers and by the Razor pages,
+        // which embed the first load in the page (see InitialDataPageModel).
+        services.AddScoped<DispatchQueries>();
+        services.AddScoped<FinanceQueries>();
+        services.AddScoped<IFinanceService, FinanceService>();
+        services.AddScoped<ModerationQueries>();
+        services.AddScoped<ComplianceQueries>();
+        services.AddScoped<IComplianceService, ComplianceService>();
+        services.AddScoped<ReportQueries>();
+        services.AddScoped<AlertQueries>();
+        services.AddScoped<IAlertService, AlertService>();
+        services.AddScoped<AuditQueries>();
+        services.AddScoped<DriverPortalQueries>();
+        services.AddScoped<IDriverAppService, DriverAppService>();
+        services.AddScoped<DriverChatService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IOperationsService, OperationsService>();
+        services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<IMobileErrorService, MobileErrorService>();
+        services.AddScoped<ITripRouteService, TripRouteService>();
+        services.AddScoped<IGpsTelemetryService, GpsTelemetryService>();
+        services.AddScoped<IStoredFileService, StoredFileService>();
+        services.AddScoped<IRestrictionAdminService, RestrictionAdminService>();
+        services.AddScoped<AuditWriter>();
+        services.AddScoped<FileStorageService>();
+        services.AddScoped<MobileTokenService>();
+        services.AddScoped<IAccountAdminService, AccountAdminService>();
+        services.AddHttpClient<IIPAddressLocationService, IpAddressLocationService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(8);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo/1.0");
+        });
+
+        services.AddScoped<IEesRepository, EesRepository>();
+        services.AddScoped<IEesService, EesService>();
+        services.AddHostedService<EesBackfillService>();
+
+        // Fixed phone errors (older build, not seen in the new one) and errors older than 30 days go by themselves.
+        services.AddHostedService<MobileErrorCleanupService>();
+
+        return services;
+    }
+
+    /// <summary>Place search, truck bans, road restrictions, PostGIS routing and the OSRM fallback.</summary>
+    public static IServiceCollection AddProMapRouting(this IServiceCollection services)
+    {
+        // Place search from the offline place indexes (no external geocoder).
+        services.AddSingleton<IGeocodingService, OfflinePlaceGeocodingService>();
+
+        // Truck driving bans: daily read of the truckban.eu calendar, used only after review (/truck-bans).
+        services.AddSingleton<TruckBanRepository>();
+        services.AddSingleton<TruckBanSchedule>();
+        services.AddSingleton<CountryLocator>();
+        services.AddSingleton<TruckBanSyncService>();
+        services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
+        services.AddHttpClient(TruckBanSyncService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo/1.0 (truck navigation; daily ban calendar)");
+        });
+
+        services.AddHttpClient<IRoutingService, OsrmRoutingService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(40);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo/1.0");
+        });
+
+        services.AddHttpClient("MapTiles", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo/1.0");
+        });
+
+        services.AddScoped<IPostgresRestrictionRepository, PostgresRestrictionRepository>();
+        services.AddScoped<IRestrictionEngine, PostgresRestrictionEngine>();
+
+        // Stateless and shared: the repository only wraps the NpgsqlDataSource, the
+        // restriction matcher and the graph cache keep process-wide caches per
+        // graph_version and therefore must be singletons.
+        services.AddSingleton<PostGisRoutingRepository>();
+        services.AddSingleton<TurnRestrictionMatcher>();
+        services.AddSingleton<RoutingGraphCache>();
+        services.AddHostedService<RoutingGraphWarmupService>();
+        services.AddScoped<ManeuverBuilder>();
+        services.AddScoped<TruckEdgeEvaluator>();
+        services.AddScoped<EdgeSnapper>();
+        services.AddScoped<PostGisAStarRouter>();
+        services.AddScoped<IPostGisRoutingService, PostGisRoutingService>();
+
+        return services;
+    }
+}

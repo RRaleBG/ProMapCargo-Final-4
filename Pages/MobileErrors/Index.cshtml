@@ -129,6 +129,10 @@
                             <td><span class="pm-badge">@IndexModel.KindLabel(row.Kind)</span></td>
                             <td>
                                 <strong>@row.Message</strong>
+                                <form method="post" asp-page-handler="Resolve" class="pm-inline-form" style="display:inline-block; margin-left:8px;">
+                                    <input type="hidden" name="message" value="@row.Message" />
+                                    <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm" title="Ukloni sve prijave ove greške">Rešeno</button>
+                                </form>
                                 @if (!string.IsNullOrWhiteSpace(row.Screen))
                                 {
                                     <div class="pm-text-muted">Ekran: @row.Screen</div>

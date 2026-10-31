@@ -103,8 +103,13 @@ public sealed class TruckBanRepository(NpgsqlDataSource dataSource)
         """;
 
     /// <summary>New bans arrive as pending; a ban seen again is only marked as seen.</summary>
-    public async Task<int> UpsertSeenAsync(IReadOnlyList<(string Code, string Name, DateTime Date, int Start, int End, bool Regional, string Info, string InfoHash)> bans, CancellationToken ct)
+    /// <summary>
+    /// Stores the bans the source lists. autoApprove: new and still pending bans go live right
+    /// away (the source is the authority; an administrator can still reject one on /truck-bans).
+    /// </summary>
+    public async Task<int> UpsertSeenAsync(IReadOnlyList<(string Code, string Name, DateTime Date, int Start, int End, bool Regional, string Info, string InfoHash)> bans, bool autoApprove, CancellationToken ct)
     {
+        var status = autoApprove ? "approved" : "pending";
         await using var connection = await dataSource.OpenConnectionAsync(ct);
         await using var transaction = await connection.BeginTransactionAsync(ct);
         const string count = "SELECT count(*) FROM truck_bans;";
@@ -112,11 +117,16 @@ public sealed class TruckBanRepository(NpgsqlDataSource dataSource)
         foreach (var b in bans)
         {
             await connection.ExecuteAsync(new CommandDefinition("""
-                INSERT INTO truck_bans (country_code, country_name, ban_date, start_minute, end_minute, regional, info, info_hash)
-                VALUES (@Code, @Name, @Date, @Start, @End, @Regional, @Info, @InfoHash)
+                INSERT INTO truck_bans (country_code, country_name, ban_date, start_minute, end_minute, regional, info, info_hash, status, reviewed_by, reviewed_at)
+                VALUES (@Code, @Name, @Date, @Start, @End, @Regional, @Info, @InfoHash, @Status,
+                        CASE WHEN @Status = 'approved' THEN 'truckban.eu (auto)' END,
+                        CASE WHEN @Status = 'approved' THEN now() END)
                 ON CONFLICT ON CONSTRAINT ux_truck_bans_identity
-                DO UPDATE SET last_seen_at = now(), removed_at_source = NULL;
-                """, new { b.Code, b.Name, Date = b.Date, b.Start, b.End, b.Regional, b.Info, b.InfoHash }, transaction, cancellationToken: ct));
+                DO UPDATE SET last_seen_at = now(), removed_at_source = NULL,
+                    status = CASE WHEN truck_bans.status = 'pending' THEN EXCLUDED.status ELSE truck_bans.status END,
+                    reviewed_by = CASE WHEN truck_bans.status = 'pending' THEN EXCLUDED.reviewed_by ELSE truck_bans.reviewed_by END,
+                    reviewed_at = CASE WHEN truck_bans.status = 'pending' THEN EXCLUDED.reviewed_at ELSE truck_bans.reviewed_at END;
+                """, new { b.Code, b.Name, Date = b.Date, b.Start, b.End, b.Regional, b.Info, b.InfoHash, Status = status }, transaction, cancellationToken: ct));
         }
 
         var after = await connection.ExecuteScalarAsync<long>(new CommandDefinition(count, transaction: transaction, cancellationToken: ct));
@@ -154,6 +164,8 @@ public sealed class TruckBanRepository(NpgsqlDataSource dataSource)
         var rows = await connection.QueryAsync<TruckBan>(new CommandDefinition($"""
             SELECT {BanColumns} FROM truck_bans
             WHERE status = 'approved' AND ban_date BETWEEN @From AND @To
+              -- cancelled at the source: gone, unless an administrator kept it after the removal
+              AND (removed_at_source IS NULL OR reviewed_at > removed_at_source)
             ORDER BY ban_date, country_name, start_minute;
             """, new { From = from, To = to }, cancellationToken: ct));
         return rows.ToList();

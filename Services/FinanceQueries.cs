@@ -46,6 +46,12 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
 
         // Own view of a driver account; otherwise the chosen driver or the one on an active trip.
         var me = drivers.FirstOrDefault(x => x.UserId == current.UserId);
+        // Someone else's costs only with a finance or dispatch permission.
+        if (me is null && !current.Can("finance.manage") && !current.Can("dispatch.manage"))
+        {
+            throw new PermissionDeniedException();
+        }
+
         var driver = me
                      ?? drivers.FirstOrDefault(x => x.Id == driverId)
                      ?? drivers.FirstOrDefault(x => trips.Any(t => t.DriverId == x.Id && t.Status == TripStatus.Active))

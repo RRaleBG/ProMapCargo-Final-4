@@ -74,11 +74,47 @@ public partial class DashboardPage : ContentPage
         SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Navigation));
     }
 
-    private void OnTileNavigationClicked(object? sender, EventArgs e)
-        => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Navigation));
+    // Brzi pristup: one handler for every tile of the role (DashboardViewModel.BuildHomeActions).
+    private void OnHomeActionClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is not HomeAction action)
+        {
+            return;
+        }
 
-    private void OnTileMapsClicked(object? sender, EventArgs e)
-        => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.InstallMaps));
+        switch (action.Key)
+        {
+            case "bans":
+                OnTruckBansClicked(sender, e);
+                return;
+            case "call":
+                viewModel.CallDispatchCommand.Execute(null);
+                return;
+            case "login":
+                viewModel.SignInCommand.Execute(null);
+                return;
+            case var manage when manage.StartsWith("manage:", StringComparison.Ordinal):
+                viewModel.OpenManageCommand.Execute(manage["manage:".Length..]);
+                return;
+        }
+
+        var route = action.Key switch
+        {
+            "navigation" => AppNavigation.Navigation,
+            "trip" => AppNavigation.Trip,
+            "messages" => AppNavigation.Messages,
+            "ees" => AppNavigation.Ees,
+            "expenses" => AppNavigation.Expenses,
+            "maps" => AppNavigation.InstallMaps,
+            "settings" => AppNavigation.Settings,
+            _ => null,
+        };
+
+        if (route is not null)
+        {
+            SafeUi.Run(() => AppNavigation.GoToAsync(route));
+        }
+    }
 
     private void OnTruckBansClicked(object? sender, EventArgs e)
         => SafeUi.Run(() => DisplayAlertAsync("Zabrane vožnje kamiona", viewModel.TruckBansDetails, "U redu"));
@@ -146,8 +182,4 @@ public partial class DashboardPage : ContentPage
     // One form page instead of a chain of dialogs (ExpensePage).
     private void OnAddExpenseClicked(object? sender, EventArgs e)
         => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Expense));
-
-    // Troškovi: the list with "Skeniraj račun" and "Novi trošak".
-    private void OnExpensesClicked(object? sender, EventArgs e)
-        => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Expenses));
 }

@@ -84,7 +84,8 @@ public sealed record DriverPortalFinancial(
     [property: JsonPropertyName("advanceAmount")] decimal? AdvanceAmount = null,
     [property: JsonPropertyName("advanceSpentAmount")] decimal AdvanceSpentAmount = 0,
     [property: JsonPropertyName("advanceBalance")] decimal? AdvanceBalance = null,
-    [property: JsonPropertyName("driverEarningAmount")] decimal? DriverEarningAmount = null);
+    [property: JsonPropertyName("driverEarningAmount")] decimal? DriverEarningAmount = null,
+    [property: JsonPropertyName("transportPrice")] decimal? TransportPrice = null);
 
 public sealed record DriverPortalCost(
     [property: JsonPropertyName("id")] Guid Id,
@@ -106,7 +107,11 @@ public sealed record DriverPortalEuStay(
     [property: JsonPropertyName("windowStart")] DateOnly WindowStart,
     [property: JsonPropertyName("windowEnd")] DateOnly WindowEnd,
     [property: JsonPropertyName("statusText")] string StatusText,
-    [property: JsonPropertyName("countries")] IReadOnlyList<string>? Countries);
+    [property: JsonPropertyName("countries")] IReadOnlyList<string>? Countries,
+    // EES count (server 2026-10-30 on); missing from older servers.
+    [property: JsonPropertyName("score")] int? Score = null,
+    [property: JsonPropertyName("level")] string? Level = null,
+    [property: JsonPropertyName("canStayUntil")] DateOnly? CanStayUntil = null);
 
 public sealed record DriverPortalHistoryItem(
     [property: JsonPropertyName("id")] Guid Id,

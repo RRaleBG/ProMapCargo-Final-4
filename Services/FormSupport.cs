@@ -66,6 +66,13 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
             throw new ArgumentException("Fajl može imati najviše 10 MB.");
         }
 
+        // The name can lie: the first bytes must match the type, so an HTML or script page
+        // renamed to .pdf is not stored and later served from our origin.
+        if (!await HasSignatureAsync(file, contentType, ct))
+        {
+            throw new ArgumentException("Sadržaj fajla ne odgovara tipu (PDF, JPG ili PNG).");
+        }
+
         var id = Guid.NewGuid();
         var relative = Path.Combine(companyId.ToString(), $"{id}{extension.ToLowerInvariant()}");
         var fullPath = Path.Combine(Root, relative);
@@ -91,4 +98,20 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
     }
 
     public string FullPath(StoredFile file) => Path.Combine(Root, file.StoragePath);
+
+    private static async Task<bool> HasSignatureAsync(IFormFile file, string contentType, CancellationToken ct)
+    {
+        byte[] expected = contentType switch
+        {
+            "application/pdf" => "%PDF"u8.ToArray(),
+            "image/jpeg" => [0xFF, 0xD8, 0xFF],
+            "image/png" => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+            _ => [],
+        };
+
+        var head = new byte[expected.Length];
+        await using var stream = file.OpenReadStream();
+        var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct);
+        return read == head.Length && head.AsSpan().SequenceEqual(expected);
+    }
 }

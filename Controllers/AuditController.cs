@@ -8,6 +8,7 @@ namespace ProMapCargo.Api.Controllers;
 /// <summary>/audit: the change log with filters and CSV export.</summary>
 [ApiController]
 [Authorize(Policy = "AppOrMobile")]
+[RequirePermission("audit.read")]
 [Route("api/audit")]
 public sealed class AuditController(AuditQueries queries) : ControllerBase
 {

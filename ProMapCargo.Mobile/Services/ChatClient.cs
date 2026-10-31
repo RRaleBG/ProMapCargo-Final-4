@@ -17,6 +17,19 @@ public sealed record ChatConversation(
     [property: JsonPropertyName("driverId")] Guid DriverId,
     [property: JsonPropertyName("messages")] IReadOnlyList<ChatMessage> Messages);
 
+/// <summary>A driver in dispatch's chat list (server ChatThreadDto).</summary>
+public sealed record ChatThread(
+    [property: JsonPropertyName("driverId")] Guid DriverId,
+    [property: JsonPropertyName("driverName")] string DriverName,
+    [property: JsonPropertyName("lastText")] string? LastText,
+    [property: JsonPropertyName("lastAt")] DateTimeOffset? LastAt,
+    [property: JsonPropertyName("lastFromDriver")] bool LastFromDriver,
+    [property: JsonPropertyName("unread")] int Unread);
+
+public sealed record ChatUnread(
+    [property: JsonPropertyName("count")] int Count,
+    [property: JsonPropertyName("dispatch")] bool Dispatch);
+
 /// <summary>
 /// Live chat with dispatch over SignalR (NavigationHub, group of the driver). A message
 /// from dispatch raises <see cref="MessageReceived"/> and, when the Poruke screen is not
@@ -39,6 +52,8 @@ public sealed class ChatClient
     private readonly SemaphoreSlim gate = new(1, 1);
     private HubConnection? connection;
     private Guid? driverId;
+    // Administrator / dispatcher: the company group (messages of every driver).
+    private bool dispatchMode;
 
     public event EventHandler<ChatMessage>? MessageReceived;
 
@@ -55,34 +70,61 @@ public sealed class ChatClient
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (connection is not null && driverId == forDriverId)
+            if (connection is not null && !dispatchMode && driverId == forDriverId)
             {
                 return;
             }
 
             await StopCoreAsync().ConfigureAwait(false);
             driverId = forDriverId;
-            connection = new HubConnectionBuilder()
-                .WithUrl(endpoints.CreateUri("hubs/navigation-telemetry"), options =>
-                    options.AccessTokenProvider = () => session.GetAccessTokenAsync(CancellationToken.None))
-                .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)])
-                .Build();
-
-            connection.On<ChatMessage>("chatMessage", OnMessage);
-            connection.Reconnected += async _ => await JoinAsync().ConfigureAwait(false);
-            connection.Closed += async _ =>
-            {
-                // Gave up reconnecting (long dead zone): try again in a minute.
-                await Task.Delay(TimeSpan.FromMinutes(1)).ConfigureAwait(false);
-                await TryConnectAsync().ConfigureAwait(false);
-            };
-
+            dispatchMode = false;
+            CreateConnection();
             await TryConnectAsync().ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    /// <summary>Administrator / dispatcher: messages of all drivers of the company, live.</summary>
+    public async Task StartDispatchAsync()
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (connection is not null && dispatchMode)
+            {
+                return;
+            }
+
+            await StopCoreAsync().ConfigureAwait(false);
+            dispatchMode = true;
+            CreateConnection();
+            await TryConnectAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private void CreateConnection()
+    {
+        connection = new HubConnectionBuilder()
+            .WithUrl(endpoints.CreateUri("hubs/navigation-telemetry"), options =>
+                options.AccessTokenProvider = () => session.GetAccessTokenAsync(CancellationToken.None))
+            .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)])
+            .Build();
+
+        connection.On<ChatMessage>("chatMessage", OnMessage);
+        connection.Reconnected += async _ => await JoinAsync().ConfigureAwait(false);
+        connection.Closed += async _ =>
+        {
+            // Gave up reconnecting (long dead zone): try again in a minute.
+            await Task.Delay(TimeSpan.FromMinutes(1)).ConfigureAwait(false);
+            await TryConnectAsync().ConfigureAwait(false);
+        };
     }
 
     public async Task StopAsync()
@@ -117,8 +159,7 @@ public sealed class ChatClient
 
         try
         {
-            var conversation = await apiClient.GetChatAsync(cancellationToken).ConfigureAwait(false);
-            SetUnread(conversation?.Messages.Count(x => !x.FromDriver && x.ReadAt is null) ?? 0);
+            SetUnread(await apiClient.GetUnreadChatCountAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (Exception)
         {
@@ -155,8 +196,10 @@ public sealed class ChatClient
     private void OnMessage(ChatMessage message)
     {
         MessageReceived?.Invoke(this, message);
+        // Only the other side's messages count: dispatch's for a driver, drivers' for dispatch.
         // The Poruke screen left open in the background is not "seen": count and notify.
-        if (message.FromDriver || (IsChatVisible && AppLifecycle.InForeground))
+        var fromOtherSide = dispatchMode ? message.FromDriver : !message.FromDriver;
+        if (!fromOtherSide || (IsChatVisible && AppLifecycle.InForeground))
         {
             return;
         }
@@ -165,7 +208,9 @@ public sealed class ChatClient
         UnreadChanged?.Invoke(this, EventArgs.Empty);
         LocalNotifications.Show(
             message.Id.GetHashCode() & 0x7FFF,
-            message.SenderName is { Length: > 0 } name ? $"Dispečer · {name}" : "Poruka od dispečera",
+            dispatchMode
+                ? $"Vozač · {(message.SenderName is { Length: > 0 } driver ? driver : "poruka")}"
+                : message.SenderName is { Length: > 0 } name ? $"Dispečer · {name}" : "Poruka od dispečera",
             message.Text,
             "promap-messages");
     }
@@ -191,7 +236,16 @@ public sealed class ChatClient
 
     private async Task JoinAsync()
     {
-        if (connection is { State: HubConnectionState.Connected } && driverId is { } id)
+        if (connection is not { State: HubConnectionState.Connected })
+        {
+            return;
+        }
+
+        if (dispatchMode)
+        {
+            await connection.InvokeAsync("JoinCompany").ConfigureAwait(false);
+        }
+        else if (driverId is { } id)
         {
             await connection.InvokeAsync("JoinDriver", id).ConfigureAwait(false);
         }

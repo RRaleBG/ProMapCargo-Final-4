@@ -10,8 +10,9 @@ namespace ProMapCargo.Api.Services;
 /// <summary>
 /// Reads the truck ban calendar of truckban.eu once a day (one JSON request: day -> country
 /// -> time window, regional flag, affected roads) and, once a week, the "Vehicles" section
-/// of each country page (which trucks a ban applies to). Results go to TruckBanRepository
-/// for review; nothing is used before an administrator approves it.
+/// of each country page (which trucks a ban applies to). With TruckBans:AutoApprove (default)
+/// the bans go live at once and an administrator can reject one on /truck-bans; with it off,
+/// nothing is used before an administrator approves it.
 /// </summary>
 public sealed partial class TruckBanSyncService(
     IServiceScopeFactory scopes,
@@ -126,11 +127,11 @@ public sealed partial class TruckBanSyncService(
 
         await using var scope = scopes.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<TruckBanRepository>();
-        var inserted = await repository.UpsertSeenAsync(bans, ct);
+        var inserted = await repository.UpsertSeenAsync(bans, configuration.GetValue("TruckBans:AutoApprove", true), ct);
         var removed = days.Count == 0 ? 0 : await repository.FlagRemovedAsync(days.Min(), days.Max(), started, ct);
 
         logger.LogInformation(
-            "Truck ban calendar synced: {Days} days, {Bans} bans, {New} new (pending review), {Removed} removed at the source.",
+            "Truck ban calendar synced: {Days} days, {Bans} bans, {New} new, {Removed} removed at the source.",
             days.Count, bans.Count, inserted, removed);
         return new SyncResult(days.Count, bans.Count, inserted, removed, unknown.Count, null);
     }

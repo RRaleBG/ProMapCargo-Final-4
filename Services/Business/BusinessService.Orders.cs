@@ -1,0 +1,490 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
+using ProMapCargo.Api.Data;
+using ProMapCargo.Api.Models;
+
+namespace ProMapCargo.Api.Services;
+
+// IOrderService: Transport orders with their stops; every order keeps its trip in step.
+public sealed partial class BusinessService
+{
+    public Task<List<TransportOrder>> OrdersAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+
+        return db.TransportOrders
+            .Where(x => x.CompanyId == companyId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(500)
+            .ToListAsync(ct);
+    }
+
+    public async Task<TransportOrder> CreateOrderAsync(CreateTransportOrderRequest request, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+
+        ValidateCreateOrderRequest(request);
+
+        var orderNumber = request.OrderNumber.Trim();
+
+        var exists = await db.TransportOrders
+            .AnyAsync(
+                x => x.CompanyId == companyId &&
+                     x.OrderNumber == orderNumber,
+                ct);
+
+        if (exists)
+        {
+            throw new InvalidOperationException(
+                $"Transportni nalog sa brojem '{orderNumber}' već postoji.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(ct);
+
+        var order = new TransportOrder
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+
+            OrderNumber = orderNumber,
+            CustomerName = request.CustomerName.Trim(),
+
+            Status = driver is null ? TransportOrderStatus.Draft : TransportOrderStatus.Assigned,
+            Priority = request.Priority,
+
+            CargoDescription = Clean(request.CargoDescription),
+            CargoWeightTons = request.CargoWeightTons,
+            CargoVolumeM3 = request.CargoVolumeM3,
+            Pallets = request.Pallets,
+            Hazmat = request.Hazmat,
+
+            DriverId = driver?.Id,
+            VehicleId = driver?.CurrentVehicleId,
+            TransportPrice = request.TransportPrice,
+            DriverEarningPercent = request.DriverEarningPercent,
+            AdvanceAmount = request.AdvanceAmount,
+            Currency = NormalizeCurrency(request.Currency),
+
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        db.TransportOrders.Add(order);
+
+        var stops = request.Stops.Select((requestStop, index) => new TransportStop {
+            Id = Guid.NewGuid(),
+
+            CompanyId = companyId,
+            TransportOrderId = order.Id,
+
+            Sequence = index + 1,
+
+            Type = requestStop.Type,
+            Status = TransportStopStatus.Planned,
+
+            Name = requestStop.Name.Trim(),
+
+            Address = Clean(requestStop.Address),
+            City = Clean(requestStop.City),
+
+            CountryCode = NormalizeCountryCode(requestStop.CountryCode),
+
+            Latitude = requestStop.Latitude,
+            Longitude = requestStop.Longitude,
+
+            PlannedAt = requestStop.PlannedAt,
+
+            WaitingMinutes = 0,
+            ServiceMinutes = requestStop.ServiceMinutes,
+
+            Notes = Clean(requestStop.Notes)
+        
+        }).ToList();
+
+        db.TransportStops.AddRange(stops);
+
+        // Every order is carried out as a trip: it is created with the order and follows it.
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            TransportOrderId = order.Id,
+            TripNumber = order.OrderNumber,
+            CreatedAt = now,
+        };
+        ApplyOrderToTrip(order, stops, trip);
+        db.Trips.Add(trip);
+
+        audit.Add("Order.Create", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, Stops = stops.Count, order.DriverId, TripId = trip.Id });
+
+        await db.SaveChangesAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        return order;
+    }
+
+    private async Task<Driver?> FindOrderDriverAsync(Guid companyId, Guid? driverId, CancellationToken ct)
+    {
+        if (driverId is not Guid id)
+        {
+            return null;
+        }
+
+        return await db.Drivers.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct)
+               ?? throw new ArgumentException("Izabrani vozač ne postoji.");
+    }
+
+    /// <summary>
+    /// Copies what the trip takes from its order: driver, vehicle, currency and the planned
+    /// times of the first and last stop. A finished or cancelled trip is left as it was.
+    /// </summary>
+    private static void ApplyOrderToTrip(TransportOrder order, IReadOnlyList<TransportStop> stops, Trip trip)
+    {
+        if (trip.Status is TripStatus.Completed or TripStatus.Cancelled)
+        {
+            return;
+        }
+
+        trip.DriverId = order.DriverId;
+        trip.VehicleId = order.VehicleId;
+        trip.Currency = order.Currency;
+        trip.TripNumber ??= order.OrderNumber;
+
+        var ordered = stops.OrderBy(x => x.Sequence).ToList();
+        trip.PlannedStartAt = ordered.FirstOrDefault()?.PlannedAt;
+        trip.PlannedArrivalAt = ordered.LastOrDefault()?.PlannedAt;
+
+        if (trip.Status == TripStatus.Planned)
+        {
+            trip.ExecutionState = order.DriverId is null ? TripExecutionState.Planned : TripExecutionState.Assigned;
+        }
+    }
+
+    /// <summary>
+    /// The advance against the business expenses the driver paid himself (cash or his own card;
+    /// not rejected; allowances and payouts are not expenses). Balance above zero: the driver
+    /// returns it; below zero: the company owes the driver.
+    /// </summary>
+    internal static (decimal? Amount, decimal Spent, decimal? Balance) AdvanceSettlement(TransportOrder? order, IEnumerable<TransportCost> tripCosts)
+    {
+        var spent = tripCosts
+            .Where(x => x.Status != TransportCostStatus.Rejected &&
+                        x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment) &&
+                        x.PaymentMethod is "cash" or "driver-card")
+            .Sum(x => x.Amount);
+        var amount = order?.AdvanceAmount;
+        return (amount, spent, amount is decimal given ? given - spent : null);
+    }
+
+    /// <summary>The driver's share of the transport price, or null when price or percent is missing.</summary>
+    internal static decimal? DriverEarning(TransportOrder order)
+        => order.TransportPrice is decimal price && order.DriverEarningPercent is decimal percent
+            ? Math.Round(price * percent / 100m, 2, MidpointRounding.AwayFromZero)
+            : null;
+
+    public async Task<TransportOrder?> OrderAsync(Guid orderId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+
+        return await db.TransportOrders
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.CompanyId == companyId &&
+                     x.Id == orderId,
+                ct);
+    }
+
+    private static void ValidateCreateOrderRequest(CreateTransportOrderRequest request)
+    {
+        if (request is null)
+        {
+            throw new ArgumentException("Podaci transportnog naloga nisu poslati.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.OrderNumber))
+        {
+            throw new ArgumentException("Broj naloga je obavezan.");
+        }
+
+        if (request.OrderNumber.Trim().Length > 100)
+        {
+            throw new ArgumentException("Broj naloga može imati najviše 100 karaktera.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.CustomerName))
+        {
+            throw new ArgumentException("Kupac je obavezan.");
+        }
+
+        if (request.CustomerName.Trim().Length > 200)
+        {         
+            throw new ArgumentException("Naziv kupca može imati najviše 200 karaktera.");
+        }
+
+        if (request.CargoWeightTons is < 0)
+        {
+            throw new ArgumentException("Težina tereta ne može biti negativna.");
+        }
+
+        if (request.CargoVolumeM3 is < 0)
+        {
+            throw new ArgumentException("Zapremina tereta ne može biti negativna.");
+        }
+
+        if (request.Pallets is < 0)
+        {
+            throw new ArgumentException("Broj paleta ne može biti negativan.");
+        }
+
+        if (request.TransportPrice is < 0)
+        {
+            throw new ArgumentException("Cena transporta ne može biti negativna.");
+        }
+
+        if (request.DriverEarningPercent is < 0 or > 100)
+        {
+            throw new ArgumentException("Zarada vozača mora biti između 0 i 100 %.");
+        }
+
+        if (request.AdvanceAmount is < 0)
+        {
+            throw new ArgumentException("Akontacija ne može biti negativna.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Currency) && request.Currency.Trim().Length != 3)
+        {
+            throw new ArgumentException("Valuta mora imati 3 slova (npr. EUR, RSD).");
+        }
+
+        if (request.Stops is null || request.Stops.Count < 2)
+        {
+            throw new ArgumentException("Nalog mora imati najmanje dve transportne tačke.");
+        }
+
+        var hasLoading = request.Stops.Any(
+            x => x.Type is
+                TransportStopType.Loading or
+                TransportStopType.LoadingAndUnloading);
+
+        if (!hasLoading)
+        {
+            throw new ArgumentException("Nalog mora imati najmanje jednu utovarnu tačku.");
+        }
+
+        var hasUnloading = request.Stops.Any(
+            x => x.Type is
+                TransportStopType.Unloading or
+                TransportStopType.LoadingAndUnloading);
+
+        if (!hasUnloading)
+        {
+            throw new ArgumentException("Nalog mora imati najmanje jednu istovarnu tačku.");
+        }
+
+        for (var i = 0; i < request.Stops.Count; i++)
+        {
+            var stop = request.Stops[i];
+
+            var stopNumber = i + 1;
+
+            if (string.IsNullOrWhiteSpace(stop.Name))
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber}: naziv je obavezan.");
+            }
+
+            if (stop.Name.Trim().Length > 200)
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber}: naziv može imati najviše 200 karaktera.");
+            }
+
+            if (stop.Latitude is < -90 or > 90)
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber}: neispravna geografska širina.");
+            }
+
+            if (stop.Longitude is < -180 or > 180)
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber}: neispravna geografska dužina.");
+            }
+
+            // 0 / 0 means "not filled in": the driver's navigation would have no start or destination.
+            if (stop.Latitude == 0 && stop.Longitude == 0)
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber} ({stop.Name?.Trim()}): lokacija nije izabrana. Izaberite je iz pretrage.");
+            }
+
+            if (stop.ServiceMinutes is < 0 or > 1440)
+            {
+                throw new ArgumentException($"Transportna tačka {stopNumber}: " + "vreme servisa mora biti između 0 i 1440 minuta.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(stop.CountryCode) &&  stop.CountryCode.Trim().Length != 2)
+            {
+                throw new ArgumentException( $"Transportna tačka {stopNumber}: " + "CountryCode mora imati 2 karaktera.");
+            }
+        }
+    }
+
+    public async Task<List<OrderOverview>> OrdersOverviewAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+
+        var orders = await db.TransportOrders.AsNoTracking()
+            .Where(x => x.CompanyId == companyId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(500)
+            .ToListAsync(ct);
+        var ids = orders.Select(x => x.Id).ToList();
+        var stops = await db.TransportStops.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && ids.Contains(x.TransportOrderId))
+            .OrderBy(x => x.Sequence)
+            .ToListAsync(ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
+        var trips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && ids.Contains(x.TransportOrderId))
+            .ToListAsync(ct);
+        var costs = await db.TransportCosts.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value) && x.Status != TransportCostStatus.Rejected)
+            .GroupBy(x => x.TransportOrderId!.Value)
+            .Select(g => new { g.Key, Amount = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+
+        return orders.Select(order =>
+        {
+            var trip = trips.Where(t => t.TransportOrderId == order.Id).OrderByDescending(t => t.CreatedAt).FirstOrDefault();
+            return new OrderOverview(
+                order,
+                stops.Where(x => x.TransportOrderId == order.Id).ToList(),
+                order.DriverId is { } d && drivers.TryGetValue(d, out var driverName) ? driverName : null,
+                order.VehicleId is { } v && vehicles.TryGetValue(v, out var registration) ? registration : null,
+                trip?.Id,
+                trip?.TripNumber,
+                trip?.RouteProgressPercent,
+                costs.TryGetValue(order.Id, out var amount) ? amount : 0);
+        }).ToList();
+    }
+
+    public async Task<OrderDetails?> OrderDetailsAsync(Guid orderId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+        var order = await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == orderId, ct);
+        if (order is null)
+        {
+            return null;
+        }
+
+        var stops = await db.TransportStops.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.TransportOrderId == orderId)
+            .OrderBy(x => x.Sequence)
+            .ToListAsync(ct);
+        return new OrderDetails(order, stops);
+    }
+
+    public async Task<TransportOrder> UpdateOrderAsync(Guid orderId, CreateTransportOrderRequest request, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+        ValidateCreateOrderRequest(request);
+
+        var order = await db.TransportOrders.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == orderId, ct)
+                    ?? throw new KeyNotFoundException("Transportni nalog nije pronađen.");
+
+        var orderNumber = request.OrderNumber.Trim();
+        if (await db.TransportOrders.AnyAsync(x => x.CompanyId == companyId && x.Id != orderId && x.OrderNumber == orderNumber, ct))
+        {
+            throw new InvalidOperationException($"Transportni nalog sa brojem '{orderNumber}' već postoji.");
+        }
+
+        var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
+
+        var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount };
+        order.OrderNumber = orderNumber;
+        order.CustomerName = request.CustomerName.Trim();
+        order.Priority = request.Priority;
+        order.CargoDescription = Clean(request.CargoDescription);
+        order.CargoWeightTons = request.CargoWeightTons;
+        order.CargoVolumeM3 = request.CargoVolumeM3;
+        order.Pallets = request.Pallets;
+        order.Hazmat = request.Hazmat;
+        if (order.DriverId != driver?.Id)
+        {
+            // A new driver brings his current vehicle; the same driver keeps the order's vehicle.
+            order.VehicleId = driver?.CurrentVehicleId;
+        }
+        order.DriverId = driver?.Id;
+        if (driver is not null && order.Status == TransportOrderStatus.Draft)
+        {
+            order.Status = TransportOrderStatus.Assigned;
+        }
+        order.TransportPrice = request.TransportPrice;
+        order.DriverEarningPercent = request.DriverEarningPercent;
+        order.AdvanceAmount = request.AdvanceAmount;
+        order.Currency = NormalizeCurrency(request.Currency);
+        order.UpdatedAt = DateTimeOffset.UtcNow;
+
+        // Stops are replaced by the edited list; progress already recorded on a stop that
+        // keeps its place in the sequence is kept.
+        var existing = await db.TransportStops.Where(x => x.CompanyId == companyId && x.TransportOrderId == orderId).ToListAsync(ct);
+        db.TransportStops.RemoveRange(existing);
+        var newStops = request.Stops.Select((requestStop, index) =>
+        {
+            var previous = existing.FirstOrDefault(x => x.Sequence == index + 1);
+            return new TransportStop
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                TransportOrderId = order.Id,
+                Sequence = index + 1,
+                Type = requestStop.Type,
+                Status = previous?.Status ?? TransportStopStatus.Planned,
+                Name = requestStop.Name.Trim(),
+                Address = Clean(requestStop.Address),
+                City = Clean(requestStop.City),
+                CountryCode = NormalizeCountryCode(requestStop.CountryCode),
+                Latitude = requestStop.Latitude,
+                Longitude = requestStop.Longitude,
+                PlannedAt = requestStop.PlannedAt,
+                ArrivedAt = previous?.ArrivedAt,
+                CompletedAt = previous?.CompletedAt,
+                WaitingMinutes = previous?.WaitingMinutes ?? 0,
+                ServiceMinutes = requestStop.ServiceMinutes,
+                Notes = Clean(requestStop.Notes),
+            };
+        }).ToList();
+        db.TransportStops.AddRange(newStops);
+
+        var trip = await db.Trips
+            .Where(x => x.CompanyId == companyId && x.TransportOrderId == order.Id)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+        if (trip is null)
+        {
+            // Orders saved before trips were created with the order get theirs now.
+            trip = new Trip { Id = Guid.NewGuid(), CompanyId = companyId, TransportOrderId = order.Id, CreatedAt = DateTimeOffset.UtcNow };
+            db.Trips.Add(trip);
+        }
+        else if (trip.TripNumber == old.OrderNumber)
+        {
+            trip.TripNumber = order.OrderNumber;
+        }
+        ApplyOrderToTrip(order, newStops, trip);
+
+        audit.Add("Order.Update", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount }, old);
+        await db.SaveChangesAsync(ct);
+        return order;
+    }
+
+    // ---- Vehicles ("Novo vozilo") ----
+}

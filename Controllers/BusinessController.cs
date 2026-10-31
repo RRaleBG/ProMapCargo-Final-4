@@ -6,14 +6,19 @@ namespace ProMapCargo.Api.Controllers;
 
 [ApiController]
 [Route("api/business")]
-public sealed class BusinessController(BusinessService service) : ControllerBase
+public sealed class BusinessController(
+    IVehicleService vehicles,
+    IDriverService drivers,
+    IOrderService orders,
+    ITripService trips,
+    IFleetDashboardService dashboard) : ControllerBase
 {
     [HttpGet("dashboard")]
     public async Task<ActionResult<object>> Dashboard(CancellationToken ct)
     {
         try
         {
-            return Ok(await service.DashboardAsync(ct));
+            return Ok(await dashboard.DashboardAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -26,7 +31,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.VehiclesAsync(ct));
+            return Ok(await vehicles.VehiclesAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -39,7 +44,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.DriversAsync(ct));
+            return Ok(await drivers.DriversAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -52,7 +57,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return await service.DriverDetailsAsync(driverId, ct) is { } details ? Ok(details) : NotFound();
+            return await drivers.DriverDetailsAsync(driverId, ct) is { } details ? Ok(details) : NotFound();
         }
         catch (UnauthorizedAccessException)
         {
@@ -65,7 +70,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.OrdersAsync(ct));
+            return Ok(await orders.OrdersAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -80,7 +85,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            var order = await service.OrderAsync(orderId, ct);
+            var order = await orders.OrderAsync(orderId, ct);
 
             return order is null ? NotFound() : Ok(order);
         }
@@ -96,7 +101,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            var order =  await service.CreateOrderAsync(request, ct);
+            var order =  await orders.CreateOrderAsync(request, ct);
 
             return CreatedAtAction(
                 nameof(Order),
@@ -136,7 +141,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.OrdersOverviewAsync(ct));
+            return Ok(await orders.OrdersOverviewAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -149,7 +154,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return await service.OrderDetailsAsync(orderId, ct) is { } details ? Ok(details) : NotFound();
+            return await orders.OrderDetailsAsync(orderId, ct) is { } details ? Ok(details) : NotFound();
         }
         catch (UnauthorizedAccessException)
         {
@@ -159,25 +164,25 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
 
     [HttpPut("orders/{orderId:guid}")]
     public Task<ActionResult> UpdateOrder(Guid orderId, [FromBody] CreateTransportOrderRequest request, CancellationToken ct)
-        => Run(async () => Ok(await service.UpdateOrderAsync(orderId, request, ct)));
+        => Run(async () => Ok(await orders.UpdateOrderAsync(orderId, request, ct)));
 
     [HttpPost("vehicles")]
     public Task<ActionResult> CreateVehicle([FromBody] VehicleInput input, CancellationToken ct)
-        => Run(async () => Ok(await service.CreateVehicleAsync(input, ct)));
+        => Run(async () => Ok(await vehicles.CreateVehicleAsync(input, ct)));
 
     [HttpPost("drivers")]
     public Task<ActionResult> CreateDriver([FromBody] DriverInput input, CancellationToken ct)
-        => Run(async () => Ok(await service.CreateDriverAsync(input, ct)));
+        => Run(async () => Ok(await drivers.CreateDriverAsync(input, ct)));
 
     // Driver-role accounts without a driver profile ("Novi vozač" builds the profile from one).
     [HttpGet("drivers/accounts")]
     public Task<ActionResult> DriverAccounts(CancellationToken ct)
-        => Run(async () => Ok(await service.DriverAccountsWithoutProfileAsync(ct)));
+        => Run(async () => Ok(await drivers.DriverAccountsWithoutProfileAsync(ct)));
 
     // The only place where a driver and a trailer are put on a vehicle.
     [HttpPut("vehicles/{vehicleId:guid}/assignment")]
     public Task<ActionResult> AssignVehicle(Guid vehicleId, [FromBody] VehicleAssignmentInput input, CancellationToken ct)
-        => Run(async () => Ok(await service.AssignVehicleAsync(vehicleId, input, ct)));
+        => Run(async () => Ok(await vehicles.AssignVehicleAsync(vehicleId, input, ct)));
 
     // Same error shape as CreateOrder: 401 without a company, 400 invalid input, 404, 409 duplicate.
     private async Task<ActionResult> Run(Func<Task<ActionResult>> action)
@@ -209,7 +214,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.TripsAsync(ct));
+            return Ok(await trips.TripsAsync(ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -222,7 +227,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return await service.VehicleDetailsAsync(vehicleId, ct) is { } details ? Ok(details) : NotFound();
+            return await vehicles.VehicleDetailsAsync(vehicleId, ct) is { } details ? Ok(details) : NotFound();
         }
         catch (UnauthorizedAccessException)
         {
@@ -235,7 +240,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return await service.TripDetailsAsync(tripId, ct) is { } details ? Ok(details) : NotFound();
+            return await trips.TripDetailsAsync(tripId, ct) is { } details ? Ok(details) : NotFound();
         }
         catch (UnauthorizedAccessException)
         {
@@ -248,7 +253,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.ActiveRouteAsync(tripId, ct));
+            return Ok(await trips.ActiveRouteAsync(tripId, ct));
         }
         catch (UnauthorizedAccessException)
         {
@@ -261,7 +266,7 @@ public sealed class BusinessController(BusinessService service) : ControllerBase
     {
         try
         {
-            return Ok(await service.DispatchAsync(tripId, request.RouteId, ct));
+            return Ok(await trips.DispatchAsync(tripId, request.RouteId, ct));
         }
         catch (UnauthorizedAccessException)
         {

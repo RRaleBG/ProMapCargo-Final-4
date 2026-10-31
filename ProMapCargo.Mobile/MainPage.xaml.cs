@@ -60,19 +60,7 @@ public partial class MainPage : ContentPage
         this.telemetry = telemetry;
         this.expenses = expenses;
         this.errors = errors;
-        // A crash is written to the phone before the app closes and sent on the next start.
-        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-        {
-            if (e.ExceptionObject is Exception ex)
-            {
-                errors.Report(ex, "Aplikacija", crash: true);
-            }
-        };
-        TaskScheduler.UnobservedTaskException += (_, e) =>
-        {
-            errors.Report(e.Exception, "Pozadinski zadatak");
-            e.SetObserved();
-        };
+        // Crash hooks: MainApplication (first thing in the process).
         VersionLabel.Text = $"Verzija {AppInfo.Current.VersionString}";
         SetProgress(0);
     }

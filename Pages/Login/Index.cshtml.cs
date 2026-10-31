@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ProMapCargo.Api.Models;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Pages.Login;
 
 [AllowAnonymous]
+[EnableRateLimiting(RateLimits.SignIn)]
 public sealed class IndexModel(
     SignInManager<ApplicationUser> signInManager,
     UserManager<ApplicationUser> userManager,

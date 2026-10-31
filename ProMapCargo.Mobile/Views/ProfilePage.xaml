@@ -83,7 +83,7 @@
                 </Border>
 
                 <Border IsVisible="{Binding ShowNotDriver}" Style="{StaticResource PmCardBorder}">
-                    <Label Style="{StaticResource PmMutedLabel}" Text="Nalog nije povezan sa vozačem, pa nema dokumenata ni vozila." />
+                    <Label Style="{StaticResource PmMutedLabel}" Text="{Binding NotDriverText}" />
                 </Border>
 
                 <!--  Documents  -->

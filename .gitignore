@@ -163,8 +163,8 @@ appsettings.*.Local.json
 /maps/
 /maps/*
 
-/data/
-/data/*
+# (No /data/ rule: on Windows it also matched the source folder Data/ with the DbContext,
+#  seeder and migrations, which were never committed.)
 
 /db/
 /db/*
@@ -286,3 +286,7 @@ App_Data/
 
 # Published Android app offered to the phones (Tools/release/build-release.ps1 -Publish)
 /app-releases/
+
+# Minified copies written by scripts/minify-assets.mjs (the Docker build makes its own)
+/wwwroot/js/**/*.min.js
+/wwwroot/css/*.min.css

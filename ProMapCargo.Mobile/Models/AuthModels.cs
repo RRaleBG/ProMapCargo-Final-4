@@ -17,7 +17,8 @@ namespace ProMapCargo.Mobile.Models
         [property: JsonPropertyName("companyId")] Guid? CompanyId,
         [property: JsonPropertyName("email")] string Email,
         [property: JsonPropertyName("displayName")] string DisplayName,
-        [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles);
+        [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles,
+        [property: JsonPropertyName("permissions")] IReadOnlyList<string>? Permissions = null);
 
     public sealed record RefreshTokenRequest(
         [property: JsonPropertyName("refreshToken")] string RefreshToken);

@@ -40,7 +40,7 @@ public sealed class IndexModel(ProMapCargoDbContext db, ICurrentUserContext curr
         var company = current.CompanyId ?? Guid.Empty;
         var since = DateTimeOffset.UtcNow.AddDays(-30);
         var logs = await db.AuditLogs.AsNoTracking()
-            .Where(x => x.Action == MobileErrorsController.AuditAction && x.CreatedAt >= since &&
+            .Where(x => x.Action == MobileErrorService.AuditAction && x.CreatedAt >= since &&
                         (x.CompanyId == company || x.CompanyId == Guid.Empty))
             .OrderByDescending(x => x.CreatedAt)
             .Take(500)
@@ -88,6 +88,18 @@ public sealed class IndexModel(ProMapCargoDbContext db, ICurrentUserContext curr
             .Where(x => string.IsNullOrWhiteSpace(Device) || x.DeviceId == Device)
             .Where(x => string.IsNullOrWhiteSpace(Kind) || string.Equals(x.Kind, Kind, StringComparison.OrdinalIgnoreCase))
             .ToList();
+    }
+
+    /// <summary>"Rešeno": removes every report with this message (fixed errors also go by themselves, MobileErrorCleanupService).</summary>
+    public async Task<IActionResult> OnPostResolveAsync(string? message, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            var removed = await MobileErrorCleanupService.ResolveAsync(db, message, ct);
+            TempData["Toast.Success"] = removed == 1 ? "Greška je uklonjena." : $"Uklonjeno prijava: {removed}.";
+        }
+
+        return RedirectToPage(new { Device, Kind });
     }
 
     public static string KindLabel(string kind) => kind switch

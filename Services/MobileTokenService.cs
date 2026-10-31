@@ -32,6 +32,7 @@ public sealed class MobileTokenService
         ArgumentNullException.ThrowIfNull(user);
 
         var roles = (await userManager.GetRolesAsync(user).ConfigureAwait(false)).ToArray();
+        var permissions = await PermissionsAsync(user.Id, ct).ConfigureAwait(false);
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(authOptions.AccessTokenMinutes);
         var refreshTokenValue = GenerateRefreshToken();
         var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(authOptions.RefreshTokenDays);
@@ -42,14 +43,15 @@ public sealed class MobileTokenService
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
-            Token = refreshTokenValue,
+            // Only the hash is stored: a database dump does not hand out working sessions.
+            Token = HashRefreshToken(refreshTokenValue),
             ExpiresAt = refreshExpiresAt
         });
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         return new MobileLoginResponse(
-            CreateAccessToken(user, roles, expiresAt),
+            CreateAccessToken(user, roles, permissions, expiresAt),
             expiresAt,
             refreshTokenValue,
             new MobileUserDto(
@@ -57,7 +59,8 @@ public sealed class MobileTokenService
                 user.CompanyId,
                 user.Email ?? string.Empty,
                 string.IsNullOrWhiteSpace(user.DisplayName) ? user.UserName ?? user.Email ?? string.Empty : user.DisplayName,
-                roles));
+                roles,
+                permissions));
     }
 
     public async Task<MobileLoginResponse?> RefreshAsync(string refreshToken, CancellationToken ct)
@@ -67,12 +70,20 @@ public sealed class MobileTokenService
             return null;
         }
 
+        // Tokens issued before hashing are stored as plain text: still accepted once, then
+        // replaced by a hashed one, so the phones do not have to sign in again.
+        var hash = HashRefreshToken(refreshToken);
         var existingToken = await db.MobileRefreshTokens
             .Include(x => x.User)
-            .FirstOrDefaultAsync(x => x.Token == refreshToken, ct)
+            .FirstOrDefaultAsync(x => x.Token == hash || x.Token == refreshToken, ct)
             .ConfigureAwait(false);
 
-        if (existingToken is null || existingToken.User is null)
+        if (existingToken is null || existingToken.User is null || !existingToken.User.IsActive)
+        {
+            return null;
+        }
+
+        if (existingToken.User.LockoutEnd > DateTimeOffset.UtcNow)
         {
             return null;
         }
@@ -88,6 +99,9 @@ public sealed class MobileTokenService
         return await CreateAsync(existingToken.User, ct).ConfigureAwait(false);
     }
 
+    private static string HashRefreshToken(string token) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+
     private async Task RevokeActiveRefreshTokensAsync(Guid userId, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
@@ -102,7 +116,19 @@ public sealed class MobileTokenService
         }
     }
 
-    private string CreateAccessToken(ApplicationUser user, IReadOnlyList<string> roles, DateTimeOffset expiresAt)
+    // Same permissions as the web sign-in (IdentityClaimsFactory): the API checks them for the phone too.
+    private async Task<string[]> PermissionsAsync(Guid userId, CancellationToken ct)
+    {
+        var roleIds = db.UserRoles.Where(x => x.UserId == userId).Select(x => x.RoleId);
+        return await db.RolePermissions.AsNoTracking()
+            .Where(x => roleIds.Contains(x.RoleId))
+            .Select(x => x.Permission)
+            .Distinct()
+            .ToArrayAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    private string CreateAccessToken(ApplicationUser user, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, DateTimeOffset expiresAt)
     {
         var claims = new List<Claim>
         {
@@ -124,6 +150,11 @@ public sealed class MobileTokenService
         foreach (var role in roles)
         {
             claims.Add(new Claim(ClaimTypes.Role, role));
+        }
+
+        foreach (var permission in permissions.Where(x => !string.IsNullOrWhiteSpace(x)))
+        {
+            claims.Add(new Claim("permission", permission));
         }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(authOptions.SigningKey));

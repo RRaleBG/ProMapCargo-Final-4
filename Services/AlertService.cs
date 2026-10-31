@@ -1,0 +1,115 @@
+using Microsoft.EntityFrameworkCore;
+using ProMapCargo.Api.Data;
+using ProMapCargo.Api.Services;
+
+namespace ProMapCargo.Api.Services;
+
+/// <summary>Operational alerts: status changes, resolve, open count and the list (feed with vehicle/driver/trip: AlertQueries).</summary>
+public interface IAlertService
+{
+    Task<object> SetStatusAsync(Guid id, AlertStatusRequest request, CancellationToken ct);
+
+    Task<object> ResolveAsync(Guid id, CancellationToken ct);
+
+    Task<object> CountAsync(CancellationToken ct);
+
+    Task<object> ListAsync(bool summary = false, CancellationToken ct = default);
+}
+
+public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext current, AuditWriter audit) : IAlertService
+{
+    public async Task<object> SetStatusAsync(Guid id, AlertStatusRequest request, CancellationToken ct)
+    {
+        var companyId = current.CompanyId ?? throw new UnauthorizedAccessException();
+        if (request.Status is not ("Open" or "Acknowledged" or "Snoozed" or "Resolved"))
+            throw new ValidationException("Status upozorenja nije ispravan.");
+
+        var alert = await db.OperationalAlerts.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct);
+        if (alert is null)
+            throw new NotFoundException("NotFound", "Nije pronađeno.");
+
+        var old = alert.Status;
+        alert.Status = request.Status;
+        alert.ResolvedAt = request.Status == "Resolved" ? DateTimeOffset.UtcNow : null;
+        audit.Add("Alert." + request.Status, "OperationalAlert", alert.Id, new { alert.Type, Status = alert.Status }, new { Status = old });
+        await db.SaveChangesAsync(ct);
+        return new { alert.Id, alert.Status, alert.ResolvedAt };
+    }
+
+    public async Task<object> ResolveAsync(Guid id, CancellationToken ct)
+    {
+        var companyId = current.CompanyId ?? throw new UnauthorizedAccessException();
+
+        var alert = await db.OperationalAlerts.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct);
+        if (alert is null)
+            throw new NotFoundException("NotFound", "Nije pronađeno.");
+
+        if (alert.Status != "Resolved")
+        {
+            alert.Status = "Resolved";
+            alert.ResolvedAt = DateTimeOffset.UtcNow;
+            audit.Add("Alert.Resolve", "OperationalAlert", alert.Id, new { alert.Type, alert.Message });
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new { alert.Id, alert.Status, alert.ResolvedAt };
+    }
+
+    public async Task<object> CountAsync(CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid companyId)
+            return new { count = 0 }; // no company: an empty count, not an error
+
+        var count = await db.OperationalAlerts
+            .AsNoTracking()
+            .Where(x =>
+                x.CompanyId == companyId &&
+                x.Status == "Open")
+            .CountAsync(ct);
+
+        return new { count };
+    }
+
+    public async Task<object> ListAsync(bool summary = false, CancellationToken ct = default)
+    {
+        if (current.CompanyId is not Guid companyId)
+            return new List<object>(); // no company: an empty list, not an error
+
+        var query = db.OperationalAlerts
+            .AsNoTracking()
+            .Where(x => x.CompanyId == companyId);
+
+        if (summary)
+        {
+            var alerts = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Take(100)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Type,
+                    x.Severity,
+                    x.Status,
+                    x.TripId,
+                    x.VehicleId,
+                    x.DriverId,
+                    x.Message,
+                    x.CreatedAt,
+                    x.ResolvedAt,
+                    x.Source
+                })
+                .ToListAsync(ct);
+
+            return alerts;
+        }
+
+        var result = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(500)
+            .ToListAsync(ct);
+
+        return result;
+    }
+}
+
+public sealed record AlertStatusRequest(string Status);

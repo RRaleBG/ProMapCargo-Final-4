@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ProMapCargo.Api.Controllers;
 
@@ -7,6 +8,7 @@ namespace ProMapCargo.Api.Controllers;
 /// Approved truck driving bans for the map, the router and the phones (which keep the
 /// response for offline use). Times are local to the country; "active" evaluates them.
 /// </summary>
+[AllowAnonymous]
 [ApiController]
 [Route("api/truck-bans")]
 public sealed class TruckBansController(TruckBanRepository repository) : ControllerBase

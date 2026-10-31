@@ -43,8 +43,9 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
     private bool isPullRefreshing;
     private string statusMessage = "Učitavanje detalja ture…";
 
-    public TripDetailsViewModel(MobileSessionService sessionService, ApiClient apiClient, DriverPortalStore portalStore, IMobileNotifier notifier)
+    public TripDetailsViewModel(MobileSessionService sessionService, ApiClient apiClient, DriverPortalStore portalStore, IMobileNotifier notifier, CompanyTripsViewModel company)
     {
+        Company = company;
         this.sessionService = sessionService;
         this.apiClient = apiClient;
         this.portalStore = portalStore;
@@ -144,9 +145,14 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
     public bool HasDispatchPhone => !string.IsNullOrWhiteSpace(portal?.DispatchPhone);
 
     /// <summary>A trip is shown (the cards); without one the page shows one message.</summary>
+    /// <summary>Administrator / dispatcher: all trips of the company.</summary>
+    public CompanyTripsViewModel Company { get; }
+
+    public bool ShowCompanyTrips => !sessionService.IsDriver && sessionService.IsDispatch;
+
     public bool HasTrip => selectedTrip is not null;
 
-    public bool HasNoTrip => selectedTrip is null;
+    public bool HasNoTrip => selectedTrip is null && !ShowCompanyTrips;
 
     public string NotesText => string.IsNullOrWhiteSpace(portal?.Notes) ? "Nema posebnih napomena za ovu turu." : portal.Notes!;
 
@@ -173,7 +179,8 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
             }
 
             var financial = portal.Financial;
-            var earning = financial.DriverEarningAmount is decimal amount ? $"Zarada {FormatMoney(amount, financial.Currency)} · " : "";
+            var earning = (financial.TransportPrice is decimal price ? $"Cena ture {FormatMoney(price, financial.Currency)} · " : "") +
+                          (financial.DriverEarningAmount is decimal amount ? $"Zarada {FormatMoney(amount, financial.Currency)} · " : "");
             return $"{earning}Dnevnice {FormatMoney(financial.AllowanceAmount, financial.Currency)} · isplaćeno {FormatMoney(financial.PaidOutAmount, financial.Currency)} · na čekanju {FormatMoney(financial.PendingAmount, financial.Currency)}{Environment.NewLine}{AdvanceText(financial)}";
         }
     }
@@ -236,6 +243,20 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
             IsBusy = true;
             await sessionService.RestoreAsync(CancellationToken.None).ConfigureAwait(false);
             var userId = sessionService.CurrentSession?.User.Id;
+
+            if (ShowCompanyTrips && requestedTripId == Guid.Empty)
+            {
+                selectedTrip = null;
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    Stops.Clear();
+                    Costs.Clear();
+                    RaiseAll();
+                    RaisePropertyChanged(nameof(ShowCompanyTrips));
+                });
+                await Company.LoadAsync().ConfigureAwait(false);
+                return;
+            }
 
             // Fresh from the server when there is a connection (costs approved meanwhile,
             // stops completed on the web), else the copy saved on the phone.
@@ -355,17 +376,17 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
 
     private void OpenNavigation()
     {
-        if (GetNextStop() is not { Latitude: { } lat, Longitude: { } lon } stop)
+        var (start, destination) = TripRoutePoints.For(portal?.Stops ?? [], GetNextStop());
+        if (destination is not { Latitude: { } lat, Longitude: { } lon } stop)
         {
             return;
         }
 
-        NavigationRequests.RouteTo(new RecentDestination(
-            StopTitle(stop),
-            lat,
-            lon,
-            DateTimeOffset.Now,
-            StopAddress(stop)));
+        NavigationRequests.RouteTo(
+            new RecentDestination(StopTitle(stop), lat, lon, DateTimeOffset.Now, StopAddress(stop)),
+            start is null
+                ? null
+                : new RecentDestination(StopTitle(start), start.Latitude ?? 0, start.Longitude ?? 0, DateTimeOffset.Now, StopAddress(start)));
         SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Navigation));
     }
 

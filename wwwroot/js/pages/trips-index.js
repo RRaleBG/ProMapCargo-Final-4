@@ -322,7 +322,7 @@
             element.hidden = driverView;
         });
         setText("tripDetailFinanceHint", driverView
-            ? "Vaša zarada, akontacija i troškovi koje opravdavate."
+            ? "Cena ture, vaša zarada, akontacija i troškovi koje opravdavate."
             : "Cena prevoza, zarada vozača, akontacija i svi troškovi ture.");
 
         const editOrder = document.getElementById("tripDetailEditOrder");

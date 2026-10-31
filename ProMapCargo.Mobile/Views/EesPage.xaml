@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  EES · Šengen 90/180: the driver's count (used / left, how long he can stay, next entry,
+  periods, stays added by hand) or, for dispatch, every driver of the company.
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.EesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:EesViewModel"
+    Title="EES 90/180"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False">
+    <RefreshView
+        Command="{Binding RefreshCommand}"
+        IsRefreshing="{Binding IsPullRefreshing}"
+        RefreshColor="{StaticResource Brand}">
+        <ScrollView>
+            <VerticalStackLayout
+                Padding="16,20,16,24"
+                MaximumWidthRequest="720"
+                Spacing="14">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <ImageButton
+                        BackgroundColor="{StaticResource SurfaceOverlay}"
+                        Clicked="OnBackClicked"
+                        SemanticProperties.Description="Nazad"
+                        Source="ic_back.svg"
+                        Style="{StaticResource PmMapFloatingButton}" />
+                    <VerticalStackLayout
+                        Grid.Column="1"
+                        Spacing="0"
+                        VerticalOptions="Center">
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="EES · Šengen 90/180" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Najviše 90 dana u bilo kojih 180" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <Label
+                    IsVisible="{Binding HasError}"
+                    Style="{StaticResource PmErrorLabel}"
+                    Text="{Binding ErrorText}" />
+
+                <!--  ===== Driver: own count =====  -->
+                <Border IsVisible="{Binding HasReport}" Style="{StaticResource PmHeroBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                            <VerticalStackLayout Spacing="0" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="44"
+                                    Text="{Binding UsedText}"
+                                    TextColor="{Binding LevelColor}" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="od 90 dana" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout
+                                Grid.Column="1"
+                                Spacing="4"
+                                VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="15"
+                                    Text="{Binding LevelText}"
+                                    TextColor="{Binding LevelColor}" />
+                                <Label Style="{StaticResource PmBodyLabel}" Text="{Binding RemainingText}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding WhereText}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <ProgressBar Progress="{Binding UsedProgress}" ProgressColor="{Binding LevelColor}" />
+                        <Label Style="{StaticResource PmBodyLabel}" Text="{Binding CanStayText}" />
+                        <Label
+                            IsVisible="{Binding HasNextEntry}"
+                            Style="{StaticResource PmAccentLabel}"
+                            Text="{Binding NextEntryText}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding FreesUpText}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding WindowText}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border IsVisible="{Binding HasReport}" Style="{StaticResource PmCardBorder}">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Boravci u Šengenu" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Iz GPS-a telefona; dan ulaska i dan izlaska se računaju ceo." />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Periods}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EesListItem">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Style="{StaticResource PmBodyLabel}" Text="{Binding Title}" />
+                                        <Label
+                                            Grid.Column="1"
+                                            Style="{StaticResource PmValueLabel}"
+                                            Text="{Binding Detail}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border IsVisible="{Binding IsDriverMode}" Style="{StaticResource PmCardBorder}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Dodaj boravak bez telefona" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Npr. pre korišćenja aplikacije, prema pečatima ili EES izvodu." />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="Ulazak" />
+                                <DatePicker
+                                    Date="{Binding NewEnteredOn}"
+                                    Format="dd.MM.yyyy"
+                                    MaximumDate="{Binding MaxDate}"
+                                    MinimumDate="{Binding MinDate}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="Izlazak" />
+                                <DatePicker
+                                    Date="{Binding NewExitedOn}"
+                                    Format="dd.MM.yyyy"
+                                    MaximumDate="{Binding MaxDate}"
+                                    MinimumDate="{Binding MinDate}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding NewStillInside}" />
+                            <Label
+                                Style="{StaticResource PmBodyLabel}"
+                                Text="I dalje sam u Šengenu"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Entry
+                            MaxLength="200"
+                            Placeholder="Napomena (nije obavezno)"
+                            Style="{StaticResource PmEntry}"
+                            Text="{Binding NewNote}" />
+                        <Button
+                            Command="{Binding AddStayCommand}"
+                            Style="{StaticResource PmPrimaryButton}"
+                            Text="Sačuvaj boravak" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--  ===== Dispatch: every driver =====  -->
+                <VerticalStackLayout
+                    BindableLayout.ItemsSource="{Binding Drivers}"
+                    IsVisible="{Binding IsFleetMode}"
+                    Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EesListItem">
+                            <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
+                                <Grid ColumnDefinitions="10,*" ColumnSpacing="12">
+                                    <BoxView
+                                        CornerRadius="5"
+                                        HeightRequest="10"
+                                        VerticalOptions="Center"
+                                        WidthRequest="10"
+                                        Color="{Binding LevelColor}" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Title}" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Detail}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-    Home screen for the driver: search first ("Kuda idemo?"), then the driver's trip
-    (next stop with arrival / completion, all stops, break, incident, dispatcher), recent
-    destinations, truck profile, driving bans and the menu. The trip is the saved copy
+    Home screen: search first ("Kuda idemo?"), the tiles of the user's role (driver,
+    dispatcher / administrator, not signed in), then the driver's trip (next stop with
+    arrival / completion, all stops, break, incident, dispatcher), recent destinations,
+    truck profile and driving bans. The trip is the saved copy
     when there is no signal; the header says whether the app is online.
 -->
 <ContentPage
@@ -131,6 +132,66 @@
                     </Grid>
                 </Border>
 
+                <!--
+                    Brzi pristup: the tiles of the signed-in role (DashboardViewModel.BuildHomeActions):
+                    driver, dispatcher / administrator, or without sign-in. Three per row.
+                -->
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{Binding HomeActionsTitle, StringFormat='Brzi pristup · {0}'}" />
+                    <FlexLayout
+                        AlignContent="Start"
+                        BindableLayout.ItemsSource="{Binding HomeActions}"
+                        Direction="Row"
+                        JustifyContent="Start"
+                        Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:HomeAction">
+                                <Border
+                                    Margin="0,0,8,8"
+                                    Padding="12,10"
+                                    FlexLayout.Basis="31.5%"
+                                    HeightRequest="96"
+                                    Style="{StaticResource PmTile}">
+                                    <Border.Triggers>
+                                        <DataTrigger
+                                            Binding="{Binding Highlight}"
+                                            TargetType="Border"
+                                            Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource Brand}" />
+                                            <Setter Property="BackgroundColor" Value="{StaticResource BrandSoft}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Grid RowDefinitions="*,Auto,Auto">
+                                        <Border Style="{StaticResource PmTileIcon}">
+                                            <Image
+                                                HeightRequest="18"
+                                                Source="{Binding Icon}"
+                                                WidthRequest="18" />
+                                        </Border>
+                                        <Label
+                                            Grid.Row="1"
+                                            Style="{StaticResource PmTileLabel}"
+                                            Text="{Binding Title}" />
+                                        <Label
+                                            Grid.Row="2"
+                                            FontSize="11"
+                                            LineBreakMode="TailTruncation"
+                                            MaxLines="1"
+                                            Text="{Binding Detail}"
+                                            TextColor="{StaticResource TextSecondary}" />
+                                        <Button
+                                            Grid.RowSpan="3"
+                                            Margin="-12,-10"
+                                            Clicked="OnHomeActionClicked"
+                                            SemanticProperties.Description="{Binding Title}"
+                                            Style="{StaticResource PmTapTarget}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+
                 <!--  ===== Trip =====  -->
 
                 <!--  Not signed in  -->
@@ -149,8 +210,8 @@
                 <!--  Signed in, but not as a driver (dispatcher, administrator)  -->
                 <Border IsVisible="{Binding ShowNotDriver}" Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="6">
-                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Nalog nije povezan sa vozačem" />
-                        <Label Style="{StaticResource PmMutedLabel}" Text="Ture se prikazuju nalozima vozača. Dispečing i praćenje flote su na web portalu." />
+                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding NotDriverTitle}" />
+                        <Label Style="{StaticResource PmMutedLabel}" Text="{Binding NotDriverText}" />
                         <Label
                             IsVisible="{Binding HasFleetSummary}"
                             Style="{StaticResource PmAccentLabel}"
@@ -626,95 +687,6 @@
                     </Grid>
                 </Border>
 
-                <!--  Troškovi: list, scan a receipt, new expense  -->
-                <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
-                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
-                        <Border Style="{StaticResource PmRowIcon}">
-                            <Image HeightRequest="22" Source="ic_receipt.svg" WidthRequest="22" />
-                        </Border>
-                        <VerticalStackLayout
-                            Grid.Column="1"
-                            Spacing="0"
-                            VerticalOptions="Center">
-                            <Label Style="{StaticResource PmRowTitleLabel}" Text="Troškovi" />
-                            <Label Style="{StaticResource PmRowDetailLabel}" Text="Gorivo, putarine, računi · slikajte račun" />
-                        </VerticalStackLayout>
-                        <Label Grid.Column="2" Style="{StaticResource PmChevronLabel}" />
-                        <Button
-                            Grid.ColumnSpan="3"
-                            Margin="-14,-12"
-                            Clicked="OnExpensesClicked"
-                            SemanticProperties.Description="Troškovi"
-                            Style="{StaticResource PmTapTarget}" />
-                    </Grid>
-                </Border>
-
-                <!--  Menu  -->
-                <Grid
-                    ColumnDefinitions="*,*"
-                    ColumnSpacing="10"
-                    RowDefinitions="Auto,Auto"
-                    RowSpacing="10">
-                    <Border Style="{StaticResource PmTile}">
-                        <Grid RowDefinitions="*,Auto">
-                            <Border Style="{StaticResource PmTileIcon}">
-                                <Image HeightRequest="18" Source="ic_tab_navigation.svg" WidthRequest="18" />
-                            </Border>
-                            <Label Grid.Row="1" Style="{StaticResource PmTileLabel}" Text="Navigacija" />
-                            <Button
-                                Grid.RowSpan="2"
-                                Margin="-14,-12"
-                                Clicked="OnTileNavigationClicked"
-                                SemanticProperties.Description="Navigacija"
-                                Style="{StaticResource PmTapTarget}" />
-                        </Grid>
-                    </Border>
-                    <Border Grid.Column="1" Style="{StaticResource PmTile}">
-                        <Grid RowDefinitions="*,Auto">
-                            <Border Style="{StaticResource PmTileIcon}">
-                                <Image HeightRequest="18" Source="ic_map.svg" WidthRequest="18" />
-                            </Border>
-                            <Label Grid.Row="1" Style="{StaticResource PmTileLabel}" Text="Offline mape" />
-                            <Button
-                                Grid.RowSpan="2"
-                                Margin="-14,-12"
-                                Clicked="OnTileMapsClicked"
-                                SemanticProperties.Description="Offline mape"
-                                Style="{StaticResource PmTapTarget}" />
-                        </Grid>
-                    </Border>
-                    <Border Grid.Row="1" Style="{StaticResource PmTile}">
-                        <Grid RowDefinitions="*,Auto">
-                            <Border Style="{StaticResource PmTileIcon}">
-                                <Image HeightRequest="18" Source="ic_phone.svg" WidthRequest="18" />
-                            </Border>
-                            <Label Grid.Row="1" Style="{StaticResource PmTileLabel}" Text="Pozovi dispečera" />
-                            <Button
-                                Grid.RowSpan="2"
-                                Margin="-14,-12"
-                                Command="{Binding CallDispatchCommand}"
-                                SemanticProperties.Description="Pozovi dispečera"
-                                Style="{StaticResource PmTapTarget}" />
-                        </Grid>
-                    </Border>
-                    <Border
-                        Grid.Row="1"
-                        Grid.Column="1"
-                        Style="{StaticResource PmTile}">
-                        <Grid RowDefinitions="*,Auto">
-                            <Border Style="{StaticResource PmTileIcon}">
-                                <Image HeightRequest="18" Source="ic_settings.svg" WidthRequest="18" />
-                            </Border>
-                            <Label Grid.Row="1" Style="{StaticResource PmTileLabel}" Text="Podešavanja" />
-                            <Button
-                                Grid.RowSpan="2"
-                                Margin="-14,-12"
-                                Clicked="OnOpenSettingsClicked"
-                                SemanticProperties.Description="Podešavanja"
-                                Style="{StaticResource PmTapTarget}" />
-                        </Grid>
-                    </Border>
-                </Grid>
             </VerticalStackLayout>
         </ScrollView>
     </RefreshView>

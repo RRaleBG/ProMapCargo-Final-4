@@ -4,10 +4,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ProMapCargo.Api.Models;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Pages.Account;
 
 [AllowAnonymous]
+[EnableRateLimiting(RateLimits.SignIn)]
 public sealed class RegisterModel(UserManager<ApplicationUser> userManager) : PageModel
 {
     [BindProperty]

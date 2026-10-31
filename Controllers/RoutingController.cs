@@ -4,6 +4,8 @@ using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Routing;
 using ProMapCargo.Api.Services;
 using System.Text.Json;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Controllers;
 
@@ -20,6 +22,7 @@ public sealed class RoutingController(
 
     private static readonly TimeSpan OsrmFallbackBudget = TimeSpan.FromSeconds(30);
 
+    [EnableRateLimiting(RateLimits.Routing)]
     [HttpPost("route")]
     [AllowAnonymous]
     public async Task<ActionResult<RouteResponse>> Route([FromBody] RouteRequest request, CancellationToken ct)

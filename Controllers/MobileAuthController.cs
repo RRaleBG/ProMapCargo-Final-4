@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Controllers;
 
 [ApiController]
+[EnableRateLimiting(RateLimits.SignIn)]
 [Route("api/mobile-auth")]
 public sealed class MobileAuthController( UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager, MobileTokenService tokenService) : ControllerBase
 {

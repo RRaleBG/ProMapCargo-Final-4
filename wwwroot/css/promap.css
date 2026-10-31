@@ -15414,6 +15414,81 @@ select:focus-visible {
     PM ORDERS PAGE
     ============================================================ */
 
+/* The page's colour variables (lost in an earlier cleanup: every rule using them fell back
+   to bright white). Mapped to the project tokens so the page matches Ture, Vozila, Vozači. */
+.pm-page--orders {
+  --orders-border: var(--pm-border-soft);
+  --orders-border-strong: var(--pm-border-strong);
+  --orders-text: var(--pm-text);
+  --orders-muted: var(--pm-text-muted);
+  --orders-dim: var(--pm-text-dim);
+  --orders-green: #10b981;
+  --orders-green-soft: rgba(16, 185, 129, 0.12);
+  --orders-teal: #2dd4bf;
+  --orders-yellow: #f59e0b;
+  --orders-yellow-soft: rgba(245, 158, 11, 0.12);
+  --orders-red-soft: rgba(239, 68, 68, 0.12);
+  --orders-blue: #38bdf8;
+  --orders-blue-soft: rgba(56, 189, 248, 0.12);
+}
+
+/* Same type scale as the other lists: readable cells, headings 700, no 900-weight text. */
+.pm-page--orders .pm-orders-table td,
+.pm-page--orders .pm-orders-customer,
+.pm-page--orders .pm-orders-cargo,
+.pm-page--orders .pm-orders-weight,
+.pm-page--orders .pm-orders-location-copy strong,
+.pm-page--orders .pm-orders-order-id {
+  font-size: var(--pm-font-xs);
+}
+
+.pm-page--orders .pm-orders-label,
+.pm-page--orders .pm-orders-table th {
+  font-weight: 700;
+}
+
+.pm-page--orders .pm-orders-btn,
+.pm-page--orders .pm-orders-filter-title,
+.pm-page--orders .pm-orders-filter-reset,
+.pm-page--orders .pm-orders-status-chip,
+.pm-page--orders .pm-orders-table-title,
+.pm-page--orders .pm-orders-result-count,
+.pm-page--orders .pm-orders-order-id {
+  font-weight: 700;
+}
+
+/* Detail panel ("Selected order"): small caps only for labels, values in normal case and weight. */
+.pm-page--orders .pm-orders-detail-kicker,
+.pm-page--orders .pm-orders-detail-section-title,
+.pm-page--orders .pm-orders-detail-point-label,
+.pm-page--orders .pm-orders-detail-stat-label {
+  font-weight: 700;
+  color: var(--pm-text-muted);
+}
+
+.pm-page--orders .pm-orders-detail-title {
+  font-weight: 700;
+}
+
+.pm-page--orders .pm-orders-detail-point-place,
+.pm-page--orders .pm-orders-detail-stat-value {
+  font-size: var(--pm-font-xs);
+  font-weight: 600;
+  text-transform: none;
+}
+
+.pm-page--orders .pm-orders-detail-customer,
+.pm-page--orders .pm-orders-detail-point-time {
+  font-size: var(--pm-font-xs);
+}
+
+.pm-page--orders .pm-orders-select,
+.pm-page--orders .pm-orders-customer,
+.pm-page--orders .pm-orders-cargo,
+.pm-page--orders .pm-orders-location-copy strong {
+  font-weight: 500;
+}
+
 .pm-orders-btn {
   display: inline-flex;
   align-items: center;
@@ -18096,6 +18171,118 @@ select:focus-visible {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+/* Route tabs on "Novi nalog": Utovar | Dodaj tačku | Istovar */
+.pm-stop-tabs {
+  display: flex;
+  gap: var(--pm-space-1);
+  margin: 0 var(--pm-space-5, 20px);
+  padding: var(--pm-space-1);
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-md);
+  background: rgba(2, 24, 20, 0.62);
+  overflow-x: auto;
+}
+
+.pm-stop-tab {
+  flex: 1 1 0;
+  min-width: 140px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pm-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--pm-radius-sm);
+  background: transparent;
+  color: var(--pm-text-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pm-stop-tab:hover {
+  color: var(--pm-text);
+}
+
+.pm-stop-tab.is-active {
+  color: var(--pm-text);
+  border-color: var(--pm-border-strong);
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.15), rgba(45, 212, 191, 0.07));
+}
+
+.pm-stop-tab svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pm-stop-tab-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--pm-border);
+  border-radius: 999px;
+  font-size: var(--pm-font-2xs);
+}
+
+.pm-stop-tab.is-active .pm-stop-tab-count {
+  background: var(--pm-emerald-500);
+  border-color: rgba(45, 212, 191, 0.45);
+  color: #021512;
+}
+
+.pm-stop-tab-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pm-space-3);
+  padding: 0 var(--pm-space-5, 20px) var(--pm-space-4);
+}
+
+.pm-stop-search {
+  position: relative;
+  margin-bottom: var(--pm-space-4);
+}
+
+.pm-stop-search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-sm);
+  background: rgba(2, 21, 18, 0.98);
+  box-shadow: var(--pm-shadow-sm);
+}
+
+.pm-stop-search-option {
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pm-text-soft);
+  font: inherit;
+  font-size: var(--pm-font-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-stop-search-option:hover,
+.pm-stop-search-option:focus-visible {
+  background: rgba(45, 212, 191, 0.12);
+  color: var(--pm-text);
+}
+
+.pm-stop-search-empty {
+  padding: 9px 10px;
 }
 
 .pm-order-finance-title {

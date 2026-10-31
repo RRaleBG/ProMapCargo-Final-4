@@ -1,0 +1,97 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using ProMapCargo.Api.Models;
+
+namespace ProMapCargo.Api.Data;
+
+public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> options) :
+    IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
+{
+    public DbSet<WaitingEvent> WaitingEvents => Set<WaitingEvent>();
+    public DbSet<BorderCrossing> BorderCrossings => Set<BorderCrossing>();
+    public DbSet<RouteCountrySegment> RouteCountrySegments => Set<RouteCountrySegment>();
+    public DbSet<TransportCost> TransportCosts => Set<TransportCost>();
+    public DbSet<Company> Companies => Set<Company>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<Driver> Drivers => Set<Driver>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<TransportOrder> TransportOrders => Set<TransportOrder>();
+    public DbSet<TransportStop> TransportStops => Set<TransportStop>();
+    public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<TripRoute> TripRoutes => Set<TripRoute>();
+    public DbSet<RouteDispatch> RouteDispatches => Set<RouteDispatch>();
+    public DbSet<VehiclePositionEvent> VehiclePositionEvents => Set<VehiclePositionEvent>();
+    public DbSet<DeliveryConfirmation> DeliveryConfirmations => Set<DeliveryConfirmation>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<OperationalAlert> OperationalAlerts => Set<OperationalAlert>();
+    public DbSet<RoadRestriction> RoadRestrictions => Set<RoadRestriction>();
+    public DbSet<MobileRefreshToken> MobileRefreshTokens => Set<MobileRefreshToken>();
+    public DbSet<ComplianceDocument> ComplianceDocuments => Set<ComplianceDocument>();
+    public DbSet<VehicleLogEntry> VehicleLogEntries => Set<VehicleLogEntry>();
+    public DbSet<TrailerAssignment> TrailerAssignments => Set<TrailerAssignment>();
+    public DbSet<ModerationRequest> ModerationRequests => Set<ModerationRequest>();
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+    public DbSet<DriverChatMessage> DriverChatMessages => Set<DriverChatMessage>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        base.OnModelCreating(b);
+        b.HasPostgresExtension("postgis");
+        b.Entity<Company>().HasKey(x => x.Id);
+        b.Entity<ApplicationUser>().HasIndex(x => x.CompanyId);
+        b.Entity<RolePermission>().HasKey(x => new { x.RoleId, x.Permission });
+
+        EntityTypeBuilder[] builders = [
+            b.Entity<WaitingEvent>(),
+            b.Entity<BorderCrossing>(),
+            b.Entity<RouteCountrySegment>(),
+            b.Entity<TransportCost>(),
+            b.Entity<Driver>(),
+            b.Entity<Vehicle>(),
+            b.Entity<TransportOrder>(),
+            b.Entity<TransportStop>(),
+            b.Entity<Trip>(),
+            b.Entity<TripRoute>(),
+            b.Entity<RouteDispatch>(),
+            b.Entity<VehiclePositionEvent>(),
+            b.Entity<DeliveryConfirmation>(),
+            b.Entity<AuditLog>(),
+            b.Entity<OperationalAlert>(),
+            b.Entity<ComplianceDocument>(),
+            b.Entity<VehicleLogEntry>(),
+            b.Entity<TrailerAssignment>(),
+            b.Entity<ModerationRequest>(),
+            b.Entity<StoredFile>(),
+            b.Entity<DriverChatMessage>()
+        ];
+
+        foreach (var e in builders)
+        {
+            e.HasIndex("CompanyId");
+        }
+
+        b.Entity<Vehicle>().HasIndex(x => new { x.CompanyId, x.Registration }).IsUnique();
+        b.Entity<TransportOrder>().HasIndex(x => new { x.CompanyId, x.OrderNumber }).IsUnique();
+        b.Entity<ComplianceDocument>().HasIndex(x => x.VehicleId);
+        b.Entity<VehicleLogEntry>().HasIndex(x => x.VehicleId);
+        b.Entity<TrailerAssignment>().HasIndex(x => x.VehicleId);
+        b.Entity<ModerationRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+
+        b.Entity<RoadRestriction>(e =>
+        {
+            e.ToTable("road_restrictions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Geometry).HasColumnType("geometry(Geometry,4326)");
+            e.HasIndex(x => x.Geometry).HasMethod("gist");
+        });
+
+        b.Entity<MobileRefreshToken>(e =>
+        {
+            e.ToTable("mobile_refresh_tokens");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Token).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.ExpiresAt });
+        });
+    }
+}

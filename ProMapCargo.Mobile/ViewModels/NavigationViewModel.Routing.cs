@@ -1,0 +1,479 @@
+using ProMapCargo.Mobile.Models;
+using ProMapCargo.Mobile.Services;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text.Json;
+using System.Windows.Input;
+
+namespace ProMapCargo.Mobile.ViewModels;
+
+// Route: server or offline package, rerouting off the route, trip legs, saved route.
+public partial class NavigationViewModel
+{
+    // At the loading place: the approach is done, the trip route loading → unloading takes over.
+    private void ContinueTripLegIfLoadingReached(GeoPoint truck)
+    {
+        if (pendingTripLeg is not { } leg || IsBusy || DistanceMeters(truck, leg.Loading) > LoadingReachedMeters)
+        {
+            return;
+        }
+
+        pendingTripLeg = null;
+        suppressSearch = true;
+        StartQuery = leg.LoadingLabel;
+        StartLatitude = leg.Loading.Lat.ToString("0.000000", CultureInfo.InvariantCulture);
+        StartLongitude = leg.Loading.Lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        DestinationQuery = leg.DestinationLabel;
+        destinationLabel = leg.DestinationLabel;
+        DestinationLatitude = leg.Destination.Lat.ToString("0.000000", CultureInfo.InvariantCulture);
+        DestinationLongitude = leg.Destination.Lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        suppressSearch = false;
+        StatusText = "Stigli ste na utovar · ruta do istovara";
+        SafeUi.Run(() => CalculateRouteAsync());
+    }
+
+    /// <summary>
+    /// Route from the server (it also knows turn restrictions and live closures); when
+    /// the server cannot be reached, or offline mode is chosen, from the offline package
+    /// on the phone. Throws like the API call when neither works.
+    /// </summary>
+    private async Task<RouteResponse?> GetRouteWithFallbackAsync(RouteRequest request)
+    {
+        var offlineOnly = string.Equals(SelectedRoutingMode?.Trim(), "offline", StringComparison.OrdinalIgnoreCase);
+
+        // With a package installed, do not wait for a server that does not answer.
+        if (!offlineOnly &&
+            await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false) &&
+            !await apiClient.IsServerReachableAsync(TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+        {
+            offlineOnly = true;
+        }
+
+        if (!offlineOnly)
+        {
+            try
+            {
+                var online = await apiClient.GetRouteAsync(request, CancellationToken.None).ConfigureAwait(false);
+
+                // The server only covers its own region (Serbia and the Western Balkans): a route that does not
+                // reach the requested points (Belgrade-Budapest ending at the border) is not
+                // a route. Use an installed offline region that covers both ends instead.
+                if (!ReachesEnds(online, request))
+                {
+                    if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } covering)
+                    {
+                        await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline region)");
+                        return covering;
+                    }
+
+                    throw new InvalidOperationException(
+                        "Ruta izlazi iz oblasti koju server pokriva. Preuzmite region koji obuhvata celu rutu " +
+                        "(Offline mape → Regioni, npr. Zapadni Balkan).");
+                }
+
+                return online;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            {
+                // Includes the server's "OutOfCoverage" answer for points outside its region.
+                if (!await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false))
+                {
+                    throw;
+                }
+            }
+        }
+
+        var offline = await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false);
+        if (offline is null)
+        {
+            throw new InvalidOperationException(offlineEngine.LoadProblem
+                ?? (await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false)
+                    ? "Offline ruta nije pronađena (tačka je predaleko od puta za kamione ili su delovi rute povezani samo trajektom koji nije u paketu)."
+                    : "Offline paket za rutiranje nije instaliran (Offline mape → Regioni)."));
+        }
+
+        await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline)");
+        return offline;
+    }
+
+    /// <summary>True when the route starts and ends within 2 km of the requested points.</summary>
+    private static bool ReachesEnds(RouteResponse? response, RouteRequest request)
+    {
+        var route = response?.Routes.Count > 0
+            ? response.Routes[Math.Clamp(response.SelectedRouteIndex, 0, response.Routes.Count - 1)]
+            : null;
+        var points = ExtractGeometryPoints(route?.Geometry);
+        if (points.Count < 2)
+        {
+            return true; // nothing to judge by; keep the server's answer
+        }
+
+        static double Gap(GeoPoint a, GeoPoint b)
+        {
+            var lat = (a.Lat + b.Lat) / 2 * Math.PI / 180;
+            var dx = (b.Lon - a.Lon) * 111_320 * Math.Cos(lat);
+            var dy = (b.Lat - a.Lat) * 110_540;
+            return Math.Sqrt(dx * dx + dy * dy);
+        }
+
+        return Gap(points[0], request.Start) <= 2000 && Gap(points[^1], request.Destination) <= 2000;
+    }
+
+    private async Task CalculateRouteAsync(GeoPoint? overrideStart = null, bool autoReroute = false)
+    {
+        ErrorMessage = null;
+
+        if (overrideStart is null && !await ResolveMissingPointsAsync())
+        {
+            return;
+        }
+
+        if (!TryParseCoordinate(StartLatitude, out var startLat) || !TryParseCoordinate(StartLongitude, out var startLon))
+        {
+            ErrorMessage = "Polazna tačka nije ispravna.";
+            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        if (!TryParseCoordinate(DestinationLatitude, out var destinationLat) || !TryParseCoordinate(DestinationLongitude, out var destinationLon))
+        {
+            ErrorMessage = "Odredište nije ispravno.";
+            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        if (!IsValidLatitude(startLat) || !IsValidLatitude(destinationLat) || !IsValidLongitude(startLon) || !IsValidLongitude(destinationLon))
+        {
+            ErrorMessage = "Koordinate su van dozvoljenog opsega.";
+            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Profile))
+        {
+            ErrorMessage = "Profil vozila je obavezan.";
+            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        var requestStart = overrideStart ?? new GeoPoint(startLat, startLon);
+        var effectiveMode = ResolveEffectiveRoutingMode();
+
+        if (string.Equals(effectiveMode, "offline", StringComparison.OrdinalIgnoreCase) && !OfflineRoutingAvailable)
+        {
+            ErrorMessage = "Izabran je offline režim, ali nijedan paket za rutiranje nije instaliran.";
+            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await SetBusyAsync(true);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                StatusText = autoReroute
+                    ? $"Automatsko preračunavanje rute ({effectiveMode})…"
+                    : $"Izračunavanje rute ({effectiveMode})…");
+
+            var response = await GetRouteWithFallbackAsync(
+                new RouteRequest(
+                    requestStart,
+                    new GeoPoint(destinationLat, destinationLon),
+                    Profile.Trim(),
+                    AvoidRestricted,
+                    // The trip's vehicle (or the default truck): server and phone route for it.
+                    truckProfiles.Get().Request)).ConfigureAwait(false);
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ApplyRoute(response, requestStart.Lat, requestStart.Lon, destinationLat, destinationLon);
+                // A route that starts at the truck (reroute, or "Moja lokacija" whose start snaps
+                // to the nearest road, often more than 50 m from a parking lot) is watched for
+                // deviations right away. Before, only an exact match switched rerouting on, so a
+                // route started in a yard was never recalculated after a wrong turn.
+                if (overrideStart is not null ||
+                    (CurrentLocation is { } truck && DistanceMeters(truck, requestStart) <= ApproachMinimumMeters))
+                {
+                    hasBeenOnRoute = true;
+                }
+                // Like TomTom: once the route is ready the planner gets out of the way.
+                IsRouteInputVisible = false;
+            });
+
+            if (response?.Routes.Count > 0)
+            {
+                savedRouteStore.Save(new SavedRoute(
+                    response,
+                    requestStart.Lat,
+                    requestStart.Lon,
+                    destinationLat,
+                    destinationLon,
+                    destinationLabel ?? (string.IsNullOrWhiteSpace(DestinationQuery) ? "Odredište" : DestinationQuery),
+                    DateTime.UtcNow));
+            }
+
+            if (!autoReroute)
+            {
+                RecentDestinations.Add(destinationLabel ?? DestinationQuery, destinationLat, destinationLon);
+            }
+            await notifier.ShowSuccessAsync(autoReroute ? "Ruta je preračunata od trenutne lokacije." : "Ruta je izračunata.").ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            // No signal / server unreachable. The current (saved) route keeps guiding;
+            // a new route needs the server until on-device routing exists.
+            const string offlineMessage = "Nema veze sa serverom. Nova ruta može da se izračuna kad se veza vrati.";
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                StatusText = autoReroute
+                    ? "Van rute — preračunavanje čim se veza vrati."
+                    : "Zahtev za rutu nije uspeo.";
+                if (!autoReroute)
+                {
+                    ErrorMessage = HasRoute ? offlineMessage : $"{offlineMessage} ({ex.Message})";
+                }
+            });
+
+            if (!autoReroute)
+            {
+                await notifier.ShowErrorAsync(offlineMessage).ConfigureAwait(false);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ErrorMessage = ex.Message;
+                StatusText = "Ruta nije izračunata.";
+            });
+
+            await notifier.ShowErrorAsync(ex.Message).ConfigureAwait(false);
+        }
+        finally
+        {
+            await SetBusyAsync(false);
+        }
+    }
+
+    private void RestoreSavedRoute(SavedRoute saved)
+    {
+        suppressSearch = true;
+        DestinationQuery = saved.DestinationTitle;
+        destinationLabel = saved.DestinationTitle;
+        DestinationLatitude = saved.DestinationLat.ToString("0.000000", CultureInfo.InvariantCulture);
+        DestinationLongitude = saved.DestinationLon.ToString("0.000000", CultureInfo.InvariantCulture);
+        StartLatitude = saved.StartLat.ToString("0.000000", CultureInfo.InvariantCulture);
+        StartLongitude = saved.StartLon.ToString("0.000000", CultureInfo.InvariantCulture);
+        suppressSearch = false;
+
+        ApplyRoute(saved.Response, saved.StartLat, saved.StartLon, saved.DestinationLat, saved.DestinationLon);
+        StatusText = $"Sačuvana ruta ({saved.SavedAtUtc.ToLocalTime():dd.MM. HH:mm}) — radi i bez signala.";
+    }
+
+    private async Task RerouteFromCurrentLocationAsync()
+    {
+        if (CurrentLocation is null)
+        {
+            ErrorMessage = "Trenutna GPS lokacija nije dostupna za preračunavanje.";
+            await notifier.ShowInfoAsync(ErrorMessage).ConfigureAwait(false);
+            return;
+        }
+
+        await RefreshRoutingModeAsync();
+        await CalculateRouteAsync(CurrentLocation);
+    }
+
+    private void ApplyRoute(RouteResponse? route, double startLat, double startLon, double destinationLat, double destinationLon)
+    {
+        hasBeenOnRoute = false;
+        offRouteFixCount = 0;
+        // New geometry: rebuild the cumulative distances (they were cached by point count
+        // only, so a new route with the same number of points reused the old distances).
+        routeCumulativeForCount = -1;
+        lastProgressSegment = 0;
+        var selectedRoute = route?.Routes.Count > 0
+            ? route.Routes[Math.Clamp(route.SelectedRouteIndex, 0, route.Routes.Count - 1)]
+            : null;
+
+        var diagnostics = route?.Diagnostics;
+        var debug = selectedRoute?.Analysis?.Debug;
+        var violations = selectedRoute?.Analysis?.Violations?.Count > 0
+            ? selectedRoute.Analysis.Violations
+            : route?.Violations ?? [];
+        var highlights = debug?.Highlights?.Count > 0
+            ? debug.Highlights
+            : diagnostics?.Highlights ?? [];
+
+        RouteCode = route?.Code ?? "NoResponse";
+
+        var distanceMeters = selectedRoute?.Distance ?? route?.Summary?.DistanceMeters ?? 0;
+        var durationSeconds = selectedRoute?.Duration ?? route?.Summary?.DurationSeconds ?? 0;
+        routeTotalDistanceMeters = distanceMeters;
+        routeTotalDurationSeconds = durationSeconds;
+        RemainingDistanceText = distanceMeters > 0 ? FormatDistance(distanceMeters) : "—";
+        RemainingTimeText = durationSeconds > 0 ? FormatDuration(durationSeconds) : "—";
+        ArrivalTimeText = durationSeconds > 0
+            ? DateTime.Now.AddSeconds(durationSeconds).ToString("HH:mm", CultureInfo.InvariantCulture)
+            : "—";
+
+        RouteSummary = selectedRoute is null
+            ? "Servis za rute nije vratio izabranu rutu."
+            : $"{distanceMeters / 1000:0.#} km · {durationSeconds / 60:0} min";
+
+        RouteEngine = diagnostics is null
+            ? "Ruter: —"
+            : diagnostics.UsedFallback
+                ? $"Ruter: {diagnostics.Engine} · REZERVNI"
+                : $"Ruter: {diagnostics.Engine}";
+
+        RouteSafety = route is null
+            ? "Provera za kamion u toku"
+            : route.IsTruckSafe
+                ? "Bezbedna za kamion"
+                : violations.Count > 0
+                    ? $"Upozorenja o ograničenjima: {violations.Count}"
+                    : "Rutu treba proveriti";
+
+        RouteEstimatedArrival = route?.Summary?.EstimatedArrival?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? "—";
+
+        var diagnosticsParts = new List<string>();
+        if (diagnostics is not null && diagnostics.ExpandedStates > 0)
+        {
+            diagnosticsParts.Add($"{diagnostics.ExpandedStates} states");
+        }
+
+        var traversalCount = debug?.TraversalCount > 0 ? debug.TraversalCount : diagnostics?.TraversalCount ?? 0;
+        if (traversalCount > 0)
+        {
+            diagnosticsParts.Add($"{traversalCount} traversals");
+        }
+
+        if (diagnostics?.GraphVersion is not null)
+        {
+            diagnosticsParts.Add($"graph {diagnostics.GraphVersion}");
+        }
+
+        if (diagnostics?.UsedFallback == true)
+        {
+            diagnosticsParts.Add("fallback active");
+        }
+
+        RouteDiagnosticsSummary = diagnosticsParts.Count > 0
+            ? string.Join(" · ", diagnosticsParts)
+            : debug?.Summary ?? "Nema dijagnostike.";
+
+        RouteStartSnap = debug?.StartSnap ?? diagnostics?.StartSnap ?? "—";
+        RouteEndSnap = debug?.EndSnap ?? diagnostics?.EndSnap ?? "—";
+        RouteFailureReason = diagnostics?.FailureReason ?? "—";
+
+        ReplaceItems(RouteHighlights, highlights);
+        ReplaceItems(RouteManeuvers, route?.Maneuvers ?? []);
+        ReplaceItems(RouteViolations, violations);
+        RaisePropertyChanged(nameof(NextManeuverStepText));
+
+        var routePoints = BuildRoutePoints(
+            startLat,
+            startLon,
+            destinationLat,
+            destinationLon,
+            selectedRoute?.Geometry,
+            route?.Maneuvers ?? []);
+        ReplaceItems(RoutePolylinePoints, routePoints);
+        ComputeManeuverPositions();
+
+        RouteStartPoint = routePoints.Count > 0 ? routePoints[0] : new GeoPoint(startLat, startLon);
+        RouteDestinationPoint = routePoints.Count > 0 ? routePoints[^1] : new GeoPoint(destinationLat, destinationLon);
+
+        UpdateTurnByTurnCard();
+        UpdateOffRouteState();
+
+        HasRoute = selectedRoute is not null;
+        RouteVisualizationChanged?.Invoke(this, EventArgs.Empty);
+        StatusText = $"Ruta ažurirana u {DateTime.Now:HH:mm}";
+    }
+
+    private async Task RefreshRoutingModeAsync()
+    {
+        try
+        {
+            var hasBundle = await offlineRoutingBundleService.HasAnyBundleAsync(CancellationToken.None).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                OfflineRoutingAvailable = hasBundle;
+                var effectiveMode = ResolveEffectiveRoutingMode();
+                ActiveRoutingModeText = hasBundle
+                    ? $"Režim rutiranja: {effectiveMode} (offline paket spreman)"
+                    : $"Režim rutiranja: {effectiveMode} (offline paket nije instaliran)";
+            });
+        }
+        catch
+        {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                OfflineRoutingAvailable = false;
+                ActiveRoutingModeText = "Režim rutiranja: online (status offline paketa nije dostupan)";
+            });
+        }
+    }
+
+    private string ResolveEffectiveRoutingMode()
+    {
+        var mode = SelectedRoutingMode?.Trim();
+
+        if (string.Equals(mode, "offline", StringComparison.OrdinalIgnoreCase))
+        {
+            return "offline";
+        }
+
+        if (string.Equals(mode, "online", StringComparison.OrdinalIgnoreCase))
+        {
+            return "online";
+        }
+
+        // Auto: server first, the phone when the server cannot be reached.
+        return OfflineRoutingAvailable ? "online + offline rezerva" : "online";
+    }
+
+    private void UpdateOffRouteState()
+    {
+        if (CurrentLocation is null || RoutePolylinePoints.Count < 2)
+        {
+            OffRouteDistanceMeters = 0;
+            IsOffRoute = false;
+            OffRouteStatusText = "Praćenje skretanja sa rute je aktivno";
+            return;
+        }
+
+        var distanceMeters = CalculateDistanceToPolylineMeters(CurrentLocation, RoutePolylinePoints);
+        OffRouteDistanceMeters = distanceMeters;
+        // A single bad fix (multipath between buildings) must not reroute; a few in a row do.
+        offRouteFixCount = distanceMeters > OffRouteThresholdMeters ? offRouteFixCount + 1 : 0;
+        IsOffRoute = offRouteFixCount >= OffRouteFixesRequired;
+        OffRouteStatusText = IsOffRoute
+            ? $"VAN RUTE · {distanceMeters:0} m"
+            : $"NA RUTI · odstupanje {distanceMeters:0} m";
+
+        if (distanceMeters <= OffRouteThresholdMeters)
+        {
+            hasBeenOnRoute = true;
+        }
+        else if (!hasBeenOnRoute)
+        {
+            OffRouteStatusText = $"Vozilo nije na planiranoj ruti ({distanceMeters / 1000:0.#} km od nje)";
+            return;
+        }
+
+        if (!IsOffRoute || !AutoRerouteEnabled || IsBusy || CurrentLocation is null)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now - lastAutoRerouteAt < AutoRerouteCooldown)
+        {
+            return;
+        }
+
+        lastAutoRerouteAt = now;
+        _ = CalculateRouteAsync(CurrentLocation, autoReroute: true);
+    }
+}

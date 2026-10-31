@@ -14,6 +14,9 @@ public interface ICurrentUserContext
     bool IsInRole(string role);
 
     bool HasPermission(string permission);
+
+    /// <summary>Administrator (all rights) or a role with <paramref name="permission"/>.</summary>
+    bool Can(string permission) => IsAdministrator || HasPermission(permission);
 }
 
 

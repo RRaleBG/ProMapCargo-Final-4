@@ -3,7 +3,7 @@ using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Pages.Vehicles;
 
-public sealed class DetailsModel(BusinessService business) : InitialDataPageModel
+public sealed class DetailsModel(IVehicleService vehicles) : InitialDataPageModel
 {
     [BindProperty(SupportsGet = true, Name = "vehicleId")]
     public Guid VehicleId { get; set; }
@@ -16,7 +16,7 @@ public sealed class DetailsModel(BusinessService business) : InitialDataPageMode
         }
 
         ViewData["PageAssetKey"] = "vehicle-details-page";
-        Seed($"/api/business/vehicles/{VehicleId}/details", await OrNull(() => business.VehicleDetailsAsync(VehicleId, ct)));
+        Seed($"/api/business/vehicles/{VehicleId}/details", await OrNull(() => vehicles.VehicleDetailsAsync(VehicleId, ct)));
         return Page();
     }
 }

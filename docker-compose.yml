@@ -82,6 +82,8 @@ services:
       - ./wwwroot/offline-bundles:/app/wwwroot/offline-bundles:ro
       - ./wwwroot/fonts:/app/wwwroot/fonts:ro
       - ./wwwroot/lib:/app/wwwroot/lib:ro
+      # Android app offered to the phones (Tools/release/build-release.ps1 -Publish).
+      - ./app-releases:/app/app-releases:ro
       - dataprotection_keys:/root/.aspnet/DataProtection-Keys
       # Receipts and scanned documents uploaded through the forms (Storage:UploadsPath).
       - uploads:/app/App_Data/uploads

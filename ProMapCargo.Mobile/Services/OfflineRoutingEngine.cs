@@ -160,8 +160,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             .ToList();
         if (covering.Count == 0)
         {
-            LoadProblem = "Nijedan instalirani offline paket ne pokriva i polazak i odredište. " +
-                "Preuzmite region koji obuhvata celu rutu (Offline mape → Regioni).";
+            LoadProblem = await MissingRegionTextAsync(start, destination, cancellationToken).ConfigureAwait(false);
             return null;
         }
 
@@ -189,6 +188,29 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// No installed package covers both ends (e.g. Beograd - Budimpešta with only Zapadni Balkan):
+    /// name the smallest region on the server that does, so the driver knows what to download.
+    /// </summary>
+    private async Task<string> MissingRegionTextAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken)
+    {
+        const string generic = "Nijedan instalirani offline paket ne pokriva i polazak i odredište. " +
+                               "Preuzmite region koji obuhvata celu rutu (Offline mape → Regioni).";
+        try
+        {
+            var region = (await bundles.GetCatalogAsync(cancellationToken).ConfigureAwait(false))
+                .Where(item => item.Covers(start.Lat, start.Lon) && item.Covers(destination.Lat, destination.Lon))
+                .MinBy(item => item.Area);
+            return region is null
+                ? "Ova ruta izlazi iz svih regiona koje server nudi za telefon."
+                : $"Za ovu rutu preuzmite region „{region.DisplayName}“ ({region.SizeText}) u Offline mape → Regioni; posle toga ruta radi i bez signala.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            return generic; // no connection to read the catalog
+        }
     }
 
     public async Task<IReadOnlyList<GeocodeResult>> SearchAsync(string query, GeoPoint? near, int limit, CancellationToken cancellationToken = default)

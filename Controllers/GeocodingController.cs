@@ -1,10 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 
 namespace ProMapCargo.Api.Controllers;
 
+[AllowAnonymous]
 [ApiController]
 [Route("api/geocode")]
+[EnableRateLimiting(RateLimits.Search)]
 public sealed class GeocodingController(
     IGeocodingService service
 ) : ControllerBase

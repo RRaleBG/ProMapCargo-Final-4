@@ -1,31 +1,22 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services;
+
 namespace ProMapCargo.Api.Controllers;
+
 [ApiController]
-//[Authorize(Roles = "Administrator,Moderator")]
+[Authorize(Roles = "Administrator")]
 [Route("api/admin/restrictions")]
-public sealed class RestrictionAdminController(ProMapCargoDbContext db) : ControllerBase
+public sealed class RestrictionAdminController(IRestrictionAdminService restrictions) : ControllerBase
 {
     [HttpGet("count")]
-    public async Task<IActionResult> Count(CancellationToken ct)
-    => Ok(new {
-        count = await db.RoadRestrictions.LongCountAsync(ct)
-    }
-    );
+    public async Task<IActionResult> Count(CancellationToken ct) => Ok(new { count = await restrictions.CountAsync(ct) });
+
     [HttpPost]
     public async Task<IActionResult> Add([FromBody] RoadRestriction restriction, CancellationToken ct)
     {
-        if (restriction.Geometry is null)
-        return BadRequest(new {
-            message = "Geometry je obavezna."
-        }
-        );
-        restriction.Geometry.SRID = 4326;
-        db.RoadRestrictions.Add(restriction);
-        await db.SaveChangesAsync(ct);
-        return Created($"/api/admin/restrictions/{restriction.Id}", restriction);
+        var saved = await restrictions.AddAsync(restriction, ct);
+        return Created($"/api/admin/restrictions/{saved.Id}", saved);
     }
 }
