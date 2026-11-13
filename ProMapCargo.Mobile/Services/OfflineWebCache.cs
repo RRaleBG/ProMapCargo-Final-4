@@ -348,10 +348,9 @@ public sealed class OfflineWebCache
         {
             Directory.CreateDirectory(cacheRoot);
             var bodyPath = BodyPath(key);
-            var tempPath = bodyPath + ".tmp";
-            File.WriteAllBytes(tempPath, body);
-            File.Move(tempPath, bodyPath, overwrite: true);
-            File.WriteAllText(bodyPath + ".meta", JsonSerializer.Serialize(new CacheMeta(mime, charset)));
+            // Warm-up and the WebView can store the same file at once: each its own temp copy.
+            AtomicFile.WriteAllBytes(bodyPath, body);
+            AtomicFile.WriteAllText(bodyPath + ".meta", JsonSerializer.Serialize(new CacheMeta(mime, charset)));
         }
         catch (Exception)
         {

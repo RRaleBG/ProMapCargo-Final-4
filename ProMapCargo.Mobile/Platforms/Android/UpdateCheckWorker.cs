@@ -47,14 +47,14 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
             var server = Preferences.Default.Get(ServerKey, string.Empty);
             if (!Uri.TryCreate(server, UriKind.Absolute, out var baseUri))
             {
-                return Result.InvokeSuccess();
+                return Result.InvokeSuccess()!;
             }
 
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
             using var response = http.GetAsync(new Uri(baseUri, "api/mobile/app/latest")).GetAwaiter().GetResult();
             if (!response.IsSuccessStatusCode)
             {
-                return Result.InvokeSuccess();
+                return Result.InvokeSuccess()!;
             }
 
             using var json = JsonDocument.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult());
@@ -65,29 +65,29 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
 
             if (versionCode <= InstalledVersionCode() || Preferences.Default.Get(NotifiedKey, 0) >= versionCode)
             {
-                return Result.InvokeSuccess();
+                return Result.InvokeSuccess()!;
             }
 
             Notify(versionName ?? versionCode.ToString(System.Globalization.CultureInfo.InvariantCulture), notes);
             Preferences.Default.Set(NotifiedKey, versionCode);
-            return Result.InvokeSuccess();
+            return Result.InvokeSuccess()!;
         }
         catch (Exception)
         {
             // No server or no signal: WorkManager runs it again later.
-            return Result.InvokeRetry();
+            return Result.InvokeRetry()!;
         }
     }
 
     private long InstalledVersionCode()
     {
-        var info = ApplicationContext.PackageManager!.GetPackageInfo(ApplicationContext.PackageName!, 0)!;
+        var info = ApplicationContext!.PackageManager!.GetPackageInfo(ApplicationContext.PackageName!, 0)!;
         return OperatingSystem.IsAndroidVersionAtLeast(28) ? info.LongVersionCode : info.VersionCode;
     }
 
     private void Notify(string version, string? notes)
     {
-        var context = ApplicationContext;
+        var context = ApplicationContext!;
         if (context.GetSystemService(Context.NotificationService) is not NotificationManager manager)
         {
             return;
@@ -106,14 +106,14 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
         var text = string.IsNullOrWhiteSpace(notes) ? "Dodirnite za ažuriranje aplikacije." : notes;
 
         var builder = new NotificationCompat.Builder(context, Channel)
-            .SetSmallIcon(Resource.Drawable.ic_stat_tracking)
-            .SetContentTitle($"ProMap Cargo: nova verzija {version}")
-            .SetContentText(text)
-            .SetStyle(new NotificationCompat.BigTextStyle().BigText(text))
-            .SetColor(unchecked((int)0xFF10B981))
-            .SetPriority(NotificationCompat.PriorityHigh)
-            .SetAutoCancel(true)
-            .SetContentIntent(pending);
+            .SetSmallIcon(Resource.Drawable.ic_stat_tracking)!
+            .SetContentTitle($"ProMap Cargo: nova verzija {version}")!
+            .SetContentText(text)!
+            .SetStyle(new NotificationCompat.BigTextStyle().BigText(text))!
+            .SetColor(unchecked((int)0xFF10B981))!
+            .SetPriority(NotificationCompat.PriorityHigh)!
+            .SetAutoCancel(true)!
+            .SetContentIntent(pending)!;
 
         // The app icon next to the text (the small icon in the status bar must be one colour).
         if (BitmapFactory.DecodeResource(context.Resources, Resource.Mipmap.appicon) is { } icon)
@@ -121,6 +121,6 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
             builder.SetLargeIcon(icon);
         }
 
-        manager.Notify(NotificationId, builder.Build());
+        manager.Notify(NotificationId, builder.Build()!);
     }
 }

@@ -11,6 +11,9 @@ public sealed class OfflineMapService(HttpClient httpClient, MobileServerEndpoin
         PropertyNameCaseInsensitive = true
     };
 
+    // Static: the service is a typed HttpClient (a new instance per use).
+    private static readonly SemaphoreSlim ManifestGate = new(1, 1);
+
     private readonly string mapsRootPath = Path.Combine(FileSystem.AppDataDirectory, "offline-maps");
     private readonly string manifestPath = Path.Combine(FileSystem.AppDataDirectory, "offline-maps", "manifest.json");
 
@@ -34,9 +37,18 @@ public sealed class OfflineMapService(HttpClient httpClient, MobileServerEndpoin
             return InstalledMapManifest.Empty;
         }
 
-        await using var stream = File.OpenRead(manifestPath);
-        var manifest = await JsonSerializer.DeserializeAsync<InstalledMapManifest>(stream, SerializerOptions, cancellationToken).ConfigureAwait(false);
-        return manifest ?? InstalledMapManifest.Empty;
+        try
+        {
+            await using var stream = File.OpenRead(manifestPath);
+            var manifest = await JsonSerializer.DeserializeAsync<InstalledMapManifest>(stream, SerializerOptions, cancellationToken).ConfigureAwait(false);
+            return manifest ?? InstalledMapManifest.Empty;
+        }
+        catch (JsonException)
+        {
+            // Broken list (written by an older version when the app was killed): start empty,
+            // the maps can be installed again instead of every screen failing.
+            return InstalledMapManifest.Empty;
+        }
     }
 
     public async Task<bool> HasInstalledMapsAsync(CancellationToken cancellationToken)
@@ -82,7 +94,16 @@ public sealed class OfflineMapService(HttpClient httpClient, MobileServerEndpoin
             TryDelete(package.LocalPath + ".part");
         }
 
-        await WriteManifestAsync(existing.Packages.Where(item => !string.Equals(item.Id, packageId, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        await ManifestGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            var current = await GetInstalledManifestAsync(CancellationToken.None).ConfigureAwait(false);
+            WriteManifest(current.Packages.Where(item => !string.Equals(item.Id, packageId, StringComparison.OrdinalIgnoreCase)));
+        }
+        finally
+        {
+            ManifestGate.Release();
+        }
     }
 
     private static void TryDelete(string path)
@@ -97,25 +118,32 @@ public sealed class OfflineMapService(HttpClient httpClient, MobileServerEndpoin
         }
     }
 
+    // The map is already on disk: the list is updated even when the driver cancels now.
     private async Task UpsertManifestAsync(InstalledMapPackage package, CancellationToken cancellationToken)
     {
-        var existing = await GetInstalledManifestAsync(cancellationToken).ConfigureAwait(false);
-
-        await WriteManifestAsync(
-            existing.Packages
-                .Where(item => !string.Equals(item.Id, package.Id, StringComparison.OrdinalIgnoreCase))
-                .Append(package),
-            cancellationToken).ConfigureAwait(false);
+        await ManifestGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            var existing = await GetInstalledManifestAsync(CancellationToken.None).ConfigureAwait(false);
+            WriteManifest(
+                existing.Packages
+                    .Where(item => !string.Equals(item.Id, package.Id, StringComparison.OrdinalIgnoreCase))
+                    .Append(package));
+        }
+        finally
+        {
+            ManifestGate.Release();
+        }
     }
 
-    private async Task WriteManifestAsync(IEnumerable<InstalledMapPackage> packages, CancellationToken cancellationToken)
+    // Called under ManifestGate (two downloads finishing together must not drop each other).
+    private void WriteManifest(IEnumerable<InstalledMapPackage> packages)
     {
         var updated = new InstalledMapManifest(
             DateTime.UtcNow,
             packages.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray());
 
         Directory.CreateDirectory(mapsRootPath);
-        await using var stream = File.Create(manifestPath);
-        await JsonSerializer.SerializeAsync(stream, updated, SerializerOptions, cancellationToken).ConfigureAwait(false);
+        AtomicFile.WriteAllText(manifestPath, JsonSerializer.Serialize(updated, SerializerOptions));
     }
 }

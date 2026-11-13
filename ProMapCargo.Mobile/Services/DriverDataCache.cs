@@ -35,7 +35,7 @@ public sealed class DriverDataCache
     {
         try
         {
-            File.WriteAllText(PathFor(key), JsonSerializer.Serialize(new Entry<T>(value, DateTimeOffset.Now, userId)));
+            AtomicFile.WriteAllText(PathFor(key), JsonSerializer.Serialize(new Entry<T>(value, DateTimeOffset.Now, userId)));
         }
         catch (Exception)
         {

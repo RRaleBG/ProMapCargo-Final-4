@@ -27,7 +27,23 @@ public partial class App : Application
         // The server ended the session (refresh token expired or revoked): sign in again.
         session.SessionChanged += (_, _) =>
         {
-            if (!session.IsSignedIn && initialNavigationApplied)
+            if (session.IsSignedIn)
+            {
+                return;
+            }
+
+            // Nothing keeps running for an account that is gone (GPS service, chat retries).
+            // The GPS queue stays: it is sent when the driver signs in again.
+            SafeUi.Run(async () =>
+            {
+                await services.GetRequiredService<GpsTelemetryUploader>().StopAsync(clearQueue: false);
+                if (ChatClientAccessor.Current is { } chatClient)
+                {
+                    await chatClient.StopAsync();
+                }
+            });
+
+            if (initialNavigationApplied)
             {
                 SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Login));
             }

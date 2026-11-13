@@ -266,7 +266,7 @@ public sealed class GpsTelemetryUploader
     {
         try
         {
-            File.WriteAllText(queuePath, JsonSerializer.Serialize(queue));
+            AtomicFile.WriteAllText(queuePath, JsonSerializer.Serialize(queue));
         }
         catch (Exception)
         {

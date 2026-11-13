@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using ProMapCargo.Mobile.Models;
 using ProMapCargo.OfflineRouting;
@@ -13,8 +14,9 @@ namespace ProMapCargo.Mobile.Services;
 public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
 {
     private readonly SemaphoreSlim gate = new(1, 1);
-    private readonly Dictionary<string, GraphBundle.Header?> headers = [];
-    private readonly Dictionary<string, PlaceIndex> placeIndexes = [];
+    // Read by the background preload, search-as-you-type and routing at the same time.
+    private readonly ConcurrentDictionary<string, GraphBundle.Header?> headers = new();
+    private readonly ConcurrentDictionary<string, PlaceIndex> placeIndexes = new();
     private OfflineRouter? router;
     private string? loadedKey;
 
@@ -108,40 +110,52 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (router is null || loadedKey != candidate.Key)
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                try
-                {
-                    // Free the previous graph first: two large graphs may not fit together.
-                    router = null;
-                    loadedKey = null;
-                    router = await Task.Run(() =>
-                    {
-                        using var graphStream = new BufferedStream(File.OpenRead(candidate.Bundle.GraphLocalPath), 1 << 20);
-                        return new OfflineRouter(GraphBundle.Read(graphStream));
-                    }, cancellationToken).ConfigureAwait(false);
-                    loadedKey = candidate.Key;
-                    LoadProblem = null;
-                }
-                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException)
-                {
-                    // Older package format or a broken download: route online only and
-                    // tell the driver to update the package instead of failing later.
-                    LoadProblem = $"Offline paket „{candidate.Bundle.DisplayName}“ treba ažurirati (Offline mape → Regioni): {ex.Message}";
-                    return false;
-                }
-
-                LastLoadMilliseconds = watch.ElapsedMilliseconds;
-                System.Diagnostics.Debug.WriteLine($"Offline package {candidate.Header.Name} loaded in {LastLoadMilliseconds} ms");
-            }
-
-            return true;
+            return await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    // Called with the gate held.
+    private async Task<bool> LoadUnderGateAsync(Candidate candidate, CancellationToken cancellationToken)
+    {
+        if (router is not null && loadedKey == candidate.Key)
+        {
+            return true;
+        }
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            // Free the previous graph first: two large graphs may not fit together.
+            router = null;
+            loadedKey = null;
+            router = await Task.Run(() =>
+            {
+                using var graphStream = new BufferedStream(File.OpenRead(candidate.Bundle.GraphLocalPath), 1 << 20);
+                return new OfflineRouter(GraphBundle.Read(graphStream));
+            }, cancellationToken).ConfigureAwait(false);
+            loadedKey = candidate.Key;
+            LoadProblem = null;
+        }
+        catch (OutOfMemoryException)
+        {
+            LoadProblem = $"Offline paket „{candidate.Bundle.DisplayName}“ je prevelik za memoriju telefona. Instalirajte manji region.";
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Older package format or a broken download: route online only and
+            // tell the driver to update the package instead of failing later.
+            LoadProblem = $"Offline paket „{candidate.Bundle.DisplayName}“ treba ažurirati (Offline mape → Regioni): {ex.Message}";
+            return false;
+        }
+
+        LastLoadMilliseconds = watch.ElapsedMilliseconds;
+        System.Diagnostics.Debug.WriteLine($"Offline package {candidate.Header.Name} loaded in {LastLoadMilliseconds} ms");
+        return true;
     }
 
     public async Task<RouteResponse?> RouteAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default, TruckDimensions? truck = null)
@@ -166,15 +180,16 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
 
         foreach (var candidate in covering)
         {
-            if (!await LoadAsync(candidate, cancellationToken).ConfigureAwait(false))
-            {
-                continue;
-            }
-
+            // Load and route under one hold of the gate: between the two, a background
+            // preload could swap in another region's graph or an unload could clear it.
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var current = router!;
+                if (!await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false) || router is not { } current)
+                {
+                    continue;
+                }
+
                 var route = await Task.Run(() => current.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, truck ?? DefaultTruck), cancellationToken).ConfigureAwait(false);
                 if (route is not null)
                 {

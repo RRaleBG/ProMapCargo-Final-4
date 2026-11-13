@@ -112,7 +112,7 @@ public sealed class ExpenseQueue
 
                 try
                 {
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                    using var timeout = new CancellationTokenSource(ApiClient.UploadTimeout);
                     await apiClient.AddTripCostAsync(pending.Draft, timeout.Token).ConfigureAwait(false);
                     Delete(file);
                     sent++;
@@ -142,9 +142,12 @@ public sealed class ExpenseQueue
         }
     }
 
+    // Kept for later: no connection, the session must be renewed (401/403), too many requests
+    // or a server error. Only a refusal of the expense itself (400, 404, 409, 422) drops it.
     private static bool IsConnectionProblem(Exception ex)
         => ex is OperationCanceledException ||
-           ex is HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout };
+           ex is HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } ||
+           ex is HttpRequestException { StatusCode: >= HttpStatusCode.InternalServerError };
 
     private void Save(DriverExpenseDraft draft)
     {
@@ -153,11 +156,12 @@ public sealed class ExpenseQueue
         var receiptPath = Path.Combine(folder, id + ".bin");
         if (draft.ReceiptBytes is { Length: > 0 } bytes)
         {
-            File.WriteAllBytes(receiptPath, bytes);
+            AtomicFile.WriteAllBytes(receiptPath, bytes);
         }
 
         var pending = new Pending(draft with { ReceiptBytes = null }, session.CurrentSession?.User.Id ?? Guid.Empty);
-        File.WriteAllText(Path.Combine(folder, id + ".json"), JsonSerializer.Serialize(pending));
+        // The receipt is written first: the .json file is what makes the expense count as queued.
+        AtomicFile.WriteAllText(Path.Combine(folder, id + ".json"), JsonSerializer.Serialize(pending));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

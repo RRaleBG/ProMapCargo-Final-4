@@ -46,6 +46,7 @@ public sealed class MapInstallViewModel : ViewModelBase
     private bool isPullRefreshing;
     private double downloadProgress;
     private CancellationTokenSource? downloadCts;
+    private int operationRunning;
     private IReadOnlyList<MapPackageCatalogItem> mapCatalog = [];
     private IReadOnlyList<OfflineRoutingBundleCatalogItem> bundleCatalog = [];
     private InstalledMapManifest installedMaps = InstalledMapManifest.Empty;
@@ -263,41 +264,49 @@ public sealed class MapInstallViewModel : ViewModelBase
     /// <summary>Installs or updates the region: whichever part is missing or older, map first.</summary>
     public async Task InstallAsync(RegionPackage region)
     {
-        if (await IsBusyNotifiedAsync() || !region.CanInstall)
+        if (!region.CanInstall || await IsBusyNotifiedAsync())
         {
             return;
         }
 
-        var map = region.Map is { InstallState: not PackageInstallState.Installed } m ? m : null;
-        var bundle = region.Bundle is { InstallState: not PackageInstallState.Installed } b ? b : null;
-        long mapBytes = map?.SizeBytes ?? 0;
-        long bundleBytes = bundle is null ? 0 : bundle.GraphSizeBytes + bundle.PlacesSizeBytes;
-        if (!await HasSpaceForAsync(mapBytes + bundleBytes))
+        try
         {
-            return;
+            var map = region.Map is { InstallState: not PackageInstallState.Installed } m ? m : null;
+            var bundle = region.Bundle is { InstallState: not PackageInstallState.Installed } b ? b : null;
+            long mapBytes = map?.SizeBytes ?? 0;
+            long bundleBytes = bundle is null ? 0 : bundle.GraphSizeBytes + bundle.PlacesSizeBytes;
+            if (!await HasSpaceForAsync(mapBytes + bundleBytes))
+            {
+                return;
+            }
+
+            var totalBytes = (double)Math.Max(mapBytes + bundleBytes, 1);
+            await RunDownloadAsync(region.Title, async (progress, ct) =>
+            {
+                if (map is not null)
+                {
+                    await offlineMapService.DownloadPackageAsync(map, new Progress<double>(v => progress.Report(v * mapBytes / totalBytes)), ct).ConfigureAwait(false);
+                    offlineWebCache.InvalidateLocalMap();
+                }
+
+                if (bundle is not null)
+                {
+                    await offlineRoutingBundleService.DownloadAndInstallAsync(bundle, new Progress<double>(v => progress.Report((mapBytes + v * bundleBytes) / totalBytes)), ct).ConfigureAwait(false);
+                    await offlineEngine.UnloadAsync().ConfigureAwait(false);
+                }
+            });
         }
-
-        var totalBytes = (double)Math.Max(mapBytes + bundleBytes, 1);
-        await RunDownloadAsync(region.Title, async (progress, ct) =>
+        finally
         {
-            if (map is not null)
-            {
-                await offlineMapService.DownloadPackageAsync(map, new Progress<double>(v => progress.Report(v * mapBytes / totalBytes)), ct).ConfigureAwait(false);
-                offlineWebCache.InvalidateLocalMap();
-            }
-
-            if (bundle is not null)
-            {
-                await offlineRoutingBundleService.DownloadAndInstallAsync(bundle, new Progress<double>(v => progress.Report((mapBytes + v * bundleBytes) / totalBytes)), ct).ConfigureAwait(false);
-                await offlineEngine.UnloadAsync().ConfigureAwait(false);
-            }
-        });
+            Interlocked.Exchange(ref operationRunning, 0);
+        }
     }
 
     // One download at a time; it can be cancelled and resumes where it stopped.
     private async Task RunDownloadAsync(string name, Func<IProgress<double>, CancellationToken, Task> download)
     {
-        downloadCts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        downloadCts = cts;
         try
         {
             await SetDownloadingAsync(true);
@@ -311,10 +320,10 @@ public sealed class MapInstallViewModel : ViewModelBase
                     : $"Preuzimanje: {name} · {Math.Round(value * 100)}%";
             }));
 
-            await download(progress, downloadCts.Token).ConfigureAwait(false);
+            await download(progress, cts.Token).ConfigureAwait(false);
             await notifier.ShowSuccessAsync($"Region „{name}“ je spreman za rad bez interneta.").ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (downloadCts.IsCancellationRequested)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             await notifier.ShowInfoAsync("Preuzimanje je prekinuto. Nastaviće se odakle je stalo.").ConfigureAwait(false);
         }
@@ -324,8 +333,8 @@ public sealed class MapInstallViewModel : ViewModelBase
         }
         finally
         {
-            downloadCts.Dispose();
             downloadCts = null;
+            cts.Dispose();
             await SetDownloadingAsync(false);
         }
 
@@ -360,6 +369,10 @@ public sealed class MapInstallViewModel : ViewModelBase
         {
             await notifier.ShowErrorAsync($"Brisanje nije uspelo: {ex.Message}").ConfigureAwait(false);
         }
+        finally
+        {
+            Interlocked.Exchange(ref operationRunning, 0);
+        }
 
         await LoadAsync(CancellationToken.None);
     }
@@ -377,10 +390,12 @@ public sealed class MapInstallViewModel : ViewModelBase
         return false;
     }
 
-    // One download at a time: a tap meanwhile says why nothing starts instead of doing nothing.
+    // One download or delete at a time: a tap meanwhile says why nothing starts instead of
+    // doing nothing. Claimed at once (IsDownloading is set only after awaits, so two quick
+    // taps both got through); the caller frees it when done.
     private async Task<bool> IsBusyNotifiedAsync()
     {
-        if (!IsDownloading)
+        if (Interlocked.CompareExchange(ref operationRunning, 1, 0) == 0)
         {
             return false;
         }

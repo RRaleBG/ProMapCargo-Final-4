@@ -191,5 +191,5 @@ public sealed class ErrorReporter
         }
     }
 
-    private static void Save(List<ErrorReport> queue) => File.WriteAllText(QueuePath, JsonSerializer.Serialize(queue));
+    private static void Save(List<ErrorReport> queue) => AtomicFile.WriteAllText(QueuePath, JsonSerializer.Serialize(queue));
 }

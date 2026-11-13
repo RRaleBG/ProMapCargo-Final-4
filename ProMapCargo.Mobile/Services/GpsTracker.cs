@@ -125,6 +125,7 @@ public sealed class GpsTracker
         try
         {
             Geolocation.Default.LocationChanged += OnLocationChanged;
+            Geolocation.Default.ListeningFailed += OnListeningFailed;
             listening = await Geolocation.Default.StartListeningForegroundAsync(
                 new GeolocationListeningRequest(GeolocationAccuracy.Best, FixInterval));
         }
@@ -137,10 +138,34 @@ public sealed class GpsTracker
         {
             // Some devices refuse continuous updates: ask for a fix every few seconds instead.
             Geolocation.Default.LocationChanged -= OnLocationChanged;
-            pollCts = new CancellationTokenSource();
-            _ = PollAsync(pollCts.Token);
+            Geolocation.Default.ListeningFailed -= OnListeningFailed;
+            StartPolling();
         }
     }
+
+    private void StartPolling()
+    {
+        pollCts = new CancellationTokenSource();
+        _ = PollAsync(pollCts.Token);
+    }
+
+    // The system ended the listener (location switched off and on, provider error): without
+    // this the app kept "running" with no fixes until restart. Polling takes over and
+    // reports when location is off.
+    private void OnListeningFailed(object? sender, GeolocationListeningFailedEventArgs e)
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (!listening)
+            {
+                return;
+            }
+
+            Geolocation.Default.LocationChanged -= OnLocationChanged;
+            Geolocation.Default.ListeningFailed -= OnListeningFailed;
+            listening = false;
+            StartPolling();
+            StateChanged?.Invoke(this, EventArgs.Empty);
+        });
 
     private void Stop()
     {
@@ -150,6 +175,7 @@ public sealed class GpsTracker
         if (listening)
         {
             Geolocation.Default.LocationChanged -= OnLocationChanged;
+            Geolocation.Default.ListeningFailed -= OnListeningFailed;
             try
             {
                 Geolocation.Default.StopListeningForeground();
@@ -188,6 +214,11 @@ public sealed class GpsTracker
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
                 // No fix right now (tunnel, indoors): try again.
+            }
+            catch (OperationCanceledException)
+            {
+                // Stopped while waiting for a fix.
+                break;
             }
 
             try

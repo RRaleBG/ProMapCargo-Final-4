@@ -3,7 +3,65 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-10-31 evening, profile and user menu (previous: 2026-10-31 phone test pass).
+Last review: 2026-11-13, MAUI app (previous: 2026-11-01, full review of web, API, MAUI and security).
+
+## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
+
+Fixed on request ("proveri i unapredi Maui"):
+- [x] C5 NU1608: Lifecycle, ViewModel, SavedState and Collection packages lifted to the versions WorkManager brings (csproj).
+- [x] Expenses queued offline were deleted on 401/403/429/5xx; now only a refusal (400/404/409/422) drops one. Receipt upload limit 12 s -> 3 min.
+- [x] Token refresh used the caller's token: a cancelled refresh lost the rotated refresh token and signed the driver out mid-trip.
+- [x] Sign-out or a session ended by the server left GPS, the location service, arrival watching and chat retries running; unread badge carried over.
+- [x] Atomic writes (`AtomicFile`) for map/routing manifests (also serialized, a broken manifest no longer breaks every screen), expense, GPS and error queues, trip cache, truck bans, web cache.
+- [x] Location service stopped before it reached the foreground crashed the app (Android "did not call startForeground"): stop goes through the service.
+- [x] GPS listener ended by the system (location off/on) left the app "running" with no fixes: falls back to polling.
+- [x] Two quick taps started two map downloads sharing one CancellationTokenSource.
+- [x] Chat reconnect: every failure started its own endless 30-s retry chain; one pending retry now.
+- [x] Expenses page leaked (subscribed to the queue forever); tab badge counts changed off the UI thread.
+- [x] Navigation: an older route (e.g. slow offline reroute) could replace a newer trip's route; unexpected exceptions in route commands ended the app; a new trip got the previous trip's saved route; GPS taken after leaving the page; offline router could route on another region's graph (load and route now under one lock); last-known fix older than 2 min ignored; remaining distance/ETA on one measure; voice could read out double.MaxValue.
+- [x] Auto-arrival at a stop needs < 25 km/h (passing a stop on the motorway counted as arrival); GPS no longer released after an auto-completion (restart from the background is refused on Android 12+).
+- [x] App update: a download cut short is no longer installed as a broken APK.
+
+Open (need a decision):
+- [ ] Duplicate expenses when the server saved one but the answer was lost: needs a client id on `POST /api/finance/costs` (API change).
+- [ ] Background update notice: `UpdateCheckWorker` skips installs that never saved a server address and marks a version as announced even when notifications are off.
+- [ ] `ResumableDownload`: a complete `.part` left after an interrupted SHA check is downloaded again (416).
+- [ ] Navigation page looks up the map file on every GPS fix on the UI thread (`SelectMapFor`).
+- [x] Release 1.1 (build 4, release key) installed on the SM-S928B 2026-11-13 23:04: starts without a crash, sign-in screen and location prompt shown. Not published to the server yet (`-Publish`); screens still to be tried by hand.
+
+## Full review 2026-11-01 (web, API, MAUI, security, engineering): nothing fixed yet, go-ahead first
+
+Security (high)
+- [ ] S1 Chat leak: `DriverChatService.cs:58` sends every driver's chat message to `company:{id}`, which every driver phone joins (`ChatClient` → JoinCompany). Send to `driver:{id}` + the fleet group only.
+- [ ] S2 Deactivating or locking a user ends nothing: `ToggleActiveAsync`/`ToggleLockAsync` do not call `UpdateSecurityStampAsync`; the 8 h sliding cookie keeps working, the phone's access token until it expires. Update the stamp, revoke refresh tokens, set `SecurityStampValidatorOptions.ValidationInterval` (e.g. 1 min) and check `IsActive` in cookie validation.
+- [ ] S3 GPS spoofing: `POST /api/navigation/gps` accepts any vehicle and trip of the company from any signed-in user (a driver can move another truck). Restrict drivers to their own vehicle/trip.
+- [ ] S4 `NavigationHub.JoinTrip`: any company user (a driver) can follow any trip's live GPS. Require dispatch permission or the trip's own driver.
+- [ ] S5 Base `docker-compose.yml` on the LAN: Postgres 5432 published with the password in git, OSRM 5001 published, `ASPNETCORE_ENVIRONMENT=Development` (developer exception page), `Seed__Enabled` with admin@admin.com / Admin123! and vozac@vozac.com / Vozac123!, a fixed `MobileAuth__SigningKey` in git. Bind 5432/5001 to 127.0.0.1, run Production on the LAN, rotate the signing key and the seeded passwords.
+- [ ] S6 Open self-registration (`/Account/Register`, anonymous): anyone gets an account (EmailConfirmed=true, no company). Fleet software: invitation by an administrator only, or off by default.
+- [ ] S7 Mobile sign-in has no lockout (`MobileAuthController`: `lockoutOnFailure: false`); only 20 attempts/min per IP. Use `lockoutOnFailure: true`.
+- [ ] S8 Password reset does not work and leaks: `LoggingIdentityEmailSender` writes the reset link into the log. Real e-mail (SMTP/provider) or admin-only reset; never log the token.
+- [ ] S9 Cleartext HTTP to the phones (`usesCleartextTraffic`, passwords, tokens and APK updates over the LAN). HTTPS (reverse proxy, local CA or public name), then a network security config; `Cookie.SecurePolicy = Always`.
+Security (medium)
+- [ ] S10 No security headers: CSP, X-Content-Type-Options, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy; no `UseHttpsRedirection`.
+- [ ] S11 `promap-truck-bans.js:162` puts truckban.eu text (`p.name`, `p.summary`) into innerHTML unescaped (external data → XSS).
+- [ ] S12 `RequireUniqueEmail = false` while sign-in is by e-mail; set true (the forms already check).
+- [ ] S13 No 2FA for administrators (`RequiresTwoFactor` only shows a message). Add TOTP (Identity supports it) at least for Administrator.
+- [ ] S14 Anonymous `POST /api/mobile-errors` (512 KB) without a rate limit: database spam. Add a limiter and a daily cap per IP.
+- [ ] S15 iTrack tokens stored in clear in `telematics_links`; protect with ASP.NET Data Protection (keys already persisted).
+- [ ] S16 App update: the APK is installed without a hash check (Android's signature check is the only guard); compare SHA-256 from `api/mobile/app/latest`.
+Correctness
+- [ ] C1 `ITrackSyncService.sessions` is a plain Dictionary used by the 15-s loop and by `CheckAsync` from the page at the same time: ConcurrentDictionary.
+- [ ] C2 `/Account/AccessDenied` answers 200 (should be 403), ignores `returnUrl`, "Prijavi se drugim nalogom" goes to the logout confirmation and then to `/` instead of `/login?returnUrl=`.
+- [ ] C3 `/settings` is a static info page open to every signed-in user (drivers too); its "Administracija" link points to `/Admin/Index` (does not exist); permission `settings.manage` is used nowhere.
+- [ ] C4 `vehicle_position_events` grows without limit (iTrack every 15 s + phones): retention or monthly partitions.
+- [x] C5 (done 2026-11-13) MAUI: 7 × NU1608 AndroidX version conflicts (Lifecycle 2.9 vs 2.11, Collection 1.5 vs 1.6): runtime crash risk; align the packages.
+Engineering
+- [ ] E1 No CI (no `.github/workflows`): build, tests, `dotnet list package --vulnerable`, Android build on every push.
+- [ ] E2 No `Directory.Build.props` / `Directory.Packages.props` / `global.json`: one SDK, central package versions, `TreatWarningsAsErrors`, `AnalysisLevel latest-recommended` for all 5 projects.
+- [ ] E3 Tests: 16 (EES, bans). None for authorization (who may call what), services, the router, iTrack parsing, the mobile app. Start with integration tests (WebApplicationFactory + Testcontainers Postgres) for S1-S4.
+- [ ] E4 Logging: plain console, no structured logs or tracing; OpenTelemetry (or Serilog) with request id, user, company.
+- [ ] E5 Size: `promap.css` 20,009 lines, `navigation.js` 5,096, `monitoring-index.js` 2,088, `RoutingController.cs` 852 (logic in a controller), `DashboardViewModel.cs` 987.
+- [ ] E6 Several pages are still demo mock-ups like the old profile (check each page against the database before using it).
 
 ## Mobile: done 2026-10-17 (not committed), tested on the emulator (Pixel 7, API 36)
 
@@ -104,10 +162,12 @@ Server / web
 - [x] Profile (`/Account/Manage`) was a static mock: "Sačuvaj profil" only showed a toast, name/phone/user id/sessions/2FA/activity were made up. Now a real form (`OnPostAsync`, `[BindProperty]`, validation, antiforgery): name, e-mail (also the user name), phone via `IAccountAdminService.UpdateOwnProfileAsync` (unique e-mail, linked driver follows, audit `User.UpdateOwnProfile`), cookie refreshed so the header shows the new name at once. Photo uploads on choosing it. Security: change password, e-mail confirmed or not, sign-out; access: real roles and permissions.
 - [x] Header: the user chip always said "Administrator" (`IsAuthenticated ?? true && ...` precedence bug). Now full name + role, photo or initials, and a menu with Moj nalog, Administracija and Greške sa telefona (administrator), Podešavanja, Odjava (POST). The sidebar "SISTEM" block is gone; signed-out users keep Prijava/Registracija there.
 - [x] Removed from git, kept on disk and ignored: `.github/.tools`, `.agents`, `apm.yml`, `apm.lock.yaml`, `skills-lock.json` (1,031 files). Deleted the old local OSRM setup (`scripts/start-osrm.*`, `start-dev.*`, `install-osrm-service.ps1`, `prepare-local-map-assets.*`, `profiles/osrm/truck.lua`) and `osm/balkans-hungary-slovakia.*`; README OSRM line fixed.
-- [x] iTrack (company vehicle tracking, only for dispatch and administrators): `Services/ITrackSyncService.cs` signs in with the share-link token (JSON API behind the share link, no scraping), every 15 s reads the shared vehicles and their positions, matches them to ours by registration ("PŽ 047-BV" = "PZ047BV"), creates a missing vehicle, stores new fixes as `PositionSource.Telematics` through `IGpsTelemetryService` (no driver, no EES days). Token: `ITRACK_SHARE_TOKEN` in `.env` (compose passes `Telematics__ITrack__ShareToken`); company: `Telematics:ITrack:CompanyId` or the only company. Praćenje shows vehicles without a trip at their last position (7 days). Live positions now go to a fleet-only SignalR group (`company:{id}:fleet`), so drivers' phones no longer receive any vehicle positions.
-- [ ] iTrack share token expires 2026-12-31 (login reply `expiry`): renew the link in iTrack and replace `ITRACK_SHARE_TOKEN`.
-- [ ] Run iTrack sync in one API only: Docker and a Visual Studio run at the same time both store the fixes (duplicates).
-- [ ] Demo data: `Data/DemoDataSeeder.cs` fills vehicles, drivers, orders in Development; decide when to stop seeding and clear demo rows (only with a go-ahead, never road data).
+- [x] iTrack, final shape (2026-10-31 evening): links are stored in the database (`telematics_links`, migration `ITrackTelematics`) and added on `/vehicles/itrack` (button "iTrack linkovi" on Vozila and Dispatch): the pasted share link is checked against iTrack, its vehicles are created or matched by registration, the driver named in the description ("/AB490PZ, Rados Rajcic - Programer") is created and put on the vehicle. Every 15 s the latest state goes to `vehicle_telematics` (address, coordinates, speed, time, FMS odometer, battery, fuel 1, fuel 2, total fuel, engine temperature, all sensors as JSON), the odometer also to `vehicles.odometer_km`, every new path point to `vehicle_position_events` (source Telematics). The share link sends no address: street from OSRM nearest (100 m), settlement from the offline place index. Several vehicles: add each link (or one link sharing several vehicles).
+- [x] Dispatch rebuilt on the database: KPI, fleet map and the vehicle list (`/api/dispatch/vehicles`, 15 s); clicking a vehicle zooms the map, shows the 10 fields and draws the path of the last 12 h (`/api/dispatch/vehicles/{id}/track`). Removed: Aktivne ture panel, Operativni događaji, Fleet status, Border watch (own pages exist). Fixed on the way: dispatch chip colours, every Leaflet popup (a zoom-button rule forced 30x30 px).
+- [x] Demo data deleted on request (backup `C:\Users\rale_\promap-backups\demo-data-2026-10-31.sql`): 8 vehicles, 4 drivers, trips, orders, stops, alerts, compliance documents, costs, logs, positions of the deleted vehicles. Kept: company, user accounts, road data. `DemoDataSeeder` runs only with `Seed:DemoData=true` (it used to run in every Development start).
+- [ ] iTrack share link expires 2026-12-31 (login reply `expiry`): make a new link in iTrack, add it on /vehicles/itrack and remove the old one.
+- [ ] Run the iTrack sync in one API only: Docker and a Visual Studio run at the same time both read the links.
+- [ ] User accounts vozac@vozac.com and others still exist without driver profiles (only the profiles were deleted): decide whether to remove them.
 
 ## Done 2026-10-31 night (not committed)
 

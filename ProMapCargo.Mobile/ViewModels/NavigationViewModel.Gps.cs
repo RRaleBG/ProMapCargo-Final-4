@@ -10,6 +10,8 @@ namespace ProMapCargo.Mobile.ViewModels;
 // GPS: tracking, current position and speed.
 public partial class NavigationViewModel
 {
+    private static readonly TimeSpan MaxLastKnownAge = TimeSpan.FromMinutes(2);
+
     public void StopGpsTracking()
     {
         simulationCts?.Cancel();
@@ -62,8 +64,10 @@ public partial class NavigationViewModel
 
         try
         {
+            // A last-known fix can be hours old and from another city: a route planned from
+            // there never matches the truck, so rerouting would never start.
             var lastKnown = await Geolocation.Default.GetLastKnownLocationAsync().ConfigureAwait(false);
-            if (lastKnown is not null)
+            if (lastKnown is not null && DateTimeOffset.UtcNow - lastKnown.Timestamp < MaxLastKnownAge)
             {
                 await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(lastKnown.Latitude, lastKnown.Longitude, lastKnown.Speed));
                 return true;
@@ -80,12 +84,18 @@ public partial class NavigationViewModel
         }
         catch (FeatureNotEnabledException)
         {
-            ErrorMessage = "Uključite lokaciju na uređaju za navigaciju uživo.";
-            OffRouteStatusText = ErrorMessage;
+            // Bound properties: set on the main thread (this runs on a background thread
+            // after ConfigureAwait(false); Android throws for UI changes from there).
+            const string locationOffMessage = "Uključite lokaciju na uređaju za navigaciju uživo.";
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ErrorMessage = locationOffMessage;
+                OffRouteStatusText = locationOffMessage;
+            });
 
             if (showWarnings)
             {
-                await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+                await notifier.ShowWarningAsync(locationOffMessage).ConfigureAwait(false);
             }
 
             return false;
@@ -96,10 +106,11 @@ public partial class NavigationViewModel
             // to get a usable fix faster for buttons that act immediately.
         }
 
-        ErrorMessage = "GPS lokacija trenutno nije dostupna.";
+        const string noFixMessage = "GPS lokacija trenutno nije dostupna.";
+        await MainThread.InvokeOnMainThreadAsync(() => ErrorMessage = noFixMessage);
         if (showWarnings)
         {
-            await notifier.ShowInfoAsync(ErrorMessage).ConfigureAwait(false);
+            await notifier.ShowInfoAsync(noFixMessage).ConfigureAwait(false);
         }
 
         return CurrentLocation is not null;
@@ -120,8 +131,9 @@ public partial class NavigationViewModel
         {
             gpsHeld = false;
             gpsTracker.LocationUpdated -= OnGpsLocationChanged;
-            OffRouteStatusText = gpsTracker.Problem ?? "Pristup lokaciji je odbijen. Praćenje skretanja sa rute je isključeno.";
-            await notifier.ShowWarningAsync(OffRouteStatusText).ConfigureAwait(false);
+            var problem = gpsTracker.Problem ?? "Pristup lokaciji je odbijen. Praćenje skretanja sa rute je isključeno.";
+            await MainThread.InvokeOnMainThreadAsync(() => OffRouteStatusText = problem);
+            await notifier.ShowWarningAsync(problem).ConfigureAwait(false);
             return;
         }
 

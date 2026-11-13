@@ -11,6 +11,9 @@ public sealed class OfflineRoutingBundleService(HttpClient httpClient, MobileSer
         PropertyNameCaseInsensitive = true
     };
 
+    // Static: the service is a typed HttpClient (a new instance per use).
+    private static readonly SemaphoreSlim ManifestGate = new(1, 1);
+
     private readonly string bundlesRootPath = Path.Combine(FileSystem.AppDataDirectory, "offline-routing-bundles");
     private readonly string manifestPath = Path.Combine(FileSystem.AppDataDirectory, "offline-routing-bundles", "manifest.json");
 
@@ -34,9 +37,18 @@ public sealed class OfflineRoutingBundleService(HttpClient httpClient, MobileSer
             return InstalledOfflineRoutingManifest.Empty;
         }
 
-        await using var stream = File.OpenRead(manifestPath);
-        var manifest = await JsonSerializer.DeserializeAsync<InstalledOfflineRoutingManifest>(stream, SerializerOptions, cancellationToken).ConfigureAwait(false);
-        return manifest ?? InstalledOfflineRoutingManifest.Empty;
+        try
+        {
+            await using var stream = File.OpenRead(manifestPath);
+            var manifest = await JsonSerializer.DeserializeAsync<InstalledOfflineRoutingManifest>(stream, SerializerOptions, cancellationToken).ConfigureAwait(false);
+            return manifest ?? InstalledOfflineRoutingManifest.Empty;
+        }
+        catch (JsonException)
+        {
+            // Broken list (written by an older version when the app was killed): start empty,
+            // the packages can be installed again instead of every route failing.
+            return InstalledOfflineRoutingManifest.Empty;
+        }
     }
 
     /// <summary>
@@ -138,7 +150,16 @@ public sealed class OfflineRoutingBundleService(HttpClient httpClient, MobileSer
             // A file still open: the manifest entry goes anyway, the folder with the next install.
         }
 
-        await WriteManifestAsync(existing.Bundles.Where(item => !string.Equals(item.Id, bundleId, StringComparison.OrdinalIgnoreCase)), cancellationToken).ConfigureAwait(false);
+        await ManifestGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            var current = await GetInstalledManifestAsync(CancellationToken.None).ConfigureAwait(false);
+            WriteManifest(current.Bundles.Where(item => !string.Equals(item.Id, bundleId, StringComparison.OrdinalIgnoreCase)));
+        }
+        finally
+        {
+            ManifestGate.Release();
+        }
     }
 
     private async Task DownloadToFileAsync(string relativeUrl, string targetPath, string? sha256, IProgress<double>? progress, CancellationToken cancellationToken)
@@ -152,25 +173,32 @@ public sealed class OfflineRoutingBundleService(HttpClient httpClient, MobileSer
             .ConfigureAwait(false);
     }
 
+    // The files are already in place: the list is updated even when the driver cancels now.
     private async Task UpsertManifestAsync(InstalledOfflineRoutingBundle bundle, CancellationToken cancellationToken)
     {
-        var existing = await GetInstalledManifestAsync(cancellationToken).ConfigureAwait(false);
-
-        await WriteManifestAsync(
-            existing.Bundles
-                .Where(item => !string.Equals(item.Id, bundle.Id, StringComparison.OrdinalIgnoreCase))
-                .Append(bundle),
-            cancellationToken).ConfigureAwait(false);
+        await ManifestGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            var existing = await GetInstalledManifestAsync(CancellationToken.None).ConfigureAwait(false);
+            WriteManifest(
+                existing.Bundles
+                    .Where(item => !string.Equals(item.Id, bundle.Id, StringComparison.OrdinalIgnoreCase))
+                    .Append(bundle));
+        }
+        finally
+        {
+            ManifestGate.Release();
+        }
     }
 
-    private async Task WriteManifestAsync(IEnumerable<InstalledOfflineRoutingBundle> bundles, CancellationToken cancellationToken)
+    // Called under ManifestGate (two installs finishing together must not drop each other).
+    private void WriteManifest(IEnumerable<InstalledOfflineRoutingBundle> bundles)
     {
         var updated = new InstalledOfflineRoutingManifest(
             DateTime.UtcNow,
             bundles.OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray());
 
         Directory.CreateDirectory(bundlesRootPath);
-        await using var stream = File.Create(manifestPath);
-        await JsonSerializer.SerializeAsync(stream, updated, SerializerOptions, cancellationToken).ConfigureAwait(false);
+        AtomicFile.WriteAllText(manifestPath, JsonSerializer.Serialize(updated, SerializerOptions));
     }
 }

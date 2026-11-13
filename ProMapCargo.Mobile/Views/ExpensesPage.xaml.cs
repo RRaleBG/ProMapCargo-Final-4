@@ -16,7 +16,14 @@ public partial class ExpensesPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        viewModel.Attach();
         SafeUi.Run(() => viewModel.RefreshAsync());
+    }
+
+    protected override void OnDisappearing()
+    {
+        viewModel.Detach();
+        base.OnDisappearing();
     }
 
     private void OnBackClicked(object? sender, EventArgs e) => SafeUi.Run(() => Shell.Current.GoToAsync(".."));

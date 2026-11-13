@@ -12,13 +12,15 @@
             Title="Operacije"
             ContentTemplate="{DataTemplate views:DashboardPage}"
             Icon="ic_tab_operations.svg"
-            Route="dashboard-home" />
+            Route="dashboard-home" 
+        />
 
         <ShellContent
             Title="Navigacija"
             ContentTemplate="{DataTemplate views:MobileNavigationPage}"
             Icon="ic_tab_navigation.svg"
-            Route="mobile-navigation" />
+            Route="mobile-navigation" 
+        />
 
         <!--
             Android shows at most 5 tab icons (more go under "Više"); Offline mape and
@@ -29,7 +31,8 @@
             Title="Tura"
             ContentTemplate="{DataTemplate views:TripDetailsPage}"
             Icon="ic_tab_trip.svg"
-            Route="trip" />
+            Route="trip" 
+        />
 
         <ShellContent
             Title="Poruke"

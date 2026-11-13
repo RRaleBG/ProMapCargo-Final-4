@@ -52,8 +52,15 @@ public sealed class ExpensesViewModel : ViewModelBase
         });
         NewExpenseCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Expense));
         ScanReceiptCommand = new Command(async () => await AppNavigation.GoToAsync($"{AppNavigation.Expense}?scan=1"));
-        queue.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(Load);
     }
+
+    // The page is created on every visit and the queue lives as long as the app: subscribed
+    // only while the page is showing, so closed pages are not kept alive by the queue.
+    public void Attach() => queue.Changed += OnQueueChanged;
+
+    public void Detach() => queue.Changed -= OnQueueChanged;
+
+    private void OnQueueChanged(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(Load);
 
     public ObservableCollection<ExpenseListItem> Expenses { get; } = new();
 

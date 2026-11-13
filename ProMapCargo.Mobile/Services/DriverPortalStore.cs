@@ -35,7 +35,7 @@ public sealed class DriverPortalStore
     {
         try
         {
-            File.WriteAllText(path, JsonSerializer.Serialize(new SavedDriverPortal(portal, DateTimeOffset.Now, userId)));
+            AtomicFile.WriteAllText(path, JsonSerializer.Serialize(new SavedDriverPortal(portal, DateTimeOffset.Now, userId)));
         }
         catch (Exception)
         {

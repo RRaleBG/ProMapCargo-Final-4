@@ -121,38 +121,46 @@ public partial class NavigationViewModel
 
     private async Task CalculateRouteAsync(GeoPoint? overrideStart = null, bool autoReroute = false)
     {
-        ErrorMessage = null;
+        // Every request gets a number; only the newest may apply and save its route. An
+        // auto-reroute to the old destination that finishes after a new trip's route
+        // (offline routing is slower) must not put the driver back on the old route.
+        var version = Interlocked.Increment(ref routeRequestVersion);
+        bool IsCurrent() => Volatile.Read(ref routeRequestVersion) == version;
+
+        await MainThread.InvokeOnMainThreadAsync(() => ErrorMessage = null);
 
         if (overrideStart is null && !await ResolveMissingPointsAsync())
         {
             return;
         }
 
-        if (!TryParseCoordinate(StartLatitude, out var startLat) || !TryParseCoordinate(StartLongitude, out var startLon))
+        double startLat, startLon;
+        if (overrideStart is { } start)
         {
-            ErrorMessage = "Polazna tačka nije ispravna.";
-            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            // Reroute from the truck: the start fields do not matter (edited text cleared them).
+            (startLat, startLon) = (start.Lat, start.Lon);
+        }
+        else if (!TryParseCoordinate(StartLatitude, out startLat) || !TryParseCoordinate(StartLongitude, out startLon))
+        {
+            await ShowRouteProblemAsync("Polazna tačka nije ispravna.").ConfigureAwait(false);
             return;
         }
 
         if (!TryParseCoordinate(DestinationLatitude, out var destinationLat) || !TryParseCoordinate(DestinationLongitude, out var destinationLon))
         {
-            ErrorMessage = "Odredište nije ispravno.";
-            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            await ShowRouteProblemAsync("Odredište nije ispravno.").ConfigureAwait(false);
             return;
         }
 
         if (!IsValidLatitude(startLat) || !IsValidLatitude(destinationLat) || !IsValidLongitude(startLon) || !IsValidLongitude(destinationLon))
         {
-            ErrorMessage = "Koordinate su van dozvoljenog opsega.";
-            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            await ShowRouteProblemAsync("Koordinate su van dozvoljenog opsega.").ConfigureAwait(false);
             return;
         }
 
         if (string.IsNullOrWhiteSpace(Profile))
         {
-            ErrorMessage = "Profil vozila je obavezan.";
-            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            await ShowRouteProblemAsync("Profil vozila je obavezan.").ConfigureAwait(false);
             return;
         }
 
@@ -161,11 +169,12 @@ public partial class NavigationViewModel
 
         if (string.Equals(effectiveMode, "offline", StringComparison.OrdinalIgnoreCase) && !OfflineRoutingAvailable)
         {
-            ErrorMessage = "Izabran je offline režim, ali nijedan paket za rutiranje nije instaliran.";
-            await notifier.ShowWarningAsync(ErrorMessage).ConfigureAwait(false);
+            await ShowRouteProblemAsync("Izabran je offline režim, ali nijedan paket za rutiranje nije instaliran.").ConfigureAwait(false);
             return;
         }
 
+        // Busy until the last running calculation ends (an older one must not clear it).
+        Interlocked.Increment(ref routeCalculationsRunning);
         try
         {
             await SetBusyAsync(true);
@@ -182,6 +191,11 @@ public partial class NavigationViewModel
                     AvoidRestricted,
                     // The trip's vehicle (or the default truck): server and phone route for it.
                     truckProfiles.Get().Request)).ConfigureAwait(false);
+
+            if (!IsCurrent())
+            {
+                return; // a newer request (new trip, newer reroute) replaced this one
+            }
 
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
@@ -217,6 +231,10 @@ public partial class NavigationViewModel
             }
             await notifier.ShowSuccessAsync(autoReroute ? "Ruta je preračunata od trenutne lokacije." : "Ruta je izračunata.").ConfigureAwait(false);
         }
+        catch (Exception) when (!IsCurrent())
+        {
+            // A newer request is running: its outcome is what the driver sees.
+        }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
             // No signal / server unreachable. The current (saved) route keeps guiding;
@@ -248,10 +266,32 @@ public partial class NavigationViewModel
 
             await notifier.ShowErrorAsync(ex.Message).ConfigureAwait(false);
         }
+        catch (Exception ex)
+        {
+            // Anything else (a proxy answering HTML, a broken package, out of memory while
+            // loading a graph) ended the app: the commands run as async void.
+            ErrorReporter.Current?.Report(ex, "Ruta");
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ErrorMessage = "Ruta nije izračunata zbog neočekivane greške.";
+                StatusText = "Ruta nije izračunata.";
+            });
+
+            await notifier.ShowErrorAsync("Ruta nije izračunata zbog neočekivane greške. Pokušajte ponovo.").ConfigureAwait(false);
+        }
         finally
         {
-            await SetBusyAsync(false);
+            if (Interlocked.Decrement(ref routeCalculationsRunning) == 0)
+            {
+                await SetBusyAsync(false);
+            }
         }
+    }
+
+    private async Task ShowRouteProblemAsync(string message)
+    {
+        await MainThread.InvokeOnMainThreadAsync(() => ErrorMessage = message);
+        await notifier.ShowWarningAsync(message).ConfigureAwait(false);
     }
 
     private void RestoreSavedRoute(SavedRoute saved)

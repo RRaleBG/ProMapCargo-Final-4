@@ -47,9 +47,10 @@ public static class TabBadges
 
     public static void Set(int tabIndex, int count)
     {
-        Counts[tabIndex] = count;
+        // Counts is read by Attach on the UI thread: changed there too (chat runs on SignalR's thread).
         MainThread.BeginInvokeOnMainThread(() =>
         {
+            Counts[tabIndex] = count;
             if (view?.TryGetTarget(out var bottomView) == true)
             {
                 Apply(bottomView, tabIndex, count);

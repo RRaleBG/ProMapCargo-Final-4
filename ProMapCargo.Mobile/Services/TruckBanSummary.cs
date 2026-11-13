@@ -23,7 +23,7 @@ public static class TruckBanSummary
     {
         try
         {
-            File.WriteAllText(CachePath, JsonSerializer.Serialize(calendar));
+            AtomicFile.WriteAllText(CachePath, JsonSerializer.Serialize(calendar));
         }
         catch (IOException)
         {

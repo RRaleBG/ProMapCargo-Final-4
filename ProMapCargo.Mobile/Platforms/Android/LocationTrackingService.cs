@@ -16,6 +16,8 @@ public sealed class LocationTrackingService : Service
 {
     private const string ChannelId = "promap-tracking";
     private const int NotificationId = 4101;
+    private const string StopAction = "rs.promapcargo.mobile.STOP_TRACKING";
+    private static bool started;
 
     public static void Start()
     {
@@ -31,6 +33,8 @@ public sealed class LocationTrackingService : Service
             {
                 context.StartService(intent);
             }
+
+            started = true;
         }
         catch (Exception ex)
         {
@@ -40,10 +44,31 @@ public sealed class LocationTrackingService : Service
         }
     }
 
+    /// <summary>
+    /// Stops through the service itself: a StopService right after StartForegroundService,
+    /// before the service called StartForeground, makes Android end the whole app
+    /// ("did not then call Service.startForeground"). The stop request is queued behind
+    /// the start, so the service first goes to the foreground and then ends.
+    /// </summary>
     public static void Stop()
     {
+        if (!started)
+        {
+            return;
+        }
+
+        started = false;
         var context = Platform.AppContext;
-        context.StopService(new Intent(context, typeof(LocationTrackingService)));
+        try
+        {
+            context.StartService(new Intent(context, typeof(LocationTrackingService)).SetAction(StopAction));
+        }
+        catch (Exception)
+        {
+            // Not allowed from the background: the service is then already in the foreground
+            // (it was started while the app was open), so stopping it directly is safe.
+            context.StopService(new Intent(context, typeof(LocationTrackingService)));
+        }
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
@@ -66,6 +91,17 @@ public sealed class LocationTrackingService : Service
         {
             // Location permission withdrawn meanwhile: no service, nothing else breaks.
             System.Diagnostics.Debug.WriteLine($"Tracking service stopped: {ex.Message}");
+            StopSelf();
+            return StartCommandResult.NotSticky;
+        }
+
+        if (intent?.Action == StopAction)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(24))
+            {
+                StopForeground(StopForegroundFlags.Remove);
+            }
+
             StopSelf();
         }
 

@@ -51,6 +51,7 @@ public sealed class ChatClient
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private HubConnection? connection;
+    private int retryPending;
     private Guid? driverId;
     // Administrator / dispatcher: the company group (messages of every driver).
     private bool dispatchMode;
@@ -111,20 +112,45 @@ public sealed class ChatClient
 
     private void CreateConnection()
     {
-        connection = new HubConnectionBuilder()
+        var hub = new HubConnectionBuilder()
             .WithUrl(endpoints.CreateUri("hubs/navigation-telemetry"), options =>
                 options.AccessTokenProvider = () => session.GetAccessTokenAsync(CancellationToken.None))
             .WithAutomaticReconnect([TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60)])
             .Build();
 
-        connection.On<ChatMessage>("chatMessage", OnMessage);
-        connection.Reconnected += async _ => await JoinAsync().ConfigureAwait(false);
-        connection.Closed += async _ =>
+        hub.On<ChatMessage>("chatMessage", OnMessage);
+        hub.Reconnected += async _ => await JoinAsync().ConfigureAwait(false);
+        hub.Closed += _ =>
         {
-            // Gave up reconnecting (long dead zone): try again in a minute.
-            await Task.Delay(TimeSpan.FromMinutes(1)).ConfigureAwait(false);
-            await TryConnectAsync().ConfigureAwait(false);
+            // Gave up reconnecting (long dead zone): try again in a minute. A connection
+            // that was replaced or stopped (sign-out, other driver) is not revived.
+            if (ReferenceEquals(hub, connection))
+            {
+                ScheduleRetry(hub, TimeSpan.FromMinutes(1));
+            }
+
+            return Task.CompletedTask;
         };
+        connection = hub;
+    }
+
+    // One pending retry at a time: failed starts and Closed events must not each start
+    // their own endless 30-s chain (radio and battery on the road).
+    private void ScheduleRetry(HubConnection forConnection, TimeSpan delay)
+    {
+        if (Interlocked.Exchange(ref retryPending, 1) == 1)
+        {
+            return;
+        }
+
+        _ = Task.Delay(delay).ContinueWith(async _ =>
+        {
+            Interlocked.Exchange(ref retryPending, 0);
+            if (ReferenceEquals(forConnection, connection))
+            {
+                await TryConnectAsync().ConfigureAwait(false);
+            }
+        }, TaskScheduler.Default);
     }
 
     public async Task StopAsync()
@@ -133,6 +159,8 @@ public sealed class ChatClient
         try
         {
             await StopCoreAsync().ConfigureAwait(false);
+            // Signed out: the next account must not inherit the badge.
+            SetUnread(0);
         }
         finally
         {
@@ -217,20 +245,21 @@ public sealed class ChatClient
 
     private async Task TryConnectAsync()
     {
-        if (connection is null || connection.State != HubConnectionState.Disconnected || !session.IsSignedIn)
+        var hub = connection;
+        if (hub is null || hub.State != HubConnectionState.Disconnected || !session.IsSignedIn)
         {
             return;
         }
 
         try
         {
-            await connection.StartAsync().ConfigureAwait(false);
+            await hub.StartAsync().ConfigureAwait(false);
             await JoinAsync().ConfigureAwait(false);
         }
         catch (Exception)
         {
             // No signal: SignalR does not retry a first start, so retry here.
-            _ = Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ => TryConnectAsync(), TaskScheduler.Default);
+            ScheduleRetry(hub, TimeSpan.FromSeconds(30));
         }
     }
 

@@ -91,7 +91,14 @@ public partial class MobileNavigationPage : ContentPage
 
         SafeUi.Run(async () =>
         {
-            await viewModel.LoadInitialRouteAsync();
+            await viewModel.LoadInitialRouteAsync(hasPendingRequest: pendingRequest is not null);
+            if (!pageActive)
+            {
+                // Left while loading: the GPS it took for guidance is given back.
+                viewModel.StopGpsTracking();
+                return;
+            }
+
             await PushStateToWebAsync(force: true);
 
             // "Kuda idemo?" or a recent destination tapped on the home screen.

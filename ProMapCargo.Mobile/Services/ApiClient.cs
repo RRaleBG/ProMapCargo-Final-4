@@ -15,6 +15,9 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     private static readonly TimeSpan RouteRequestTimeout = TimeSpan.FromSeconds(150);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(200);
 
+    /// <summary>An expense with a camera photo of the receipt over a weak signal.</summary>
+    public static readonly TimeSpan UploadTimeout = TimeSpan.FromMinutes(3);
+
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true
@@ -138,11 +141,11 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
 
         var total = response.Content.Headers.ContentLength ?? 0;
         var tempPath = targetPath + ".part";
+        long done = 0;
         await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
         await using (var target = File.Create(tempPath))
         {
             var buffer = new byte[81920];
-            long done = 0;
             int read;
             while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
@@ -153,6 +156,13 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
                     progress?.Report((double)done / total);
                 }
             }
+        }
+
+        // A connection closed early without an error must not become a broken package.
+        if (total > 0 && done != total)
+        {
+            File.Delete(tempPath);
+            throw new IOException($"Preuzimanje je prekinuto ({done} od {total} bajtova).");
         }
 
         File.Move(tempPath, targetPath, overwrite: true);
@@ -197,7 +207,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             }
 
             return true;
-        }, cancellationToken, maxAttempts: 1).ConfigureAwait(false);
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
     }
 
     // ---- Chat with dispatch (ChatController) ----

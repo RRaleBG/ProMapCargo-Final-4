@@ -33,6 +33,8 @@ public partial class NavigationViewModel : ViewModelBase
     // Auto-reroute only after the truck has been on the route once: a route planned
     // from somewhere else (start typed in) must not be replaced from the GPS position.
     private bool hasBeenOnRoute;
+    private int routeRequestVersion;
+    private int routeCalculationsRunning;
     private int offRouteFixCount;
     private string startLatitude = string.Empty;
     private string startLongitude = string.Empty;
@@ -59,7 +61,7 @@ public partial class NavigationViewModel : ViewModelBase
     private static readonly double[] PromptDistances = [2000, 1000, 400, 150, 30];
     private int lastSpokenStage = -1;
     private int lastSpokenManeuverIndex = -1;
-    private double nextManeuverDistanceMeters = double.MaxValue;
+    private double nextManeuverDistanceMeters = double.NaN; // unknown until the first fix
     private CancellationTokenSource? speechCts;
     private Locale? serbianLocale;
     private string statusText = "Spremno za izračunavanje rute";
@@ -124,9 +126,9 @@ public partial class NavigationViewModel : ViewModelBase
         RoutePolylinePoints = [];
         LaneRibbon = [];
 
-        CalculateRouteCommand = new Command(async () => await CalculateRouteAsync(), () => !IsBusy);
+        CalculateRouteCommand = new Command(() => SafeUi.Run(() => CalculateRouteAsync()), () => !IsBusy);
         ToggleRouteInputCommand = new Command(ToggleRouteInput);
-        RerouteCommand = new Command(async () => await RerouteFromCurrentLocationAsync(), () => !IsBusy);
+        RerouteCommand = new Command(() => SafeUi.Run(RerouteFromCurrentLocationAsync), () => !IsBusy);
         SpeakNextPromptCommand = new Command(async () => await SpeakNextPromptAsync(force: true));
         ToggleVoiceCommand = new Command(ToggleVoice);
         ToggleSimulationCommand = new Command(ToggleSimulation);
@@ -135,7 +137,7 @@ public partial class NavigationViewModel : ViewModelBase
 
         Suggestions = [];
         SelectSuggestionCommand = new Command<GeocodeResult>(SelectSuggestion);
-        UseMyLocationCommand = new Command(async () => await UseMyLocationAsync());
+        UseMyLocationCommand = new Command(() => SafeUi.Run(UseMyLocationAsync));
         SwapPointsCommand = new Command(SwapPoints);
     }
 
@@ -755,7 +757,11 @@ public partial class NavigationViewModel : ViewModelBase
         private set => SetProperty(ref currentLocation, value);
     }
 
-    public async Task LoadInitialRouteAsync()
+    /// <param name="hasPendingRequest">
+    /// A new destination was already taken from <see cref="NavigationRequests"/> by the page:
+    /// the saved route of the previous trip must not be restored under it.
+    /// </param>
+    public async Task LoadInitialRouteAsync(bool hasPendingRequest = false)
     {
         maxSpeedKmh = truckProfiles.Get().MaxSpeedKmh;
         RaisePropertyChanged(nameof(MaxSpeedText));
@@ -766,7 +772,7 @@ public partial class NavigationViewModel : ViewModelBase
 
         // Guidance survives an app restart without signal, but a brand-new destination
         // requested from the trip/dashboard must always win over the stale last route.
-        if (!HasRoute && NavigationRequests.Peek() is null && savedRouteStore.Load() is { } saved)
+        if (!HasRoute && !hasPendingRequest && NavigationRequests.Peek() is null && savedRouteStore.Load() is { } saved)
         {
             await MainThread.InvokeOnMainThreadAsync(() => RestoreSavedRoute(saved));
         }

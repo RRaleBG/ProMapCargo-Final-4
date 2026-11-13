@@ -23,7 +23,7 @@ public partial class NavigationViewModel
         });
     }
 
-    private void UpdateGuidanceBanner(int nextIndex, double? nextDistanceMeters)
+    private void UpdateGuidanceBanner(int nextIndex, double? nextDistanceMeters, double? travelledMeters = null)
     {
         var next = RouteManeuvers[nextIndex];
         NextManeuverKind = (next.Type ?? "").Trim().ToLowerInvariant();
@@ -45,11 +45,23 @@ public partial class NavigationViewModel
         HasThenManeuver = hasThen;
         ThenManeuverKind = hasThen ? (RouteManeuvers[nextIndex + 1].Type ?? "").Trim().ToLowerInvariant() : "";
 
-        // Remaining distance = what is left after the next maneuver + the way to it.
         if (routeTotalDistanceMeters > 0)
         {
-            var remaining = Math.Max(0, routeTotalDistanceMeters - next.DistanceFromRouteStartMeters)
-                + (nextDistanceMeters ?? 0);
+            // On the route: the share of the drawn line still ahead, scaled to the route's
+            // distance (one measure, so the figure no longer jumps at each maneuver).
+            // Off the route: what is left after the next maneuver + the way to it.
+            double remaining;
+            if (travelledMeters is { } travelled && routeCumulativeMeters.Length > 1 && routeCumulativeMeters[^1] > 0)
+            {
+                var lineLength = routeCumulativeMeters[^1];
+                remaining = routeTotalDistanceMeters * Math.Max(0, lineLength - travelled) / lineLength;
+            }
+            else
+            {
+                remaining = Math.Max(0, routeTotalDistanceMeters - next.DistanceFromRouteStartMeters)
+                    + (nextDistanceMeters ?? 0);
+            }
+
             remaining = Math.Min(remaining, routeTotalDistanceMeters);
             var seconds = routeTotalDurationSeconds * remaining / routeTotalDistanceMeters;
             RemainingDistanceText = FormatDistance(remaining);
@@ -197,6 +209,8 @@ public partial class NavigationViewModel
             NextManeuverType = ToManeuverLabel(first.Type);
             NextManeuverSymbol = ToManeuverSymbol(first.Type);
             UpdateGuidanceBanner(RouteManeuvers.Count > 1 ? 1 : 0, null);
+            // No fix: no distance to speak (a forced prompt read out double.MaxValue).
+            nextManeuverDistanceMeters = double.NaN;
             NextManeuverIndex = 1;
             NextManeuverProgress = 0;
             maneuverInitialDistanceMeters = 1;
@@ -275,7 +289,7 @@ public partial class NavigationViewModel
             : $"Za {nextDistance / 1000:0.0} km";
         NextManeuverType = ToManeuverLabel(nextManeuver.Type);
         NextManeuverSymbol = ToManeuverSymbol(nextManeuver.Type);
-        UpdateGuidanceBanner(nextIndex, nextDistance);
+        UpdateGuidanceBanner(nextIndex, nextDistance, progress);
         NextManeuverIndex = nextIndex + 1;
         NextManeuverProgress = Math.Clamp(1d - (nextDistance / Math.Max(maneuverInitialDistanceMeters, 1)), 0d, 1d);
         UpdateLaneRibbon(NextManeuverSymbol);
@@ -352,6 +366,7 @@ public partial class NavigationViewModel
 
         var prompt = stage switch
         {
+            _ when !double.IsFinite(distance) => NextManeuverInstruction,
             >= 5 => NextManeuverInstruction,
             0 => $"Za {distance / 1000:0} kilometara, {NextManeuverInstruction}",
             1 => $"Za 2 kilometra, {NextManeuverInstruction}",

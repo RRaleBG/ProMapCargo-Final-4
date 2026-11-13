@@ -166,8 +166,11 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
 
             try
             {
-                var renewed = await authApiClient.RefreshAsync(session.RefreshToken, cancellationToken).ConfigureAwait(false);
-                await SetSessionAsync(renewed, cancellationToken).ConfigureAwait(false);
+                // Not the caller's token: the server rotates the refresh token, so a refresh
+                // cancelled halfway would lose the new tokens and revoke the old one (sign-out).
+                using var refreshTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                var renewed = await authApiClient.RefreshAsync(session.RefreshToken, refreshTimeout.Token).ConfigureAwait(false);
+                await SetSessionAsync(renewed, CancellationToken.None).ConfigureAwait(false);
                 return renewed.AccessToken;
             }
             catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
@@ -179,7 +182,7 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
                 SessionChanged?.Invoke(this, EventArgs.Empty);
                 return null;
             }
-            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {
                 // No connection: keep the session, renew on the next request.
                 return null;

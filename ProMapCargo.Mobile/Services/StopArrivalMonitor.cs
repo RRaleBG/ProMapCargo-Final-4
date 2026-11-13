@@ -4,7 +4,7 @@ namespace ProMapCargo.Mobile.Services;
 
 /// <summary>
 /// Records a stop by itself, as the driver would tap it:
-/// - arrival when the truck is within 200 m of the stop;
+/// - arrival when the truck is within 200 m of the stop and slower than 25 km/h;
 /// - completion when, after arriving, the truck leaves again (more than 300 m away), so a
 ///   long loading or unloading at the stop never ends it early.
 /// Two fixes in a row must agree, so one jumpy fix does not count. Without signal it is
@@ -16,6 +16,7 @@ public sealed class StopArrivalMonitor
     private const double ArrivalRadiusMeters = 200;
     private const double DepartureRadiusMeters = 300;
     private const double MaxAccuracyMeters = 100;
+    private const double MaxArrivalSpeedMetersPerSecond = 25 / 3.6;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
 
     private readonly GpsTracker tracker;
@@ -37,6 +38,14 @@ public sealed class StopArrivalMonitor
         this.session = session;
         this.notifier = notifier;
         tracker.LocationUpdated += OnLocationUpdated;
+        // Signed out (or the server ended the session): stop watching and free the GPS.
+        session.SessionChanged += (_, _) =>
+        {
+            if (!session.IsSignedIn)
+            {
+                _ = WatchAsync(null, null, null, null);
+            }
+        };
     }
 
     /// <summary>Arrival or completion was recorded (the home screen reloads the trip).</summary>
@@ -86,7 +95,9 @@ public sealed class StopArrivalMonitor
             }
 
             var meters = Location.CalculateDistance(location.Latitude, location.Longitude, current.Latitude, current.Longitude, DistanceUnits.Kilometers) * 1000;
-            var counts = current.Arrived ? meters > DepartureRadiusMeters : meters <= ArrivalRadiusMeters;
+            // Arrival only when slow: a truck passing a stop next to the motorway is not there.
+            var slow = location.Speed is not > MaxArrivalSpeedMetersPerSecond;
+            var counts = current.Arrived ? meters > DepartureRadiusMeters : meters <= ArrivalRadiusMeters && slow;
             fixesInARow = counts ? fixesInARow + 1 : 0;
             if (fixesInARow < 2 || DateTimeOffset.UtcNow < retryAfter)
             {
@@ -146,6 +157,9 @@ public sealed class StopArrivalMonitor
         }
     }
 
+    // The GPS stays held: the home screen reloads the trip and WatchAsync sets the next stop
+    // or releases it. Releasing here stopped the location service, and starting it again
+    // from the background (screen off) is refused on Android 12+.
     private void Finish(Target stop, Target? next)
     {
         lock (sync)
@@ -155,11 +169,6 @@ public sealed class StopArrivalMonitor
                 target = next;
                 fixesInARow = 0;
             }
-        }
-
-        if (next is null)
-        {
-            _ = tracker.ReleaseAsync(TrackingHolder);
         }
     }
 
