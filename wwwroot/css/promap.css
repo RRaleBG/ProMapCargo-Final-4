@@ -19653,8 +19653,7 @@ select:focus-visible {
   animation: pmLoginInputInvalid 0.22s ease-out;
 }
 
-/* Leaflet integration */
-.leaflet-popup-content-wrapper,
+/* Leaflet integration (zoom buttons only: popups size themselves) */
 .leaflet-control-zoom a {
   width: 30px !important;
   height: 30px !important;

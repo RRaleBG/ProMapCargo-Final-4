@@ -13,7 +13,7 @@
                 ProMap Cargo · Dispatch
             </div>
             <p class="pm-page-subtitle">
-                Pregled i upravljanje dokumentacijom vozila, prikolica i opreme. Obezbedite da sva vozila u floti budu u skladu sa zakonskim propisima i bez kritičnih problema.
+                Vozila uživo, ture i stanje flote iz baze.
             </p>
         </div>
 
@@ -101,183 +101,39 @@
             <article class="pm-dispatch-card pm-card">
                 <div class="pm-dispatch-card-head">
                     <div class="pm-dispatch-card-heading">
-                        <div class="pm-dispatch-card-title"> Live Fleet Map </div>
-                        <div class="pm-dispatch-card-subtitle"> Vozila, ture i operativni događaji </div>
+                        <div class="pm-dispatch-card-title">Mapa flote</div>
+                        <div class="pm-dispatch-card-subtitle">Pozicije iz iTrack-a i telefona, osvežavanje na 15 s</div>
                     </div>
-
                     <div class="pm-dispatch-card-actions">
-                        <button type="button" class="pm-dispatch-small-btn pm-filter-btn active pm-btn" data-map-filter="all"> Sva vozila
-                        </button>
-                        <button type="button" class="pm-dispatch-small-btn pm-filter-btn pm-btn" data-map-filter="active"> Aktivna
-                        </button>
-                        <button type="button" class="pm-dispatch-small-btn pm-filter-btn pm-btn" data-map-filter="alerts"> Alerts
-                        </button>
+                        <span class="pm-telematics-sync" id="dispatchSync" role="status"></span>
                     </div>
                 </div>
-
-
 
                 <div class="pm-dispatch-map-wrap">
-
                     <div class="pm-dispatch-map-overlay">
-
-                        <div class="pm-dispatch-map-chip">
-
-                            <i></i>
-
-                            <strong id="mapFleetCount">—</strong>
-
-                            vozilo u floti
-
-                        </div>
-
-                        <div class="pm-dispatch-map-chip">
-
-                            Routing:
-
-                            <strong>
-                                PostGIS · OSM
-                            </strong>
-
-                        </div>
-
+                        <div class="pm-dispatch-map-chip"><i></i><strong id="mapFleetCount">—</strong> vozila na mapi</div>
                     </div>
 
-                    <div id="dispatchMap" class="pm-map" data-map-archive="/maps/europe.pmtiles" data-map-max-zoom="19">
-                    </div>
+                    <div id="dispatchMap" class="pm-map" data-map-archive="/maps/europe.pmtiles" data-map-max-zoom="19"></div>
 
                     <div class="pm-dispatch-map-controls pm-map-controls">
-
-                        <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchFitMap" title="Cela flota">
-                            ⛶
-                        </button>
-
-                        <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchCenterMap"
-                                title="Centar Srbije">
-                            ◎
-                        </button>
-
+                        <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchFitMap" title="Cela flota" aria-label="Prikaži celu flotu">⛶</button>
                     </div>
-
                 </div>
-
             </article>
 
-            <article class="pm-dispatch-card pm-card">
-
+            <article class="pm-dispatch-card pm-card pm-dispatch-vehicles">
                 <div class="pm-dispatch-card-head">
-
                     <div class="pm-dispatch-card-heading">
-
-                        <div class="pm-dispatch-card-title">
-                            Aktivne ture
-                        </div>
-
-                        <div class="pm-dispatch-card-subtitle">
-                            Trenutni operativni status
-                        </div>
-
+                        <div class="pm-dispatch-card-title">Vozila</div>
+                        <div class="pm-dispatch-card-subtitle">Klik na vozilo: podaci, putanja i položaj na mapi</div>
                     </div>
-
-                    <a class="pm-dispatch-small-btn pm-filter-btn pm-btn" href="/trips">
-                        Otvori ture
-                    </a>
-
+                    <a class="pm-dispatch-small-btn pm-btn" href="/vehicles/itrack">iTrack linkovi</a>
                 </div>
 
-                <div class="pm-dispatch-trip-list" id="dispatchTrips">
-                </div>
-
+                <div class="pm-dispatch-vehicle-list" id="dispatchVehicleList" role="list"></div>
+                <div class="pm-dispatch-vehicle-detail" id="dispatchVehicleDetail" hidden></div>
             </article>
-
         </section>
-
-        <section class="pm-dispatch-bottom-grid">
-
-            <article class="pm-dispatch-card pm-card">
-
-                <div class="pm-dispatch-card-head">
-
-                    <div class="pm-dispatch-card-heading">
-
-                        <div class="pm-dispatch-card-title">
-                            Operativni događaji
-                        </div>
-
-                        <div class="pm-dispatch-card-subtitle">
-                            Najnovije promene u floti
-                        </div>
-
-                    </div>
-
-                    <button type="button" class="pm-dispatch-small-btn pm-btn" id="dispatchClearEvents">
-                        Očisti
-                    </button>
-
-                </div>
-
-                <div class="pm-dispatch-list" id="dispatchEvents">
-                </div>
-
-            </article>
-
-            <article class="pm-dispatch-card pm-card">
-
-                <div class="pm-dispatch-card-head">
-
-                    <div class="pm-dispatch-card-heading">
-
-                        <div class="pm-dispatch-card-title">
-                            Fleet status
-                        </div>
-
-                        <div class="pm-dispatch-card-subtitle">
-                            Raspoloživost vozila
-                        </div>
-
-                    </div>
-
-                    <a class="pm-dispatch-small-btn pm-btn" href="/vehicles">
-                        Vozila
-                    </a>
-
-                </div>
-
-                <div class="pm-dispatch-fleet" id="dispatchFleet">
-                </div>
-
-            </article>
-
-            <article class="pm-dispatch-card pm-card">
-
-                <div class="pm-dispatch-card-head">
-
-                    <div class="pm-dispatch-card-heading">
-
-                        <div class="pm-dispatch-card-title">
-                            Border watch
-                        </div>
-
-                        <div class="pm-dispatch-card-subtitle">
-                            Aktivna čekanja
-                        </div>
-
-                    </div>
-
-                    <a class="pm-dispatch-small-btn pm-btn" href="/monitoring">
-                        Monitoring
-                    </a>
-
-                </div>
-
-                <div class="pm-dispatch-border-list" id="dispatchBorders">
-                </div>
-
-            </article>
-
-        </section>
-
     </div>
 </div>
-
-

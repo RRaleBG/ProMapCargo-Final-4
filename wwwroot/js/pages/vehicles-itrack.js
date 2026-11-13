@@ -1,0 +1,9 @@
+// iTrack links: removing a link asks first.
+(() => {
+    "use strict";
+    document.querySelectorAll("form[data-confirm]").forEach(form => {
+        form.addEventListener("submit", event => {
+            if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+        });
+    });
+})();

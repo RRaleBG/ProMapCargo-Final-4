@@ -362,3 +362,64 @@ html[data-theme="white"] .pm-user-dropdown { background: #ffffff; border-color: 
 html[data-theme="white"] .pm-user-dropdown-head strong { color: #0f172a; }
 html[data-theme="white"] .pm-user-dropdown a { color: #334155; }
 html[data-theme="white"] .pm-user-dropdown a:hover { background: rgba(16, 185, 129, 0.08); color: #0f172a; }
+
+/* ---- Dispatch: fleet map and vehicle list (vehicles from the forms, iTrack links and phones) ---- */
+.pm-telematics-sync { font-size: 12px; color: #6f948a; }
+.pm-telematics-marker { background: transparent; border: 0; }
+.pm-telematics-marker svg { display: block; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .55)); transition: transform 300ms ease; }
+.pm-telematics-marker.is-selected svg { filter: drop-shadow(0 0 8px rgba(56, 189, 248, .8)); }
+.pm-dispatch-vehicles { display: flex; flex-direction: column; min-height: 0; }
+.pm-dispatch-vehicle-list { display: grid; gap: 8px; padding: 4px 16px 16px; overflow-y: auto; max-height: 640px; }
+.pm-dispatch-vehicle-list[hidden], .pm-dispatch-vehicle-detail[hidden] { display: none; }
+.pm-dispatch-vehicle {
+  display: grid; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+  border-radius: 12px; border: 1px solid rgba(45, 212, 191, 0.12); background: rgba(255, 255, 255, 0.02); color: inherit; font: inherit;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.pm-dispatch-vehicle:hover, .pm-dispatch-vehicle:focus-visible { border-color: rgba(45, 212, 191, 0.35); background: rgba(16, 185, 129, 0.06); outline: none; }
+.pm-dispatch-vehicle.is-selected { border-color: rgba(56, 189, 248, 0.6); }
+.pm-dispatch-vehicle-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pm-dispatch-vehicle-top strong { color: #e8fff7; font-size: 15px; letter-spacing: .02em; }
+.pm-dispatch-vehicle-meta { color: #8fb5aa; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-dispatch-vehicle-detail { padding: 4px 16px 16px; }
+.pm-dispatch-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.pm-dispatch-detail-title { color: #e8fff7; font-size: 20px; font-weight: 800; letter-spacing: .02em; }
+.pm-dispatch-detail-sub { color: #6f948a; font-size: 12px; margin-top: 2px; }
+.pm-dispatch-detail-grid { display: grid; grid-template-columns: auto 1fr; gap: 0; margin: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.pm-dispatch-detail-grid dt, .pm-dispatch-detail-grid dd { margin: 0; padding: 9px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 13px; }
+.pm-dispatch-detail-grid dt { color: #8fb5aa; padding-right: 14px; }
+.pm-dispatch-detail-grid dd { color: #ecfdf5; font-weight: 600; text-align: right; }
+.pm-dispatch-detail-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #6f948a; font-size: 12px; }
+html[data-theme="white"] .pm-dispatch-vehicle { background: #fff; border-color: rgba(15, 23, 42, 0.1); }
+html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white"] .pm-dispatch-detail-title, html[data-theme="white"] .pm-dispatch-detail-grid dd { color: #0f172a; }
+/* Status chip colours of /dispatch (the chips used these variables, but nothing defined them). */
+.pm-page--dispatch {
+  --dispatch-green: #34d399; --dispatch-green-soft: rgba(16, 185, 129, 0.14);
+  --dispatch-yellow: #fbbf24; --dispatch-yellow-soft: rgba(245, 158, 11, 0.14);
+  --dispatch-red-soft: rgba(244, 63, 94, 0.14);
+  --dispatch-blue: #60a5fa; --dispatch-blue-soft: rgba(59, 130, 246, 0.14);
+}
+
+/* ---- /vehicles/itrack: share links ---- */
+.pm-itrack-card { padding: 18px 20px; margin-top: 16px; }
+.pm-itrack-card h2 { margin: 0 0 6px; font-size: 16px; }
+.pm-itrack-hint { margin: 0 0 12px; color: #8fb5aa; font-size: 13px; }
+.pm-itrack-form { display: grid; grid-template-columns: minmax(280px, 3fr) minmax(160px, 1fr) auto; gap: 12px; align-items: end; }
+.pm-itrack-form .pm-validation-summary { grid-column: 1 / -1; }
+.pm-itrack-field { display: grid; gap: 6px; font-size: 13px; }
+.pm-itrack-field input { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(45, 212, 191, 0.2); background: rgba(255, 255, 255, 0.04); color: inherit; }
+.pm-itrack-list { display: grid; gap: 10px; }
+.pm-itrack-row { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(45, 212, 191, 0.12); background: rgba(255, 255, 255, 0.02); }
+.pm-itrack-main { display: grid; gap: 3px; min-width: 0; }
+.pm-itrack-token, .pm-itrack-state small { color: #6f948a; font-size: 12px; }
+.pm-itrack-vehicles { color: #d6f5eb; font-size: 13px; }
+.pm-itrack-state { display: grid; gap: 4px; justify-items: end; text-align: right; max-width: 280px; }
+.pm-itrack-badge { padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 800; letter-spacing: .05em; }
+.pm-itrack-badge.live { background: rgba(16, 185, 129, 0.14); color: #34d399; }
+.pm-itrack-badge.paused { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+.pm-itrack-badge.error { background: rgba(244, 63, 94, 0.14); color: #fb7185; }
+.pm-itrack-actions { display: flex; gap: 8px; }
+@media (max-width: 900px) {
+  .pm-itrack-form, .pm-itrack-row { grid-template-columns: 1fr; }
+  .pm-itrack-state { justify-items: start; text-align: left; }
+}

@@ -23,8 +23,9 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Seed:Enabled"
 {
     await IdentitySeeder.SeedAsync(app.Services);
 
-    // Demo company with fleet, orders and trips (adds only, never overwrites).
-    if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Seed:DemoData", false))
+    // Demo company with fleet, orders and trips (adds only, never overwrites): only on request,
+    // the real fleet comes from the forms and the iTrack links.
+    if (app.Configuration.GetValue("Seed:DemoData", false))
     {
         await using var seedScope = app.Services.CreateAsyncScope();
         await DemoDataSeeder.SeedAsync(seedScope.ServiceProvider, [IdentitySeeder.AdministratorEmail], IdentitySeeder.DriverEmail);
@@ -36,4 +37,5 @@ else
 }
 
 app.UseProMapPipeline();
+
 app.Run();

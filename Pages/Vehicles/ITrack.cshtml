@@ -1,0 +1,87 @@
+@page "/vehicles/itrack"
+@model ProMapCargo.Api.Pages.Vehicles.ITrackModel
+@{
+    ViewData["Title"] = "iTrack linkovi · ProMap Cargo";
+}
+
+<div class="pm-page pm-page--itrack">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <div class="pm-page-kicker"><span class="pm-kicker-dot"></span> Vozila · Praćenje</div>
+            <h1 class="pm-page-title">iTrack linkovi</h1>
+            <p class="pm-page-subtitle">
+                Vozilo ulazi u sistem ručno („Novo vozilo") ili preko iTrack linka za deljenje. Svako vozilo iz linka se doda samo,
+                vozač iz opisa linka mu se dodeli, a pozicija, brzina, kilometraža, akumulator i gorivo se osvežavaju na 15 sekundi.
+            </p>
+        </div>
+        <div class="pm-header-actions">
+            <a class="pm-btn" asp-page="/Vehicles/Index">Vozila</a>
+            <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Index">Dispatch</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-itrack-card">
+        <h2>Dodaj link</h2>
+        <p class="pm-itrack-hint">U iTrack-u otvorite vozilo → Podeli → kopirajte link (share.m.itrack.hu/tracking?t=…) i nalepite ga ovde. Jedan link može deliti više vozila.</p>
+        <form method="post" asp-page-handler="Add" class="pm-itrack-form" novalidate>
+            <div asp-validation-summary="ModelOnly" class="pm-validation-summary" role="alert"></div>
+            <div class="pm-itrack-field pm-itrack-field-wide">
+                <label asp-for="Input.Link">iTrack link</label>
+                <input asp-for="Input.Link" type="url" autocomplete="off" spellcheck="false" placeholder="https://share.m.itrack.hu/tracking?t=…" />
+                <span asp-validation-for="Input.Link" class="field-validation-error"></span>
+            </div>
+            <div class="pm-itrack-field">
+                <label asp-for="Input.Label">Naziv (nije obavezno)</label>
+                <input asp-for="Input.Label" autocomplete="off" placeholder="npr. Kamion 1" />
+            </div>
+            <button type="submit" class="pm-btn pm-btn-primary">Proveri i dodaj</button>
+        </form>
+    </section>
+
+    <section class="pm-card pm-itrack-card">
+        <h2>Linkovi (@Model.Links.Count)</h2>
+        @if (Model.Links.Count == 0)
+        {
+            <p class="pm-itrack-hint">Još nema linkova.</p>
+        }
+        else
+        {
+            <div class="pm-itrack-list">
+                @foreach (var link in Model.Links)
+                {
+                    <article class="pm-itrack-row">
+                        <div class="pm-itrack-main">
+                            <strong>@(link.Label ?? "iTrack link")</strong>
+                            <span class="pm-itrack-token">token @link.TokenTail · dodat @link.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")</span>
+                            <span class="pm-itrack-vehicles">@(link.Vehicles.Count > 0 ? string.Join(" | ", link.Vehicles) : "Vozila se učitavaju…")</span>
+                        </div>
+                        <div class="pm-itrack-state">
+                            @if (!link.IsActive)
+                            {
+                                <span class="pm-itrack-badge paused">PAUZIRANO</span>
+                            }
+                            else if (link.LastError is not null)
+                            {
+                                <span class="pm-itrack-badge error" title="@link.LastError">GREŠKA</span>
+                                <small>@link.LastError</small>
+                            }
+                            else
+                            {
+                                <span class="pm-itrack-badge live">LIVE</span>
+                            }
+                            <small>@(link.LastSyncAt is { } sync ? $"Očitano {sync.ToLocalTime():HH:mm:ss}" : "Još nije očitano")</small>
+                        </div>
+                        <div class="pm-itrack-actions">
+                            <form method="post" asp-page-handler="Toggle" asp-route-id="@link.Id">
+                                <button type="submit" class="pm-btn">@(link.IsActive ? "Pauziraj" : "Uključi")</button>
+                            </form>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@link.Id" data-confirm="Ukloniti link? Vozila, vozači i istorija pozicija ostaju.">
+                                <button type="submit" class="pm-btn pm-btn-danger">Ukloni</button>
+                            </form>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>

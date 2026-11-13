@@ -1254,6 +1254,71 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("stored_files", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.TelematicsLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("label");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text")
+                        .HasColumnName("last_error");
+
+                    b.Property<DateTimeOffset?>("LastSyncAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sync_at");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("token");
+
+                    b.Property<int>("VehicleCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("vehicle_count");
+
+                    b.HasKey("Id")
+                        .HasName("pk_telematics_links");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_telematics_links_company_id");
+
+                    b.HasIndex("CompanyId", "Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_telematics_links_company_id_token");
+
+                    b.ToTable("telematics_links", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.TrailerAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2129,6 +2194,108 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasDatabaseName("ix_vehicle_position_events_company_id");
 
                     b.ToTable("vehicle_position_events", (string)null);
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.VehicleTelematics", b =>
+                {
+                    b.Property<Guid>("VehicleId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<decimal?>("BatteryVoltage")
+                        .HasColumnType("numeric")
+                        .HasColumnName("battery_voltage");
+
+                    b.Property<double?>("Bearing")
+                        .HasColumnType("double precision")
+                        .HasColumnName("bearing");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("DriverName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("driver_name");
+
+                    b.Property<decimal?>("EngineTemperatureC")
+                        .HasColumnType("numeric")
+                        .HasColumnName("engine_temperature_c");
+
+                    b.Property<long>("ExternalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("ExternalName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_name");
+
+                    b.Property<DateTimeOffset?>("FixAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fix_at");
+
+                    b.Property<decimal?>("Fuel1Liters")
+                        .HasColumnType("numeric")
+                        .HasColumnName("fuel1liters");
+
+                    b.Property<decimal?>("Fuel2Liters")
+                        .HasColumnType("numeric")
+                        .HasColumnName("fuel2liters");
+
+                    b.Property<decimal?>("FuelTotalLiters")
+                        .HasColumnType("numeric")
+                        .HasColumnName("fuel_total_liters");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<Guid>("LinkId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("link_id");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("MeasuresJson")
+                        .HasColumnType("text")
+                        .HasColumnName("measures_json");
+
+                    b.Property<decimal?>("OdometerKm")
+                        .HasColumnType("numeric")
+                        .HasColumnName("odometer_km");
+
+                    b.Property<double?>("SpeedKmh")
+                        .HasColumnType("double precision")
+                        .HasColumnName("speed_kmh");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("VehicleId")
+                        .HasName("pk_vehicle_telematics");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_telematics_company_id");
+
+                    b.HasIndex("LinkId")
+                        .HasDatabaseName("ix_vehicle_telematics_link_id");
+
+                    b.ToTable("vehicle_telematics", (string)null);
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.WaitingEvent", b =>

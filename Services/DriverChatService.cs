@@ -105,6 +105,5 @@ public sealed class DriverChatService(ProMapCargoDbContext db, ICurrentUserConte
             .ToList();
     }
 
-    private static ChatMessageDto ToDto(DriverChatMessage x)
-        => new(x.Id, x.DriverId, x.FromDriver, x.SenderName, x.Text, x.CreatedAt, x.ReadAt);
+    private static ChatMessageDto ToDto(DriverChatMessage x) => new(x.Id, x.DriverId, x.FromDriver, x.SenderName, x.Text, x.CreatedAt, x.ReadAt);
 }

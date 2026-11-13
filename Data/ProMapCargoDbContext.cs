@@ -33,6 +33,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<ModerationRequest> ModerationRequests => Set<ModerationRequest>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
     public DbSet<DriverChatMessage> DriverChatMessages => Set<DriverChatMessage>();
+    public DbSet<TelematicsLink> TelematicsLinks => Set<TelematicsLink>();
+    public DbSet<VehicleTelematics> VehicleTelematics => Set<VehicleTelematics>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -77,6 +79,25 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         b.Entity<VehicleLogEntry>().HasIndex(x => x.VehicleId);
         b.Entity<TrailerAssignment>().HasIndex(x => x.VehicleId);
         b.Entity<ModerationRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+
+        b.Entity<TelematicsLink>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CompanyId);
+            e.HasIndex(x => new { x.CompanyId, x.Token }).IsUnique();
+            e.Property(x => x.Provider).HasMaxLength(40);
+            e.Property(x => x.Token).HasMaxLength(512);
+            e.Property(x => x.Label).HasMaxLength(200);
+        });
+
+        b.Entity<VehicleTelematics>(e =>
+        {
+            e.HasKey(x => x.VehicleId);
+            e.HasIndex(x => x.CompanyId);
+            e.HasIndex(x => x.LinkId);
+            e.Property(x => x.ExternalName).HasMaxLength(100);
+            e.Property(x => x.DriverName).HasMaxLength(200);
+        });
 
         b.Entity<RoadRestriction>(e =>
         {

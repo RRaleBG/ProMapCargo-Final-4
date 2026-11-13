@@ -4,25 +4,25 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
-using ProMapCargo.Api.Infrastructure;
 using ProMapCargo.Api.Models;
 
 namespace ProMapCargo.Api.Services;
 
 /// <summary>
-/// Live positions from the company's iTrack vehicle tracking, read through its share link
-/// (its token). The link's page uses a small JSON API: sign in with the
-/// token, list the shared vehicles ("targets"), ask for their current positions. Every
-/// Telematics:ITrack:IntervalSeconds (default 15, the iTrack page itself polls about as often):
-/// a vehicle is matched to ours by registration (created when missing, with
-/// CreateMissingVehicles) and a new fix goes through IGpsTelemetryService (stored, live on
-/// Praćenje). It only connects the vehicle: for dispatch and administrators, no driver is
-/// paired from it and it counts no EES days.
-///
-/// Token: Telematics:ITrack:ShareToken (several separated by commas) or ITRACK_SHARE_TOKEN in .env.
-/// Company: Telematics:ITrack:CompanyId, else the only company in the database.
+/// Live vehicle data from the company's iTrack share links (telematics_links, added on
+/// /vehicles/itrack). The link's page uses a small JSON API: sign in with the token, list the
+/// shared vehicles ("targets"), ask for their positions and sensors. Every
+/// Telematics:ITrack:IntervalSeconds (default 15, as often as the iTrack page itself):
+/// - a vehicle is matched to ours by registration, or created (a vehicle comes from a link or
+///   from the "Novo vozilo" form);
+/// - the driver named in the link's description ("/AB490PZ, Ime Prezime - Posao") is created
+///   when missing and put on the vehicle;
+/// - the latest state goes to vehicle_telematics (address, coordinates, speed, time, odometer,
+///   battery, fuel tanks), the odometer also to the vehicle, and every new point of the path to
+///   vehicle_position_events through IGpsTelemetryService (live on Dispatch and Praćenje).
 /// </summary>
 public sealed class ITrackSyncService(
     IServiceScopeFactory scopes,
@@ -31,25 +31,25 @@ public sealed class ITrackSyncService(
     ILogger<ITrackSyncService> logger) : BackgroundService
 {
     public const string HttpClientName = "itrack";
+    public const string Provider = "iTrack";
     private const string DefaultBaseUrl = "https://share.m.itrack.hu/api/v1.1/";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly Dictionary<string, string> sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<long, long> lastFixMicros = [];
+    private readonly Dictionary<long, (string Key, string? Address)> addresses = [];
+    private readonly SemaphoreSlim gate = new(1, 1);
 
-    public sealed record VehicleState(long TargetId, string Name, string? Description, Guid? VehicleId, DateTimeOffset? FixAt, double? Latitude, double? Longitude, double? SpeedKmh);
+    public sealed record Measure(string Name, string Value, DateTimeOffset? At);
 
-    public DateTime? LastRunUtc { get; private set; }
-
-    public string? LastError { get; private set; }
-
-    public IReadOnlyList<VehicleState> Vehicles { get; private set; } = [];
+    public sealed record LinkCheck(bool Ok, int Vehicles, IReadOnlyList<string> Names, string? Error);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var tokens = ShareTokens();
-        if (tokens.Count == 0 || !configuration.GetValue("Telematics:ITrack:Enabled", true))
+        if (!configuration.GetValue("Telematics:ITrack:Enabled", true))
         {
-            logger.LogInformation("iTrack sync off (no share token).");
+            logger.LogInformation("iTrack sync off (Telematics:ITrack:Enabled=false).");
             return;
         }
 
@@ -57,37 +57,94 @@ public sealed class ITrackSyncService(
         await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken); // let the app start first
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                var states = new List<VehicleState>();
-                foreach (var token in tokens)
-                {
-                    states.AddRange(await SyncShareAsync(token, stoppingToken));
-                }
-
-                Vehicles = states;
-                LastError = null;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "iTrack sync failed.");
-                LastError = ex.Message;
-            }
-
-            LastRunUtc = DateTime.UtcNow;
+            await SyncAllAsync(stoppingToken);
             await Task.Delay(interval, stoppingToken);
         }
     }
 
-    private List<string> ShareTokens()
+    /// <summary>Reads every active link once (also right after a link is added).</summary>
+    public async Task SyncAllAsync(CancellationToken ct)
     {
-        var raw = configuration["Telematics:ITrack:ShareToken"] ?? DotEnvFile.Load().Get("ITRACK_SHARE_TOKEN") ?? "";
-        return raw.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().ToList();
+        await gate.WaitAsync(ct);
+        try
+        {
+            List<TelematicsLink> links;
+            await using (var scope = scopes.CreateAsyncScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ProMapCargoDbContext>();
+                links = await db.TelematicsLinks.AsNoTracking().Where(x => x.IsActive && x.Provider == Provider).ToListAsync(ct);
+            }
+
+            foreach (var link in links)
+            {
+                string? error = null;
+                var count = 0;
+                try
+                {
+                    count = await SyncLinkAsync(link, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "iTrack link {LinkId} failed.", link.Id);
+                    error = ex.Message;
+                }
+
+                await using var scope = scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<ProMapCargoDbContext>();
+                var stored = await db.TelematicsLinks.SingleOrDefaultAsync(x => x.Id == link.Id, ct);
+                if (stored is null) continue;
+                stored.LastSyncAt = DateTimeOffset.UtcNow;
+                stored.LastError = error;
+                if (error is null) stored.VehicleCount = count;
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
-    private async Task<List<VehicleState>> SyncShareAsync(string token, CancellationToken ct)
+    /// <summary>Signs in with the token and lists the shared vehicles (for the "add link" form).</summary>
+    public async Task<LinkCheck> CheckAsync(string token, CancellationToken ct)
     {
-        var positions = await SendAsync<List<ITrackPosition>>(token, async (client, cookie) =>
+        try
+        {
+            var targets = await SendAsync<List<ITrackTarget>>(token, async (client, cookie) =>
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, "targets?offset=0&limit=500&order=asc");
+                request.Headers.Add("Cookie", cookie);
+                using var response = await client.SendAsync(request, ct);
+                return response.IsSuccessStatusCode
+                    ? (HttpStatusCode.OK, await response.Content.ReadFromJsonAsync<List<ITrackTarget>>(ct) ?? [])
+                    : (response.StatusCode, null);
+            }, ct);
+            return new LinkCheck(true, targets.Count, targets.Select(x => x.Name ?? "").Where(x => x.Length > 0).ToList(), null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new LinkCheck(false, 0, [], ex.Message);
+        }
+    }
+
+    /// <summary>The token of a share link ("...tracking?t=TOKEN&amp;l=sr") or the token itself.</summary>
+    public static string? TokenFromLink(string? link)
+    {
+        var value = link?.Trim();
+        if (string.IsNullOrEmpty(value)) return null;
+        if (Uri.TryCreate(value, UriKind.Absolute, out var uri))
+        {
+            var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query);
+            value = query.TryGetValue("t", out var token) ? token.ToString() : null;
+        }
+
+        return value is { Length: >= 20 and <= 512 } && value.All(char.IsLetterOrDigit) ? value : null;
+    }
+
+    private async Task<int> SyncLinkAsync(TelematicsLink link, CancellationToken ct)
+    {
+        // Ask for the path driven since the last stored fix, so no point between two polls is lost.
+        var positions = await SendAsync<List<ITrackPosition>>(link.Token, async (client, cookie) =>
         {
             using var targetsRequest = new HttpRequestMessage(HttpMethod.Get, "targets?offset=0&limit=500&order=asc");
             targetsRequest.Headers.Add("Cookie", cookie);
@@ -98,7 +155,12 @@ public sealed class ITrackSyncService(
 
             using var positionsRequest = new HttpRequestMessage(HttpMethod.Post, "targets/positions/tracking")
             {
-                Content = JsonContent.Create(targets.Select(x => new { targetId = x.Id, fromTimeMicros = -1, asynchronous = false }))
+                Content = JsonContent.Create(targets.Select(x => new
+                {
+                    targetId = x.Id,
+                    fromTimeMicros = lastFixMicros.TryGetValue(x.Id, out var from) ? from : -1,
+                    asynchronous = false
+                }))
             };
             positionsRequest.Headers.Add("Cookie", cookie);
             using var positionsResponse = await client.SendAsync(positionsRequest, ct);
@@ -109,72 +171,222 @@ public sealed class ITrackSyncService(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ProMapCargoDbContext>();
         var telemetry = scope.ServiceProvider.GetRequiredService<IGpsTelemetryService>();
-        var companyId = await CompanyIdAsync(db, ct);
-        if (companyId is null)
-        {
-            throw new InvalidOperationException("Telematics:ITrack:CompanyId nije podešen, a u bazi nije tačno jedna kompanija.");
-        }
-
-        var vehicles = await db.Vehicles.Where(x => x.CompanyId == companyId).ToListAsync(ct);
-        var createMissing = configuration.GetValue("Telematics:ITrack:CreateMissingVehicles", true);
-        var states = new List<VehicleState>();
+        var geocoder = scope.ServiceProvider.GetRequiredService<IGeocodingService>();
+        var vehicles = await db.Vehicles.Where(x => x.CompanyId == link.CompanyId).ToListAsync(ct);
+        var count = 0;
 
         foreach (var item in positions)
         {
             if (item.Target is not { } target || string.IsNullOrWhiteSpace(target.Name)) continue;
+            count++;
 
-            var key = PlateKey(target.Name);
-            var vehicle = vehicles.FirstOrDefault(x => PlateKey(x.Registration) == key);
-            if (vehicle is null && createMissing)
+            var vehicle = await MatchOrCreateVehicleAsync(db, vehicles, link.CompanyId, target, ct);
+            var driverName = DriverNameFrom(target.Description);
+            if (driverName is not null)
             {
-                vehicle = new Vehicle
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyId = companyId.Value,
-                    Registration = target.Name.Trim().ToUpperInvariant(),
-                    Name = target.Name.Trim(),
-                    Type = target.Category?.ToLowerInvariant() switch
-                    {
-                        "car" => VehicleType.Car,
-                        "van" => VehicleType.Van,
-                        "bus" => VehicleType.Bus,
-                        "trailer" => VehicleType.Trailer,
-                        _ => VehicleType.Truck
-                    },
-                    Status = VehicleStatus.Active,
-                    Notes = $"Uvezeno iz iTrack praćenja (id {target.Id}). {target.Description}".Trim(),
-                };
-                db.Vehicles.Add(vehicle);
-                vehicles.Add(vehicle);
-                await db.SaveChangesAsync(ct);
-                logger.LogInformation("iTrack: vehicle {Registration} created.", vehicle.Registration);
+                await PutDriverOnVehicleAsync(db, link.CompanyId, vehicle, driverName, ct);
             }
 
-            var fix = item.CurrentPosition;
-            DateTimeOffset? fixAt = fix is null ? null : DateTimeOffset.FromUnixTimeMilliseconds(fix.TimeMicros / 1000);
-            states.Add(new VehicleState(target.Id, target.Name, target.Description, vehicle?.Id, fixAt, fix?.Latitude, fix?.Longitude, fix?.Speed));
-            if (vehicle is null || fix is null || fix.Latitude is null || fix.Longitude is null) continue;
-
-            if (!lastFixMicros.TryGetValue(target.Id, out var last))
-            {
-                // After a restart: the newest tracking fix already stored for this vehicle.
-                var stored = await db.VehiclePositionEvents.AsNoTracking()
-                    .Where(x => x.CompanyId == companyId && x.VehicleId == vehicle.Id && x.Source == PositionSource.Telematics)
-                    .MaxAsync(x => (DateTimeOffset?)x.Timestamp, ct);
-                last = stored is null ? 0 : stored.Value.ToUnixTimeMilliseconds() * 1000;
-            }
-
-            if (fix.TimeMicros / 1000 <= last / 1000) continue;
-
-            var tripId = vehicle.CurrentTripId is Guid currentTripId && await db.Trips.AnyAsync(x => x.Id == currentTripId && x.Status == TripStatus.Active, ct)
-                ? currentTripId
-                : (Guid?)null;
-            await telemetry.RecordTelematicsAsync(companyId.Value, new GpsPositionRequest(
-                vehicle.Id, tripId, fix.Latitude.Value, fix.Longitude.Value, null, fix.Speed, ParseBearing(fix.Direction), fixAt), ct);
-            lastFixMicros[target.Id] = fix.TimeMicros;
+            var measures = (item.CurrentPosition?.Measures ?? [])
+                .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+                .Select(x => new Measure(PlainText(x.Name)!, PlainText(x.Value) ?? "", x.TimestampMicros > 0 ? FromMicros(x.TimestampMicros) : null))
+                .ToList();
+            await SaveStateAsync(db, geocoder, link, vehicle, target, driverName, item.CurrentPosition, measures, ct);
+            await StorePathAsync(db, telemetry, link.CompanyId, vehicle, target.Id, item, ct);
         }
 
-        return states;
+        return count;
+    }
+
+    private async Task<Vehicle> MatchOrCreateVehicleAsync(ProMapCargoDbContext db, List<Vehicle> vehicles, Guid companyId, ITrackTarget target, CancellationToken ct)
+    {
+        var key = PlateKey(target.Name);
+        var vehicle = vehicles.FirstOrDefault(x => PlateKey(x.Registration) == key);
+        if (vehicle is not null) return vehicle;
+
+        vehicle = new Vehicle
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            Registration = target.Name!.Trim().ToUpperInvariant(),
+            Name = target.Name.Trim(),
+            Type = target.Category?.ToLowerInvariant() switch
+            {
+                "car" => VehicleType.Car,
+                "van" => VehicleType.Van,
+                "bus" => VehicleType.Bus,
+                "trailer" => VehicleType.Trailer,
+                _ => VehicleType.Truck
+            },
+            Status = VehicleStatus.Active,
+            Notes = $"Dodato iz iTrack linka. {target.Description}".Trim(),
+        };
+        db.Vehicles.Add(vehicle);
+        vehicles.Add(vehicle);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("iTrack: vehicle {Registration} created.", vehicle.Registration);
+        return vehicle;
+    }
+
+    /// <summary>
+    /// The link names who drives the vehicle: that driver profile (created when missing) is on
+    /// the vehicle, and whoever had the vehicle before is taken off it.
+    /// </summary>
+    private async Task PutDriverOnVehicleAsync(ProMapCargoDbContext db, Guid companyId, Vehicle vehicle, string driverName, CancellationToken ct)
+    {
+        var key = NameKey(driverName);
+        var drivers = await db.Drivers.Where(x => x.CompanyId == companyId).ToListAsync(ct);
+        var driver = drivers.FirstOrDefault(x => NameKey(x.FullName) == key);
+        if (driver is null)
+        {
+            driver = new Driver
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                FullName = driverName,
+                Status = DriverStatus.Active,
+                Notes = "Dodat iz iTrack linka.",
+            };
+            db.Drivers.Add(driver);
+            drivers.Add(driver);
+            logger.LogInformation("iTrack: driver {Driver} created.", driverName);
+        }
+
+        if (vehicle.CurrentDriverId != driver.Id || driver.CurrentVehicleId != vehicle.Id)
+        {
+            foreach (var previous in drivers.Where(x => x.Id != driver.Id && x.CurrentVehicleId == vehicle.Id))
+            {
+                previous.CurrentVehicleId = null;
+            }
+
+            foreach (var other in await db.Vehicles.Where(x => x.CompanyId == companyId && x.Id != vehicle.Id && x.CurrentDriverId == driver.Id).ToListAsync(ct))
+            {
+                other.CurrentDriverId = null;
+            }
+
+            vehicle.CurrentDriverId = driver.Id;
+            driver.CurrentVehicleId = vehicle.Id;
+            logger.LogInformation("iTrack: driver {Driver} put on {Registration}.", driver.FullName, vehicle.Registration);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SaveStateAsync(ProMapCargoDbContext db, IGeocodingService geocoder, TelematicsLink link, Vehicle vehicle, ITrackTarget target,
+        string? driverName, ITrackFix? fix, List<Measure> measures, CancellationToken ct)
+    {
+        var state = await db.VehicleTelematics.SingleOrDefaultAsync(x => x.VehicleId == vehicle.Id, ct);
+        if (state is null)
+        {
+            state = new VehicleTelematics { VehicleId = vehicle.Id };
+            db.VehicleTelematics.Add(state);
+        }
+
+        state.CompanyId = link.CompanyId;
+        state.LinkId = link.Id;
+        state.ExternalId = target.Id;
+        state.ExternalName = target.Name!.Trim();
+        state.Description = Clean(target.Description);
+        state.DriverName = driverName;
+        if (fix is { Latitude: not null, Longitude: not null })
+        {
+            state.FixAt = FromMicros(fix.TimeMicros);
+            state.Latitude = fix.Latitude;
+            state.Longitude = fix.Longitude;
+            state.SpeedKmh = fix.Speed;
+            state.Bearing = ParseBearing(fix.Direction);
+            state.Address = Clean(fix.Poi) ?? Clean(fix.GeocodedAddress) ?? await AddressAsync(geocoder, target.Id, fix.Latitude.Value, fix.Longitude.Value, ct);
+        }
+
+        // The sensors are named per device: fuel, odometer, battery and engine temperature by name.
+        state.OdometerKm = Number(measures, @"index\s*km|odometar|odometer|kilometra") ?? state.OdometerKm;
+        state.BatteryVoltage = Number(measures, @"napon\s*akumulatora|battery|akumulator") ?? state.BatteryVoltage;
+        state.Fuel1Liters = Number(measures, @"nivo\s*goriva\s*1|fuel\s*level\s*1|tank\s*1") ?? state.Fuel1Liters;
+        state.Fuel2Liters = Number(measures, @"nivo\s*goriva\s*2|fuel\s*level\s*2|tank\s*2") ?? state.Fuel2Liters;
+        state.FuelTotalLiters = Number(measures, @"total\s*nivo\s*goriva|ukupn\w*\s*nivo\s*goriva|total\s*fuel\s*level|fuel\s*level\s*total") ?? state.FuelTotalLiters;
+        state.EngineTemperatureC = Number(measures, @"temperatura\s*motora|engine\s*temp|coolant") ?? state.EngineTemperatureC;
+        state.MeasuresJson = measures.Count > 0 ? JsonSerializer.Serialize(measures, JsonOptions) : state.MeasuresJson;
+        state.UpdatedAt = DateTimeOffset.UtcNow;
+
+        // The FMS odometer is the vehicle's current mileage.
+        if (state.OdometerKm is decimal odometer && odometer > 0)
+        {
+            vehicle.OdometerKm = (int)Math.Round(odometer);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task StorePathAsync(ProMapCargoDbContext db, IGpsTelemetryService telemetry, Guid companyId, Vehicle vehicle, long targetId, ITrackPosition item, CancellationToken ct)
+    {
+        if (!lastFixMicros.TryGetValue(targetId, out var last))
+        {
+            // After a restart: the newest tracking fix already stored for this vehicle.
+            var stored = await db.VehiclePositionEvents.AsNoTracking()
+                .Where(x => x.CompanyId == companyId && x.VehicleId == vehicle.Id && x.Source == PositionSource.Telematics)
+                .MaxAsync(x => (DateTimeOffset?)x.Timestamp, ct);
+            last = stored is null ? 0 : stored.Value.ToUnixTimeMilliseconds() * 1000;
+        }
+
+        // The path driven since the last poll, then the current position; each new point once.
+        var points = (item.TrackedPath ?? []).Append(item.CurrentPosition)
+            .OfType<ITrackFix>()
+            .Where(x => x.Latitude is not null && x.Longitude is not null && x.TimeMicros / 1000 > last / 1000)
+            .DistinctBy(x => x.TimeMicros / 1000)
+            .OrderBy(x => x.TimeMicros)
+            .ToList();
+        lastFixMicros[targetId] = last;
+        if (points.Count == 0) return;
+
+        var tripId = vehicle.CurrentTripId is Guid currentTripId && await db.Trips.AnyAsync(x => x.Id == currentTripId && x.Status == TripStatus.Active, ct)
+            ? currentTripId
+            : (Guid?)null;
+        foreach (var point in points)
+        {
+            await telemetry.RecordTelematicsAsync(companyId, new GpsPositionRequest(
+                vehicle.Id, tripId, point.Latitude!.Value, point.Longitude!.Value, null, point.Speed, ParseBearing(point.Direction), FromMicros(point.TimeMicros)), ct);
+        }
+
+        lastFixMicros[targetId] = points[^1].TimeMicros;
+    }
+
+    /// <summary>
+    /// The share link does not send the address. The street is the road OSRM snaps the point to
+    /// (within 100 m), the settlement comes from our offline place index; once per spot.
+    /// </summary>
+    private async Task<string?> AddressAsync(IGeocodingService geocoder, long targetId, double lat, double lon, CancellationToken ct)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"{lat:F4},{lon:F4}");
+        if (addresses.TryGetValue(targetId, out var cached) && cached.Key == key) return cached.Address;
+
+        var (indexStreet, place) = await geocoder.ReverseAsync(lat, lon, ct);
+        var street = await OsrmStreetAsync(lat, lon, ct) ?? indexStreet;
+        var address = string.Join(", ", new[] { street, place }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
+        addresses[targetId] = (key, address.Length > 0 ? address : null);
+        return addresses[targetId].Address;
+    }
+
+    private async Task<string?> OsrmStreetAsync(double lat, double lon, CancellationToken ct)
+    {
+        var baseUrl = configuration["Routing:OsrmBaseUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl)) return null;
+        try
+        {
+            var client = httpClientFactory.CreateClient(HttpClientName);
+            var url = string.Create(CultureInfo.InvariantCulture, $"{baseUrl.TrimEnd('/')}/nearest/v1/driving/{lon},{lat}?number=1");
+            using var response = await client.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var waypoint = json.RootElement.GetProperty("waypoints")[0];
+            var name = waypoint.GetProperty("name").GetString();
+            return !string.IsNullOrWhiteSpace(name) && waypoint.GetProperty("distance").GetDouble() <= 100
+                ? ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(name)
+                : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or IndexOutOfRangeException or TaskCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The iTrack session cookie for the token (signs in again once when it has expired).</summary>
@@ -210,7 +422,9 @@ public sealed class ITrackSyncService(
         using var response = await client.PostAsync("login", content, ct);
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"iTrack prijava nije uspela ({(int)response.StatusCode}).");
+            throw new HttpRequestException(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                ? "iTrack link nije važeći ili je istekao."
+                : $"iTrack prijava nije uspela ({(int)response.StatusCode}).");
         }
 
         var cookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
@@ -218,26 +432,58 @@ public sealed class ITrackSyncService(
         return session.Count > 0 ? string.Join("; ", session) : throw new HttpRequestException("iTrack nije vratio sesiju.");
     }
 
-    private async Task<Guid?> CompanyIdAsync(ProMapCargoDbContext db, CancellationToken ct)
+    /// <summary>"/AB490PZ, Rados Rajcic - Programer" → "Rados Rajcic" (between the comma and the dash).</summary>
+    public static string? DriverNameFrom(string? description)
     {
-        if (Guid.TryParse(configuration["Telematics:ITrack:CompanyId"], out var configured)) return configured;
-        var ids = await db.Companies.AsNoTracking().OrderBy(x => x.Id).Select(x => x.Id).Take(2).ToListAsync(ct);
-        return ids.Count == 1 ? ids[0] : null;
+        if (string.IsNullOrWhiteSpace(description)) return null;
+        var comma = description.IndexOf(',');
+        var name = comma >= 0 ? description[(comma + 1)..] : description;
+        name = name.Split(" - ", 2)[0].Trim().TrimStart('/').Trim();
+        // A name has at least two words and no digits; a lone plate ("/AB490PZ") is not one.
+        return name.Length >= 3 && name.Contains(' ') && !name.Any(char.IsDigit) ? name : null;
     }
 
     /// <summary>"PŽ 047-BV", "PZ047BV" and "pž-047-bv" are the same plate.</summary>
-    public static string PlateKey(string? value)
+    public static string PlateKey(string? value) => new(Fold(value).Where(char.IsLetterOrDigit).ToArray());
+
+    private static string NameKey(string? value) =>
+        string.Join(' ', new string(Fold(value).Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    /// <summary>Upper case, without diacritics ("Rajčić" = "RAJCIC").</summary>
+    private static string Fold(string? value)
     {
         var builder = new StringBuilder();
         foreach (var ch in (value ?? "").Replace("Đ", "D").Replace("đ", "d").Normalize(NormalizationForm.FormD))
         {
-            if (char.IsLetterOrDigit(ch)) builder.Append(char.ToUpperInvariant(ch));
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) builder.Append(char.ToUpperInvariant(ch));
         }
 
         return builder.ToString();
     }
 
-    /// <summary>iTrack sends the heading as a number or as the string "NaN" when standing.</summary>
+    /// <summary>"1,038,981.72" or "22.86 V" → the number (iTrack writes thousands with a comma).</summary>
+    private static decimal? Number(List<Measure> measures, string namePattern)
+    {
+        var measure = measures.FirstOrDefault(x => Regex.IsMatch(x.Name, namePattern, RegexOptions.IgnoreCase));
+        var match = measure is null ? null : Regex.Match(measure.Value, @"-?\d[\d,]*(\.\d+)?");
+        return match is { Success: true } && decimal.TryParse(match.Value.Replace(",", ""), NumberStyles.Number, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
+    }
+
+    private static DateTimeOffset FromMicros(long micros) => DateTimeOffset.FromUnixTimeMilliseconds(micros / 1000);
+
+    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>iTrack sends sensor values as small HTML snippets; keep the text only.</summary>
+    private static string? PlainText(string? html)
+    {
+        if (string.IsNullOrWhiteSpace(html)) return null;
+        var text = WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", " "));
+        return Clean(Regex.Replace(text, @"\s+", " "));
+    }
+
+    /// <summary>iTrack sends the heading in radians, or the string "NaN" when standing.</summary>
     private static double? ParseBearing(JsonElement direction)
     {
         var value = direction.ValueKind switch
@@ -246,7 +492,8 @@ public sealed class ITrackSyncService(
             JsonValueKind.String when double.TryParse(direction.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) => parsed,
             _ => double.NaN
         };
-        return double.IsFinite(value) ? value : null;
+        // Radians: the iTrack page itself turns them into degrees (value * 180 / PI).
+        return double.IsFinite(value) ? (value * 180 / Math.PI % 360 + 360) % 360 : null;
     }
 
     private sealed record ITrackTarget(
@@ -255,14 +502,23 @@ public sealed class ITrackSyncService(
         [property: JsonPropertyName("description")] string? Description,
         [property: JsonPropertyName("category")] string? Category);
 
+    private sealed record ITrackMeasure(
+        [property: JsonPropertyName("name")] string? Name,
+        [property: JsonPropertyName("value")] string? Value,
+        [property: JsonPropertyName("timestampMicros")] long TimestampMicros);
+
     private sealed record ITrackFix(
         [property: JsonPropertyName("timeMicros")] long TimeMicros,
         [property: JsonPropertyName("latitude")] double? Latitude,
         [property: JsonPropertyName("longitude")] double? Longitude,
         [property: JsonPropertyName("speed")] double? Speed,
-        [property: JsonPropertyName("direction")] JsonElement Direction);
+        [property: JsonPropertyName("direction")] JsonElement Direction,
+        [property: JsonPropertyName("geocodedAddress")] string? GeocodedAddress,
+        [property: JsonPropertyName("poi")] string? Poi,
+        [property: JsonPropertyName("measures")] List<ITrackMeasure>? Measures);
 
     private sealed record ITrackPosition(
         [property: JsonPropertyName("target")] ITrackTarget? Target,
-        [property: JsonPropertyName("currentPosition")] ITrackFix? CurrentPosition);
+        [property: JsonPropertyName("currentPosition")] ITrackFix? CurrentPosition,
+        [property: JsonPropertyName("trackedPath")] List<ITrackFix>? TrackedPath);
 }

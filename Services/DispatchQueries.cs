@@ -134,6 +134,91 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
             }),
         });
     }
+    /// <summary>
+    /// The fleet list of /dispatch, from the database: every vehicle (from the forms or an iTrack
+    /// link) with its driver and, when tracked, the latest state of vehicle_telematics, else the
+    /// newest stored position. Same vehicle scope as the overview. Null without a company.
+    /// </summary>
+    public async Task<object?> VehiclesAsync(CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid c) return null;
+
+        var dispatchVehicleIds = await DispatchVehicleIdsAsync(c, ct).ConfigureAwait(false);
+        var vehiclesQuery = db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Type != VehicleType.Trailer);
+        if (dispatchVehicleIds is { Count: > 0 })
+        {
+            vehiclesQuery = vehiclesQuery.Where(x => dispatchVehicleIds.Contains(x.Id));
+        }
+
+        var vehicles = await vehiclesQuery.OrderBy(x => x.Registration).ToListAsync(ct).ConfigureAwait(false);
+        var ids = vehicles.Select(x => x.Id).ToList();
+        var telematics = await db.VehicleTelematics.AsNoTracking().Where(x => x.CompanyId == c && ids.Contains(x.VehicleId))
+            .ToDictionaryAsync(x => x.VehicleId, ct).ConfigureAwait(false);
+        var since = DateTimeOffset.UtcNow.AddDays(-7);
+        var lastPositions = await db.VehiclePositionEvents.AsNoTracking()
+            .Where(x => x.CompanyId == c && ids.Contains(x.VehicleId) && x.Timestamp >= since)
+            .GroupBy(x => x.VehicleId)
+            .Select(g => g.OrderByDescending(x => x.Timestamp).First())
+            .ToDictionaryAsync(x => x.VehicleId, ct).ConfigureAwait(false);
+        var driverIds = vehicles.Where(x => x.CurrentDriverId != null).Select(x => x.CurrentDriverId!.Value).ToList();
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c && driverIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.FullName, ct).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow;
+
+        return vehicles.Select(v =>
+        {
+            var t = telematics.GetValueOrDefault(v.Id);
+            var p = lastPositions.GetValueOrDefault(v.Id);
+            var fixAt = t?.FixAt ?? p?.Timestamp;
+            var speed = t?.FixAt != null ? t.SpeedKmh : p?.SpeedKmh;
+            return new
+            {
+                v.Id,
+                v.Registration,
+                v.Name,
+                Driver = v.CurrentDriverId is Guid d ? drivers.GetValueOrDefault(d) : null,
+                Source = t is null ? (p is null ? null : "GPS") : "iTrack",
+                // Moving above 3 km/h; no signal when the last fix is older than 30 minutes.
+                Motion = fixAt is null || (now - fixAt.Value).TotalMinutes > 30 ? "offline" : speed > 3 ? "moving" : "stopped",
+                Maintenance = v.Status == VehicleStatus.Maintenance,
+                FixAt = fixAt,
+                Latitude = t?.Latitude ?? p?.Latitude,
+                Longitude = t?.Longitude ?? p?.Longitude,
+                SpeedKmh = speed,
+                Bearing = t?.Bearing ?? p?.Bearing,
+                Address = t?.Address,
+                OdometerKm = t?.OdometerKm ?? v.OdometerKm,
+                t?.BatteryVoltage,
+                t?.Fuel1Liters,
+                t?.Fuel2Liters,
+                t?.FuelTotalLiters,
+                t?.EngineTemperatureC,
+                t?.Description,
+            };
+        }).ToList();
+    }
+
+    /// <summary>The vehicle's path from the stored positions (phone or iTrack), oldest first.</summary>
+    public async Task<object?> TrackAsync(Guid vehicleId, int hours, CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid c) return null;
+        var dispatchVehicleIds = await DispatchVehicleIdsAsync(c, ct).ConfigureAwait(false);
+        if (dispatchVehicleIds is { Count: > 0 } && !dispatchVehicleIds.Contains(vehicleId)) return Array.Empty<object>();
+
+        var since = DateTimeOffset.UtcNow.AddHours(-Math.Clamp(hours, 1, 72));
+        return await db.VehiclePositionEvents.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.VehicleId == vehicleId && x.Timestamp >= since)
+            .OrderBy(x => x.Timestamp)
+            .Select(x => new { Lat = x.Latitude, Lon = x.Longitude, x.SpeedKmh, x.Timestamp })
+            .Take(5000)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<HashSet<Guid>?> DispatchVehicleIdsAsync(Guid c, CancellationToken ct) =>
+        current.IsAdministrator
+            ? null
+            : await ResolveDispatcherVehicleIdsAsync(c, await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+
     private async Task<HashSet<Guid>?> ResolveDispatcherDriverIdsAsync(Guid companyId, CancellationToken ct)
     {
         if (!current.IsInRole("Dispatcher") || current.UserId is not Guid userId)

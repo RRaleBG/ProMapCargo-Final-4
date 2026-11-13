@@ -40,6 +40,33 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
             .ToList();
     }
 
+    public async Task<(string? Street, string? Place)> ReverseAsync(double lat, double lon, CancellationToken ct)
+    {
+        var places = await GetIndexAsync(ct);
+        var cosLat = Math.Cos(lat * Math.PI / 180);
+        PlaceEntry? street = null, place = null;
+        double streetDistance = double.MaxValue, placeDistance = double.MaxValue;
+        foreach (var entry in places.Entries)
+        {
+            var dx = (entry.Lon - lon) * cosLat;
+            var dy = entry.Lat - lat;
+            var distance = dx * dx + dy * dy;
+            if (entry.Kind == PlaceKind.Street)
+            {
+                if (distance < streetDistance) (street, streetDistance) = (entry, distance);
+            }
+            else if (entry.Kind <= PlaceKind.Hamlet && distance < placeDistance)
+            {
+                (place, placeDistance) = (entry, distance);
+            }
+        }
+
+        // A street within about 500 m (its index point), the settlement within about 10 km.
+        return (
+            street is not null && streetDistance < 0.0045 * 0.0045 ? TextNormalizer.ToSerbianLatin(street.Name) : null,
+            place is not null && placeDistance < 0.09 * 0.09 ? TextNormalizer.ToSerbianLatin(place.Name) : null);
+    }
+
     private async Task<PlaceIndex> GetIndexAsync(CancellationToken ct)
     {
         var files = PlaceFiles();
