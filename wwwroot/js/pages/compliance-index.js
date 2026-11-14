@@ -49,7 +49,9 @@
         data: null,
         status: "all",
         selectedId: null,
-        logForm: null
+        logForm: null,
+        documentId: null,
+        logEntryId: null
     };
 
     // ---- Helpers ----
@@ -97,12 +99,34 @@
     }
 
     async function request(url, options = {}) {
-        const response = await ProMapCargo.initialData.fetch(url, { credentials: "same-origin", headers: { "Accept": "application/json", ...(options.headers || {}) }, ...options });
-        const data = await response.json().catch(() => null);
-        if (!response.ok) {
-            throw new Error(data?.message || data?.title || (response.status === 401 ? "Prijavite se ponovo." : `Greška ${response.status}.`));
+        const headers = new Headers(options.headers || {});
+        headers.set("Accept", "application/json");
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 30000);
+        try {
+            const response = await ProMapCargo.initialData.fetch(url, {
+                ...options,
+                credentials: "same-origin",
+                headers,
+                signal: controller.signal
+            });
+            const contentType = response.headers.get("content-type") || "";
+            const data = contentType.includes("json")
+                ? await response.json().catch(() => null)
+                : await response.text().catch(() => null);
+            if (!response.ok) {
+                const message = typeof data === "string" ? data : data?.detail || data?.message || data?.title;
+                throw new Error(message || (response.status === 401 ? "Prijavite se ponovo." : `Greška ${response.status}.`));
+            }
+            return data;
+        } catch (error) {
+            if (error.name === "AbortError") {
+                throw new Error("Server nije odgovorio u roku od 30 sekundi. Proverite podatke pre ponovnog slanja.");
+            }
+            throw error;
+        } finally {
+            window.clearTimeout(timeout);
         }
-        return data;
     }
 
     // ---- Vehicle list ----
@@ -116,6 +140,7 @@
             const [cls, word] = STATE_TEXT[item.state] || STATE_TEXT.none;
             return `<div><span>${label}</span><strong class="${cls}">${escapeHtml(text ?? word)}</strong></div>`;
         };
+        const displayName = vehicle.name && vehicle.name.toLowerCase() !== vehicle.registration.toLowerCase() ? vehicle.name : "";
         const search = [vehicle.registration, vehicle.make, vehicle.model, vehicle.vin, vehicle.name, vehicle.trailer?.registration].join(" ");
         const warning = vehicle.criticalCount > 0
             ? `<div class="vehicle-card-alert"><span>!</span>${vehicle.criticalCount} kritičn${vehicle.criticalCount === 1 ? "i dokument" : "a dokumenta"}</div>`
@@ -125,19 +150,21 @@
 
         return `
             <article class="vehicle-card${cardClass}${vehicle.id === state.selectedId ? " selected" : ""}"
-                     data-vehicle-id="${vehicle.id}" data-status="${vehicle.status}" data-type="${vehicle.type}" data-search="${escapeHtml(search)}">
+                     data-vehicle-id="${vehicle.id}" data-status="${vehicle.status}" data-type="${vehicle.type}" data-search="${escapeHtml(search)}"
+                     role="button" tabindex="0" aria-pressed="${vehicle.id === state.selectedId}">
                 <div class="vehicle-card-top">
                     <div class="vehicle-identity">
                         <div class="vehicle-avatar vehicle-avatar-truck">${vehicle.type === "trailer" ? "🚚" : "🚛"}</div>
                         <div>
                             <strong>${escapeHtml(vehicle.registration)}</strong>
-                            <span>${escapeHtml([vehicle.make, vehicle.model].filter(Boolean).join(" ") || vehicle.name || "")}</span>
+                            <span>${escapeHtml([vehicle.make, vehicle.model].filter(Boolean).join(" ") || displayName)}</span>
                         </div>
                     </div>
                     <span class="status-badge ${badgeClass}">${badgeText}</span>
                 </div>
                 <div class="vehicle-card-details">
                     ${detail("Registracija", registration, registrationDays === null ? null : daysText(registrationDays))}
+                    ${detail("Tehnički pregled", vehicle.technical)}
                     ${detail(vehicle.emissionClass ? vehicle.emissionClass.replace("euro", "Euro ") : "Euro", vehicle.euro)}
                     ${vehicle.type === "trailer" ? "" : detail("TIR", vehicle.tir, vehicle.tir.state === "none" ? "—" : null)}
                     ${vehicle.type === "trailer" ? "" : detail("Tahograf", vehicle.tachograph)}
@@ -189,7 +216,11 @@
 
     function renderDetail() {
         const vehicle = selected();
-        root.querySelectorAll(".vehicle-card").forEach(card => card.classList.toggle("selected", card.dataset.vehicleId === state.selectedId));
+        root.querySelectorAll(".vehicle-card").forEach(card => {
+            const isSelected = card.dataset.vehicleId === state.selectedId;
+            card.classList.toggle("selected", isSelected);
+            card.setAttribute("aria-pressed", String(isSelected));
+        });
         if (!vehicle) return;
 
         $("detailVehicleIcon").textContent = vehicle.type === "trailer" ? "🚚" : "🚛";
@@ -198,12 +229,15 @@
         const [badgeClass, badgeText] = STATUS_BADGE[vehicle.status];
         $("detailStatus").innerHTML = `<span class="status-badge ${badgeClass}">${badgeText}</span>`;
 
-        const critical = vehicle.documents.filter(doc => doc.state === "expired");
+        const issues = vehicle.requirements.filter(item => item.state === "missing" || item.state === "expired");
         const lock = $("complianceLock");
         lock.hidden = vehicle.status !== "blocked";
-        $("complianceLockText").textContent = critical.length
-            ? critical.map(doc => `${doc.title} je istekao ${date(doc.expiryDate)}.`).join(" ")
-            : vehicle.vehicleStatus === "OutOfService" ? "Vozilo je označeno kao blokirano." : "Nedostaje obavezan dokument.";
+        $("complianceLockText").textContent = vehicle.vehicleStatus === "OutOfService" ? "Vozilo je označeno kao van upotrebe." : "";
+        $("complianceIssueList").innerHTML = issues.map(item => {
+            const stateText = item.state === "expired" ? `Istekao ${date(item.expiry)}` : "Nedostaje";
+            return `<li><span><strong>${escapeHtml(item.title)}</strong><small>${stateText}</small></span><button type="button" class="document-fix-button" data-requirement-type="${escapeHtml(item.type)}">Unesi</button></li>`;
+        }).join("");
+        $("repairCompliance").hidden = issues.length === 0;
 
         const counts = {
             documents: vehicle.documents.length,
@@ -231,10 +265,8 @@
             const expired = doc.state === "expired";
             const rowClass = expired ? "document-expired" : "document-valid";
             const status = expired ? ["status-danger", "ISTEKLO"] : doc.state === "expiring" ? ["status-warning", "ISTIČE"] : ["status-success", "VALIDNO"];
-            const file = doc.fileId ? `<a class="icon-action" href="/api/files/${doc.fileId}" target="_blank" rel="noopener" title="Pregled">◉</a>` : "";
-            const action = expired || doc.state === "expiring"
-                ? `<button type="button" class="document-fix-button" data-document="${doc.documentType}">OBRADI</button>`
-                : `${file}<button type="button" class="icon-action" data-document="${doc.documentType}" title="Novi dokument ovog tipa">✎</button>`;
+            const file = doc.fileId ? `<a class="icon-action" href="/api/files/${doc.fileId}/inline" target="_blank" rel="noopener" aria-label="Pregled dokumenta ${escapeHtml(doc.title)}">◉</a>` : "";
+            const action = `${file}<button type="button" class="icon-action" data-document-id="${doc.id}" aria-label="Izmeni dokument ${escapeHtml(doc.title)}" title="Izmeni dokument">✎</button>`;
             return `
                 <article class="document-row ${rowClass}">
                     <div class="document-icon ${expired ? "document-icon-red" : iconClass}">${icon}</div>
@@ -313,6 +345,7 @@
                     <span>${date(item.occurredAt)}${item.odometerKm ? " · " + item.odometerKm.toLocaleString("sr-RS") + " km" : ""}${item.workshop ? " · " + escapeHtml(item.workshop) : ""}</span>
                 </div>
                 <div class="service-cost"><span>Trošak</span><strong>${money(item.cost)}</strong></div>
+                <button type="button" class="icon-action" data-edit-log="${item.id}" aria-label="Izmeni servis ${escapeHtml(item.title)}" title="Izmeni servis">✎</button>
             </article>`).join("") || '<article class="service-row"><div><strong>Nema servisa</strong><span>Dodajte servis dugmetom iznad.</span></div></article>';
     }
 
@@ -330,7 +363,10 @@
                     <div class="repair-cost">
                         <span>${open ? "Status" : "Trošak"}</span>
                         <strong>${open ? "OTVORENO" : money(item.cost)}</strong>
-                        ${open ? `<button type="button" class="icon-action" data-resolve="${item.id}" title="Označi kao završeno">✓</button>` : ""}
+                        <div class="compliance-row-actions">
+                            <button type="button" class="icon-action" data-edit-log="${item.id}" aria-label="Izmeni popravku ${escapeHtml(item.title)}" title="Izmeni popravku">✎</button>
+                            ${open ? `<button type="button" class="icon-action" data-resolve="${item.id}" aria-label="Označi popravku ${escapeHtml(item.title)} kao završenu" title="Označi kao završeno">✓</button>` : ""}
+                        </div>
                     </div>
                 </article>`;
         }).join("") || '<article class="repair-row"><div class="repair-main"><strong>Nema popravki</strong></div></article>';
@@ -348,9 +384,12 @@
                         <span>${date(item.occurredAt)} · ${time(item.occurredAt)}${!open && item.resolvedAt ? " · rešeno " + date(item.resolvedAt) : ""}</span>
                         <small>${escapeHtml(item.description || "")}</small>
                     </div>
-                    ${open
-                        ? `<button type="button" class="fault-open-status" data-resolve="${item.id}" title="Označi kao rešeno">OPEN</button>`
-                        : '<span class="fault-resolved-status">RESOLVED</span>'}
+                    <div class="compliance-row-actions">
+                        <button type="button" class="icon-action" data-edit-log="${item.id}" aria-label="Izmeni grešku ${escapeHtml(item.title)}" title="Izmeni grešku">✎</button>
+                        ${open
+                            ? `<button type="button" class="fault-open-status" data-resolve="${item.id}" title="Označi kao rešeno">OPEN</button>`
+                            : '<span class="fault-resolved-status">RESOLVED</span>'}
+                    </div>
                 </article>`;
         }).join("") || '<article class="fault-row fault-resolved"><div class="fault-main"><strong>Nema prijavljenih grešaka</strong></div></article>';
     }
@@ -361,6 +400,7 @@
                 <div class="note-date">${date(item.occurredAt)}</div>
                 <strong>${escapeHtml(item.title)}</strong>
                 <span>Unos: ${escapeHtml(item.createdByName || "—")}${item.description ? " · " + escapeHtml(item.description) : ""}</span>
+                <button type="button" class="icon-action" data-edit-log="${item.id}" aria-label="Izmeni napomenu ${escapeHtml(item.title)}" title="Izmeni napomenu">✎</button>
             </article>`).join("") || '<article class="note-card"><strong>Nema napomena</strong></article>';
     }
 
@@ -388,17 +428,27 @@
     // ---- Data ----
 
     async function load() {
+        const data = await request("/api/compliance");
+        if (!data || !Array.isArray(data.vehicles)) {
+            throw new Error("Server nije vratio ispravne podatke o usklađenosti.");
+        }
+
+        state.data = data;
+        if (!state.data.vehicles.some(vehicle => vehicle.id === state.selectedId)) {
+            const first = state.data.vehicles.find(vehicle => vehicle.status === "blocked") || state.data.vehicles[0];
+            state.selectedId = first?.id || null;
+        }
+        renderSummary();
+        renderList();
+        renderDetail();
+    }
+
+    async function refreshAfterSave(title, message) {
         try {
-            state.data = await request("/api/compliance");
-            if (!state.data.vehicles.some(vehicle => vehicle.id === state.selectedId)) {
-                const first = state.data.vehicles.find(vehicle => vehicle.status === "blocked") || state.data.vehicles[0];
-                state.selectedId = first?.id || null;
-            }
-            renderSummary();
-            renderList();
-            renderDetail();
+            await load();
+            showToast(title, message);
         } catch (error) {
-            showToast("Greška", error.message, "danger");
+            showToast("Sačuvano, prikaz nije osvežen", error.message, "warning");
         }
     }
 
@@ -418,14 +468,30 @@
         document.body.classList.remove("pm-modal-open");
     }
 
-    function openDocument(type) {
+    function openDocument(document = null, type = document?.documentType || "") {
         if (!selected()) return;
         const form = $("documentForm");
         form.reset();
-        $("documentType").value = type || "";
-        $("documentModalTitle").textContent = type ? "Ažuriranje dokumenta" : "Novi dokument";
+        state.documentId = document?.id || null;
+        $("documentType").value = document?.documentType || type;
+        $("documentNumber").value = document?.number || "";
+        $("documentIssueDate").value = document?.issueDate || "";
+        $("documentExpiryDate").value = document?.expiryDate || "";
+        $("documentIssuer").value = document?.issuer || "";
+        $("documentNote").value = document?.note || "";
+        const saveStatus = $("documentSaveStatus");
+        saveStatus.hidden = true;
+        saveStatus.textContent = "";
+        saveStatus.className = "compliance-save-status";
+        $("documentModalTitle").textContent = document ? "Izmena dokumenta" : "Novi dokument";
+        const submit = form.querySelector('[type="submit"]');
+        if (submit) submit.textContent = document ? "Sačuvaj izmene" : "Sačuvaj dokument";
         const content = root.ownerDocument.querySelector(".file-upload-content");
-        if (content && content.dataset.original) content.innerHTML = content.dataset.original;
+        if (content && content.dataset.original) {
+            content.innerHTML = document?.fileId
+                ? `<strong>Postojeći dokument je sačuvan</strong><span>Izaberite novi fajl samo ako želite da ga zamenite.</span>`
+                : content.dataset.original;
+        }
         openModal($("documentModal"));
         window.setTimeout(() => $("documentType").focus(), 50);
     }
@@ -435,21 +501,32 @@
         return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     }
 
-    function openLog(kind) {
+    function openLog(kind, entry = null) {
         if (!selected()) return;
         const config = LOG_FORMS[kind];
+        if (!config) return;
         state.logForm = kind;
+        state.logEntryId = entry?.id || null;
         $("logForm").reset();
         $("logModalKicker").textContent = config.kicker;
-        $("logModalTitle").textContent = config.title;
+        $("logModalTitle").textContent = entry ? `Izmena: ${config.title.toLowerCase()}` : config.title;
+        const submit = $("logForm").querySelector('[type="submit"]');
+        if (submit) submit.textContent = entry ? "Sačuvaj izmene" : "Sačuvaj";
         $("logKindField").hidden = !config.kinds;
         $("logSeverityField").hidden = !config.severity;
         $("logCostField").hidden = !config.cost;
         $("logOdometerField").hidden = !config.odometer;
         $("logWorkshopField").hidden = !config.workshop;
         $("logCompletedField").hidden = !config.completed;
-        $("logDate").value = localNow();
-        if (config.odometer && selected().odometerKm) $("logOdometer").value = selected().odometerKm;
+        $("logDate").value = entry?.occurredAt ? new Date(new Date(entry.occurredAt).getTime() - new Date(entry.occurredAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : localNow();
+        $("logTitle").value = entry?.title || "";
+        $("logDescription").value = entry?.description || "";
+        $("logKind").value = entry?.kind || (config.kinds ? "ServiceMinor" : config.kind);
+        $("logSeverity").value = entry?.severity === "Critical" ? "Critical" : "Warning";
+        $("logOdometer").value = entry?.odometerKm ?? (config.odometer ? selected().odometerKm ?? "" : "");
+        $("logCost").value = entry?.cost ?? "";
+        $("logWorkshop").value = entry?.workshop || "";
+        $("logCompleted").value = entry?.status === "Open" ? "false" : "true";
         openModal($("logModal"));
         window.setTimeout(() => $("logTitle").focus(), 50);
     }
@@ -471,13 +548,33 @@
         const file = $("documentFile").files[0];
         if (file) body.append("file", file);
 
+        const form = $("documentForm");
+        const submit = form.querySelector('[type="submit"]');
+        const status = $("documentSaveStatus");
+        if (submit?.disabled) return;
+        if (submit) {
+            submit.disabled = true;
+            submit.textContent = "Čuvanje…";
+        }
+        status.hidden = false;
+        status.className = "compliance-save-status";
+        status.textContent = "Čuvanje dokumenta…";
         try {
-            await request(`/api/compliance/vehicles/${vehicle.id}/documents`, { method: "POST", body });
+            const editing = Boolean(state.documentId);
+            const url = `/api/compliance/vehicles/${vehicle.id}/documents${editing ? `/${state.documentId}` : ""}`;
+            await request(url, { method: editing ? "PUT" : "POST", body });
             closeModals();
-            showToast("Dokument sačuvan", `${vehicle.registration}: dokument je evidentiran.`);
-            load();
+            state.documentId = null;
+            await refreshAfterSave(editing ? "Dokument ažuriran" : "Dokument sačuvan", `${vehicle.registration}: izmene su evidentirane.`);
         } catch (error) {
-            showToast("Greška", error.message, "danger");
+            status.className = "compliance-save-status compliance-save-status-error";
+            status.textContent = error.message || "Čuvanje dokumenta nije uspelo. Pokušajte ponovo.";
+            showToast("Čuvanje nije uspelo", status.textContent, "danger");
+        } finally {
+            if (submit) {
+                submit.disabled = false;
+                submit.textContent = state.documentId ? "Sačuvaj izmene" : "Sačuvaj dokument";
+            }
         }
     }
 
@@ -502,13 +599,20 @@
             completed: config.completed ? $("logCompleted").value === "true" : true
         };
 
+        const submit = $("logForm").querySelector('[type="submit"]');
+        if (submit?.disabled) return;
+        if (submit) submit.disabled = true;
         try {
-            await request(`/api/compliance/vehicles/${vehicle.id}/log`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+            const editing = Boolean(state.logEntryId);
+            const url = `/api/compliance/vehicles/${vehicle.id}/log${editing ? `/${state.logEntryId}` : ""}`;
+            await request(url, { method: editing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
             closeModals();
-            showToast("Sačuvano", `${config.title}: ${vehicle.registration}.`);
-            load();
+            state.logEntryId = null;
+            await refreshAfterSave(editing ? "Izmena sačuvana" : "Unos sačuvan", `${config.title}: ${vehicle.registration}.`);
         } catch (error) {
             showToast("Greška", error.message, "danger");
+        } finally {
+            if (submit) submit.disabled = false;
         }
     }
 
@@ -523,8 +627,7 @@
                 body: JSON.stringify({ trailerId: $("trailerSelect").value || null })
             });
             closeModals();
-            showToast("Prikolica promenjena", vehicle.registration);
-            load();
+            await refreshAfterSave("Prikolica promenjena", vehicle.registration);
         } catch (error) {
             showToast("Greška", error.message, "danger");
         }
@@ -533,8 +636,7 @@
     async function resolve(id) {
         try {
             await request(`/api/compliance/log/${id}/resolve`, { method: "POST" });
-            showToast("Rešeno", "Zapis je označen kao završen.");
-            load();
+            await refreshAfterSave("Rešeno", "Zapis je označen kao završen.");
         } catch (error) {
             showToast("Greška", error.message, "danger");
         }
@@ -544,7 +646,10 @@
 
     root.querySelectorAll("[data-status-filter]").forEach(button => {
         button.addEventListener("click", () => {
-            root.querySelectorAll("[data-status-filter]").forEach(item => item.classList.toggle("active", item === button));
+            root.querySelectorAll("[data-status-filter]").forEach(item => {
+                item.classList.toggle("active", item === button);
+                item.setAttribute("aria-pressed", String(item === button));
+            });
             state.status = button.dataset.statusFilter;
             renderList();
         });
@@ -553,32 +658,76 @@
     $("vehicleSearch").addEventListener("input", renderList);
     $("vehicleTypeFilter").addEventListener("change", renderList);
 
-    $("vehicleList").addEventListener("click", event => {
-        const card = event.target.closest("[data-vehicle-id]");
+    function selectVehicle(card) {
         if (!card) return;
         state.selectedId = card.dataset.vehicleId;
         renderDetail();
         if (window.matchMedia("(max-width: 1100px)").matches) $("vehicleDetailPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    $("vehicleList").addEventListener("click", event => {
+        if (event.target.closest("button, a")) return;
+        selectVehicle(event.target.closest("[data-vehicle-id]"));
+    });
+    $("vehicleList").addEventListener("keydown", event => {
+        if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-vehicle-id]")) {
+            event.preventDefault();
+            selectVehicle(event.target);
+        }
     });
 
     root.querySelectorAll(".detail-tab").forEach(tab => {
         tab.addEventListener("click", () => {
-            root.querySelectorAll(".detail-tab").forEach(item => item.classList.toggle("active", item === tab));
+            root.querySelectorAll(".detail-tab").forEach(item => {
+                item.classList.toggle("active", item === tab);
+                item.setAttribute("aria-selected", String(item === tab));
+                item.tabIndex = item === tab ? 0 : -1;
+            });
             root.querySelectorAll(".detail-tab-content").forEach(content => content.classList.toggle("active", content.dataset.content === tab.dataset.tab));
         });
     });
 
     $("showBlockedVehicles")?.addEventListener("click", () => root.querySelector('[data-status-filter="blocked"]')?.click());
-    $("refreshCompliance")?.addEventListener("click", () => load().then(() => showToast("Osveženo", "Podaci su ponovo učitani.", "info")));
+    $("refreshCompliance")?.addEventListener("click", async () => {
+        const button = $("refreshCompliance");
+        button.disabled = true;
+        try {
+            await load();
+            showToast("Osveženo", "Podaci su ponovo učitani.", "info");
+        } catch (error) {
+            showToast("Osvežavanje nije uspelo", error.message, "danger");
+        } finally {
+            button.disabled = false;
+        }
+    });
     $("addDocumentTop")?.addEventListener("click", () => openDocument());
     $("addDocument")?.addEventListener("click", () => openDocument());
+    function openRequirement(type) {
+        const vehicle = selected();
+        const requirement = vehicle?.requirements.find(item => item.type === type);
+        const document = vehicle?.documents.find(item => item.id === requirement?.documentId)
+            || vehicle?.documents.find(item => item.documentType === type);
+        openDocument(document || null, type);
+    }
+
     $("repairCompliance")?.addEventListener("click", () => {
-        const expired = selected()?.documents.find(doc => doc.state === "expired");
-        openDocument(expired?.documentType);
+        const issue = selected()?.requirements.find(item => item.state === "missing" || item.state === "expired");
+        if (issue) openRequirement(issue.type);
+    });
+    $("complianceIssueList").addEventListener("click", event => {
+        const button = event.target.closest("[data-requirement-type]");
+        if (button) openRequirement(button.dataset.requirementType);
     });
     $("documentList").addEventListener("click", event => {
-        const button = event.target.closest("[data-document]");
-        if (button) openDocument(button.dataset.document);
+        const button = event.target.closest("[data-document-id], [data-document]");
+        if (!button) return;
+        if (button.dataset.documentId) {
+            const document = selected()?.documents.find(item => item.id === button.dataset.documentId);
+            if (document) openDocument(document);
+        } else {
+            const document = selected()?.documents.find(item => item.documentType === button.dataset.document);
+            openDocument(document || null);
+        }
     });
     $("addService")?.addEventListener("click", () => openLog("service"));
     $("addRepair")?.addEventListener("click", () => openLog("repair"));
@@ -589,8 +738,14 @@
         openModal($("trailerModal"));
     });
     root.ownerDocument.addEventListener("click", event => {
-        const button = event.target.closest("[data-resolve]");
-        if (button) resolve(button.dataset.resolve);
+        const resolveButton = event.target.closest("[data-resolve]");
+        if (resolveButton) resolve(resolveButton.dataset.resolve);
+        const editButton = event.target.closest("[data-edit-log]");
+        if (editButton) {
+            const vehicle = selected();
+            const entry = vehicle && [...vehicle.service, ...vehicle.repairs, ...vehicle.faults, ...vehicle.notes].find(item => item.id === editButton.dataset.editLog);
+            if (entry) openLog(entry.kind === "ServiceMinor" || entry.kind === "ServiceMajor" ? "service" : entry.kind.toLowerCase(), entry);
+        }
         if (event.target.closest("[data-close-modal]")) closeModals();
     });
     document.addEventListener("keydown", event => { if (event.key === "Escape") closeModals(); });
@@ -609,5 +764,9 @@
         }
     });
 
-    load();
+    load().catch(error => {
+        $("vehicleList").innerHTML = `<div class="compliance-empty-state" role="alert"><strong>Podaci nisu učitani</strong><span>${escapeHtml(error.message)}</span><button type="button" class="pm-btn pm-btn-secondary" id="retryCompliance">Pokušaj ponovo</button></div>`;
+        $("retryCompliance")?.addEventListener("click", () => load().catch(retryError => showToast("Greška", retryError.message, "danger")));
+        showToast("Učitavanje nije uspelo", error.message, "danger");
+    });
 })();

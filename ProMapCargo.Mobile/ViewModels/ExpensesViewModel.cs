@@ -179,23 +179,7 @@ public sealed class ExpensesViewModel : ViewModelBase
     }
 
     /// <summary>The receipt, downloaded with the driver's token and opened on the phone.</summary>
-    public async Task OpenReceiptAsync(Guid fileId)
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var (bytes, contentType, _) = await apiClient.DownloadFileAsync(fileId, timeout.Token).ConfigureAwait(false);
-            var extension = contentType switch { "application/pdf" => ".pdf", "image/png" => ".png", _ => ".jpg" };
-            var path = Path.Combine(FileSystem.CacheDirectory, $"racun-{fileId:N}{extension}");
-            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
-            await MainThread.InvokeOnMainThreadAsync(() =>
-                Launcher.Default.OpenAsync(new OpenFileRequest("Račun", new ReadOnlyFile(path, contentType))));
-        }
-        catch (Exception ex)
-        {
-            await notifier.ShowErrorAsync($"Račun nije otvoren: {ApiClient.DescribeError(ex)}").ConfigureAwait(false);
-        }
-    }
+    public Task OpenReceiptAsync(Guid fileId) => apiClient.OpenStoredFileAsync(fileId, "Račun", notifier);
 
     private static string CategoryText(string category) => category switch
     {

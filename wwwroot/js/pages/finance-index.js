@@ -85,10 +85,12 @@
             .replaceAll('"', "&quot;");
     }
 
-    function eur(value, signed = false) {
+    // Amounts in the stored currency; € when none (totals are summed as EUR on the server).
+    function eur(value, signed = false, currency = "EUR") {
         if (value === null || value === undefined) return "—";
         const number = Number(value);
-        const text = `${money.format(Math.abs(number))} €`;
+        const code = String(currency || "EUR").toUpperCase();
+        const text = `${money.format(Math.abs(number))} ${code === "EUR" ? "€" : escapeHtml(code)}`;
         if (!signed) return (number < 0 ? "-" : "") + text;
         return (number < 0 ? "-" : "+") + text;
     }
@@ -277,7 +279,7 @@
                 </td>
                 <td><span class="finance-status ${statusClass}">${statusText}</span>${review}</td>
                 <td class="align-right">
-                    <strong class="${positive ? "finance-positive" : "finance-negative"}">${positive ? "+" : "-"}${eur(item.amount)}</strong>
+                    <strong class="${positive ? "finance-positive" : "finance-negative"}">${positive ? "+" : "-"}${eur(item.amount, false, item.currency)}</strong>
                 </td>
             </tr>`;
     }
@@ -313,7 +315,7 @@
                         <strong>${escapeHtml(item.location || name)}</strong>
                         <small>${at} · ${escapeHtml(item.tripNumber || "bez ture")}</small>
                     </span>
-                    <span class="finance-pending-value">${eur(item.amount)}</span>
+                    <span class="finance-pending-value">${eur(item.amount, false, item.currency)}</span>
                 </button>`;
         }).join("") || '<div class="finance-pending-item"><span class="finance-pending-main"><strong>Nema troškova na čekanju</strong></span></div>';
 
@@ -448,6 +450,7 @@
         const body = new FormData();
         body.append("category", FORM_CATEGORY[expenseCategory.value] || "Other");
         body.append("amount", String(amount));
+        body.append("currency", $("expenseCurrency")?.value || "EUR");
         const optional = {
             tripId: $("expenseTrip").value,
             location: $("expenseLocation").value.trim(),

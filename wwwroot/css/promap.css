@@ -2220,6 +2220,37 @@ svg.lucide,
   font-size: var(--pm-font-2xs);
 }
 
+/* Icon of the place kind (pumpa, parking za kamione...) left of name and details. */
+.nav-suggestion:has(.nav-suggestion-icon) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-suggestion-icon {
+  flex: 0 0 24px;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+}
+
+.nav-suggestion-text {
+  min-width: 0;
+}
+
+.nav-suggestion-text strong,
+.nav-suggestion-text small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nav-suggestion-empty {
+  padding: 10px;
+  color: #8fb3a8;
+  font-size: var(--pm-font-2xs);
+}
+
 .nav-map-pick-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -5952,7 +5983,8 @@ textarea:valid {
 
 .compliance-lock {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
   gap: 13px;
   margin: 15px;
   padding: 13px;
@@ -5977,6 +6009,7 @@ textarea:valid {
 }
 
 .lock-content {
+  flex: 1 1 240px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -5998,6 +6031,37 @@ textarea:valid {
   color: #fb7185;
   font-size: var(--pm-font-2xs);
   margin-top: 2px;
+}
+
+.compliance-issues {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compliance-issues li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #ffe4e6;
+  font-size: var(--pm-font-2xs);
+}
+
+.compliance-issues li span {
+  display: grid;
+  gap: 2px;
+}
+
+.compliance-issues li small {
+  margin: 0;
+}
+
+.compliance-issues .document-fix-button {
+  min-height: 40px;
+  flex-shrink: 0;
 }
 
 .lock-action {
@@ -6232,8 +6296,8 @@ textarea:valid {
 }
 
 .icon-action {
-  width: 31px;
-  height: 31px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--pm-border-soft);
@@ -6278,6 +6342,18 @@ textarea:valid {
   color: var(--pm-emerald-300);
   border-color: var(--pm-border-strong);
   background: rgba(16, 185, 129, 0.06);
+}
+
+.icon-action:focus-visible,
+.vehicle-card:focus-visible {
+  outline: 2px solid var(--pm-emerald-300);
+  outline-offset: 2px;
+}
+
+.compliance-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .document-fix-button {
@@ -6630,10 +6706,26 @@ textarea:valid {
 }
 
 .note-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 12px;
   padding: 14px;
   border: 1px solid var(--pm-border-soft);
   border-radius: 11px;
   background: rgba(0, 0, 0, 0.1);
+}
+
+.note-card .note-date,
+.note-card strong,
+.note-card span {
+  grid-column: 1;
+}
+
+.note-card .icon-action {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
 }
 
 .note-date {
@@ -6797,6 +6889,17 @@ textarea:valid {
 
 .compliance-form {
   padding: 20px;
+}
+
+.compliance-save-status {
+  margin: 10px 0 0;
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-2xs);
+  line-height: 1.5;
+}
+
+.compliance-save-status-error {
+  color: #fda4af;
 }
 
 .form-grid {
@@ -9699,6 +9802,16 @@ textarea:valid {
   pointer-events: none;
 }
 
+/* Amount with its currency (web expense form). */
+.finance-money-input--currency {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 8px;
+}
+
+.finance-money-input--currency input {
+  padding-right: 12px;
+}
 .finance-fuel-fields {
   margin-top: 14px;
   padding-top: 14px;

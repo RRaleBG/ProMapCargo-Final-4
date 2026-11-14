@@ -88,6 +88,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<GpsTracker>();
         builder.Services.AddSingleton<GpsTelemetryUploader>();
         builder.Services.AddSingleton<StopArrivalMonitor>();
+        builder.Services.AddSingleton<DrivingTimeTracker>();
+        builder.Services.AddSingleton<StopActionQueue>();
         builder.Services.AddSingleton<ExpenseQueue>();
         builder.Services.AddSingleton<TruckProfileProvider>();
         builder.Services.AddSingleton<DriverDataCache>();
@@ -134,6 +136,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ExpensePage>();
         builder.Services.AddTransient<ExpensesPage>();
         builder.Services.AddTransient<EesPage>();
+        builder.Services.AddTransient<FleetMapPage>();
         builder.Services.AddTransient<ManagePage>();
         builder.Services.AddTransient<MessagesPage>();
         builder.Services.AddTransient<ProfilePage>();

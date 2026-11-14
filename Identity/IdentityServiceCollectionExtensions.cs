@@ -24,7 +24,8 @@ public static class IdentityServiceCollectionExtensions
         services
             .AddIdentity<ApplicationUser, ApplicationRole>(options =>
             {
-                options.User.RequireUniqueEmail = false;
+                // Sign-in is by e-mail: two accounts with one e-mail could not both sign in.
+                options.User.RequireUniqueEmail = true;
                 options.Password.RequireDigit = true;
                 options.Password.RequireLowercase = true;
                 options.Password.RequireUppercase = true;
@@ -37,6 +38,10 @@ public static class IdentityServiceCollectionExtensions
 
         services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, IdentityClaimsFactory>();
         services.AddScoped<IIdentityEmailSender, LoggingIdentityEmailSender>();
+
+        // A deactivated or locked account (new security stamp) loses its web session within a
+        // minute instead of keeping the 8-hour sliding cookie.
+        services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 
         services.ConfigureApplicationCookie(options =>
         {

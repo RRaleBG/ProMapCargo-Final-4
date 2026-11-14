@@ -314,7 +314,16 @@ public sealed class ManageViewModel : ViewModelBase, IQueryAttributable
     {
         const string approve = "Odobri";
         const string reject = "Odbij";
-        var choice = await Ask(shell, cost.Title, approve, reject).ConfigureAwait(false);
+        const string receipt = "Pogledaj račun";
+        var receiptId = IdOf(cost.Data, "receiptFileId");
+        // The receipt can be looked at first; a second tap on the cost then decides.
+        var choice = await Ask(shell, cost.Title, receiptId is null ? [approve, reject] : [receipt, approve, reject]).ConfigureAwait(false);
+        if (choice == receipt && receiptId is { } fileId)
+        {
+            await apiClient.OpenStoredFileAsync(fileId, "Račun", notifier).ConfigureAwait(false);
+            return;
+        }
+
         if (choice is not (approve or reject)) return;
 
         await RunAsync(

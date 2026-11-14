@@ -170,9 +170,17 @@ public sealed class BusinessController(
     public Task<ActionResult> CreateVehicle([FromBody] VehicleInput input, CancellationToken ct)
         => Run(async () => Ok(await vehicles.CreateVehicleAsync(input, ct)));
 
+    [HttpPut("vehicles/{vehicleId:guid}")]
+    public Task<ActionResult> UpdateVehicle(Guid vehicleId, [FromBody] VehicleInput input, CancellationToken ct)
+        => Run(async () => Ok(await vehicles.UpdateVehicleAsync(vehicleId, input, ct)));
+
     [HttpPost("drivers")]
     public Task<ActionResult> CreateDriver([FromBody] DriverInput input, CancellationToken ct)
         => Run(async () => Ok(await drivers.CreateDriverAsync(input, ct)));
+
+    [HttpPut("drivers/{driverId:guid}")]
+    public Task<ActionResult> UpdateDriver(Guid driverId, [FromBody] DriverInput input, CancellationToken ct)
+        => Run(async () => Ok(await drivers.UpdateDriverAsync(driverId, input, ct)));
 
     // Driver-role accounts without a driver profile ("Novi vozač" builds the profile from one).
     [HttpGet("drivers/accounts")]

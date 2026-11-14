@@ -337,6 +337,7 @@
             const required = ["fullName", "phone", "licenseNumber", "licenseExpiry"].map(function (id) { return document.getElementById(id); });
             const saveButtons = [document.getElementById("saveDriver"), document.getElementById("saveDriverTop")];
             const accountSelect = document.getElementById("userAccount");
+            const editingId = new URLSearchParams(window.location.search).get("id");
 
 
             function value(id) {
@@ -413,8 +414,8 @@
 
                 setSaving(true);
 
-                fetch("/api/business/drivers", {
-                    method: "POST",
+                fetch(editingId ? "/api/business/drivers/" + encodeURIComponent(editingId) : "/api/business/drivers", {
+                    method: editingId ? "PUT" : "POST",
                     headers: { "Content-Type": "application/json", "Accept": "application/json" },
                     credentials: "same-origin",
                     body: JSON.stringify({
@@ -497,6 +498,48 @@
                 .catch(function () { });
 
             accountSelect.addEventListener("change", applyAccount);
+
+            // /drivers/new?id=...: the same form changes an existing driver (PUT). The account
+            // link is not changed here; a linked profile keeps the account's name and e-mail.
+            function fillDriver(driver) {
+                const fields = {
+                    fullName: "fullName", employeeNumber: "employeeNumber", phone: "phone", email: "email",
+                    address: "address", hireDate: "hireDate", licenseNumber: "licenseNumber",
+                    licenseCategories: "licenseCategories", licenseExpiry: "licenseExpiry", code95Expiry: "code95Expiry",
+                    adrExpiry: "adrExpiry", medicalExpiry: "medicalExpiry", tachographCardNumber: "tachographCardNumber",
+                    tachographCardExpiry: "tachographCardExpiry", driverStatus: "status", driverNotes: "notes"
+                };
+                const statuses = ["Active", "Inactive", "OnLeave", "Suspended"];
+                Object.entries(fields).forEach(function ([id, key]) {
+                    const input = document.getElementById(id);
+                    let fieldValue = driver[key];
+                    if (!input || fieldValue === null || fieldValue === undefined) return;
+                    if (id === "driverStatus" && typeof fieldValue === "number") fieldValue = statuses[fieldValue] ?? "Active";
+                    input.value = String(fieldValue);
+                });
+                accountSelect.disabled = true;
+                const linked = Boolean(driver.userId);
+                document.getElementById("fullName").readOnly = linked;
+                document.getElementById("email").readOnly = linked;
+                updatePreview();
+            }
+
+            if (editingId) {
+                document.title = "Izmena vozača · ProMap Cargo";
+                ["saveDriverTop", "saveDriver"].forEach(function (id) {
+                    const button = document.getElementById(id);
+                    if (button) button.innerHTML = button.innerHTML.replace("Sačuvaj vozača", "Sačuvaj izmene");
+                });
+                fetch("/api/business/drivers", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
+                    .then(function (response) { return response.ok ? response.json() : []; })
+                    .then(function (drivers) {
+                        const driver = (Array.isArray(drivers) ? drivers : [])
+                            .find(function (item) { return String(item.id).toLowerCase() === editingId.toLowerCase(); });
+                        if (driver) fillDriver(driver);
+                        else showMessage("Vozač nije pronađen.", true);
+                    })
+                    .catch(function () { showMessage("Podaci vozača nisu učitani.", true); });
+            }
 
             form.addEventListener("submit", function (event) {
                 event.preventDefault();

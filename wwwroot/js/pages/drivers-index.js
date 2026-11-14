@@ -757,6 +757,16 @@
             encodeURIComponent(driver.currentTripId);
     });
 
+    // Change the selected driver's data on the driver form (/drivers/new?id=).
+    var editDriverButton = document.getElementById("editDriver");
+    if (editDriverButton) {
+        editDriverButton.addEventListener("click", function () {
+            if (state.selectedDriverId) {
+                window.location.href = "/drivers/new?id=" + encodeURIComponent(state.selectedDriverId);
+            }
+        });
+    }
+
     loadDrivers();
 
 })();

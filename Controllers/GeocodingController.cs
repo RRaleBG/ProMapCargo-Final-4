@@ -15,7 +15,7 @@ public sealed class GeocodingController(
 ) : ControllerBase
 {
     [HttpGet]
-    public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int limit = 5, CancellationToken ct = default)
+    public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int limit = 5, [FromQuery] double? lat = null, [FromQuery] double? lon = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2)
         {
@@ -28,7 +28,9 @@ public sealed class GeocodingController(
             );
         }
 
-        var result = await service.SearchAsync(q.Trim(), Math.Clamp(limit, 1, 10), ct);
+        // Optional position of the truck or the map: the nearer of two places with the same name first.
+        var near = lat is >= -90 and <= 90 && lon is >= -180 and <= 180;
+        var result = await service.SearchAsync(q.Trim(), Math.Clamp(limit, 1, 10), ct, near ? lat : null, near ? lon : null);
 
         return Ok(result);
     }

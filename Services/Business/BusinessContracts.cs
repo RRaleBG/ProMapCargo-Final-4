@@ -259,7 +259,9 @@ public sealed record TripFinancialDetails(
     decimal? DriverEarningAmount,
     decimal? AdvanceAmount,
     decimal AdvanceSpentAmount,
-    decimal? AdvanceBalance);
+    decimal? AdvanceBalance,
+    // Costs in another currency than the trip's: listed, not added to the totals.
+    IReadOnlyList<CurrencyAmount> OtherCurrencies);
 
 public sealed record TripCostDetails(
     Guid Id,

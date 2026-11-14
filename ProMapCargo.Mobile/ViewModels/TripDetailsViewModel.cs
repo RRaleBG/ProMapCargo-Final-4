@@ -412,29 +412,7 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
     }
 
     // Downloaded with the driver's token and opened from the phone (PDF viewer, gallery).
-    private void OpenReceipt(Guid receiptFileId) => SafeUi.Run(async () =>
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            var (bytes, contentType, fileName) = await apiClient.DownloadFileAsync(receiptFileId, timeout.Token).ConfigureAwait(false);
-            var extension = contentType switch
-            {
-                "application/pdf" => ".pdf",
-                "image/png" => ".png",
-                "image/jpeg" => ".jpg",
-                _ => Path.GetExtension(fileName ?? string.Empty),
-            };
-            var path = Path.Combine(FileSystem.CacheDirectory, $"racun-{receiptFileId:N}{extension}");
-            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
-            await MainThread.InvokeOnMainThreadAsync(() =>
-                Launcher.Default.OpenAsync(new OpenFileRequest("Račun", new ReadOnlyFile(path, contentType))));
-        }
-        catch (Exception ex)
-        {
-            await notifier.ShowErrorAsync($"Račun nije otvoren: {ApiClient.DescribeError(ex)}").ConfigureAwait(false);
-        }
-    });
+    private void OpenReceipt(Guid receiptFileId) => SafeUi.Run(() => apiClient.OpenStoredFileAsync(receiptFileId, "Račun", notifier));
 
     private static DriverPortalTripSummary MapActiveTrip(DriverPortalTrip trip, DriverPortalFinancial? financial)
         => new(

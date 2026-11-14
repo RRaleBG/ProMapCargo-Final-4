@@ -277,7 +277,9 @@
         setHtml("tripDetailStops", stopsTimeline(order.stops));
 
         setText("tripDetailCostsTotal", formatMoney(financial.spentAmount, financial.currency));
-        setText("tripDetailCostsPending", `Na čekanju ${formatMoney(financial.pendingAmount, financial.currency)}`);
+        // Costs in another currency are listed beside the total, not added to it (server: TripFinance).
+        const otherCurrencies = (financial.otherCurrencies || []).map((item) => formatMoney(item.amount, item.currency)).join(" + ");
+        setText("tripDetailCostsPending", `Na čekanju ${formatMoney(financial.pendingAmount, financial.currency)}${otherCurrencies ? ` · posebno ${otherCurrencies}` : ""}`);
         setText("tripDetailDriverPaid", formatMoney(financial.driverPaidAmount, financial.currency));
         setText("tripDetailAllowances", `Dnevnice ${formatMoney(financial.allowanceAmount, financial.currency)}`);
         setText("tripDetailPaidOut", formatMoney(financial.paidOutAmount, financial.currency));

@@ -40,6 +40,13 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
 
         var driverId = ownDriverId ?? trip?.DriverId;
 
+        // Sent again by the phone (the first answer was lost): the stored expense, no copy.
+        if (form.ClientId is { } clientId &&
+            await db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c && x.ClientId == clientId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct) is { } existingId)
+        {
+            return new { Id = existingId };
+        }
+
         StoredFile? receipt;
         try
         {
@@ -81,6 +88,7 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
             DriverId = driverId,
             ReceiptFileId = receipt?.Id,
             CreatedByUserId = current.UserId,
+            ClientId = form.ClientId,
         };
         db.TransportCosts.Add(cost);
 
@@ -148,6 +156,8 @@ public sealed class CostForm
     /// <summary>ISO 4217 code (EUR, RSD, HUF, ...); EUR when missing or not three letters.</summary>
     public string? Currency { get; set; }
     public IFormFile? Receipt { get; set; }
+    /// <summary>The phone's own id of the expense (safe to send again); optional.</summary>
+    public Guid? ClientId { get; set; }
 }
 
 public sealed record CostStatusRequest(string Status);

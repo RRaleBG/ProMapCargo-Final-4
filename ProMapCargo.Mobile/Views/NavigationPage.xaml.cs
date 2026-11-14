@@ -53,6 +53,11 @@ public partial class MobileNavigationPage : ContentPage
         RoutePopupPanel.IsVisible = false;
         RoutePopupPanel.Opacity = 0;
         RoutePopupPanel.TranslationY = 28;
+
+        // An empty field shows the recent destinations as soon as it is tapped.
+        StartEntry.Focused += (_, _) => viewModel.OnSearchFieldFocused("start");
+        DestinationEntry.Focused += (_, _) => viewModel.OnSearchFieldFocused("destination");
+        StartEntry.Completed += (_, _) => DestinationEntry.Focus();
     }
 
     protected override void OnAppearing()
@@ -282,7 +287,86 @@ public partial class MobileNavigationPage : ContentPage
 
     private void OnRouteVisualizationChanged(object? sender, EventArgs e)
     {
-        _ = PushStateToWebAsync(force: true);
+        SafeUi.Run(async () =>
+        {
+            await PushStateToWebAsync(force: true);
+            await WarnAboutBansOnRouteAsync(++banCheckVersion);
+        });
+    }
+
+    // "Duž rute": what is ahead (fuel, truck stops and parking, border crossings); a pick drives there.
+    private void OnAlongRouteClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var places = await viewModel.PlacesAheadAsync(timeout.Token);
+        if (places.Count == 0)
+        {
+            await notifier.ShowInfoAsync("Duž rute nema pumpi ni parkinga za kamione u instaliranim offline regionima (Offline mape → Regioni).");
+            return;
+        }
+
+        var lines = places.Select(item =>
+        {
+            var glyph = item.Place.Kind switch
+            {
+                ProMapCargo.OfflineRouting.PlaceKind.Fuel => "⛽",
+                ProMapCargo.OfflineRouting.PlaceKind.TruckStop => "🚛",
+                ProMapCargo.OfflineRouting.PlaceKind.TruckParking => "🅿️",
+                _ => "🛂",
+            };
+            var ahead = item.AheadMeters < 1000 ? $"{item.AheadMeters:0} m" : $"{item.AheadMeters / 1000:0} km";
+            return $"{glyph} {item.Place.Name} · za {ahead}";
+        }).ToArray();
+
+        var choice = await DisplayActionSheetAsync("Duž rute", "Zatvori", null, lines);
+        var index = Array.IndexOf(lines, choice);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var place = places[index].Place;
+        if (await DisplayAlertAsync(place.Name, "Voziti do ove tačke? Posle toga ponovo izaberite odredište ture.", "Vozi", "Otkaži"))
+        {
+            await viewModel.NavigateToPlaceAsync(place);
+        }
+    });
+
+    private int banCheckVersion;
+    private GeoPoint? lastMapCheckPoint;
+
+    // The map knows the ban calendar and the country borders (promap-truck-bans.js): ask it
+    // whether the new route reaches a country while a truck ban is in force there. The
+    // calendar may still be loading right after the page opened, so ask a few times.
+    private async Task WarnAboutBansOnRouteAsync(int version)
+    {
+        for (var attempt = 0; attempt < 5 && pageActive && version == banCheckVersion; attempt++)
+        {
+            string? text = null;
+            try
+            {
+                text = await NavigationWebView.EvaluateJavaScriptAsync(
+                    "(function(){var w=window.ProMapTruckBans&&window.ProMapTruckBans.routeWarning&&window.ProMapTruckBans.routeWarning();return w===null||w===undefined?'?':w;})()");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Ban check failed: {ex.Message}");
+            }
+
+            // EvaluateJavaScriptAsync returns JS strings escaped (\n as "\\n").
+            text = text?.Replace("\\n", "\n").Trim('"');
+            if (text is not null && text != "?")
+            {
+                if (text.Length > 0 && version == banCheckVersion)
+                {
+                    await notifier.ShowWarningAsync("Zabrana vožnje kamiona na ruti:\n" + text);
+                }
+
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
     }
 
     private void OnViewModelPropertyChanged(
@@ -303,11 +387,18 @@ public partial class MobileNavigationPage : ContentPage
 
         // GPS or the route arrived after the page opened: if another installed region covers
         // it, reload the map from that region (else the map stays empty there).
+        // Checked again only after about a kilometre: the lookup reads the manifest and every
+        // map file's header, and ran on the UI thread with every GPS fix.
         if (e.PropertyName is nameof(NavigationViewModel.CurrentLocation) or nameof(NavigationViewModel.RouteStartPoint) &&
+            webViewReady &&
             (viewModel.CurrentLocation ?? viewModel.RouteStartPoint) is { } where &&
-            offlineWebCache.SelectMapFor(where.Lat, where.Lon))
+            (lastMapCheckPoint is null || Location.CalculateDistance(lastMapCheckPoint.Lat, lastMapCheckPoint.Lon, where.Lat, where.Lon, DistanceUnits.Kilometers) > 1))
         {
-            OnRetryMapClicked(null, EventArgs.Empty);
+            lastMapCheckPoint = where;
+            if (offlineWebCache.SelectMapFor(where.Lat, where.Lon))
+            {
+                OnRetryMapClicked(null, EventArgs.Empty);
+            }
         }
 
         if (e.PropertyName == nameof(NavigationViewModel.IsRouteInputVisible))

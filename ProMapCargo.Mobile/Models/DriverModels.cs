@@ -172,7 +172,10 @@ public sealed record DriverExpenseDraft(
     byte[]? ReceiptBytes,
     string? ReceiptFileName,
     string? ReceiptContentType,
-    string Currency = "EUR");
+    string Currency = "EUR",
+    // The phone's own id of the expense: sent again after a lost answer, the server finds it
+    // instead of adding a copy.
+    Guid? ClientId = null);
 
 public sealed record DriverRejectRouteRequest(
     [property: JsonPropertyName("reason")] string? Reason);

@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-11-13, MAUI app (previous: 2026-11-01, full review of web, API, MAUI and security).
+Last review: 2026-11-14, audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
 
 ## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
 
@@ -22,6 +22,60 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] Auto-arrival at a stop needs < 25 km/h (passing a stop on the motorway counted as arrival); GPS no longer released after an auto-completion (restart from the background is refused on Android 12+).
 - [x] App update: a download cut short is no longer installed as a broken APK.
 
+## Done 2026-11-14 afternoon (not committed; API rebuilt in Docker, app 1.1 build 8 on the SM-S928B)
+
+- [x] Vozači: GPS "Offline" and "Nema aktivne ture" for a driver on a trip sending GPS. `drivers.last_gps_at` / `current_trip_id` were never written. GPS intake now writes the driver's last fix; list and details take trip, vehicle and last fix from trips and positions (`ApplyLiveStateAsync`). Checked: RALE shows trip 2, PŽ 047-BV, GPS a minute old.
+- [x] Trip money: one calculation (`Services/Business/TripFinance.cs`) for the web trip details and the phone (two copies before). Only costs in the order's currency are summed, other currencies listed apart (`otherCurrencies`, added to the API answer); "vozač platio" = his own expenses (allowances and payouts no longer counted), the same amount the advance is settled against. Trip 2: earning 1,056 EUR (16 % of 6,600), advance 250, balance 250.
+- [x] Phone search: the phone's place index and the server start together, the phone's results show at once (was: up to 6 s waiting for the server on a weak signal); 200 ms pause after typing.
+- [ ] Data (decide): three driver profiles for one person ("RALE" linked to the account, "Rados Rajcic" from iTrack holding PŽ 047-BV, "Rados Rale Rajcic"). Merge into the linked one.
+- [ ] Map: no Scandinavia/Russia packages. `europe.pmtiles` covers up to 45°E/72°N, so the map part can be cut; routing needs Geofabrik norway, sweden, denmark, russia/northwestern + central (several GB, hours of build).
+
+## Restructuring proposal 2026-11-14 (developer decides, nothing moved yet)
+
+R1 Repo: API out of the repo root into `src/ProMapCargo.Api`; `src/ProMapCargo.Mobile`, `src/ProMapCargo.OfflineRouting`, `src/ProMapCargo.OsmImporter`, `tools/`, `tests/`. Root keeps sln, compose, Dockerfile, README, CLAUDE.md, `Directory.Build.props`. Tool clutter (`.agents`, `apm_modules`, `apm.yml`, `skills-lock.json`, `session-state`, `logs`) out of the root (ignored or deleted).
+R2 Services by area (namespace = folder): Fleet (vehicles, drivers, compliance, iTrack), Orders (orders, trips, TripFinance), DriverApp (portal, app actions, stops), Finance, Dispatch (dispatch, operations, alerts), Communication (chat, hubs), Accounts (account admin, tokens, current user, presence), Geo (geocoding, OSRM, restrictions, IP location), TruckBans, Ees, Background (hosted services). Filters, attributes and exceptions to `Infrastructure/Web`; `NavigationHub` to `Hubs/`; `Models/BusinessModels.cs` split per area with `IEntityTypeConfiguration`.
+R3 Pages: server-rendered by the .NET page models (lists, details, forms with OnPost + validation); JavaScript only for maps, live updates (SignalR) and small interactions. The JSON API stays for the phone. Page by page, Vozila/Vozači/Ture/Finansije first. No calculations in JavaScript.
+R4 Mobile: Views/ViewModels/Services by feature (Navigation, Trip, Expenses, Maps, Account); commands instead of code-behind clicks, one busy guard per command so a tap is never lost; profile start-up and navigation page.
+## Form audit 2026-11-14 (not committed; API rebuilt in Docker, app 1.1 build 7 on the SM-S928B)
+
+Read from the code, no test records written to the database.
+- [x] Vehicles and drivers could not be changed after saving (only the vehicle assignment): `PUT api/business/vehicles/{id}` and `PUT api/business/drivers/{id}` (company check, `vehicles.manage`/`drivers.manage`, audit `Vehicle.Update`/`Driver.Update`); the "Novo vozilo"/"Novi vozač" forms open filled at `?id=`; "Izmeni podatke" in the detail panel on /vehicles and /drivers. A linked driver keeps the account's name and e-mail. Deleting still not offered (trips keep the vehicle/driver: status Inactive/OutOfService instead).
+- [x] Driver form: phone and e-mail format, hire date checked on the server (new and edit).
+- [x] Finance web form had no currency (a cost in dinars was stored as EUR): currency picker (EUR, RSD, BAM, MKD, ALL, HUF, RON, BGN, CZK, PLN, CHF); list and pending show the stored currency.
+- [x] S2 deactivating/locking a user now renews the security stamp, web sessions end within 1 min (`ValidationInterval`); refresh was already refused for inactive/locked users.
+- [x] S7 phone sign-in uses the Identity lockout; the phone shows "Nalog je privremeno zaključan..." instead of "Pogrešna e-pošta ili lozinka".
+- [x] S12 `RequireUniqueEmail = true` (checked: no duplicate e-mails among the 3 accounts).
+- [x] P1-0 user admin was already scoped to the company (`CompanyUsers()`).
+- Checked and fine: orders (required fields, lengths, negative amounts, percent, currency), compliance fields, CSRF on every POST/PUT (`csrf.js`).
+- [x] Usklađenost: no modal saved (document, service, repair, fault, note). The global double-submit guard in `app.js` disabled the submit button in the capture phase, before the page's handler, which then saw a busy button and returned. The guard now runs after the page's handlers and only for forms the browser really posts. Verified in headless Chrome (requests intercepted, nothing written).
+- [ ] KPI totals on Finance add amounts of every currency as EUR (server sums); needs conversion rates or totals per currency (decide).
+- [ ] Not yet audited field by field: iTrack links, truck ban moderation, messages, the /driver page.
+- [ ] Try on the web: change a vehicle and a driver, save a cost in RSD.
+## Done 2026-11-14 (not committed; tested on the SM-S928B with release 1.1 build 5 unless noted)
+
+- [x] Navigation search (phone and web): `/api/geocode` takes `lat`/`lon` (nearer place first); recent destinations on an empty field; coordinates "44.81, 20.46"; icon, kind and distance per result (pumpa, parking za kamione, granični prelaz...); "Tražim…" / "Nema rezultata"; no autocorrect; "Kreni" on the keyboard; web drops stale answers.
+- [x] Map style v19: fuel, charging, police, car wash/repair POIs (icons already existed, no layer used them); wider calmer streets, street names upright and larger at the driving tilt, quieter 3D buildings.
+- [x] "Duž rute" on the phone: fuel, truck stops/parking, border crossings ahead from the offline place index (up to 6/6/4), a pick drives there.
+- [x] Truck bans on the route: country and local time when the ETA there falls inside a ban (web banner, phone warning). The red countries on the map were already there.
+- [x] Dispatch: "Flota uživo" map on the phone; receipt viewable before approving a cost (approving already existed).
+- [x] Driving time tile (today, since the last 15-min stop, standing now), no 561 rules by request.
+- [x] Stop arrive/complete without signal: queued with the phone's time (`StopActionQueue`, server accepts `{ at }`); not yet tried on the phone (build 6).
+- [x] Expense client id (`transport_costs.client_id`, migration `DriverExpenseClientId`): a resend finds the stored expense; not yet tried on the phone.
+- [x] App update: server sends the APK SHA-256, the phone checks it; background check uses the default server and waits for notifications to be allowed; complete `.part` no longer downloaded again; map lookup once per km instead of every fix.
+- [x] Server: `POST api/driver/stops/{id}/proof` (photos, signature, recipient) on the existing `delivery_confirmations` table.
+- [ ] Proof of delivery screen on the phone (photos, signature pad, name) and showing the proof in the web trip details.
+- [ ] Day map style; lane arrows (needs turn:lanes in the tiles); speed limits per road (importer and packages: road data, go-ahead given 2026-11-13, rebuild is long).
+- [ ] Web security items S1-S14 above, tests for phone logic, CI.
+
+Proposals 2026-11-13 (MAUI, nothing done; developer chooses):
+- [ ] P1 Proof of delivery on "Završi stanicu": photo of CMR/delivery note + recipient signature (new upload on the stop: API + DB).
+- [ ] P2 Driving and rest time (EU 561/2006) from GPS speed: 4.5 h / 45 min, daily 9/10 h, warning on screen and by voice (phone only; server copy later).
+- [ ] P3 Dispatch on the phone: approve/reject expenses (`POST api/finance/costs/{id}/status` exists, the app never calls it); live fleet map from `api/dispatch/vehicles`.
+- [ ] P4 Driver actions without signal (arrive/complete queued with their own time): needs a client timestamp on the API.
+- [ ] P5 Messages with the app closed: today only while the process runs (SignalR). Push (FCM) is an external provider: decide first.
+- [ ] P6 Pre-trip check (tyres, lights, damage photos) per vehicle: API + DB.
+- [ ] P7 Tests for phone logic (ExpenseQueue, StopArrivalMonitor, route selection): move pure logic to a net10.0 library the test project can reference.
+
 Open (need a decision):
 - [ ] Duplicate expenses when the server saved one but the answer was lost: needs a client id on `POST /api/finance/costs` (API change).
 - [ ] Background update notice: `UpdateCheckWorker` skips installs that never saved a server address and marks a version as announced even when notifications are off.
@@ -33,18 +87,18 @@ Open (need a decision):
 
 Security (high)
 - [ ] S1 Chat leak: `DriverChatService.cs:58` sends every driver's chat message to `company:{id}`, which every driver phone joins (`ChatClient` → JoinCompany). Send to `driver:{id}` + the fleet group only.
-- [ ] S2 Deactivating or locking a user ends nothing: `ToggleActiveAsync`/`ToggleLockAsync` do not call `UpdateSecurityStampAsync`; the 8 h sliding cookie keeps working, the phone's access token until it expires. Update the stamp, revoke refresh tokens, set `SecurityStampValidatorOptions.ValidationInterval` (e.g. 1 min) and check `IsActive` in cookie validation.
+- [x] S2 (done 2026-11-14) Deactivating or locking a user ends nothing: `ToggleActiveAsync`/`ToggleLockAsync` do not call `UpdateSecurityStampAsync`; the 8 h sliding cookie keeps working, the phone's access token until it expires. Update the stamp, revoke refresh tokens, set `SecurityStampValidatorOptions.ValidationInterval` (e.g. 1 min) and check `IsActive` in cookie validation.
 - [ ] S3 GPS spoofing: `POST /api/navigation/gps` accepts any vehicle and trip of the company from any signed-in user (a driver can move another truck). Restrict drivers to their own vehicle/trip.
 - [ ] S4 `NavigationHub.JoinTrip`: any company user (a driver) can follow any trip's live GPS. Require dispatch permission or the trip's own driver.
 - [ ] S5 Base `docker-compose.yml` on the LAN: Postgres 5432 published with the password in git, OSRM 5001 published, `ASPNETCORE_ENVIRONMENT=Development` (developer exception page), `Seed__Enabled` with admin@admin.com / Admin123! and vozac@vozac.com / Vozac123!, a fixed `MobileAuth__SigningKey` in git. Bind 5432/5001 to 127.0.0.1, run Production on the LAN, rotate the signing key and the seeded passwords.
 - [ ] S6 Open self-registration (`/Account/Register`, anonymous): anyone gets an account (EmailConfirmed=true, no company). Fleet software: invitation by an administrator only, or off by default.
-- [ ] S7 Mobile sign-in has no lockout (`MobileAuthController`: `lockoutOnFailure: false`); only 20 attempts/min per IP. Use `lockoutOnFailure: true`.
+- [x] S7 (done 2026-11-14) Mobile sign-in has no lockout (`MobileAuthController`: `lockoutOnFailure: false`); only 20 attempts/min per IP. Use `lockoutOnFailure: true`.
 - [ ] S8 Password reset does not work and leaks: `LoggingIdentityEmailSender` writes the reset link into the log. Real e-mail (SMTP/provider) or admin-only reset; never log the token.
 - [ ] S9 Cleartext HTTP to the phones (`usesCleartextTraffic`, passwords, tokens and APK updates over the LAN). HTTPS (reverse proxy, local CA or public name), then a network security config; `Cookie.SecurePolicy = Always`.
 Security (medium)
 - [ ] S10 No security headers: CSP, X-Content-Type-Options, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy; no `UseHttpsRedirection`.
 - [ ] S11 `promap-truck-bans.js:162` puts truckban.eu text (`p.name`, `p.summary`) into innerHTML unescaped (external data → XSS).
-- [ ] S12 `RequireUniqueEmail = false` while sign-in is by e-mail; set true (the forms already check).
+- [x] S12 (done 2026-11-14) `RequireUniqueEmail = false` while sign-in is by e-mail; set true (the forms already check).
 - [ ] S13 No 2FA for administrators (`RequiresTwoFactor` only shows a message). Add TOTP (Identity supports it) at least for Administrator.
 - [ ] S14 Anonymous `POST /api/mobile-errors` (512 KB) without a rate limit: database spam. Add a limiter and a daily cap per IP.
 - [ ] S15 iTrack tokens stored in clear in `telematics_links`; protect with ASP.NET Data Protection (keys already persisted).

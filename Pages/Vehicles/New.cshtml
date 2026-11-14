@@ -728,6 +728,9 @@
         const saveButton = document.getElementById("saveVehicle");
         const saveTopButton = document.getElementById("saveVehicleTop");
 
+        // /vehicles/new?id=...: the same form changes an existing vehicle (PUT).
+        const editingId = new URLSearchParams(window.location.search).get("id");
+
 
         function normalize(value) {
             return (value || "").trim();
@@ -909,8 +912,8 @@
 
             setSavingState(true);
 
-            fetch("/api/business/vehicles", {
-                method: "POST",
+            fetch(editingId ? "/api/business/vehicles/" + encodeURIComponent(editingId) : "/api/business/vehicles", {
+                method: editingId ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json", "Accept": "application/json" },
                 credentials: "same-origin",
                 body: JSON.stringify(buildPayload())
@@ -1083,6 +1086,67 @@
 
         updatePreview();
         updateChecklist();
+
+        // ---- Edit: fill the form from the stored vehicle ----
+
+        // The list sends enums as numbers (entity order) or names: both map to the option values.
+        const ENUMS = {
+            vehicleType: ["Truck", "Tractor", "Trailer", "Van", "Bus", "Car", "Special"],
+            fuelType: ["Diesel", "Petrol", "LNG", "CNG", "Electric", "Hybrid", "Other"],
+            vehicleStatus: ["Active", "Inactive", "Maintenance", "OutOfService"]
+        };
+
+        const FIELDS = {
+            vehicleName: "name", registrationNumber: "registration", fleetNumber: "fleetNumber", vin: "vin",
+            vehicleType: "type", manufacturer: "make", model: "model", productionYear: "year",
+            registrationDate: "registrationDate", registrationExpiry: "registrationExpiry",
+            registrationOffice: "registrationOffice", registrationDocument: "registrationDocument",
+            engine: "engine", enginePower: "enginePowerKw", emissionClass: "emissionClass", fuelType: "fuel",
+            grossWeight: "grossWeightTons", emptyWeight: "emptyWeightTons", vehicleHeight: "heightMeters",
+            vehicleWidth: "widthMeters", vehicleLength: "lengthMeters", axleLoad: "axleLoadTons", axles: "axles",
+            maxSpeed: "maxSpeedKmh", vehicleStatus: "status", department: "department", fuelCard: "fuelCard",
+            vehicleNotes: "notes", technicalInspection: "technicalInspectionExpiry", tirExpiry: "tirExpiry",
+            euroConfirmation: "euroConfirmationExpiry", tachographCalibration: "tachographCalibrationExpiry"
+        };
+
+        function fillForm(vehicle) {
+            Object.entries(FIELDS).forEach(function ([id, key]) {
+                const input = document.getElementById(id);
+                let value = vehicle[key] ?? vehicle[key.charAt(0).toUpperCase() + key.slice(1)];
+                if (key === "vin") value = value ?? vehicle.VIN;
+                if (!input || value === null || value === undefined) return;
+                if (ENUMS[id] && typeof value === "number") value = ENUMS[id][value];
+                if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) value = value.slice(0, 10);
+                input.value = String(value);
+            });
+            updatePreview();
+            updateChecklist();
+        }
+
+        if (editingId) {
+            document.title = "Izmena vozila · ProMap Cargo";
+            document.querySelectorAll(".pm-kicker").forEach(function (kicker) {
+                kicker.lastChild.textContent = " FLEET · IZMENA VOZILA";
+            });
+            [saveButton, saveTopButton].forEach(function (button) {
+                if (!button) return;
+                button.innerHTML = button.innerHTML.replace("Sačuvaj vozilo", "Sačuvaj izmene");
+                button.dataset.originalText = button.innerHTML;
+            });
+
+            fetch("/api/business/vehicles", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
+                .then(function (response) { return response.ok ? response.json() : []; })
+                .then(function (vehicles) {
+                    const vehicle = (Array.isArray(vehicles) ? vehicles : [])
+                        .find(function (item) { return String(item.id).toLowerCase() === editingId.toLowerCase(); });
+                    if (!vehicle) {
+                        showMessage("Vozilo nije pronađeno.", true);
+                        return;
+                    }
+                    fillForm(vehicle);
+                })
+                .catch(function () { showMessage("Podaci vozila nisu učitani.", true); });
+        }
 
     })();
 

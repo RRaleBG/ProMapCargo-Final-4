@@ -102,11 +102,7 @@ public sealed partial class BusinessService
                 .OrderBy(x => x.Sequence)
                 .ToListAsync(ct);
 
-        var spent = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment)).Sum(x => x.Amount);
-        var allowance = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category == TransportCostCategory.Allowance).Sum(x => x.Amount);
-        var payments = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category == TransportCostCategory.Payment).Sum(x => x.Amount);
-        var driverPaid = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.PaymentMethod is "cash" or "driver-card").Sum(x => x.Amount);
-        var advance = AdvanceSettlement(order, costs);
+        var money = TripFinance.Calculate(trip, order, costs);
 
         return new TripDetails(
             driverView,
@@ -130,9 +126,9 @@ public sealed partial class BusinessService
                 trip.CurrentLongitude,
                 trip.CurrentSpeedKmh,
                 trip.LastGpsAt,
-                driverView ? null : trip.BudgetAmount,
-                trip.Currency,
-                driverView || trip.BudgetAmount is null ? null : trip.BudgetAmount.Value - spent),
+                driverView ? null : money.BudgetAmount,
+                money.Currency,
+                driverView ? null : money.BudgetRemaining),
             order is null ? null : new TripOrderDetails(
                 order.Id,
                 order.OrderNumber,
@@ -185,20 +181,21 @@ public sealed partial class BusinessService
                     : historySource.Where(x => x.VehicleId == vehicle.Id).Select(x => MapHistoryTrip(x, historyOrders, historyStops)).ToList()),
             dispatcher,
             new TripFinancialDetails(
-                order?.Currency ?? trip.Currency,
-                driverView ? null : trip.BudgetAmount,
-                spent,
-                allowance,
-                payments,
-                driverPaid,
-                costs.Where(x => x.Status == TransportCostStatus.Pending).Sum(x => x.Amount),
+                money.Currency,
+                driverView ? null : money.BudgetAmount,
+                money.SpentAmount,
+                money.AllowanceAmount,
+                money.PaidOutAmount,
+                money.DriverPaidAmount,
+                money.PendingAmount,
                 [.. costs.Select(MapCost)],
-                order?.TransportPrice,
-                order?.DriverEarningPercent,
-                order is null ? null : DriverEarning(order),
-                advance.Amount,
-                advance.Spent,
-                advance.Balance),
+                money.TransportPrice,
+                money.DriverEarningPercent,
+                money.DriverEarningAmount,
+                money.AdvanceAmount,
+                money.AdvanceSpentAmount,
+                money.AdvanceBalance,
+                money.OtherCurrencies),
             new TripComplianceDetails(
                 countrySegments.Select(x => new TripCountrySegmentDetails(x.Sequence, x.CountryCode, x.DistanceMeters, x.DurationSeconds, x.EstimatedEntry, x.EstimatedExit)).ToList(),
                 borderCrossings.Select(x => new TripBorderCrossingDetails(x.Id, x.CountryFrom, x.CountryTo, x.BorderPoint, x.Status.ToString(), x.EnteredAt, x.ClearedAt, x.WaitingMinutes, x.Inspection, x.CostAmount, x.Currency, x.Notes)).ToList(),

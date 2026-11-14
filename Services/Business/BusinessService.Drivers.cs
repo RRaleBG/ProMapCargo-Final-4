@@ -9,15 +9,63 @@ namespace ProMapCargo.Api.Services;
 // IDriverService: Driver profiles: list, details, accounts without a profile, new driver.
 public sealed partial class BusinessService
 {
-    public Task<List<Driver>> DriversAsync(CancellationToken ct)
+    public async Task<List<Driver>> DriversAsync(CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
         Require("drivers.manage", "dispatch.manage", "trips.manage", "compliance.manage");
 
-        return db.Drivers
+        var drivers = await db.Drivers.AsNoTracking()
             .Where(x => x.CompanyId == companyId)
             .OrderBy(x => x.FullName)
             .ToListAsync(ct);
+        await ApplyLiveStateAsync(companyId, drivers, ct);
+        return drivers;
+    }
+
+    /// <summary>
+    /// Trip, vehicle and last GPS of each driver as they are now: the open trip of the driver
+    /// (Active, Paused, else the next Planned one), its vehicle when none is assigned, and the
+    /// newest position sent for him. The stored columns are only a fallback, nothing kept
+    /// them in step (a driver on a trip showed "Nema aktivne ture" and GPS offline).
+    /// </summary>
+    private async Task ApplyLiveStateAsync(Guid companyId, IReadOnlyList<Driver> drivers, CancellationToken ct)
+    {
+        if (drivers.Count == 0) return;
+        var ids = drivers.Select(x => x.Id).ToList();
+
+        var openTrips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.DriverId != null && ids.Contains(x.DriverId.Value) &&
+                        (x.Status == TripStatus.Active || x.Status == TripStatus.Paused || x.Status == TripStatus.Planned))
+            .Select(x => new { DriverId = x.DriverId!.Value, x.Id, x.VehicleId, x.Status, x.LastGpsAt, At = x.StartedAt ?? x.PlannedStartAt ?? x.CreatedAt })
+            .ToListAsync(ct);
+
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var lastFixes = await db.VehiclePositionEvents.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.DriverId != null && ids.Contains(x.DriverId.Value) && x.Timestamp > since)
+            .GroupBy(x => x.DriverId!.Value)
+            .Select(g => new { DriverId = g.Key, At = g.Max(x => x.Timestamp) })
+            .ToDictionaryAsync(x => x.DriverId, x => x.At, ct);
+
+        foreach (var driver in drivers)
+        {
+            var trip = openTrips.Where(x => x.DriverId == driver.Id)
+                .OrderBy(x => x.Status == TripStatus.Planned ? 1 : 0)
+                .ThenByDescending(x => x.At)
+                .FirstOrDefault();
+            if (trip is not null)
+            {
+                driver.CurrentTripId = trip.Id;
+                driver.CurrentVehicleId ??= trip.VehicleId;
+            }
+            else
+            {
+                driver.CurrentTripId = null;
+            }
+
+            var fix = lastFixes.TryGetValue(driver.Id, out var at) ? at : (DateTimeOffset?)null;
+            if (trip?.LastGpsAt is { } tripFix && (fix is null || tripFix > fix)) fix = tripFix;
+            if (fix is { } newest && (driver.LastGpsAt is null || newest > driver.LastGpsAt)) driver.LastGpsAt = newest;
+        }
     }
 
     public async Task<DriverDetails?> DriverDetailsAsync(Guid driverId, CancellationToken ct)
@@ -30,6 +78,7 @@ public sealed partial class BusinessService
             return null;
         }
 
+        await ApplyLiveStateAsync(companyId, [driver], ct);
         var vehicle = driver.CurrentVehicleId is Guid currentVehicleId
             ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == currentVehicleId, ct)
             : null;
@@ -140,10 +189,7 @@ public sealed partial class BusinessService
         var email = (user?.Email ?? Clean(input.Email))?.ToLowerInvariant();
         var phone = Clean(input.Phone) ?? Clean(user?.PhoneNumber);
 
-        if (string.IsNullOrWhiteSpace(fullName)) throw new ArgumentException("Ime i prezime vozača je obavezno.");
-        if (phone is null) throw new ArgumentException("Telefon vozača je obavezan.");
-        if (string.IsNullOrWhiteSpace(input.LicenseNumber)) throw new ArgumentException("Broj vozačke dozvole je obavezan.");
-        if (input.LicenseExpiry is null) throw new ArgumentException("Datum isteka vozačke dozvole je obavezan.");
+        ValidateDriver(fullName, email, phone, input);
 
         var employeeNumber = Clean(input.EmployeeNumber);
         if (employeeNumber is not null && await db.Drivers.AnyAsync(x => x.CompanyId == companyId && x.EmployeeNumber == employeeNumber, ct))
@@ -162,12 +208,12 @@ public sealed partial class BusinessService
             Id = Guid.NewGuid(),
             CompanyId = companyId,
             UserId = user?.Id,
-            FullName = fullName,
+            FullName = fullName!,
             EmployeeNumber = employeeNumber,
             Phone = phone,
             Email = email,
             Address = Clean(input.Address),
-            LicenseNumber = input.LicenseNumber.Trim().ToUpperInvariant(),
+            LicenseNumber = input.LicenseNumber!.Trim().ToUpperInvariant(),
             LicenseCategories = Clean(input.LicenseCategories)?.ToUpperInvariant(),
             LicenseExpiry = input.LicenseExpiry,
             Code95Expiry = input.Code95Expiry,
@@ -185,5 +231,74 @@ public sealed partial class BusinessService
         audit.Add("Driver.Create", nameof(Driver), driver.Id, new { driver.FullName, driver.EmployeeNumber, LinkedAccount = user is not null });
         await db.SaveChangesAsync(ct);
         return driver;
+    }
+
+    /// <summary>
+    /// Changes the driver's record (the same form as a new driver). A profile linked to an
+    /// account keeps the account's name and e-mail (changed on the account); the vehicle is
+    /// assigned on /vehicles. A driver leaves by status, so his trips keep him.
+    /// </summary>
+    public async Task<Driver> UpdateDriverAsync(Guid driverId, DriverInput input, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("drivers.manage", "dispatch.manage");
+        if (IsDriverOnly)
+        {
+            throw new InvalidOperationException("Vozač ne može menjati profil vozača.");
+        }
+
+        var driver = await db.Drivers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == driverId, ct)
+                     ?? throw new KeyNotFoundException("Vozač nije pronađen.");
+        var linked = driver.UserId is Guid userId ? await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, ct) : null;
+
+        var fullName = linked?.DisplayName ?? input.FullName?.Trim();
+        var email = (linked?.Email ?? Clean(input.Email))?.ToLowerInvariant();
+        var phone = Clean(input.Phone);
+        ValidateDriver(fullName, email, phone, input);
+
+        var employeeNumber = Clean(input.EmployeeNumber);
+        if (employeeNumber is not null && employeeNumber != driver.EmployeeNumber &&
+            await db.Drivers.AnyAsync(x => x.CompanyId == companyId && x.EmployeeNumber == employeeNumber && x.Id != driverId, ct))
+        {
+            throw new InvalidOperationException($"Vozač sa brojem '{employeeNumber}' već postoji.");
+        }
+
+        var old = new { driver.FullName, driver.EmployeeNumber, driver.Status };
+        driver.FullName = fullName!;
+        driver.EmployeeNumber = employeeNumber;
+        driver.Phone = phone!;
+        driver.Email = email;
+        driver.Address = Clean(input.Address);
+        driver.LicenseNumber = input.LicenseNumber!.Trim().ToUpperInvariant();
+        driver.LicenseCategories = Clean(input.LicenseCategories)?.ToUpperInvariant();
+        driver.LicenseExpiry = input.LicenseExpiry;
+        driver.Code95Expiry = input.Code95Expiry;
+        driver.AdrExpiry = input.AdrExpiry;
+        driver.TachographCardNumber = Clean(input.TachographCardNumber)?.ToUpperInvariant();
+        driver.TachographCardExpiry = input.TachographCardExpiry;
+        driver.MedicalExpiry = input.MedicalExpiry;
+        driver.HireDate = input.HireDate;
+        driver.Status = input.Status ?? driver.Status;
+        driver.Notes = Clean(input.Notes);
+
+        audit.Add("Driver.Update", nameof(Driver), driver.Id, new { driver.FullName, driver.EmployeeNumber, driver.Status }, old);
+        await db.SaveChangesAsync(ct);
+        return driver;
+    }
+
+    /// <summary>The rules of the driver form (new and edit).</summary>
+    private static void ValidateDriver(string? fullName, string? email, string? phone, DriverInput input)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) throw new ArgumentException("Ime i prezime vozača je obavezno.");
+        if (phone is null) throw new ArgumentException("Telefon vozača je obavezan.");
+        // Digits with an optional leading + and the usual separators (+381 64 123 4567).
+        if (!System.Text.RegularExpressions.Regex.IsMatch(phone, @"^\+?[0-9][0-9 ()/.-]{5,24}$"))
+            throw new ArgumentException("Telefon nije ispravan (npr. +381 64 123 4567).");
+        if (email is not null && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            throw new ArgumentException("E-pošta nije ispravna.");
+        if (string.IsNullOrWhiteSpace(input.LicenseNumber)) throw new ArgumentException("Broj vozačke dozvole je obavezan.");
+        if (input.LicenseExpiry is null) throw new ArgumentException("Datum isteka vozačke dozvole je obavezan.");
+        if (input.HireDate is { } hired && hired > DateOnly.FromDateTime(DateTime.Today.AddYears(1)))
+            throw new ArgumentException("Datum zaposlenja nije ispravan.");
     }
 }

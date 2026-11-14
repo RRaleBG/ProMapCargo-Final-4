@@ -19,6 +19,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(AppNavigation.Expense, typeof(ExpensePage));
         Routing.RegisterRoute(AppNavigation.Expenses, typeof(ExpensesPage));
         Routing.RegisterRoute(AppNavigation.Ees, typeof(EesPage));
+        Routing.RegisterRoute(AppNavigation.FleetMap, typeof(FleetMapPage));
         Routing.RegisterRoute(AppNavigation.Manage, typeof(ManagePage));
 
         // Unread messages from dispatch as a number on the Poruke tab.

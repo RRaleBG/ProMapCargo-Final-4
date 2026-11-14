@@ -11,6 +11,8 @@ public interface IVehicleService
 
     Task<Vehicle> CreateVehicleAsync(VehicleInput input, CancellationToken ct);
 
+    Task<Vehicle> UpdateVehicleAsync(Guid vehicleId, VehicleInput input, CancellationToken ct);
+
     Task<Vehicle> AssignVehicleAsync(Guid vehicleId, VehicleAssignmentInput input, CancellationToken ct);
 }
 
@@ -24,6 +26,8 @@ public interface IDriverService
     Task<List<DriverAccountOption>> DriverAccountsWithoutProfileAsync(CancellationToken ct);
 
     Task<Driver> CreateDriverAsync(DriverInput input, CancellationToken ct);
+
+    Task<Driver> UpdateDriverAsync(Guid driverId, DriverInput input, CancellationToken ct);
 }
 
 /// <summary>Transport orders with their stops; every order keeps its trip in step.</summary>

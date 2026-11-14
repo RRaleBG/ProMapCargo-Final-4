@@ -50,6 +50,8 @@ public sealed class DashboardViewModel : ViewModelBase
     private readonly TruckProfileProvider truckProfiles;
     private readonly DocumentReminders documentReminders;
     private readonly ChatClient chat;
+    private readonly DrivingTimeTracker drivingTime;
+    private readonly StopActionQueue stopActions;
     private string? announcedBundleVersion;
 
     private CancellationTokenSource? loadCancellationTokenSource;
@@ -76,7 +78,9 @@ public sealed class DashboardViewModel : ViewModelBase
         StopArrivalMonitor arrivalMonitor,
         TruckProfileProvider truckProfiles,
         DocumentReminders documentReminders,
-        ChatClient chat)
+        ChatClient chat,
+        DrivingTimeTracker drivingTime,
+        StopActionQueue stopActions)
     {
         this.offlineBundles = offlineBundles;
         this.offlineWebCache = offlineWebCache;
@@ -90,6 +94,11 @@ public sealed class DashboardViewModel : ViewModelBase
         this.truckProfiles = truckProfiles;
         this.documentReminders = documentReminders;
         this.chat = chat;
+        this.drivingTime = drivingTime;
+        this.stopActions = stopActions;
+        // Actions kept without signal were sent: the server's trip again.
+        stopActions.Sent += (_, _) => SafeUi.Run(() => LoadPortalAsync(CancellationToken.None));
+        drivingTime.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(BuildHomeActions);
         // Arrived automatically at 200 m: show the stop as reached.
         arrivalMonitor.ArrivalRecorded += (_, _) => SafeUi.Run(() => LoadPortalAsync(CancellationToken.None));
 
@@ -353,6 +362,8 @@ public sealed class DashboardViewModel : ViewModelBase
 
     public bool TruckBanActiveNow => truckBans.ActiveNow;
 
+    public string DrivingTimeDetails => drivingTime.Details;
+
     public string TruckBansDetails => truckBans.Details;
 
     // Only pull-to-refresh shows the RefreshView spinner: while a RefreshView is
@@ -553,6 +564,7 @@ public sealed class DashboardViewModel : ViewModelBase
         else if (sessionService.IsDispatch && !sessionService.IsDriver)
         {
             actions.Add(new("trip", "Ture firme", "Sve ture", "ic_tab_trip.svg", true));
+            actions.Add(new("fleet-map", "Flota uživo", "Vozila na mapi", "ic_map.svg"));
             actions.Add(new("messages", "Poruke", "Svi vozači", "ic_tab_messages.svg"));
             actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));
             if (sessionService.CanManageFleet)
@@ -580,6 +592,7 @@ public sealed class DashboardViewModel : ViewModelBase
         {
             actions.Add(new("navigation", "Navigacija", HasNextStop ? "Do sledeće stanice" : "Ruta za kamion", "ic_tab_navigation.svg", true));
             actions.Add(new("trip", "Moja tura", HasTrip ? TripStatusText : "Nema ture", "ic_tab_trip.svg"));
+            actions.Add(new("driving", "Vožnja", drivingTime.Summary, "ic_tab_navigation.svg"));
             actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
             actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
             actions.Add(new("messages", "Poruke", "Dispečer", "ic_tab_messages.svg"));
@@ -648,6 +661,8 @@ public sealed class DashboardViewModel : ViewModelBase
 
     private void ApplyPortal(DriverPortal? value, DateTimeOffset? savedAt)
     {
+        // Stops done without signal show as done until the server has them.
+        value = stopActions.Apply(value);
         portal = value;
         portalSavedAt = savedAt;
 
@@ -710,9 +725,44 @@ public sealed class DashboardViewModel : ViewModelBase
             return Task.CompletedTask;
         }
 
-        return stop.Status is "Arrived" or "InService"
-            ? RunActionAsync(ct => apiClient.CompleteStopAsync(stop.Id, ct), $"Stanica „{StopTitle(stop)}“ je završena.")
-            : RunActionAsync(ct => apiClient.ArriveAtStopAsync(stop.Id, ct), $"Dolazak na „{StopTitle(stop)}“ je evidentiran.");
+        var arrive = stop.Status is not ("Arrived" or "InService");
+        return StopActionAsync(stop, arrive);
+    }
+
+    // Arrival and completion also work without signal: kept on the phone with their time and
+    // sent when the connection is back (StopActionQueue); the trip shows them done at once.
+    private async Task StopActionAsync(DriverPortalStop stop, bool arrive)
+    {
+        if (IsActionRunning)
+        {
+            return;
+        }
+
+        try
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => IsActionRunning = true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            var sent = await stopActions.SendOrQueueAsync(stop.Id, arrive, timeout.Token).ConfigureAwait(false);
+            var done = arrive ? $"Dolazak na „{StopTitle(stop)}“ je evidentiran." : $"Stanica „{StopTitle(stop)}“ je završena.";
+            if (sent)
+            {
+                await notifier.ShowSuccessAsync(done).ConfigureAwait(false);
+                await LoadPortalAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                await notifier.ShowInfoAsync($"{done} Nema signala: sačuvano na telefonu, šalje se dispečeru kad se veza vrati.").ConfigureAwait(false);
+                await MainThread.InvokeOnMainThreadAsync(() => ApplyPortal(portal, portalSavedAt));
+            }
+        }
+        catch (Exception ex)
+        {
+            await notifier.ShowErrorAsync(ApiClient.DescribeError(ex)).ConfigureAwait(false);
+        }
+        finally
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => IsActionRunning = false);
+        }
     }
 
     public Task StartTripAsync()

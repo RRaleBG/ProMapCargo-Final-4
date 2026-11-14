@@ -16,6 +16,8 @@ public static class AppNavigation
     public const string Expense = "expense";
     public const string Expenses = "expenses";
     public const string Ees = "ees";
+    // Dispatch: company vehicles on the map, live.
+    public const string FleetMap = "fleet-map";
     public const string Trip = "//dashboard/trip";
     public const string Messages = "//dashboard/messages";
     // Administrator / dispatch: Upravljanje (?mode=fleet|drivers|finance|users).

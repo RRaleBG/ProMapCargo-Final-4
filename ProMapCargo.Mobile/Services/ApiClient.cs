@@ -88,9 +88,15 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
         => await GetAsync<List<MapPackageCatalogItem>>("api/map-packages", cancellationToken).ConfigureAwait(false)
            ?? [];
 
-    public async Task<IReadOnlyList<GeocodeResult>> GeocodeAsync(string query, CancellationToken cancellationToken)
-        => await GetAsync<List<GeocodeResult>>($"api/geocode?q={Uri.EscapeDataString(query)}&limit=5", cancellationToken).ConfigureAwait(false)
-           ?? [];
+    /// <summary>Place search on the server; <paramref name="near"/> puts the nearer place of the same name first.</summary>
+    public async Task<IReadOnlyList<GeocodeResult>> GeocodeAsync(string query, CancellationToken cancellationToken, GeoPoint? near = null, int limit = 8)
+    {
+        var nearQuery = near is null
+            ? string.Empty
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"&lat={near.Lat:0.#####}&lon={near.Lon:0.#####}");
+        return await GetAsync<List<GeocodeResult>>($"api/geocode?q={Uri.EscapeDataString(query)}&limit={limit}{nearQuery}", cancellationToken).ConfigureAwait(false)
+               ?? [];
+    }
 
     // ---- Driver (/api/driver, DriverController) ----
 
@@ -119,6 +125,34 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             var fileName = response.Content.Headers.ContentDisposition?.FileNameStar ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"');
             return (bytes, contentType, fileName);
         }, cancellationToken, TimeSpan.FromSeconds(60)).ConfigureAwait(false);
+
+    /// <summary>
+    /// Downloads a stored file (receipt, delivery photo) and opens it in the phone's viewer.
+    /// Errors are shown to the driver, not thrown.
+    /// </summary>
+    public async Task OpenStoredFileAsync(Guid fileId, string title, IMobileNotifier notifier)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var (bytes, contentType, fileName) = await DownloadFileAsync(fileId, timeout.Token).ConfigureAwait(false);
+            var extension = contentType switch
+            {
+                "application/pdf" => ".pdf",
+                "image/png" => ".png",
+                "image/jpeg" => ".jpg",
+                _ => Path.GetExtension(fileName ?? string.Empty) is { Length: > 0 } ext ? ext : ".jpg",
+            };
+            var path = Path.Combine(FileSystem.CacheDirectory, $"fajl-{fileId:N}{extension}");
+            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Launcher.Default.OpenAsync(new OpenFileRequest(title, new ReadOnlyFile(path, contentType))));
+        }
+        catch (Exception ex)
+        {
+            await notifier.ShowErrorAsync($"{title} nije otvoren: {DescribeError(ex)}").ConfigureAwait(false);
+        }
+    }
 
     /// <summary>The newest app the server offers, or null when it has none published.</summary>
     public async Task<AppReleaseInfo?> GetLatestAppAsync(CancellationToken cancellationToken)
@@ -189,6 +223,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             if (draft.VehicleId is { } vehicleId) content.Add(new StringContent(vehicleId.ToString()), "VehicleId");
             if (!string.IsNullOrWhiteSpace(draft.Notes)) content.Add(new StringContent(draft.Notes), "Notes");
             content.Add(new StringContent(draft.Currency), "Currency");
+            if (draft.ClientId is { } clientId) content.Add(new StringContent(clientId.ToString()), "ClientId");
             if (draft.ReceiptBytes is { Length: > 0 } receiptBytes)
             {
                 var receiptContent = new ByteArrayContent(receiptBytes);
@@ -287,11 +322,43 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public async Task<DriverProfile?> GetDriverProfileAsync(CancellationToken cancellationToken)
         => await GetAsync<DriverProfile>("api/driver/profile", cancellationToken).ConfigureAwait(false);
 
-    public Task ArriveAtStopAsync(Guid stopId, CancellationToken cancellationToken)
-        => SendDriverActionAsync($"api/driver/stops/{stopId}/arrive", null, cancellationToken);
+    /// <param name="at">When it happened on the phone (queued without signal); null is now.</param>
+    public Task ArriveAtStopAsync(Guid stopId, CancellationToken cancellationToken, DateTimeOffset? at = null)
+        => SendDriverActionAsync($"api/driver/stops/{stopId}/arrive", at is null ? null : new { at }, cancellationToken);
 
-    public Task CompleteStopAsync(Guid stopId, CancellationToken cancellationToken)
-        => SendDriverActionAsync($"api/driver/stops/{stopId}/complete", null, cancellationToken);
+    public Task CompleteStopAsync(Guid stopId, CancellationToken cancellationToken, DateTimeOffset? at = null)
+        => SendDriverActionAsync($"api/driver/stops/{stopId}/complete", at is null ? null : new { at }, cancellationToken);
+
+    /// <summary>Proof of delivery of a stop: photos of the documents, signature (PNG) and the recipient's name.</summary>
+    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, byte[]? signaturePng, string? recipientName, DateTimeOffset at, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            using var content = new MultipartFormDataContent();
+            for (var i = 0; i < photos.Count; i++)
+            {
+                var photo = new ByteArrayContent(photos[i]);
+                photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+                content.Add(photo, "Photos", $"dokument-{i + 1}.jpg");
+            }
+
+            if (signaturePng is { Length: > 0 })
+            {
+                var signature = new ByteArrayContent(signaturePng);
+                signature.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+                content.Add(signature, "Signature", "potpis.png");
+            }
+
+            if (!string.IsNullOrWhiteSpace(recipientName)) content.Add(new StringContent(recipientName.Trim()), "RecipientName");
+            content.Add(new StringContent(at.ToString("O")), "At");
+
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/driver/stops/{stopId:D}/proof"), content, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            }
+
+            return true;
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
 
     /// <summary>Starts the break, or ends it when the trip is paused.</summary>
     public Task TogglePauseAsync(CancellationToken cancellationToken)

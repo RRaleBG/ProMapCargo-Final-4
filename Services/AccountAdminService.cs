@@ -253,6 +253,11 @@ public sealed class AccountAdminService(
 
         user.IsActive = !user.IsActive;
         var result = await userManager.UpdateAsync(user).ConfigureAwait(false);
+        // New stamp: the user's open web sessions end at the next check (one minute).
+        if (result.Succeeded && !user.IsActive)
+        {
+            result = await userManager.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        }
         if (!result.Succeeded)
         {
             return AccountAdminOperationResult.Fail(string.Join("; ", result.Errors.Select(x => x.Description)));
@@ -283,6 +288,12 @@ public sealed class AccountAdminService(
         if (!lockResult.Succeeded)
         {
             return AccountAdminOperationResult.Fail(string.Join("; ", lockResult.Errors.Select(x => x.Description)));
+        }
+
+        if (!currentlyLocked)
+        {
+            // Locked: the open web sessions end at the next check (one minute).
+            await userManager.UpdateSecurityStampAsync(user).ConfigureAwait(false);
         }
 
         await WriteAuditAsync("User.ToggleLock", "ApplicationUser", user.Id.ToString(), new { Locked = !currentlyLocked }, cancellationToken).ConfigureAwait(false);

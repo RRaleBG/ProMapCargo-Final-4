@@ -79,6 +79,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         b.Entity<VehicleLogEntry>().HasIndex(x => x.VehicleId);
         b.Entity<TrailerAssignment>().HasIndex(x => x.VehicleId);
         b.Entity<ModerationRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+        b.Entity<TransportCost>().HasIndex(x => new { x.CompanyId, x.ClientId }).IsUnique().HasFilter("client_id IS NOT NULL");
 
         b.Entity<TelematicsLink>(e =>
         {

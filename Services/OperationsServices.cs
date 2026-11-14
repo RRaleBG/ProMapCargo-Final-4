@@ -296,6 +296,14 @@ public sealed class GpsTelemetryService(ProMapCargoDbContext db, ICurrentUserCon
             if (trip.Status == TripStatus.Active) trip.ExecutionState = TripExecutionState.InTransit;
         }
 
+        // The driver's own "last GPS" (Vozači page, driver details): was never written.
+        if (driverId is Guid fixDriverId &&
+            await db.Drivers.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == fixDriverId, ct) is { } fixDriver &&
+            (fixDriver.LastGpsAt is null || position.Timestamp > fixDriver.LastGpsAt))
+        {
+            fixDriver.LastGpsAt = position.Timestamp;
+        }
+
         await db.SaveChangesAsync(ct);
         if (position.DriverId is Guid positionDriverId)
         {

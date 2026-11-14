@@ -9,7 +9,11 @@ public interface IComplianceService
 {
     Task<Guid> AddDocumentAsync(Guid vehicleId, DocumentForm form, CancellationToken ct);
 
+    Task<Guid> UpdateDocumentAsync(Guid vehicleId, Guid documentId, DocumentForm form, CancellationToken ct);
+
     Task<Guid> AddLogAsync(Guid vehicleId, LogEntryRequest request, string? createdByName, CancellationToken ct);
+
+    Task<Guid> UpdateLogAsync(Guid vehicleId, Guid entryId, LogEntryRequest request, CancellationToken ct);
 
     Task<Guid> ResolveAsync(Guid entryId, CancellationToken ct);
 
@@ -60,12 +64,51 @@ public sealed class ComplianceService(ProMapCargoDbContext db, ICurrentUserConte
         return document.Id;
     }
 
+    public async Task<Guid> UpdateDocumentAsync(Guid vehicleId, Guid documentId, DocumentForm form, CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+        var document = await db.ComplianceDocuments.SingleOrDefaultAsync(
+            x => x.CompanyId == c && x.VehicleId == vehicleId && x.Id == documentId, ct)
+            ?? throw new NotFoundException("NotFound", "Dokument nije pronađen.");
+
+        if (form.DocumentType is null || !ComplianceQueries.DocumentTypes.ContainsKey(form.DocumentType))
+            throw new ValidationException("Izaberite tip dokumenta.");
+        if (form.ExpiryDate is null)
+            throw new ValidationException("Unesite datum važenja dokumenta.");
+        if (form.IssueDate is { } issued && issued > form.ExpiryDate)
+            throw new ValidationException("Datum izdavanja ne može biti posle datuma važenja.");
+
+        StoredFile? file;
+        try
+        {
+            file = await files.SaveAsync(form.File, c, ct);
+        }
+        catch (ArgumentException ex) when (ex is not ValidationException)
+        {
+            throw new ValidationException(ex.Message);
+        }
+
+        var old = new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate, document.Issuer, document.Note };
+        document.DocumentType = form.DocumentType;
+        document.Number = Clean(form.Number);
+        document.IssueDate = form.IssueDate;
+        document.ExpiryDate = form.ExpiryDate.Value;
+        document.Issuer = Clean(form.Issuer);
+        document.Note = Clean(form.Note);
+        if (file is not null) document.FileId = file.Id;
+
+        audit.Add("Compliance.Document.Update", nameof(Vehicle), vehicleId,
+            new { document.DocumentType, document.Number, document.IssueDate, document.ExpiryDate, document.Issuer, document.Note }, old);
+        await db.SaveChangesAsync(ct);
+        return document.Id;
+    }
+
     public async Task<Guid> AddLogAsync(Guid vehicleId, LogEntryRequest request, string? createdByName, CancellationToken ct)
     {
         var c = current.CompanyId ?? throw new UnauthorizedAccessException();
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == vehicleId, ct);
         if (vehicle is null) throw new NotFoundException("NotFound", "Vozilo nije pronađeno.");
-        if (!Enum.TryParse<VehicleLogKind>(request.Kind, true, out var kind))
+        if (!Enum.TryParse<VehicleLogKind>(request.Kind, true, out var kind) || !Enum.IsDefined(kind))
             throw new ValidationException("Vrsta unosa nije ispravna.");
         if (string.IsNullOrWhiteSpace(request.Title))
             throw new ValidationException("Naslov je obavezan.");
@@ -102,6 +145,41 @@ public sealed class ComplianceService(ProMapCargoDbContext db, ICurrentUserConte
         }
 
         audit.Add($"Compliance.{kind}", nameof(Vehicle), vehicleId, new { entry.Title, entry.Cost, Status = entry.Status.ToString() });
+        await db.SaveChangesAsync(ct);
+        return entry.Id;
+    }
+
+    public async Task<Guid> UpdateLogAsync(Guid vehicleId, Guid entryId, LogEntryRequest request, CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+        var entry = await db.VehicleLogEntries.SingleOrDefaultAsync(
+            x => x.CompanyId == c && x.VehicleId == vehicleId && x.Id == entryId, ct)
+            ?? throw new NotFoundException("NotFound", "Unos nije pronađen.");
+        var vehicle = await db.Vehicles.SingleAsync(x => x.CompanyId == c && x.Id == vehicleId, ct);
+        if (!Enum.TryParse<VehicleLogKind>(request.Kind, true, out var kind) || !Enum.IsDefined(kind))
+            throw new ValidationException("Vrsta unosa nije ispravna.");
+        if (string.IsNullOrWhiteSpace(request.Title))
+            throw new ValidationException("Naslov je obavezan.");
+        if (request.Cost is < 0 || request.OdometerKm is < 0)
+            throw new ValidationException("Trošak i kilometraža ne mogu biti negativni.");
+
+        var old = new { entry.Kind, entry.Title, entry.Description, entry.OccurredAt, entry.OdometerKm, entry.Cost, Status = entry.Status.ToString(), entry.Severity, entry.Workshop };
+        var open = kind is VehicleLogKind.Fault or VehicleLogKind.Repair && !request.Completed;
+        entry.Kind = kind;
+        entry.Title = request.Title.Trim();
+        entry.Description = Clean(request.Description);
+        entry.OccurredAt = request.OccurredAt ?? DateTimeOffset.UtcNow;
+        entry.OdometerKm = request.OdometerKm;
+        entry.Cost = request.Cost;
+        entry.Status = open ? VehicleLogStatus.Open : VehicleLogStatus.Completed;
+        entry.Severity = kind == VehicleLogKind.Fault ? (request.Severity is "Critical" or "Warning" ? request.Severity : "Warning") : "Info";
+        entry.Workshop = Clean(request.Workshop);
+        entry.ResolvedAt = open ? null : DateTimeOffset.UtcNow;
+        if (request.OdometerKm is { } km && (vehicle.OdometerKm is null || km > vehicle.OdometerKm))
+            vehicle.OdometerKm = km;
+
+        audit.Add("Compliance.Log.Update", nameof(Vehicle), vehicleId,
+            new { entry.Kind, entry.Title, entry.Description, entry.OccurredAt, entry.OdometerKm, entry.Cost, Status = entry.Status.ToString(), entry.Severity, entry.Workshop }, old);
         await db.SaveChangesAsync(ct);
         return entry.Id;
     }

@@ -228,7 +228,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         }
     }
 
-    public async Task<IReadOnlyList<GeocodeResult>> SearchAsync(string query, GeoPoint? near, int limit, CancellationToken cancellationToken = default)
+    private async Task<List<PlaceIndex>> PlaceIndexesAsync(CancellationToken cancellationToken)
     {
         var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
         var indexes = new List<PlaceIndex>();
@@ -254,6 +254,136 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             indexes.Add(index);
         }
 
+        return indexes;
+    }
+
+    /// <summary>A truck stop ahead on the route, <see cref="AlongMeters"/> from the route start.</summary>
+    public sealed record PlaceAlongRoute(PlaceKind Kind, string Name, string Context, double Lat, double Lon, double AlongMeters, double OffsetMeters);
+
+    private const double AlongCellDegrees = 0.01;
+
+    /// <summary>
+    /// Fuel, truck stops and parking, border crossings next to the route (within about 400 m,
+    /// a border crossing 1.5 km), from <paramref name="fromMeters"/> along the route onwards,
+    /// nearest first. From the place indexes of the installed regions, so it works offline.
+    /// </summary>
+    public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, int limit, CancellationToken cancellationToken = default)
+    {
+        if (route.Count < 2)
+        {
+            return [];
+        }
+
+        var indexes = await PlaceIndexesAsync(cancellationToken).ConfigureAwait(false);
+        if (indexes.Count == 0)
+        {
+            return [];
+        }
+
+        return await Task.Run(() =>
+        {
+            // Distances along the route and a grid of the segments by cell, so each place is
+            // checked only against the few segments near it.
+            var along = new double[route.Count];
+            var grid = new Dictionary<(int, int), List<int>>();
+            for (var i = 0; i < route.Count; i++)
+            {
+                if (i > 0)
+                {
+                    along[i] = along[i - 1] + Meters(route[i - 1], route[i]);
+                }
+
+                if (i == route.Count - 1)
+                {
+                    break;
+                }
+
+                var (a, b) = (route[i], route[i + 1]);
+                for (var x = Cell(Math.Min(a.Lon, b.Lon)) - 1; x <= Cell(Math.Max(a.Lon, b.Lon)) + 1; x++)
+                {
+                    for (var y = Cell(Math.Min(a.Lat, b.Lat)) - 1; y <= Cell(Math.Max(a.Lat, b.Lat)) + 1; y++)
+                    {
+                        if (!grid.TryGetValue((x, y), out var list))
+                        {
+                            grid[(x, y)] = list = [];
+                        }
+
+                        list.Add(i);
+                    }
+                }
+            }
+
+            var found = new List<PlaceAlongRoute>();
+            foreach (var entry in indexes.SelectMany(index => index.Entries))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (entry.Kind is not (PlaceKind.Fuel or PlaceKind.TruckStop or PlaceKind.TruckParking or PlaceKind.BorderCrossing) ||
+                    !grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
+                {
+                    continue;
+                }
+
+                var maxOffset = entry.Kind == PlaceKind.BorderCrossing ? 1500 : 400;
+                var best = (Offset: double.MaxValue, Along: 0d);
+                foreach (var segment in segments)
+                {
+                    var (offset, fraction) = OffsetFromSegment(entry.Lat, entry.Lon, route[segment], route[segment + 1]);
+                    if (offset < best.Offset)
+                    {
+                        best = (offset, along[segment] + fraction * (along[segment + 1] - along[segment]));
+                    }
+                }
+
+                if (best.Offset <= maxOffset && best.Along >= fromMeters)
+                {
+                    found.Add(new PlaceAlongRoute(entry.Kind, TextNormalizer.ToSerbianLatin(entry.Name), TextNormalizer.ToSerbianLatin(entry.Context),
+                        entry.Lat, entry.Lon, best.Along, best.Offset));
+                }
+            }
+
+            // Regions overlap and a station is mapped as a node and an area: one per name and place.
+            // A city route has a pump every few hundred metres: a few of each kind, so truck
+            // parking and the border further ahead are not pushed off the list.
+            var unique = found
+                .OrderBy(place => place.AlongMeters)
+                .DistinctBy(place => (place.Kind, place.Name, Math.Round(place.AlongMeters / 500)))
+                .ToList();
+            return (IReadOnlyList<PlaceAlongRoute>)unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
+                .Concat(unique.Where(place => place.Kind is PlaceKind.TruckStop or PlaceKind.TruckParking).Take(6))
+                .Concat(unique.Where(place => place.Kind == PlaceKind.BorderCrossing).Take(4))
+                .OrderBy(place => place.AlongMeters)
+                .Take(limit)
+                .ToList();
+        }, cancellationToken).ConfigureAwait(false);
+
+        static int Cell(double degrees) => (int)Math.Floor(degrees / AlongCellDegrees);
+    }
+
+    private static double Meters(GeoPoint a, GeoPoint b)
+    {
+        var lat = (a.Lat + b.Lat) / 2 * Math.PI / 180;
+        var dx = (b.Lon - a.Lon) * 111_320 * Math.Cos(lat);
+        var dy = (b.Lat - a.Lat) * 110_540;
+        return Math.Sqrt(dx * dx + dy * dy);
+    }
+
+    // Distance of a point from a segment in metres, and where along the segment (0..1) it is nearest.
+    private static (double Meters, double Fraction) OffsetFromSegment(double lat, double lon, GeoPoint a, GeoPoint b)
+    {
+        var cos = Math.Cos(lat * Math.PI / 180);
+        var (ax, ay) = ((a.Lon - lon) * 111_320 * cos, (a.Lat - lat) * 110_540);
+        var (bx, by) = ((b.Lon - lon) * 111_320 * cos, (b.Lat - lat) * 110_540);
+        var (dx, dy) = (bx - ax, by - ay);
+        var lengthSquared = dx * dx + dy * dy;
+        var t = lengthSquared == 0 ? 0 : Math.Clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
+        var (px, py) = (ax + t * dx, ay + t * dy);
+        return (Math.Sqrt(px * px + py * py), t);
+    }
+
+    public async Task<IReadOnlyList<GeocodeResult>> SearchAsync(string query, GeoPoint? near, int limit, CancellationToken cancellationToken = default)
+    {
+        var indexes = await PlaceIndexesAsync(cancellationToken).ConfigureAwait(false);
+
         if (indexes.Count == 0)
         {
             return [];
@@ -277,7 +407,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                 DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.Entry.Context)
                     ? match.Entry.Name
                     : $"{match.Entry.Name}, {match.Entry.Context}"),
-                Type = match.Entry.Kind == PlaceKind.Street ? "street" : "place",
+                // Same as the server: the kind decides the icon in the suggestions (pumpa, parking...).
+                Type = match.Entry.Kind.ToString().ToLowerInvariant(),
             })
             .ToList();
     }

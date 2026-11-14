@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Controllers;
@@ -23,10 +24,19 @@ public sealed class DriverController(IDriverAppService driverApp, DriverPortalQu
     }
 
     [HttpPost("stops/{stopId:guid}/arrive")]
-    public async Task<IActionResult> Arrive(Guid stopId, CancellationToken ct) => Ok(await driverApp.UpdateStopAsync(stopId, arrive: true, ct));
+    public async Task<IActionResult> Arrive(Guid stopId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] StopActionRequest? request, CancellationToken ct) =>
+        Ok(await driverApp.UpdateStopAsync(stopId, arrive: true, request?.At, ct));
 
     [HttpPost("stops/{stopId:guid}/complete")]
-    public async Task<IActionResult> Complete(Guid stopId, CancellationToken ct) => Ok(await driverApp.UpdateStopAsync(stopId, arrive: false, ct));
+    public async Task<IActionResult> Complete(Guid stopId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] StopActionRequest? request, CancellationToken ct) =>
+        Ok(await driverApp.UpdateStopAsync(stopId, arrive: false, request?.At, ct));
+
+    // Up to 8 photos and a signature, each at most FileStorageService.MaxBytes.
+    [HttpPost("stops/{stopId:guid}/proof")]
+    [RequestSizeLimit(9 * FileStorageService.MaxBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 9 * FileStorageService.MaxBytes + 1024 * 1024)]
+    public async Task<IActionResult> Proof(Guid stopId, [FromForm] DeliveryProofForm form, CancellationToken ct) =>
+        Ok(await driverApp.SaveDeliveryProofAsync(stopId, form, ct));
 
     [HttpPost("pause")]
     public async Task<IActionResult> Pause(CancellationToken ct) => Ok(await driverApp.TogglePauseAsync(ct));

@@ -279,6 +279,13 @@
                             SemanticProperties.Description="{Binding RouteInputButtonText}"
                             Source="nav_plan.svg"
                             Style="{StaticResource PmMapRailButton}" />
+                        <!--  Fuel, truck parking and border crossings ahead on the route  -->
+                        <ImageButton
+                            Clicked="OnAlongRouteClicked"
+                            IsVisible="{Binding HasRoute}"
+                            SemanticProperties.Description="Pumpe i parkinzi duž rute"
+                            Source="nav_along.svg"
+                            Style="{StaticResource PmMapRailButton}" />
                         <!--  Test drive along the route without moving (no real GPS needed)  -->
                         <ImageButton
                             Command="{Binding ToggleSimulationCommand}"
@@ -391,7 +398,11 @@
                         <Border Style="{StaticResource PmFieldBorder}">
                             <Entry
                                 x:Name="StartEntry"
+                                ClearButtonVisibility="WhileEditing"
+                                IsSpellCheckEnabled="False"
+                                IsTextPredictionEnabled="False"
                                 Placeholder="Polazak (adresa ili mesto)"
+                                ReturnType="Next"
                                 Style="{StaticResource PmEntry}"
                                 Text="{Binding StartQuery}" />
                         </Border>
@@ -406,7 +417,12 @@
                         <Border Style="{StaticResource PmFieldBorder}">
                             <Entry
                                 x:Name="DestinationEntry"
-                                Placeholder="Odredište (adresa ili mesto)"
+                                ClearButtonVisibility="WhileEditing"
+                                IsSpellCheckEnabled="False"
+                                IsTextPredictionEnabled="False"
+                                Placeholder="Odredište, pumpa, parking, firma…"
+                                ReturnCommand="{Binding CalculateRouteCommand}"
+                                ReturnType="Go"
                                 Style="{StaticResource PmEntry}"
                                 Text="{Binding DestinationQuery}" />
                         </Border>
@@ -417,19 +433,43 @@
                             Text="⇅" />
                     </Grid>
 
-                    <ScrollView IsVisible="{Binding HasSuggestions}" MaximumHeightRequest="170">
+                    <Label
+                        FontSize="12"
+                        IsVisible="{Binding HasSearchStatus}"
+                        Style="{StaticResource PmRouteDataCaption}"
+                        Text="{Binding SearchStatus}" />
+
+                    <ScrollView IsVisible="{Binding HasSuggestions}" MaximumHeightRequest="260">
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Suggestions}" Spacing="2">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="models:GeocodeResult">
-                                    <Grid>
-                                        <VerticalStackLayout Padding="6,8" Spacing="1">
-                                            <Label Style="{StaticResource PmRouteDataLabel}" Text="{Binding Title}" />
+                                    <Grid MinimumHeightRequest="52">
+                                        <Grid
+                                            Padding="6,8"
+                                            ColumnDefinitions="32,*"
+                                            ColumnSpacing="10">
+                                            <!--  What the place is (pumpa, parking za kamione, granični prelaz...) at a glance.  -->
                                             <Label
-                                                LineBreakMode="TailTruncation"
-                                                MaxLines="1"
-                                                Style="{StaticResource PmRouteDataCaption}"
-                                                Text="{Binding Subtitle}" />
-                                        </VerticalStackLayout>
+                                                FontSize="20"
+                                                HorizontalTextAlignment="Center"
+                                                Text="{Binding KindGlyph}"
+                                                VerticalTextAlignment="Center" />
+                                            <VerticalStackLayout
+                                                Grid.Column="1"
+                                                Spacing="1"
+                                                VerticalOptions="Center">
+                                                <Label
+                                                    LineBreakMode="TailTruncation"
+                                                    MaxLines="1"
+                                                    Style="{StaticResource PmRouteDataLabel}"
+                                                    Text="{Binding Title}" />
+                                                <Label
+                                                    LineBreakMode="TailTruncation"
+                                                    MaxLines="1"
+                                                    Style="{StaticResource PmRouteDataCaption}"
+                                                    Text="{Binding Subtitle}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
                                         <!--  A tap gesture inside a ScrollView is unreliable on Android devices; a Button is not.  -->
                                         <Button
                                             Padding="0"

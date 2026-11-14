@@ -47,13 +47,14 @@ public sealed class AuthApiClient(HttpClient httpClient, MobileServerEndpointSer
 
     private static string DescribeFailure(HttpStatusCode statusCode, string payload)
     {
-        // Sign-in and refresh answer 401 in English ("Invalid credentials.").
-        if (statusCode == HttpStatusCode.Unauthorized)
+        // Older servers answer 401 in English ("Invalid credentials."): Serbian text instead.
+        // Newer ones say why (wrong password, account locked after too many attempts).
+        if (statusCode == HttpStatusCode.Unauthorized && (string.IsNullOrWhiteSpace(payload) || payload.Contains("Invalid credentials", StringComparison.OrdinalIgnoreCase)))
         {
             return "Pogrešna e-pošta ili lozinka.";
         }
 
-        // Other answers carry { "message": "..." }; show that rather than raw JSON.
+        // The answers carry { "message": "..." }; show that rather than raw JSON.
         try
         {
             using var document = JsonDocument.Parse(payload);
@@ -68,6 +69,8 @@ public sealed class AuthApiClient(HttpClient httpClient, MobileServerEndpointSer
         {
         }
 
-        return $"Server je odgovorio greškom {(int)statusCode}.";
+        return statusCode == HttpStatusCode.Unauthorized
+            ? "Pogrešna e-pošta ili lozinka."
+            : $"Server je odgovorio greškom {(int)statusCode}.";
     }
 }

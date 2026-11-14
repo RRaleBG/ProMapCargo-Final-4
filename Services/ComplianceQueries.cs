@@ -86,6 +86,23 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
             var isTrailer = v.Type == VehicleType.Trailer;
             var (status, critical, expiring) = Assess(v);
             var tir = TirState(v);
+            var mandatory = isTrailer ? MandatoryTrailer : MandatoryTruck;
+            var requirementTypes = mandatory.ToList();
+            if (v.TirExpiry is not null || documents.Any(d => d.VehicleId == v.Id && d.DocumentType == "tir"))
+                requirementTypes.Add("tir");
+            var requirements = requirementTypes.Select(type =>
+            {
+                var document = documents.Where(d => d.VehicleId == v.Id && d.DocumentType == type).MaxBy(d => d.ExpiryDate);
+                var expiry = Expiry(v, type);
+                return new
+                {
+                    Type = type,
+                    Title = DocumentTypes[type],
+                    Expiry = expiry,
+                    State = State(expiry),
+                    DocumentId = document?.Id,
+                };
+            }).ToList();
             var trailer = vehicles.FirstOrDefault(t => t.Id == v.TrailerId);
             var vehicleLog = log.Where(l => l.VehicleId == v.Id).ToList();
 
@@ -106,7 +123,9 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
                 Status = status,
                 CriticalCount = critical,
                 ExpiringCount = expiring,
+                Requirements = requirements,
                 RegistrationDoc = new { Expiry = Expiry(v, "registration"), State = State(Expiry(v, "registration")) },
+                Technical = new { Expiry = Expiry(v, "technical"), State = State(Expiry(v, "technical")) },
                 Euro = new { Expiry = Expiry(v, isTrailer ? "euro-trailer" : "euro-truck"), State = State(Expiry(v, isTrailer ? "euro-trailer" : "euro-truck")) },
                 Tir = new { Expiry = Expiry(v, "tir"), State = tir },
                 Tachograph = new { Expiry = Expiry(v, "tachograph"), State = isTrailer ? "none" : State(Expiry(v, "tachograph")) },

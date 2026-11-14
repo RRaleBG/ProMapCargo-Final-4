@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Flota uživo (dispatch): the company's vehicles on the navigation map, refreshed every 15 s.
+  The map is the same web page as navigation (offline maps work); the vehicles come from
+  api/dispatch/vehicles with the app's sign-in and are handed to window.ProMapFleet.
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.FleetMapPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="Flota uživo"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*">
+        <Grid
+            Padding="16,20,16,12"
+            ColumnDefinitions="Auto,*"
+            ColumnSpacing="12">
+            <ImageButton
+                BackgroundColor="{StaticResource SurfaceOverlay}"
+                Clicked="OnBackClicked"
+                SemanticProperties.Description="Nazad"
+                Source="ic_back.svg"
+                Style="{StaticResource PmMapFloatingButton}" />
+            <VerticalStackLayout
+                Grid.Column="1"
+                Spacing="0"
+                VerticalOptions="Center">
+                <Label Style="{StaticResource PmPageTitleLabel}" Text="Flota uživo" />
+                <Label
+                    x:Name="StatusLabel"
+                    Style="{StaticResource PmRowDetailLabel}"
+                    Text="Učitavanje vozila…" />
+            </VerticalStackLayout>
+        </Grid>
+
+        <WebView
+            x:Name="FleetWebView"
+            Grid.Row="1"
+            BackgroundColor="{StaticResource SurfaceBase}"
+            HorizontalOptions="Fill"
+            VerticalOptions="Fill" />
+    </Grid>
+</ContentPage>

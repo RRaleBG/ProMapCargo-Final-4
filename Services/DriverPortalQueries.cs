@@ -71,12 +71,8 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             .FirstOrDefaultAsync(ct);
 
         var rolling = EuStay(await ees.ForDriverAsync(driver.Id, ct));
-        var spent = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment)).Sum(x => x.Amount);
-        var driverPaid = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.PaymentMethod is "cash" or "driver-card").Sum(x => x.Amount);
-        var allowances = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category == TransportCostCategory.Allowance).Sum(x => x.Amount);
-        var paidOut = costs.Where(x => x.Status != TransportCostStatus.Rejected && x.Category == TransportCostCategory.Payment).Sum(x => x.Amount);
         var tripOrder = trip is null ? null : await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == trip.TransportOrderId, ct);
-        var advance = BusinessService.AdvanceSettlement(tripOrder, costs);
+        var money = TripFinance.Calculate(trip, tripOrder, costs);
 
         return new DriverPortal(new
         {
@@ -119,20 +115,22 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             Notes = ExtractTripNotes(stops),
             Financial = trip is null ? null : new
             {
-                Currency = trip.Currency,
-                trip.BudgetAmount,
-                SpentAmount = spent,
-                DriverPaidAmount = driverPaid,
-                AllowanceAmount = allowances,
-                PaidOutAmount = paidOut,
-                PendingAmount = costs.Where(x => x.Status == TransportCostStatus.Pending).Sum(x => x.Amount),
+                // One calculation with the web trip details (TripFinance).
+                money.Currency,
+                money.BudgetAmount,
+                SpentAmount = money.SpentAmount,
+                DriverPaidAmount = money.DriverPaidAmount,
+                AllowanceAmount = money.AllowanceAmount,
+                PaidOutAmount = money.PaidOutAmount,
+                PendingAmount = money.PendingAmount,
                 Costs = costs.Select(x => new { x.Id, Category = x.Category.ToString(), Status = x.Status.ToString(), x.Amount, x.Currency, x.PaymentMethod, x.CardLabel, x.Location, x.CountryCode, At = x.IncurredAt ?? x.CreatedAt, x.Notes }),
                 // Cash advance for the trip and how much of it the driver's business expenses cover.
-                AdvanceAmount = advance.Amount,
-                AdvanceSpentAmount = advance.Spent,
-                AdvanceBalance = advance.Balance,
-                DriverEarningAmount = tripOrder is null ? null : BusinessService.DriverEarning(tripOrder),
-                TransportPrice = tripOrder?.TransportPrice,
+                money.AdvanceAmount,
+                money.AdvanceSpentAmount,
+                money.AdvanceBalance,
+                money.DriverEarningAmount,
+                money.TransportPrice,
+                money.OtherCurrencies,
             },
             EuStay = rolling,
             DriverHistory = historyTrips.Where(x => x.DriverId == driver.Id).Select(x => new

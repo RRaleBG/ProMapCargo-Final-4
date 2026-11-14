@@ -27,9 +27,18 @@ public sealed class ComplianceController(IComplianceService compliance, Complian
     public async Task<ActionResult<object>> AddDocument(Guid vehicleId, [FromForm] DocumentForm form, CancellationToken ct) =>
         Ok(new { Id = await compliance.AddDocumentAsync(vehicleId, form, ct) });
 
+    [HttpPut("vehicles/{vehicleId:guid}/documents/{documentId:guid}")]
+    [RequestSizeLimit(FileStorageService.MaxBytes + 1024 * 1024)]
+    public async Task<ActionResult<object>> UpdateDocument(Guid vehicleId, Guid documentId, [FromForm] DocumentForm form, CancellationToken ct) =>
+        Ok(new { Id = await compliance.UpdateDocumentAsync(vehicleId, documentId, form, ct) });
+
     [HttpPost("vehicles/{vehicleId:guid}/log")]
     public async Task<ActionResult<object>> AddLog(Guid vehicleId, [FromBody] LogEntryRequest request, CancellationToken ct) =>
         Ok(new { Id = await compliance.AddLogAsync(vehicleId, request, User.FindFirst("display_name")?.Value ?? User.Identity?.Name, ct) });
+
+    [HttpPut("vehicles/{vehicleId:guid}/log/{entryId:guid}")]
+    public async Task<ActionResult<object>> UpdateLog(Guid vehicleId, Guid entryId, [FromBody] LogEntryRequest request, CancellationToken ct) =>
+        Ok(new { Id = await compliance.UpdateLogAsync(vehicleId, entryId, request, ct) });
 
     [HttpPost("log/{entryId:guid}/resolve")]
     public async Task<IActionResult> Resolve(Guid entryId, CancellationToken ct) =>

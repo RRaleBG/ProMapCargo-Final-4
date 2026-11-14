@@ -133,7 +133,8 @@
             <button
                 type="button"
                 class="compliance-filter pm-filter-btn active pm-btn"
-                data-status-filter="all">
+                data-status-filter="all"
+                aria-pressed="true">
                 Sva vozila
                 <span>42</span>
             </button>
@@ -141,7 +142,8 @@
             <button
                 type="button"
                 class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="compliant">
+                data-status-filter="compliant"
+                aria-pressed="false">
                 Compliant
                 <span>31</span>
             </button>
@@ -149,7 +151,8 @@
             <button
                 type="button"
                 class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="expiring">
+                data-status-filter="expiring"
+                aria-pressed="false">
                 Ističe
                 <span>7</span>
             </button>
@@ -157,7 +160,8 @@
             <button
                 type="button"
                 class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="blocked">
+                data-status-filter="blocked"
+                aria-pressed="false">
                 Blokirana
                 <span>4</span>
             </button>
@@ -241,6 +245,7 @@
                     </span>
 
                     <small id="complianceLockText"></small>
+                    <ul class="compliance-issues" id="complianceIssueList"></ul>
                 </div>
 
                 <button type="button" class="lock-action" id="repairCompliance">
@@ -252,39 +257,39 @@
 
             <!-- TABS -->
 
-            <nav class="detail-tabs" aria-label="Compliance detalji">
+            <nav class="detail-tabs" role="tablist" aria-label="Compliance detalji">
 
-                <button type="button" class="detail-tab active" data-tab="documents">
+                <button type="button" class="detail-tab active" data-tab="documents" role="tab" aria-selected="true" tabindex="0">
                     Dokumenti
                     <span data-tab-count="documents">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="trailer">
+                <button type="button" class="detail-tab" data-tab="trailer" role="tab" aria-selected="false" tabindex="-1">
                     Prikolica
                     <span data-tab-count="trailer">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="service">
+                <button type="button" class="detail-tab" data-tab="service" role="tab" aria-selected="false" tabindex="-1">
                     Servis
                     <span data-tab-count="service">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="repairs">
+                <button type="button" class="detail-tab" data-tab="repairs" role="tab" aria-selected="false" tabindex="-1">
                     Popravke
                     <span data-tab-count="repairs">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="faults">
+                <button type="button" class="detail-tab" data-tab="faults" role="tab" aria-selected="false" tabindex="-1">
                     Greške
                     <span data-tab-count="faults">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="notes">
+                <button type="button" class="detail-tab" data-tab="notes" role="tab" aria-selected="false" tabindex="-1">
                     Napomene
                     <span data-tab-count="notes">0</span>
                 </button>
 
-                <button type="button" class="detail-tab" data-tab="history">
+                <button type="button" class="detail-tab" data-tab="history" role="tab" aria-selected="false" tabindex="-1">
                     Istorija
                 </button>
 
@@ -293,7 +298,7 @@
 
             <!-- DOCUMENTS -->
 
-            <section class="detail-tab-content active" data-content="documents">
+            <section class="detail-tab-content active" data-content="documents" role="tabpanel" aria-label="Dokumenti vozila">
 
                 <div class="detail-section-header">
 
@@ -316,7 +321,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="trailer">
+            <section class="detail-tab-content" data-content="trailer" role="tabpanel" aria-label="Povezana prikolica">
 
                 <div class="detail-section-header">
 
@@ -339,7 +344,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="service">
+            <section class="detail-tab-content" data-content="service" role="tabpanel" aria-label="Servis vozila">
 
                 <div class="detail-section-header">
 
@@ -364,7 +369,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="repairs">
+            <section class="detail-tab-content" data-content="repairs" role="tabpanel" aria-label="Popravke vozila">
 
                 <div class="detail-section-header">
 
@@ -387,7 +392,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="faults">
+            <section class="detail-tab-content" data-content="faults" role="tabpanel" aria-label="Greške na vozilu">
 
                 <div class="detail-section-header">
 
@@ -410,7 +415,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="notes">
+            <section class="detail-tab-content" data-content="notes" role="tabpanel" aria-label="Napomene za vozilo">
 
                 <div class="detail-section-header">
 
@@ -433,7 +438,7 @@
             </section>
 
 
-            <section class="detail-tab-content" data-content="history">
+            <section class="detail-tab-content" data-content="history" role="tabpanel" aria-label="Istorija promena">
 
                 <div class="detail-section-header">
 
@@ -460,7 +465,7 @@
 
 <!-- DOCUMENT MODAL -->
 
-<div class="compliance-modal" id="documentModal" aria-hidden="true">
+<div class="compliance-modal" id="documentModal" role="dialog" aria-modal="true" aria-labelledby="documentModalTitle" aria-hidden="true">
 
     <div class="compliance-modal-backdrop" data-close-modal></div>
 
@@ -587,6 +592,7 @@
                 </button>
 
             </div>
+            <p class="compliance-save-status" id="documentSaveStatus" role="status" aria-live="polite" hidden></p>
 
         </form>
 
@@ -597,7 +603,7 @@
 
 <!-- VEHICLE LOG MODAL (service, repair, fault, note) -->
 
-<div class="compliance-modal" id="logModal" aria-hidden="true">
+<div class="compliance-modal" id="logModal" role="dialog" aria-modal="true" aria-labelledby="logModalTitle" aria-hidden="true">
 
     <div class="compliance-modal-backdrop" data-close-modal></div>
 
@@ -697,7 +703,7 @@
 
 <!-- TRAILER MODAL -->
 
-<div class="compliance-modal" id="trailerModal" aria-hidden="true">
+<div class="compliance-modal" id="trailerModal" role="dialog" aria-modal="true" aria-hidden="true">
 
     <div class="compliance-modal-backdrop" data-close-modal></div>
 

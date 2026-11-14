@@ -87,6 +87,9 @@ public partial class DashboardPage : ContentPage
             case "bans":
                 OnTruckBansClicked(sender, e);
                 return;
+            case "driving":
+                SafeUi.Run(() => DisplayAlertAsync("Vreme vožnje", viewModel.DrivingTimeDetails, "U redu"));
+                return;
             case "call":
                 viewModel.CallDispatchCommand.Execute(null);
                 return;
@@ -104,6 +107,7 @@ public partial class DashboardPage : ContentPage
             "trip" => AppNavigation.Trip,
             "messages" => AppNavigation.Messages,
             "ees" => AppNavigation.Ees,
+            "fleet-map" => AppNavigation.FleetMap,
             "expenses" => AppNavigation.Expenses,
             "maps" => AppNavigation.InstallMaps,
             "settings" => AppNavigation.Settings,

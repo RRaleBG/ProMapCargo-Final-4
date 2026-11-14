@@ -44,7 +44,14 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
     {
         try
         {
+            // The saved address, else the app's default (most phones never change it, so the
+            // check used to stop here and never announced an update).
             var server = Preferences.Default.Get(ServerKey, string.Empty);
+            if (string.IsNullOrWhiteSpace(server))
+            {
+                server = IPlatformApplication.Current?.Services.GetService<Services.MobileServerEndpointService>()?.CurrentApiBaseUrl ?? string.Empty;
+            }
+
             if (!Uri.TryCreate(server, UriKind.Absolute, out var baseUri))
             {
                 return Result.InvokeSuccess()!;
@@ -64,6 +71,12 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
             var notes = root.TryGetProperty("notes", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
 
             if (versionCode <= InstalledVersionCode() || Preferences.Default.Get(NotifiedKey, 0) >= versionCode)
+            {
+                return Result.InvokeSuccess()!;
+            }
+
+            // Notifications switched off: not marked as announced, so it shows once they are on.
+            if (NotificationManagerCompat.From(ApplicationContext!)?.AreNotificationsEnabled() != true)
             {
                 return Result.InvokeSuccess()!;
             }

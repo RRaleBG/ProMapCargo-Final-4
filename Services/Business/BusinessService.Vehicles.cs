@@ -101,15 +101,7 @@ public sealed partial class BusinessService
         var companyId = GetRequiredCompanyId();
         Require("vehicles.manage", "dispatch.manage");
 
-        if (string.IsNullOrWhiteSpace(input.Name)) throw new ArgumentException("Naziv vozila je obavezan.");
-        if (string.IsNullOrWhiteSpace(input.Registration)) throw new ArgumentException("Registarski broj je obavezan.");
-        var vin = (input.Vin ?? "").Trim().ToUpperInvariant();
-        if (vin.Length != 17) throw new ArgumentException("VIN mora sadržati tačno 17 karaktera.");
-        if (input.Type is null) throw new ArgumentException("Tip vozila je obavezan.");
-        if (input.RegistrationExpiry is null) throw new ArgumentException("Datum isteka registracije je obavezan.");
-        if (input.Year is < 1950 or > 2100) throw new ArgumentException("Godina proizvodnje nije ispravna.");
-
-        var registration = input.Registration.Trim().ToUpperInvariant();
+        var (registration, vin) = ValidateVehicle(input);
         if (await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration, ct))
         {
             throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
@@ -120,11 +112,11 @@ public sealed partial class BusinessService
         {
             Id = Guid.NewGuid(),
             CompanyId = companyId,
-            Name = input.Name.Trim(),
+            Name = input.Name!.Trim(),
             Registration = registration,
             FleetNumber = Clean(input.FleetNumber),
             VIN = vin,
-            Type = input.Type.Value,
+            Type = input.Type!.Value,
             Make = Clean(input.Make),
             Model = Clean(input.Model),
             Year = input.Year,
@@ -164,6 +156,115 @@ public sealed partial class BusinessService
         return vehicle;
     }
 
+    /// <summary>
+    /// Changes the vehicle's data (the same form as a new vehicle). Driver and trailer stay
+    /// as assigned on /vehicles; a vehicle is retired by its status, not deleted, so its
+    /// trips and costs keep their vehicle.
+    /// </summary>
+    public async Task<Vehicle> UpdateVehicleAsync(Guid vehicleId, VehicleInput input, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage");
+        if (IsDriverOnly)
+        {
+            throw new InvalidOperationException("Vozač ne može menjati podatke vozila.");
+        }
+
+        var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)
+                      ?? throw new KeyNotFoundException("Vozilo nije pronađeno.");
+        var (registration, vin) = ValidateVehicle(input);
+        if (registration != vehicle.Registration &&
+            await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration && x.Id != vehicleId, ct))
+        {
+            throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
+        }
+
+        if (input.Type == VehicleType.Trailer && vehicle.Type != VehicleType.Trailer && vehicle.CurrentDriverId is not null)
+        {
+            throw new ArgumentException("Vozilo ima vozača: prvo ga skinite na strani Vozila, pa promenite tip u prikolicu.");
+        }
+
+        var old = new { vehicle.Registration, vehicle.Name, vehicle.Type, vehicle.Status };
+        vehicle.Name = input.Name!.Trim();
+        vehicle.Registration = registration;
+        vehicle.FleetNumber = Clean(input.FleetNumber);
+        vehicle.VIN = vin;
+        vehicle.Type = input.Type!.Value;
+        vehicle.Make = Clean(input.Make);
+        vehicle.Model = Clean(input.Model);
+        vehicle.Year = input.Year;
+        vehicle.RegistrationDate = input.RegistrationDate;
+        vehicle.RegistrationExpiry = input.RegistrationExpiry;
+        vehicle.RegistrationOffice = Clean(input.RegistrationOffice);
+        vehicle.RegistrationDocument = Clean(input.RegistrationDocument);
+        vehicle.Engine = Clean(input.Engine);
+        vehicle.EnginePowerKw = input.EnginePowerKw;
+        vehicle.EmissionClass = Clean(input.EmissionClass);
+        vehicle.Fuel = input.Fuel ?? vehicle.Fuel;
+        vehicle.GrossWeightTons = input.GrossWeightTons ?? vehicle.GrossWeightTons;
+        vehicle.EmptyWeightTons = input.EmptyWeightTons;
+        vehicle.HeightMeters = input.HeightMeters ?? vehicle.HeightMeters;
+        vehicle.WidthMeters = input.WidthMeters ?? vehicle.WidthMeters;
+        vehicle.LengthMeters = input.LengthMeters ?? vehicle.LengthMeters;
+        vehicle.AxleLoadTons = input.AxleLoadTons ?? vehicle.AxleLoadTons;
+        vehicle.Axles = input.Axles ?? vehicle.Axles;
+        vehicle.MaxSpeedKmh = input.MaxSpeedKmh ?? vehicle.MaxSpeedKmh;
+        vehicle.Status = input.Status ?? vehicle.Status;
+        vehicle.Department = Clean(input.Department);
+        vehicle.FuelCard = Clean(input.FuelCard);
+        vehicle.Notes = Clean(input.Notes);
+        vehicle.TechnicalInspectionExpiry = input.TechnicalInspectionExpiry;
+        vehicle.TirExpiry = input.TirExpiry;
+        vehicle.EuroConfirmationExpiry = input.EuroConfirmationExpiry;
+        vehicle.TachographCalibrationExpiry = input.TachographCalibrationExpiry;
+        // The odometer only grows (telematics and fuel entries raise it too).
+        if (input.OdometerKm is { } km && (vehicle.OdometerKm is null || km > vehicle.OdometerKm)) vehicle.OdometerKm = km;
+        vehicle.Hazmat = input.Hazmat;
+
+        audit.Add("Vehicle.Update", nameof(Vehicle), vehicle.Id, new { vehicle.Registration, vehicle.Name, vehicle.Type, vehicle.Status }, old);
+        await db.SaveChangesAsync(ct);
+        return vehicle;
+    }
+
+    /// <summary>
+    /// The rules of the vehicle form (new and edit): required fields, VIN, and figures a truck
+    /// can have, so a typo (40 m high, -5 t) does not reach routing and the restriction checks.
+    /// </summary>
+    private static (string Registration, string Vin) ValidateVehicle(VehicleInput input)
+    {
+        if (string.IsNullOrWhiteSpace(input.Name)) throw new ArgumentException("Naziv vozila je obavezan.");
+        if (string.IsNullOrWhiteSpace(input.Registration)) throw new ArgumentException("Registarski broj je obavezan.");
+        var registration = input.Registration.Trim().ToUpperInvariant();
+        if (registration.Length > 20) throw new ArgumentException("Registarski broj može imati najviše 20 karaktera.");
+        var vin = (input.Vin ?? "").Trim().ToUpperInvariant();
+        if (vin.Length != 17) throw new ArgumentException("VIN mora sadržati tačno 17 karaktera.");
+        if (vin.Any(c => c is 'I' or 'O' or 'Q' || !char.IsAsciiLetterOrDigit(c))) throw new ArgumentException("VIN sadrži samo slova i cifre, bez I, O i Q.");
+        if (input.Type is null) throw new ArgumentException("Tip vozila je obavezan.");
+        if (input.RegistrationExpiry is null) throw new ArgumentException("Datum isteka registracije je obavezan.");
+        if (input.RegistrationDate is { } registered && registered > input.RegistrationExpiry) throw new ArgumentException("Datum registracije ne može biti posle isteka registracije.");
+        if (input.Year is < 1950 or > 2100) throw new ArgumentException("Godina proizvodnje nije ispravna.");
+
+        Range(input.GrossWeightTons, 0.5m, 80m, "Ukupna masa (t)");
+        Range(input.EmptyWeightTons, 0.3m, 60m, "Masa praznog vozila (t)");
+        Range(input.HeightMeters, 1m, 5m, "Visina (m)");
+        Range(input.WidthMeters, 1m, 3.5m, "Širina (m)");
+        Range(input.LengthMeters, 2m, 30m, "Dužina (m)");
+        Range(input.AxleLoadTons, 0.5m, 20m, "Osovinsko opterećenje (t)");
+        Range(input.MaxSpeedKmh, 10m, 160m, "Najveća brzina (km/h)");
+        if (input.Axles is < 1 or > 12) throw new ArgumentException("Broj osovina mora biti između 1 i 12.");
+        if (input.EnginePowerKw is < 1 or > 2000) throw new ArgumentException("Snaga motora mora biti između 1 i 2000 kW.");
+        if (input.OdometerKm is < 0) throw new ArgumentException("Kilometraža ne može biti negativna.");
+        if (input.EmptyWeightTons is { } empty && input.GrossWeightTons is { } gross && empty > gross)
+            throw new ArgumentException("Masa praznog vozila ne može biti veća od ukupne mase.");
+
+        return (registration, vin);
+
+        static void Range(decimal? value, decimal min, decimal max, string label)
+        {
+            if (value is { } v && (v < min || v > max))
+                throw new ArgumentException($"{label} mora biti između {min:0.##} i {max:0.##}.");
+        }
+    }
     // ---- Vehicle assignment: the only place where a driver and a trailer are paired with a vehicle ----
 
     /// <summary>

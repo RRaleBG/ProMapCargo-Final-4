@@ -10,7 +10,9 @@ public sealed record AppReleaseInfo(
     [property: JsonPropertyName("notes")] string? Notes,
     [property: JsonPropertyName("publishedAt")] DateTimeOffset? PublishedAt,
     [property: JsonPropertyName("sizeBytes")] long SizeBytes,
-    [property: JsonPropertyName("downloadPath")] string DownloadPath);
+    [property: JsonPropertyName("downloadPath")] string DownloadPath,
+    // Null from an older server: then only Android's signature check guards the package.
+    [property: JsonPropertyName("sha256")] string? Sha256 = null);
 
 /// <summary>
 /// Looks on the server for a newer app (at start-up and when the driver comes back to the
@@ -133,6 +135,23 @@ public sealed class AppUpdateService(ApiClient apiClient, IMobileNotifier notifi
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(10));
             await apiClient.DownloadAppAsync(release.DownloadPath, path, progress, timeout.Token).ConfigureAwait(false);
+
+            // The package must be exactly the one the server published (a proxy or a broken
+            // transfer must not reach the installer).
+            if (!string.IsNullOrWhiteSpace(release.Sha256))
+            {
+                string actual;
+                await using (var stream = File.OpenRead(path))
+                {
+                    actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(stream, timeout.Token).ConfigureAwait(false));
+                }
+
+                if (!actual.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(path);
+                    throw new IOException("Preuzeti paket se ne slaže sa objavljenom verzijom. Pokušajte ponovo.");
+                }
+            }
 
             // Android shows its installer; the driver confirms there (and the first time allows
             // installing from this app). The app restarts in the new version.

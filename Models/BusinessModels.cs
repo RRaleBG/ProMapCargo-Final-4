@@ -501,6 +501,11 @@ public sealed class TransportCost
     public Guid? DriverId { get; set; }
     public Guid? ReceiptFileId { get; set; }
     public Guid? CreatedByUserId { get; set; }
+    /// <summary>
+    /// Id the phone gave the expense when it was entered: a second send of the same expense
+    /// (the answer was lost on a weak signal) finds this row instead of adding a copy.
+    /// </summary>
+    public Guid? ClientId { get; set; }
 }
 
 

@@ -31,10 +31,16 @@ public sealed class MobileAuthController( UserManager<ApplicationUser> userManag
             return Unauthorized(new { message = "Invalid credentials." });
         }
 
-        var signInResult = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false).ConfigureAwait(false);
+        var signInResult = await signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true).ConfigureAwait(false);
+        if (signInResult.IsLockedOut)
+        {
+            // Too many wrong passwords (Identity lockout): the same rule as the web sign-in.
+            return Unauthorized(new { message = "Nalog je privremeno zaključan zbog više pogrešnih lozinki. Pokušajte ponovo za nekoliko minuta." });
+        }
+
         if (!signInResult.Succeeded)
         {
-            return Unauthorized(new { message = "Invalid credentials." });
+            return Unauthorized(new { message = "Pogrešna e-pošta ili lozinka." });
         }
 
         return Ok(await tokenService.CreateAsync(user, ct).ConfigureAwait(false));

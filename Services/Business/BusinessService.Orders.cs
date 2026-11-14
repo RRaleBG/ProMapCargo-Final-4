@@ -168,28 +168,6 @@ public sealed partial class BusinessService
         }
     }
 
-    /// <summary>
-    /// The advance against the business expenses the driver paid himself (cash or his own card;
-    /// not rejected; allowances and payouts are not expenses). Balance above zero: the driver
-    /// returns it; below zero: the company owes the driver.
-    /// </summary>
-    internal static (decimal? Amount, decimal Spent, decimal? Balance) AdvanceSettlement(TransportOrder? order, IEnumerable<TransportCost> tripCosts)
-    {
-        var spent = tripCosts
-            .Where(x => x.Status != TransportCostStatus.Rejected &&
-                        x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment) &&
-                        x.PaymentMethod is "cash" or "driver-card")
-            .Sum(x => x.Amount);
-        var amount = order?.AdvanceAmount;
-        return (amount, spent, amount is decimal given ? given - spent : null);
-    }
-
-    /// <summary>The driver's share of the transport price, or null when price or percent is missing.</summary>
-    internal static decimal? DriverEarning(TransportOrder order)
-        => order.TransportPrice is decimal price && order.DriverEarningPercent is decimal percent
-            ? Math.Round(price * percent / 100m, 2, MidpointRounding.AwayFromZero)
-            : null;
-
     public async Task<TransportOrder?> OrderAsync(Guid orderId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();

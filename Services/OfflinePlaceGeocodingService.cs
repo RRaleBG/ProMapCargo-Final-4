@@ -16,11 +16,11 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
     private PlaceIndex? index;
     private string signature = "";
 
-    public async Task<IReadOnlyList<object>> SearchAsync(string query, int limit, CancellationToken ct)
+    public async Task<IReadOnlyList<object>> SearchAsync(string query, int limit, CancellationToken ct, double? nearLat = null, double? nearLon = null)
     {
         var places = await GetIndexAsync(ct);
         return places
-            .Search(query, Math.Clamp(limit, 1, 10))
+            .Search(query, Math.Clamp(limit, 1, 10), nearLat, nearLon)
             .Select(match => (object)new GeocodeResult
             {
                 Lat = match.Entry.Lat,

@@ -87,6 +87,11 @@
     // Every country with a ban now or in the next 24 hours gets the red dashed border; a ban in
     // force also gets a light red fill and a thicker line (nationwide stronger than regional).
     function render() {
+        renderCountries();
+        renderRouteBanner();
+    }
+
+    function renderCountries() {
         const map = state.map;
         const source = map?.getSource(SOURCE);
         if (!source || !state.countries || !state.calendar) return;
@@ -210,10 +215,132 @@
         document.getElementById("navWeight")?.addEventListener("change", render);
     }
 
+    // ---- Bans on the route: where the truck will be, at the time it will be there ----
+
+    const route = { coordinates: null, durationSeconds: 0, departure: null, showBanner: true };
+    const SAMPLE_METERS = 2000;
+
+    function metersBetween(a, b) {
+        const lat = ((a[1] + b[1]) / 2) * Math.PI / 180;
+        const dx = (b[0] - a[0]) * 111320 * Math.cos(lat);
+        const dy = (b[1] - a[1]) * 110540;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function insideRing(point, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [xi, yi] = ring[i];
+            const [xj, yj] = ring[j];
+            if ((yi > point[1]) !== (yj > point[1]) && point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    function insidePolygon(point, rings) {
+        return insideRing(point, rings[0]) && !rings.slice(1).some((hole) => insideRing(point, hole));
+    }
+
+    function countryAt(point) {
+        for (const feature of state.countries?.features ?? []) {
+            const g = feature.geometry;
+            const polygons = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : [];
+            if (polygons.some((rings) => insidePolygon(point, rings))) return feature.properties;
+        }
+        return null;
+    }
+
+    /**
+     * Countries the route enters while a ban is in force there (for this truck), with the
+     * estimated local time. The time along the route is spread by distance over the route's
+     * duration from the departure. Null while the borders or the calendar are not loaded.
+     */
+    function routeConflicts() {
+        if (!state.countries || !state.calendar || !route.coordinates || route.coordinates.length < 2) return null;
+        const coords = route.coordinates;
+        const total = coords.slice(1).reduce((sum, point, i) => sum + metersBetween(coords[i], point), 0);
+        if (!(total > 0)) return [];
+
+        const conflicts = new Map();
+        let travelled = 0;
+        let nextSample = 0;
+        let lastCode = null;
+        for (let i = 0; i < coords.length; i++) {
+            if (i > 0) travelled += metersBetween(coords[i - 1], coords[i]);
+            if (travelled < nextSample && i !== coords.length - 1) continue;
+            nextSample = travelled + SAMPLE_METERS;
+
+            const country = countryAt(coords[i]);
+            const code = country?.code ?? null;
+            if (!code || conflicts.has(code)) {
+                lastCode = code;
+                continue;
+            }
+
+            const at = new Date(route.departure.getTime() + (route.durationSeconds * 1000 * travelled) / total);
+            const bans = activeBans(at).get(code);
+            if (bans) {
+                const zone = state.calendar.countries.find((c) => c.countryCode === code);
+                conflicts.set(code, {
+                    code,
+                    name: zone?.nameSr ?? country.name ?? code,
+                    at,
+                    clock: clock(at, zone?.timeZone ?? "Europe/Belgrade"),
+                    bans,
+                    // Crossed while already inside means the ban starts on the way through.
+                    enteredHere: lastCode !== code,
+                });
+            }
+            lastCode = code;
+        }
+        return [...conflicts.values()];
+    }
+
+    /** One line per country for the driver, "" when the route is clear, null when unknown yet. */
+    function routeWarning() {
+        const conflicts = routeConflicts();
+        if (conflicts === null) return null;
+        return conflicts
+            .map((c) => `${c.name}: zabrana ${c.bans.map((b) => `${b.start}–${b.end}${b.regional ? " (deo puteva)" : ""}`).join(", ")}, ruta tamo oko ${c.clock}`)
+            .join("\n");
+    }
+
+    function renderRouteBanner() {
+        const host = state.map?.getContainer?.();
+        if (!host) return;
+        let banner = host.querySelector(".promap-route-ban");
+        const text = route.showBanner ? routeWarning() : null;
+        if (!text) {
+            banner?.remove();
+            return;
+        }
+        if (!banner) {
+            banner = document.createElement("div");
+            banner.className = "promap-route-ban";
+            banner.setAttribute("role", "alert");
+            banner.style.cssText = "position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;max-width:min(560px,90%);" +
+                "background:#1f0a0a;border:1px solid #dc2626;color:#fecaca;border-radius:10px;padding:8px 12px;font-size:13px;" +
+                "line-height:1.4;white-space:pre-line;box-shadow:0 6px 18px rgba(0,0,0,.45)";
+            host.appendChild(banner);
+        }
+        banner.textContent = "Zabrana vožnje kamiona na ruti (lokalno vreme):\n" + text;
+    }
+
+    /** The drawn route; checked again when the calendar reloads and every minute. */
+    function setRoute(coordinates, durationSeconds, options = {}) {
+        route.coordinates = Array.isArray(coordinates) && coordinates.length > 1 ? coordinates : null;
+        route.durationSeconds = Number(durationSeconds) || 0;
+        route.departure = options.departure instanceof Date ? options.departure : new Date();
+        route.showBanner = options.showBanner !== false;
+        renderRouteBanner();
+    }
+
     window.addEventListener("promap:navigation-map-ready", (event) => {
         const map = event.detail?.map;
         if (map) attach(map);
     });
 
-    window.ProMapTruckBans = { activeBans, render };
+    window.ProMapTruckBans = { activeBans, render, setRoute, routeConflicts, routeWarning };
 })();

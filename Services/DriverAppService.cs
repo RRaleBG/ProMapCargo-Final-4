@@ -7,7 +7,11 @@ namespace ProMapCargo.Api.Services;
 /// <summary>What the signed-in driver does from the app or /driver: stops, break, incident, routes, own messages and profile.</summary>
 public interface IDriverAppService
 {
-    Task<object> UpdateStopAsync(Guid stopId, bool arrive, CancellationToken ct);
+    /// <param name="at">When it happened on the phone (sent later without signal); null is now.</param>
+    Task<object> UpdateStopAsync(Guid stopId, bool arrive, DateTimeOffset? at, CancellationToken ct);
+
+    /// <summary>Proof of delivery of a stop: photos of the documents, the recipient's signature and name.</summary>
+    Task<object> SaveDeliveryProofAsync(Guid stopId, DeliveryProofForm form, CancellationToken ct);
 
     Task<object> TogglePauseAsync(CancellationToken ct);
 
@@ -26,18 +30,26 @@ public interface IDriverAppService
     Task<Trip> StartTripAsync(Guid tripId, CancellationToken ct);
 }
 
-public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContext current, AuditWriter audit, DriverPortalQueries portalQueries) : IDriverAppService
+public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContext current, AuditWriter audit, DriverPortalQueries portalQueries, FileStorageService files) : IDriverAppService
 {
     private static NotFoundException NoDriver() => new("NoDriver", "Nalog nije povezan sa vozačem.");
 
-    public async Task<object> UpdateStopAsync(Guid stopId, bool arrive, CancellationToken ct)
+    public async Task<object> UpdateStopAsync(Guid stopId, bool arrive, DateTimeOffset? at, CancellationToken ct)
     {
         var (c, driver) = await DriverAsync(ct);
         var trip = await portalQueries.ActiveTripAsync(c, driver.Id, ct, tracked: true);
         var stop = trip is null ? null : await db.TransportStops.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == stopId && x.TransportOrderId == trip.TransportOrderId, ct);
         if (trip is null || stop is null) throw new NotFoundException("NotFound", "Stanica nije deo aktivne ture.");
 
-        var now = DateTimeOffset.UtcNow;
+        // The phone's own time when it was queued without signal: never in the future, at most
+        // a week back, and a completion never before its arrival.
+        var serverNow = DateTimeOffset.UtcNow;
+        var now = at is { } reported && reported < serverNow ? (reported < serverNow.AddDays(-7) ? serverNow.AddDays(-7) : reported) : serverNow;
+        if (!arrive && stop.ArrivedAt is { } arrivedAt && now < arrivedAt)
+        {
+            now = arrivedAt;
+        }
+
         if (arrive)
         {
             if (stop.Status != TransportStopStatus.Planned) throw new ConflictException("Conflict", "Dolazak na ovu stanicu je već evidentiran.");
@@ -287,6 +299,96 @@ public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContex
                ?? throw new NotFoundException("NotFound", "Ruta nije pronađena.");
     }
 
+    public async Task<object> SaveDeliveryProofAsync(Guid stopId, DeliveryProofForm form, CancellationToken ct)
+    {
+        var (c, driver) = await DriverAsync(ct);
+
+        // Any stop of the driver's own trips: the proof is sent right before or after the last
+        // stop is completed, and then the trip is no longer the active one.
+        var stop = await db.TransportStops.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == stopId, ct)
+            ?? throw new NotFoundException("NotFound", "Stanica nije pronađena.");
+        var trip = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.TransportOrderId == stop.TransportOrderId && x.DriverId == driver.Id)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(ct)
+            ?? throw new PermissionDeniedException("Dokaz isporuke možete poslati samo za svoju turu.");
+
+        var photos = form.Photos?.Where(x => x is { Length: > 0 }).ToList() ?? [];
+        if (photos.Count > MaxProofPhotos)
+            throw new ValidationException($"Najviše {MaxProofPhotos} slika po stanici.");
+        if (photos.Count == 0 && form.Signature is not { Length: > 0 } && string.IsNullOrWhiteSpace(form.RecipientName))
+            throw new ValidationException("Dodajte sliku dokumenta, potpis ili ime primaoca.");
+
+        var stored = new List<StoredFile>();
+        StoredFile? signature;
+        try
+        {
+            foreach (var photo in photos)
+            {
+                stored.Add((await files.SaveAsync(photo, c, ct))!);
+            }
+
+            signature = await files.SaveAsync(form.Signature, c, ct);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new ValidationException(ex.Message);
+        }
+
+        // One confirmation per stop; a second send adds its photos and replaces the signature.
+        var confirmation = await db.DeliveryConfirmations.SingleOrDefaultAsync(x => x.CompanyId == c && x.StopId == stop.Id, ct);
+        if (confirmation is null)
+        {
+            confirmation = new DeliveryConfirmation
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = c,
+                TransportOrderId = stop.TransportOrderId,
+                TripId = trip.Id,
+                StopId = stop.Id,
+                DriverId = driver.Id,
+            };
+            db.DeliveryConfirmations.Add(confirmation);
+        }
+
+        var serverNow = DateTimeOffset.UtcNow;
+        confirmation.ConfirmedAt = form.At is { } at && at < serverNow && at > serverNow.AddDays(-7) ? at : serverNow;
+        confirmation.RecipientName = Clean(form.RecipientName) ?? confirmation.RecipientName;
+        confirmation.Notes = Clean(form.Notes) ?? confirmation.Notes;
+        if (signature is not null)
+        {
+            confirmation.SignatureReference = signature.Id.ToString();
+        }
+
+        if (stored.Count > 0)
+        {
+            confirmation.DocumentReference = string.Join(';',
+                ProofFileIds(confirmation.DocumentReference).Concat(stored.Select(x => x.Id)).Distinct());
+        }
+
+        audit.Add("Driver.DeliveryProof", nameof(TransportStop), stop.Id, new { stop.Name, Photos = stored.Count, Signed = signature is not null, confirmation.RecipientName });
+        await db.SaveChangesAsync(ct);
+        return new
+        {
+            confirmation.Id,
+            confirmation.RecipientName,
+            SignatureFileId = ProofFileIds(confirmation.SignatureReference).Cast<Guid?>().FirstOrDefault(),
+            PhotoFileIds = ProofFileIds(confirmation.DocumentReference),
+        };
+    }
+
+    private const int MaxProofPhotos = 8;
+
+    /// <summary>Stored file ids kept in a reference field ("id;id;...").</summary>
+    public static List<Guid> ProofFileIds(string? reference)
+        => (reference ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => Guid.TryParse(x, out var id) ? id : Guid.Empty)
+            .Where(x => x != Guid.Empty)
+            .ToList();
+
+    private static string? Clean(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim()[..Math.Min(value.Trim().Length, 200)];
+
     private async Task<(Guid CompanyId, Driver Driver)> DriverAsync(CancellationToken ct)
     {
         var c = current.CompanyId ?? throw new UnauthorizedAccessException();
@@ -297,6 +399,19 @@ public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContex
 }
 
 public sealed record RejectRequest(string? Reason);
+
+/// <summary>Body of a stop arrive/complete: the phone's time when it was queued without signal.</summary>
+public sealed record StopActionRequest(DateTimeOffset? At);
+
+/// <summary>Proof of delivery from the phone (multipart form).</summary>
+public sealed class DeliveryProofForm
+{
+    public List<IFormFile>? Photos { get; set; }
+    public IFormFile? Signature { get; set; }
+    public string? RecipientName { get; set; }
+    public string? Notes { get; set; }
+    public DateTimeOffset? At { get; set; }
+}
 
 public sealed record IncidentRequest(string? Message, string? Severity);
 

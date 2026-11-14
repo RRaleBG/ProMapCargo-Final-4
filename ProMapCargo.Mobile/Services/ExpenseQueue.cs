@@ -71,6 +71,8 @@ public sealed class ExpenseQueue
     /// <summary>Sends the expense now; without a connection it is kept and sent later. True when sent.</summary>
     public async Task<bool> SubmitAsync(DriverExpenseDraft draft, CancellationToken cancellationToken)
     {
+        // The same id on every send of this expense (now and from the queue later).
+        draft = draft.ClientId is null ? draft with { ClientId = Guid.NewGuid() } : draft;
         try
         {
             await apiClient.AddTripCostAsync(draft, cancellationToken).ConfigureAwait(false);

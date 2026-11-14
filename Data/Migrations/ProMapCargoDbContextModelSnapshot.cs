@@ -1377,6 +1377,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("category");
 
+                    b.Property<Guid?>("ClientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_id");
+
                     b.Property<Guid>("CompanyId")
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
@@ -1476,6 +1480,11 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_transport_costs_company_id");
+
+                    b.HasIndex("CompanyId", "ClientId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transport_costs_company_id_client_id")
+                        .HasFilter("client_id IS NOT NULL");
 
                     b.ToTable("transport_costs", (string)null);
                 });

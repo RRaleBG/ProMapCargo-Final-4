@@ -52,6 +52,10 @@ window.ProMap = window.ProMap || {};
             start: null,
             end: null,
         },
+        geocodeRequests: {
+            start: 0,
+            end: 0,
+        },
 
         routing: false,
         live: false,
@@ -147,7 +151,7 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261031-promap-dark-v16";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261114-promap-dark-v19";
 
     const LOCAL_MAPLIBRE_CSS_ID = "promap-local-maplibre-css";
 
@@ -1943,8 +1947,14 @@ window.ProMap = window.ProMap || {};
     // ============================================================
 
     async function geocode(query) {
+        // The truck's position, else the map centre: the nearer place of the same name first.
+        const near = state.currentPosition ??
+            (state.map?.getCenter ? { latitude: state.map.getCenter().lat, longitude: state.map.getCenter().lng } : null);
+        const nearQuery = near && Number.isFinite(near.latitude) && Number.isFinite(near.longitude)
+            ? `&lat=${near.latitude.toFixed(5)}&lon=${near.longitude.toFixed(5)}`
+            : "";
         const response = await fetch(
-            `/api/geocode?q=${encodeURIComponent(query)}&limit=5`,
+            `/api/geocode?q=${encodeURIComponent(query)}&limit=8${nearQuery}`,
             {
                 headers: {
                     Accept: "application/json",
@@ -1969,6 +1979,30 @@ window.ProMap = window.ProMap || {};
         return Array.isArray(payload) ? payload : [];
     }
 
+    // Kinds of the place index (server /api/geocode "type").
+    const PLACE_KINDS = {
+        city: { glyph: "🏙️", label: "Grad" },
+        town: { glyph: "🏙️", label: "Mesto" },
+        village: { glyph: "🏘️", label: "Selo" },
+        suburb: { glyph: "🏘️", label: "Naselje" },
+        hamlet: { glyph: "🏘️", label: "Zaselak" },
+        street: { glyph: "🛣️", label: "Ulica" },
+        fuel: { glyph: "⛽", label: "Pumpa" },
+        truckstop: { glyph: "🚛", label: "Stajalište za kamione" },
+        truckparking: { glyph: "🅿️", label: "Parking za kamione" },
+        bordercrossing: { glyph: "🛂", label: "Granični prelaz" },
+        company: { glyph: "🏢", label: "Firma" },
+        factory: { glyph: "🏭", label: "Fabrika" },
+        warehouse: { glyph: "📦", label: "Magacin" },
+    };
+
+    function distanceKm(a, b) {
+        const lat = ((a.latitude + b.latitude) / 2) * Math.PI / 180;
+        const dx = (b.longitude - a.longitude) * 111.32 * Math.cos(lat);
+        const dy = (b.latitude - a.latitude) * 110.54;
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
     function clearSuggestions(target) {
         const box = $(
             target === "start" ? "navStartSuggestions" : "navEndSuggestions",
@@ -1990,7 +2024,15 @@ window.ProMap = window.ProMap || {};
 
         box.innerHTML = "";
 
-        for (const item of items.slice(0, 5)) {
+        if (items.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "nav-suggestion-empty";
+            empty.textContent = "Nema rezultata. Probajte samo naziv mesta ili ulice.";
+            box.appendChild(empty);
+            return;
+        }
+
+        for (const item of items.slice(0, 8)) {
             const point = normalizePoint(item);
 
             if (!point) {
@@ -2007,7 +2049,29 @@ window.ProMap = window.ProMap || {};
                 point.label ||
                 `${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)}`;
 
-            button.textContent = display;
+            // Icon and kind (pumpa, parking za kamione, granični prelaz...), distance from the
+            // truck or the map centre, then where: the right place is clear at a glance.
+            const kind = PLACE_KINDS[String(item.type ?? "").toLowerCase()];
+            const [title, ...rest] = display.split(",");
+            const near = state.currentPosition;
+            const km = near ? distanceKm(near, point) : null;
+            const subtitle = [kind?.label, km === null ? null : km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`, rest.join(",").trim()]
+                .filter(Boolean)
+                .join(" · ");
+
+            const icon = document.createElement("span");
+            icon.className = "nav-suggestion-icon";
+            icon.setAttribute("aria-hidden", "true");
+            icon.textContent = kind?.glyph ?? "📌";
+            const text = document.createElement("span");
+            text.className = "nav-suggestion-text";
+            const strong = document.createElement("strong");
+            strong.textContent = title.trim();
+            const small = document.createElement("small");
+            small.textContent = subtitle;
+            text.append(strong, small);
+            button.append(icon, text);
+            button.title = display;
 
             button.addEventListener("click", () => {
                 if (target === "start") {
@@ -2082,9 +2146,16 @@ window.ProMap = window.ProMap || {};
             return;
         }
 
+        // Only the newest request may fill the list: a slow answer to "Beo" must not replace
+        // the answer to "Beograd".
+        const request = (state.geocodeRequests[target] = (state.geocodeRequests[target] ?? 0) + 1);
         state.geocodeTimers[target] = window.setTimeout(async () => {
             try {
                 const items = await geocode(value);
+
+                if (request !== state.geocodeRequests[target]) {
+                    return;
+                }
 
                 renderSuggestions(target, items);
             } catch (error) {
@@ -3250,6 +3321,14 @@ window.ProMap = window.ProMap || {};
             selected?.analysis?.violations ??
             response?.violations ??
             [],
+        );
+
+        // Truck bans the route runs into on the way (country, local time). The app shows
+        // the warning itself (window.ProMapTruckBans.routeWarning), the web on the map.
+        window.ProMapTruckBans?.setRoute?.(
+            state.routeCoordinates.map(([lat, lon]) => [lon, lat]),
+            Number(selected?.duration ?? response?.summary?.durationSeconds) || 0,
+            { showBanner: !state.mobileMode },
         );
 
         setHidden(

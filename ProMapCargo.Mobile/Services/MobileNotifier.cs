@@ -184,10 +184,15 @@ public sealed class MobileNotifier : IMobileNotifier
 
         if (contentPage.Content is not Layout baseLayout)
         {
-            var fallbackGrid = new Grid();
-            if (contentPage.Content is not null)
+            var fallbackGrid = new Grid
             {
-                fallbackGrid.Children.Add(contentPage.Content);
+                BindingContext = contentPage.BindingContext
+            };
+
+            if (contentPage.Content is BindableObject existingContent)
+            {
+                existingContent.BindingContext ??= contentPage.BindingContext;
+                fallbackGrid.Children.Add((View)existingContent);
             }
 
             contentPage.Content = fallbackGrid;
@@ -209,16 +214,21 @@ public sealed class MobileNotifier : IMobileNotifier
             StyleId = "PmToastHost",
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
-            ZIndex = 9999
+            ZIndex = 9999,
+            BindingContext = contentPage.BindingContext
         };
 
         if (baseLayout is Grid grid)
         {
+            grid.BindingContext ??= contentPage.BindingContext;
             grid.Children.Add(host);
         }
         else
         {
-            var wrapper = new Grid();
+            var wrapper = new Grid
+            {
+                BindingContext = contentPage.BindingContext
+            };
             wrapper.Children.Add(baseLayout);
             wrapper.Children.Add(host);
             contentPage.Content = wrapper;

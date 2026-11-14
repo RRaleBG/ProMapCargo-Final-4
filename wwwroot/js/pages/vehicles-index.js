@@ -910,6 +910,16 @@
         }
     );
 
+    // Change the selected vehicle's data on the vehicle form (/vehicles/new?id=).
+    var editVehicleButton = document.getElementById("editVehicle");
+    if (editVehicleButton) {
+        editVehicleButton.addEventListener("click", function () {
+            if (state.selectedVehicleId) {
+                window.location.href = "/vehicles/new?id=" + encodeURIComponent(state.selectedVehicleId);
+            }
+        });
+    }
+
     elements.showVehicleTrip.addEventListener(
         "click",
         function () {

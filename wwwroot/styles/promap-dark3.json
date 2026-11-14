@@ -986,8 +986,7 @@
         false
       ],
       "paint": {
-        "line-color": "#b7c6c6",
-        "line-width": [
+        "line-color": [
           "interpolate",
           [
             "linear"
@@ -995,20 +994,36 @@
           [
             "zoom"
           ],
+          12,
+          "#6f8784",
+          15,
+          "#536e6a",
+          18,
+          "#4b6763"
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.6
+          ],
+          [
+            "zoom"
+          ],
           10,
           0.3,
-          11,
-          0.5,
           12,
-          0.72,
+          0.8,
           14,
-          1.05,
+          1.6,
           16,
-          2.02,
+          4,
+          17,
+          7,
           18,
-          5.86,
+          11,
           19,
-          10.54
+          17
         ],
         "line-opacity": [
           "interpolate",
@@ -1019,17 +1034,13 @@
             "zoom"
           ],
           10,
-          0.28,
-          11,
-          0.42,
+          0.35,
           12,
-          0.55,
+          0.6,
           14,
-          0.7,
+          0.85,
           16,
-          0.84,
-          18,
-          0.98
+          1
         ]
       }
     },
@@ -1058,8 +1069,30 @@
         false
       ],
       "paint": {
-        "line-color": "#819899",
+        "line-color": "#435d59",
         "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.6
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.4,
+          14,
+          0.9,
+          16,
+          2.2,
+          17,
+          3.8,
+          18,
+          6,
+          19,
+          9
+        ],
+        "line-opacity": [
           "interpolate",
           [
             "linear"
@@ -1068,17 +1101,10 @@
             "zoom"
           ],
           12,
-          0.4,
-          14,
-          0.72,
-          16,
-          1.49,
-          18,
-          4.42,
-          19,
-          7.96
-        ],
-        "line-opacity": 0.68
+          0.5,
+          15,
+          0.85
+        ]
       }
     },
     {
@@ -2288,24 +2314,31 @@
             "zoom"
           ],
           10,
-          8,
-          12,
           9,
+          12,
+          10,
           14,
-          10.5,
-          15,
-          12
+          12,
+          16,
+          14.5,
+          17,
+          16,
+          18,
+          17.5
         ],
         "text-max-angle": 30,
         "text-max-width": 12,
         "symbol-spacing": 220,
         "text-optional": false,
-        "text-padding": 1
+        "text-padding": 1,
+        "text-letter-spacing": 0.02,
+        "text-pitch-alignment": "viewport",
+        "text-rotation-alignment": "map"
       },
       "paint": {
-        "text-color": "#d9e8e5",
-        "text-halo-color": "#091318",
-        "text-halo-width": 1.5
+        "text-color": "#eef7f5",
+        "text-halo-color": "#06100e",
+        "text-halo-width": 2
       }
     },
     {
@@ -2352,21 +2385,26 @@
             "zoom"
           ],
           13,
-          9,
+          10.5,
           15,
-          11,
+          12.5,
           17,
-          13
+          15.5,
+          19,
+          17.5
         ],
         "text-max-angle": 35,
         "text-max-width": 14,
         "text-optional": false,
-        "text-padding": 1
+        "text-padding": 1,
+        "text-letter-spacing": 0.02,
+        "text-pitch-alignment": "viewport",
+        "text-rotation-alignment": "map"
       },
       "paint": {
-        "text-color": "#d9e8e5",
-        "text-halo-color": "#091318",
-        "text-halo-width": 1.5
+        "text-color": "#eef7f5",
+        "text-halo-color": "#06100e",
+        "text-halo-width": 2
       }
     },
     {
@@ -2822,6 +2860,275 @@
         "icon-size": 0.55,
         "icon-optional": true,
         "icon-allow-overlap": false
+      },
+      "paint": {
+        "text-color": "#d9e8e5",
+        "text-halo-color": "#091318",
+        "text-halo-width": 1.5
+      }
+    },
+    {
+      "id": "poi-fuel",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "pois",
+      "minzoom": 11,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "fuel"
+      ],
+      "layout": {
+        "icon-image": "promap-fuel",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          11,
+          0.5599999999999999,
+          16,
+          0.8049999999999999
+        ],
+        "icon-allow-overlap": false,
+        "icon-optional": false,
+        "symbol-sort-key": -10,
+        "text-field": [
+          "step",
+          [
+            "zoom"
+          ],
+          "",
+          14,
+          [
+            "coalesce",
+            [
+              "get",
+              "name"
+            ],
+            ""
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 10,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-optional": true,
+        "text-max-width": 8
+      },
+      "paint": {
+        "text-color": "#d9e8e5",
+        "text-halo-color": "#091318",
+        "text-halo-width": 1.5
+      }
+    },
+    {
+      "id": "poi-charging",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "pois",
+      "minzoom": 13,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "charging_station"
+      ],
+      "layout": {
+        "icon-image": "promap-charging",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13,
+          0.48,
+          16,
+          0.69
+        ],
+        "icon-allow-overlap": false,
+        "icon-optional": false,
+        "symbol-sort-key": 0,
+        "text-field": [
+          "step",
+          [
+            "zoom"
+          ],
+          "",
+          15,
+          [
+            "coalesce",
+            [
+              "get",
+              "name"
+            ],
+            ""
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 10,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-optional": true,
+        "text-max-width": 8
+      },
+      "paint": {
+        "text-color": "#d9e8e5",
+        "text-halo-color": "#091318",
+        "text-halo-width": 1.5
+      }
+    },
+    {
+      "id": "poi-police",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "pois",
+      "minzoom": 13,
+      "filter": [
+        "==",
+        [
+          "get",
+          "kind"
+        ],
+        "police"
+      ],
+      "layout": {
+        "icon-image": "promap-police",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13,
+          0.48,
+          16,
+          0.69
+        ],
+        "icon-allow-overlap": false,
+        "icon-optional": false,
+        "symbol-sort-key": 0,
+        "text-field": [
+          "step",
+          [
+            "zoom"
+          ],
+          "",
+          15,
+          [
+            "coalesce",
+            [
+              "get",
+              "name"
+            ],
+            ""
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 10,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-optional": true,
+        "text-max-width": 8
+      },
+      "paint": {
+        "text-color": "#d9e8e5",
+        "text-halo-color": "#091318",
+        "text-halo-width": 1.5
+      }
+    },
+    {
+      "id": "poi-car-wash",
+      "type": "symbol",
+      "source": "openmaptiles",
+      "source-layer": "pois",
+      "minzoom": 14,
+      "filter": [
+        "match",
+        [
+          "get",
+          "kind"
+        ],
+        [
+          "car_wash",
+          "car_repair"
+        ],
+        true,
+        false
+      ],
+      "layout": {
+        "icon-image": "promap-truck-service",
+        "icon-size": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.44000000000000006,
+          16,
+          0.6325
+        ],
+        "icon-allow-overlap": false,
+        "icon-optional": false,
+        "symbol-sort-key": 0,
+        "text-field": [
+          "step",
+          [
+            "zoom"
+          ],
+          "",
+          16,
+          [
+            "coalesce",
+            [
+              "get",
+              "name"
+            ],
+            ""
+          ]
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ],
+        "text-size": 10,
+        "text-offset": [
+          0,
+          1.2
+        ],
+        "text-anchor": "top",
+        "text-optional": true,
+        "text-max-width": 8
       },
       "paint": {
         "text-color": "#d9e8e5",
@@ -3493,12 +3800,10 @@
           [
             "zoom"
           ],
-          14,
-          "#14302b",
           16,
-          "#1d4039",
+          "#152c28",
           18,
-          "#27534a"
+          "#1d3a34"
         ],
         "fill-extrusion-height": [
           "coalesce",
@@ -3516,7 +3821,7 @@
           ],
           0
         ],
-        "fill-extrusion-opacity": 0.45,
+        "fill-extrusion-opacity": 0.32,
         "fill-extrusion-vertical-gradient": true
       }
     },

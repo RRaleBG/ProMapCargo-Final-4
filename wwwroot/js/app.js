@@ -165,12 +165,17 @@
         window.setInterval(probe, 30000);
     }
 
+    // Only for forms the browser really posts (page reload). Bubble phase, after the page's own
+    // handlers: a form a script sends itself (preventDefault + fetch) keeps its button, the
+    // script disables and re-enables it (the capture phase used to disable it first, so such
+    // scripts saw a busy button and never saved: Usklađenost modals).
     function initializeDoubleSubmitProtection() {
         document.addEventListener(
             "submit",
             (event) => {
                 const form = event.target;
                 if (
+                    event.defaultPrevented ||
                     !(form instanceof HTMLFormElement) ||
                     form.dataset.allowDoubleSubmit === "true"
                 )
@@ -182,7 +187,6 @@
                         button.setAttribute("aria-busy", "true");
                     });
             },
-            true,
         );
     }
 

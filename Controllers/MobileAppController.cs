@@ -35,7 +35,40 @@ public sealed class MobileAppController(IWebHostEnvironment environment) : Contr
             return NotFound(new { code = "NoRelease", message = "Opis verzije aplikacije nije ispravan." });
         }
 
-        return Ok(new MobileAppRelease(info.VersionCode, info.VersionName, info.Notes, info.PublishedAt, apk.Length, "api/mobile/app/apk"));
+        var sha256 = await ApkSha256Async(apk, ct);
+        return Ok(new MobileAppRelease(info.VersionCode, info.VersionName, info.Notes, info.PublishedAt, apk.Length, "api/mobile/app/apk", sha256));
+    }
+
+    // The phone checks the downloaded package against it before installing (Android's own
+    // signature check is otherwise the only guard). Hashed once per published file.
+    private static readonly SemaphoreSlim HashGate = new(1, 1);
+    private static (string Key, string Hash)? cachedHash;
+
+    private static async Task<string> ApkSha256Async(FileInfo apk, CancellationToken ct)
+    {
+        var key = $"{apk.FullName}|{apk.Length}|{apk.LastWriteTimeUtc.Ticks}";
+        if (cachedHash is { } hit && hit.Key == key)
+        {
+            return hit.Hash;
+        }
+
+        await HashGate.WaitAsync(ct);
+        try
+        {
+            if (cachedHash is { } again && again.Key == key)
+            {
+                return again.Hash;
+            }
+
+            await using var stream = apk.OpenRead();
+            var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(stream, ct));
+            cachedHash = (key, hash);
+            return hash;
+        }
+        finally
+        {
+            HashGate.Release();
+        }
     }
 
     [HttpGet("apk")]
@@ -50,4 +83,4 @@ public sealed class MobileAppController(IWebHostEnvironment environment) : Contr
 
 public sealed record MobileAppVersionFile(int VersionCode, string? VersionName, string? Notes, DateTimeOffset? PublishedAt);
 
-public sealed record MobileAppRelease(int VersionCode, string? VersionName, string? Notes, DateTimeOffset? PublishedAt, long SizeBytes, string DownloadPath);
+public sealed record MobileAppRelease(int VersionCode, string? VersionName, string? Notes, DateTimeOffset? PublishedAt, long SizeBytes, string DownloadPath, string Sha256);

@@ -33,7 +33,7 @@ public static class ResumableDownload
             var before = PartLength(partPath);
             try
             {
-                await DownloadAttemptAsync(httpClient, uri, partPath, validatorPath, progress, cancellationToken).ConfigureAwait(false);
+                await DownloadAttemptAsync(httpClient, uri, partPath, validatorPath, expectedSha256, progress, cancellationToken).ConfigureAwait(false);
                 await VerifyAsync(partPath, validatorPath, expectedSha256, cancellationToken).ConfigureAwait(false);
                 break;
             }
@@ -58,6 +58,7 @@ public static class ResumableDownload
         Uri uri,
         string partPath,
         string validatorPath,
+        string? expectedSha256,
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
@@ -76,6 +77,13 @@ public static class ResumableDownload
         using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
+            // Nothing left to send: the part file is already complete (the app was closed
+            // during the check) when it matches the checksum; then it is verified and used.
+            if (await MatchesAsync(partPath, expectedSha256, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+
             // The part file is not a prefix of the current file: start over.
             TryDelete(partPath);
             throw new IOException("Preuzimanje se ponavlja od početka.");
@@ -140,17 +148,20 @@ public static class ResumableDownload
         _ => false,
     };
 
+    private static async Task<bool> MatchesAsync(string path, string? expectedSha256, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(expectedSha256) || !File.Exists(path)) return false;
+
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, useAsync: true);
+        var actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
+        return actual.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task VerifyAsync(string partPath, string validatorPath, string? expectedSha256, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(expectedSha256)) return;
 
-        string actual;
-        await using (var stream = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, useAsync: true))
-        {
-            actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
-        }
-
-        if (!actual.Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+        if (!await MatchesAsync(partPath, expectedSha256, cancellationToken).ConfigureAwait(false))
         {
             TryDelete(partPath);
             TryDelete(validatorPath);
