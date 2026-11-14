@@ -31,4 +31,33 @@ public static class TripLabels
         "Cancelled" => "Otkazana",
         _ => status,
     };
+
+    public static string StopType(string type) => type switch
+    {
+        "Loading" => "Utovar",
+        "Unloading" => "Istovar",
+        "LoadingAndUnloading" => "Utovar i istovar",
+        "Border" => "Granica",
+        "Rest" => "Odmor",
+        "Fuel" => "Gorivo",
+        _ => "Ostalo",
+    };
+
+    public static string StopStatus(string status) => status switch
+    {
+        "Arrived" => "stigao",
+        "InService" => "u toku",
+        "Completed" => "završeno",
+        "Skipped" => "preskočeno",
+        _ => "planirano",
+    };
+
+    public static string StatusCss(string status) => status switch
+    {
+        "Active" => "pm-status--active",
+        "Paused" => "pm-status--paused",
+        "Completed" => "pm-status--completed",
+        "Cancelled" => "pm-status--cancelled",
+        _ => "pm-status--planned",
+    };
 }

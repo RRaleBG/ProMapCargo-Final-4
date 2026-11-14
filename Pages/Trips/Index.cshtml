@@ -3,275 +3,144 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Ture";
+    (string Key, string Label)[] filters = [("all", "Sve ture"), ("Active", "Aktivne"), ("Planned", "Planirane"), ("Paused", "Pauzirane"), ("Completed", "Završene"), ("Cancelled", "Otkazane")];
+    (string Label, string Status, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Ukupno tura", "all", "poslednjih do 500", "compliance-kpi-total", "route"),
+        ("Aktivne", "Active", "u toku", "compliance-kpi-good", "navigation"),
+        ("Planirane", "Planned", "čekaju polazak", "compliance-kpi-info", "calendar-clock"),
+        ("Završene", "Completed", "isporučeno", "compliance-kpi-neutral", "circle-check"),
+    ];
 }
 
-<div id="tripsPage" data-module="trips" class="pm-page pm-page--trips">
+@* Rendered by the server (TripService.TripBoardAsync); trips-index.js filters the table and
+   opens a trip in the modal (?handler=Details, the same _TripDetails as /trips/details/{id}). *@
+<div id="tripsPage" data-module="trips" class="pm-page pm-page--trips" data-open-trip="@Model.OpenTripId">
     <header class="pm-page-header pm-header pm-trip-header">
         <div class="pm-trip-heading">
             <div class="pm-page-kicker pm-trip-kicker">Operacije flote</div>
-                <h1 class="pm-page-title pm-trip-title">Ture</h1>
-                <p class="pm-page-subtitle pm-trip-subtitle">Pregled statusa, dodela, napretka i
-                    poslednje GPS aktivnosti.
-                </p>
-            </div>
-            <button id="refreshTrips" type="button" class="pm-btn pm-btn--secondary pm-trip-refresh">
-                <i data-lucide="refresh-cw" aria-hidden="true"></i> Osveži ture
-            </button>
-        </header>
-
-        <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--4" aria-label="Sažetak tura">
-            <article class="compliance-kpi compliance-kpi-total pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Ukupno tura</span>
-                    <i data-lucide="route" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" data-trip-kpi="total">—</strong>
-                <span class="compliance-kpi-meta">sve ture</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-good pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Aktivne</span>
-                    <i data-lucide="navigation" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" data-trip-kpi="active">—</strong>
-                <span class="compliance-kpi-meta">u toku</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-info pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Planirane</span>
-                    <i data-lucide="calendar-clock" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" data-trip-kpi="planned">—</strong>
-                <span class="compliance-kpi-meta">čekaju polazak</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Završene</span>
-                    <i data-lucide="circle-check" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" data-trip-kpi="completed">—</strong>
-                <span class="compliance-kpi-meta">isporučeno</span>
-            </article>
-        </section>
-
-        <div class="pm-trip-layout">
-            <aside aria-label="Filteri tura" class="pm-card pm-trip-filters pm-panel">
-                <div>
-                     <h2 class="pm-trip-filter-title">Status ture  </h2>
-                    <nav class="pm-trip-filter-nav pm-filter-group" aria-label="Filtriraj po statusu">
-                        <button type="button" data-trip-filter="all" aria-pressed="true" class="pm-trip-filter pm-trip-filter--active pm-filter-btn pm-btn">
-                            Sve ture <span data-trip-filter-count="all"
-                                           class="pm-trip-filter-count">—</span>
-                        </button>
-                        <button type="button" data-trip-filter="active" aria-pressed="false"
-                                class="pm-trip-filter pm-filter-btn pm-btn">
-                            Aktivne <span data-trip-filter-count="active"
-                                          class="pm-trip-filter-count">—</span>
-                        </button>
-                        <button type="button" data-trip-filter="planned" aria-pressed="false"
-                                class="pm-trip-filter pm-filter-btn pm-btn">
-                            Planirane <span data-trip-filter-count="planned"
-                                            class="pm-trip-filter-count">—</span>
-                        </button>
-                        <button type="button" data-trip-filter="paused" aria-pressed="false"
-                                class="pm-trip-filter pm-filter-btn pm-btn">
-                            Pauzirane <span data-trip-filter-count="paused"
-                                            class="pm-trip-filter-count">—</span>
-                        </button>
-                        <button type="button" data-trip-filter="completed" aria-pressed="false"
-                                class="pm-trip-filter pm-filter-btn pm-btn">
-                            Završene <span data-trip-filter-count="completed"
-                                           class="pm-trip-filter-count">—</span>
-                        </button>
-                        <button type="button" data-trip-filter="cancelled" aria-pressed="false"
-                                class="pm-trip-filter pm-filter-btn pm-btn">
-                            Otkazane <span data-trip-filter-count="cancelled"
-                                           class="pm-trip-filter-count">—</span>
-                        </button>
-                    </nav>
-                </div>
-                <div class="pm-trip-live-note">
-                    <div class="pm-trip-live-note-title">Podaci u realnom vremenu</div>
-                    <p class="pm-trip-live-note-text">Prikaz koristi ture i dodele
-                        iz sistema. GPS status se računa prema poslednjem primljenom signalu.</p>
-                </div>
-            </aside>
-
-            <section aria-label="Lista svih tura" class="pm-card pm-trip-list pm-panel">
-                <header class="pm-trip-list-header pm-toolbar pm-panel-heading">
-                    <div>
-                        <h2 class="pm-trip-list-title">Evidencija tura</h2>
-                        <p class="pm-trip-list-subtitle">
-                            <span id="tripsResultCount">Učitavanje…</span> · poslednjih do 500 tura
-                        </p>
-                    </div>
-                    <label class="pm-search-wrap pm-trip-search">
-                        <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-                        <span class="pm-sr-only">Pretraži ture</span>
-                        <input id="tripsSearch" class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, vozač ili vozilo…" />
-                    </label>
-                </header>
-
-                <div id="tripsError" role="alert" hidden class="pm-trip-error"> </div>
-
-                <div class="pm-trip-table-wrap">
-                    <table class="pm-trip-table">
-                        <thead class="pm-trip-table-head">
-                            <tr>
-                                <th scope="col">Tura / nalog</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Vozač / vozilo</th>
-                                <th scope="col">Napredak</th>
-                                <th scope="col">Ruta</th>
-                                <th scope="col">Poslednji GPS</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tripsRows" class="pm-trip-table-body">
-                            <tr>
-                                <td colspan="6" class="pm-trip-empty">Učitavanje tura…</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <h1 class="pm-page-title pm-trip-title">Ture</h1>
+            <p class="pm-page-subtitle pm-trip-subtitle">Status, vozač i vozilo, napredak, poslednji GPS. Klik na turu: troškovi, zarada, stanice.</p>
         </div>
+        <div class="pm-header-actions">
+            <a href="/trips" class="pm-btn pm-btn--secondary pm-trip-refresh">↻ Osveži</a>
+            <a href="/orders/new" class="pm-btn pm-btn-primary">Novi nalog</a>
+        </div>
+    </header>
 
-        <section id="tripDetailsModal" class="compliance-modal pm-trip-detail-modal" hidden aria-hidden="true" aria-labelledby="tripDetailsTitle">
-            <div class="compliance-modal-backdrop" data-modal-close></div>
-            <div class="compliance-modal-dialog pm-trip-detail-dialog" role="dialog" aria-modal="true">
-                <header class="compliance-modal-header pm-trip-detail-header">
-                    <div>
-                        <div class="modal-kicker">Detalji ture</div>
-                        <h2 id="tripDetailsTitle">Tura</h2>
-                        <p id="tripDetailsSubtitle">Kompletan pregled ture, naloga, vozača i troškova.</p>
-                    </div>
-                    <div class="compliance-modal-actions">
-                        <a id="tripDetailEditOrder" class="compliance-btn compliance-btn-secondary" href="/orders" data-dispatch-only hidden>Izmeni nalog</a>
-                        <button type="button" class="compliance-btn compliance-btn-secondary" data-modal-close>Zatvori</button>
-                    </div>
-                </header>
-                <div id="tripDetailsError" class="pm-trip-error" hidden role="alert"></div>
-                <div id="tripDetailsLoading" class="pm-trip-detail-loading">Učitavanje detalja ture…</div>
-                <div id="tripDetailsBody" class="pm-trip-detail-body" hidden>
-                    <section class="pm-trip-detail-section">
-                        <div class="detail-section-header">
-                            <div>
-                                <h3>Osnovni pregled</h3>
-                                <p>Status, ruta, budžet i napredak ture.</p>
-                            </div>
-                        </div>
-                        <div class="pm-trip-detail-grid pm-trip-detail-grid--summary">
-                            <article class="pm-trip-detail-card"><span>Status</span><strong id="tripDetailStatus">—</strong><small id="tripDetailExecution">—</small></article>
-                            <article class="pm-trip-detail-card"><span>Ruta</span><strong id="tripDetailRoute">—</strong><small id="tripDetailSchedule">—</small></article>
-                            <article class="pm-trip-detail-card"><span>Napredak</span><strong id="tripDetailProgress">—</strong><small id="tripDetailDistance">—</small></article>
-                            <article class="pm-trip-detail-card" data-dispatch-only><span>Budžet</span><strong id="tripDetailBudget">—</strong><small id="tripDetailSpent">—</small></article>
-                        </div>
-                    </section>
-
-                    <section class="pm-trip-detail-section">
-                        <div class="detail-section-header">
-                            <div>
-                                <h3>Vozač i vozilo</h3>
-                                <p>Dodela, kontakt i istorija povezanih tura.</p>
-                            </div>
-                        </div>
-                        <div class="pm-trip-detail-two-column">
-                            <article class="pm-trip-detail-panel">
-                                <h4>Vozač</h4>
-                                <div class="pm-trip-detail-list">
-                                    <div><span>Ime</span><strong id="tripDetailDriverName">—</strong></div>
-                                    <div><span>Kontakt</span><strong id="tripDetailDriverContact">—</strong></div>
-                                    <div><span>Dokumenta</span><strong id="tripDetailDriverLicense">—</strong></div>
-                                    <div data-dispatch-only><span>Napomena</span><strong id="tripDetailDriverNotes">—</strong></div>
-                                </div>
-                                <div>
-                                    <h5>Istorija vozača</h5>
-                                    <div id="tripDetailDriverHistory" class="timeline"></div>
-                                </div>
-                            </article>
-                            <article class="pm-trip-detail-panel">
-                                <h4>Vozilo</h4>
-                                <div class="pm-trip-detail-list">
-                                    <div><span>Registracija</span><strong id="tripDetailVehicleRegistration">—</strong></div>
-                                    <div><span>Opis</span><strong id="tripDetailVehicleDescription">—</strong></div>
-                                    <div><span>Kapacitet</span><strong id="tripDetailVehicleCapacity">—</strong></div>
-                                    <div><span>Gorivo / kartica</span><strong id="tripDetailVehicleFuel">—</strong></div>
-                                </div>
-                                <div data-dispatch-only>
-                                    <h5>Istorija vozila</h5>
-                                    <div id="tripDetailVehicleHistory" class="timeline"></div>
-                                </div>
-                            </article>
-                        </div>
-                    </section>
-
-                    <section class="pm-trip-detail-section">
-                        <div class="detail-section-header">
-                            <div>
-                                <h3>Nalog i napomene</h3>
-                                <p>Detalji naloga, tereta i napomena za vozača.</p>
-                            </div>
-                        </div>
-                        <div class="pm-trip-detail-two-column">
-                            <article class="pm-trip-detail-panel">
-                                <div class="pm-trip-detail-list">
-                                    <div><span>Nalog</span><strong id="tripDetailOrderNumber">—</strong></div>
-                                    <div><span>Kupac</span><strong id="tripDetailCustomer">—</strong></div>
-                                    <div><span>Teret</span><strong id="tripDetailCargo">—</strong></div>
-                                    <div><span>Dispečer</span><strong id="tripDetailDispatcher">—</strong></div>
-                                </div>
-                                <div class="pm-trip-note-box">
-                                    <span>NAPOMENE</span>
-                                    <strong id="tripDetailNotes">—</strong>
-                                </div>
-                            </article>
-                            <article class="pm-trip-detail-panel">
-                                <h4>Stanice</h4>
-                                <div id="tripDetailStops" class="timeline"></div>
-                            </article>
-                        </div>
-                    </section>
-
-                    <section class="pm-trip-detail-section">
-                        <div class="detail-section-header">
-                            <div>
-                                <h3>Troškovi i zarada</h3>
-                                <p id="tripDetailFinanceHint">Cena prevoza, zarada vozača, akontacija i svi troškovi ture.</p>
-                            </div>
-                        </div>
-                        <div class="pm-trip-detail-grid pm-trip-detail-grid--finance">
-                            <article class="pm-trip-detail-card"><span>Cena prevoza</span><strong id="tripDetailPrice">—</strong><small id="tripDetailPriceNote">iz transportnog naloga</small></article>
-                            <article class="pm-trip-detail-card"><span>Zarada vozača</span><strong id="tripDetailEarning">—</strong><small id="tripDetailEarningNote">—</small></article>
-                            <article class="pm-trip-detail-card"><span>Akontacija</span><strong id="tripDetailAdvance">—</strong><small id="tripDetailAdvanceSpent">—</small></article>
-                            <article class="pm-trip-detail-card"><span>Saldo akontacije</span><strong id="tripDetailAdvanceBalance">—</strong><small id="tripDetailAdvanceBalanceNote">—</small></article>
-                        </div>
-                        <div class="pm-trip-detail-grid pm-trip-detail-grid--finance">
-                            <article class="pm-trip-detail-card"><span>Ukupno troškovi</span><strong id="tripDetailCostsTotal">—</strong><small id="tripDetailCostsPending">—</small></article>
-                            <article class="pm-trip-detail-card"><span>Vozač platio</span><strong id="tripDetailDriverPaid">—</strong><small id="tripDetailAllowances">—</small></article>
-                            <article class="pm-trip-detail-card" data-dispatch-only><span>Isplaćeno</span><strong id="tripDetailPaidOut">—</strong><small id="tripDetailRemaining">—</small></article>
-                        </div>
-                        <div class="pm-trip-cost-table-wrap">
-                            <table class="pm-trip-cost-table">
-                                <thead>
-                                    <tr>
-                                        <th>Trošak</th>
-                                        <th>Iznos</th>
-                                        <th>Plaćanje</th>
-                                        <th>Vreme / mesto</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="tripDetailCostsRows">
-                                    <tr><td colspan="5" class="pm-trip-empty">Nema troškova.</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </section>
+    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--4" aria-label="Sažetak tura">
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
                 </div>
+                <strong class="compliance-kpi-value">@Model.Count(card.Status)</strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
+    </section>
+
+    <div class="pm-trip-layout">
+        <aside aria-label="Filteri tura" class="pm-card pm-trip-filters pm-panel">
+            <h2 class="pm-trip-filter-title">Status ture</h2>
+            <nav class="pm-trip-filter-nav pm-filter-group" aria-label="Filtriraj po statusu">
+                @foreach (var (key, label) in filters)
+                {
+                    <button type="button" data-trip-filter="@key" aria-pressed="@(key == "all" ? "true" : "false")" class="pm-trip-filter pm-filter-btn pm-btn @(key == "all" ? "pm-trip-filter--active" : "")">
+                        @label <span class="pm-trip-filter-count">@Model.Count(key)</span>
+                    </button>
+                }
+            </nav>
+        </aside>
+
+        <section aria-label="Lista svih tura" class="pm-card pm-trip-list pm-panel">
+            <header class="pm-trip-list-header pm-toolbar pm-panel-heading">
+                <div>
+                    <h2 class="pm-trip-list-title">Evidencija tura</h2>
+                    <p class="pm-trip-list-subtitle"><span id="tripsResultCount">@Model.Board.Rows.Count tura</span></p>
+                </div>
+                <label class="pm-search-wrap pm-trip-search">
+                    <span class="pm-sr-only">Pretraži ture</span>
+                    <input id="tripsSearch" class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, kupac, vozač ili vozilo…" />
+                </label>
+            </header>
+
+            <div class="pm-trip-table-wrap">
+                <table class="pm-trip-table">
+                    <thead class="pm-trip-table-head">
+                        <tr>
+                            <th scope="col">Tura / nalog</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Vozač / vozilo</th>
+                            <th scope="col">Napredak</th>
+                            <th scope="col">Ruta</th>
+                            <th scope="col">Poslednji GPS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tripsRows" class="pm-trip-table-body">
+                        @if (Model.Board.Rows.Count == 0)
+                        {
+                            <tr><td colspan="6" class="pm-trip-empty">Nema tura. Tura nastaje iz <a href="/orders/new">transportnog naloga</a>.</td></tr>
+                        }
+                        @foreach (var t in Model.Board.Rows)
+                        {
+                            var search = string.Join(' ', new[] { t.Number, t.OrderNumber, t.CustomerName, t.Driver, t.Vehicle, t.Route, t.StatusLabel, t.StateLabel }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+                            <tr data-trip-id="@t.Id" data-trip-status="@t.Status" data-trip-search="@search" class="pm-trip-table-row pm-trip-table-row--interactive" tabindex="0" role="button" aria-label="Otvori turu @t.Number">
+                                <td>
+                                    <div class="pm-trip-primary">Tura @t.Number</div>
+                                    <div class="pm-trip-secondary">Nalog @(t.OrderNumber ?? "—")@(t.CustomerName is null ? "" : $" · {t.CustomerName}")</div>
+                                </td>
+                                <td>
+                                    <span class="pm-status @t.StatusCss">@t.StatusLabel</span>
+                                    <div class="pm-trip-secondary">@t.StateLabel@(t.OffRoute ? " · van rute" : "")</div>
+                                </td>
+                                <td>
+                                    <div class="pm-trip-primary pm-trip-primary--medium">@(t.Driver ?? "Vozač nije dodeljen")</div>
+                                    <div class="pm-trip-secondary">@(t.Vehicle ?? "Vozilo nije dodeljeno")</div>
+                                </td>
+                                <td>
+                                    <div class="pm-trip-progress">
+                                        <div class="pm-trip-progress-bar" role="progressbar" aria-label="Napredak ture" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@((int)t.ProgressPercent)">
+                                            <span style="width:@(t.ProgressPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                                        </div>
+                                        <span class="pm-trip-progress-value">@DisplayFormat.Number(t.ProgressPercent, 0)%</span>
+                                    </div>
+                                    <div class="pm-trip-secondary">Pređeno @DisplayFormat.Distance(t.CoveredMeters > 0 ? t.CoveredMeters : null)</div>
+                                </td>
+                                <td>
+                                    <div class="pm-trip-primary pm-trip-primary--medium">@t.Route</div>
+                                    <div class="pm-trip-secondary">@DisplayFormat.Distance(t.PlannedMeters > 0 ? t.PlannedMeters : null)@(t.RemainingMeters > 0 ? $" · preostalo {DisplayFormat.Distance(t.RemainingMeters)}" : "")</div>
+                                    <div class="pm-trip-secondary pm-trip-secondary--nowrap">@DisplayFormat.Time(t.From) → @DisplayFormat.Time(t.To)</div>
+                                </td>
+                                <td>
+                                    @{
+                                        var minutes = t.LastGpsAt is { } at ? (DateTimeOffset.UtcNow - at).TotalMinutes : (double?)null;
+                                        var (gpsLabel, gpsCss) = minutes switch { null => ("Nema signala", "pm-trip-gps--none"), <= 2 => ("Aktivan", "pm-trip-gps--active"), _ => ("Zastareo", "pm-trip-gps--stale") };
+                                    }
+                                    <div class="pm-trip-gps @gpsCss">@gpsLabel</div>
+                                    <div class="pm-trip-secondary pm-trip-secondary--nowrap">@DisplayFormat.Ago(t.LastGpsAt)</div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
         </section>
     </div>
 
+    <section id="tripDetailsModal" class="compliance-modal pm-trip-detail-modal" hidden aria-hidden="true" aria-label="Detalji ture">
+        <div class="compliance-modal-backdrop" data-modal-close></div>
+        <div class="compliance-modal-dialog pm-trip-detail-dialog" role="dialog" aria-modal="true">
+            <header class="compliance-modal-header pm-trip-detail-header">
+                <div class="modal-kicker">Detalji ture</div>
+                <div class="compliance-modal-actions">
+                    <a id="tripDetailOpenPage" class="compliance-btn compliance-btn-secondary" href="/trips">Otvori kao stranu</a>
+                    <button type="button" class="compliance-btn compliance-btn-secondary" data-modal-close>Zatvori</button>
+                </div>
+            </header>
+            <div id="tripDetailsBody" class="pm-trip-detail-body" aria-live="polite"></div>
+        </div>
+    </section>
+</div>

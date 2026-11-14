@@ -1,15 +1,29 @@
-using ProMapCargo.Api.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace ProMapCargo.Api.Pages.Trips;
 
-/// <summary>First load of /trips, embedded in the page.</summary>
-public sealed class IndexModel(ITripService trips, IDriverService drivers, IVehicleService vehicles, IOrderService orders) : InitialDataPageModel
+/// <summary>
+/// Ture: the server renders the counters and the table (TripService.TripBoardAsync) and the
+/// trip in the modal (_TripDetails, handler Details); trips-index.js only filters and opens it.
+/// </summary>
+public sealed class IndexModel(ITripService trips) : PageModel
 {
-    public async Task OnGetAsync(CancellationToken ct)
+    public TripBoard Board { get; private set; } = new(new Dictionary<string, int>(), []);
+
+    public Guid? OpenTripId { get; private set; }
+
+    public async Task OnGetAsync(Guid? trip, CancellationToken ct)
     {
-        Seed("/api/business/trips", await OrNull(() => trips.TripsAsync(ct)));
-        Seed("/api/business/drivers", await OrNull(() => drivers.DriversAsync(ct)));
-        Seed("/api/business/vehicles", await OrNull(() => vehicles.VehiclesAsync(ct)));
-        Seed("/api/business/orders", await OrNull(() => orders.OrdersAsync(ct)));
+        Board = await trips.TripBoardAsync(ct);
+        OpenTripId = trip;
     }
+
+    public async Task<IActionResult> OnGetDetailsAsync(Guid id, CancellationToken ct)
+    {
+        var details = await trips.TripDetailsAsync(id, ct);
+        return details is null ? NotFound() : Partial("_TripDetails", details);
+    }
+
+    public int Count(string status) => Board.Counts.GetValueOrDefault(status);
 }

@@ -27,6 +27,54 @@ public sealed class TripService(ProMapCargoDbContext context, ICurrentUserContex
             .ToListAsync(ct);
     }
 
+    public async Task<TripBoard> TripBoardAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        var trips = await TripsAsync(ct);
+        var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var driverIds = trips.Where(x => x.DriverId != null).Select(x => x.DriverId!.Value).Distinct().ToList();
+        var vehicleIds = trips.Where(x => x.VehicleId != null).Select(x => x.VehicleId!.Value).Distinct().ToList();
+        var orders = await db.TransportOrders.AsNoTracking().Where(x => x.CompanyId == companyId && orderIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId && driverIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId && vehicleIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
+        var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == companyId && orderIds.Contains(x.TransportOrderId))
+            .OrderBy(x => x.Sequence).Select(x => new { x.TransportOrderId, x.City, x.Name }).ToListAsync(ct);
+
+        var rows = trips.Select(t =>
+        {
+            var order = orders.GetValueOrDefault(t.TransportOrderId);
+            var own = stops.Where(s => s.TransportOrderId == t.TransportOrderId).ToList();
+            var status = t.Status.ToString();
+            return new TripRow(
+                t.Id,
+                t.TripNumber ?? t.Id.ToString()[..8].ToUpperInvariant(),
+                status,
+                TripLabels.Status(status),
+                TripLabels.StatusCss(status),
+                TripLabels.State(t.ExecutionState.ToString()),
+                t.IsOffRoute,
+                order?.OrderNumber,
+                order?.CustomerName,
+                t.DriverId is Guid d ? drivers.GetValueOrDefault(d) : null,
+                t.VehicleId is Guid v ? vehicles.GetValueOrDefault(v) : null,
+                own.Count == 0 ? "Ruta nije definisana" : $"{own[0].City ?? own[0].Name} → {own[^1].City ?? own[^1].Name}",
+                Math.Clamp(t.RouteProgressPercent, 0, 100),
+                t.RouteCoveredMeters,
+                t.RouteRemainingMeters,
+                t.PlannedDistanceMeters,
+                t.StartedAt ?? t.PlannedStartAt,
+                t.CompletedAt ?? t.PlannedArrivalAt,
+                t.LastGpsAt);
+        }).ToList();
+
+        var counts = rows.GroupBy(x => x.Status).ToDictionary(x => x.Key, x => x.Count());
+        counts["all"] = rows.Count;
+        return new TripBoard(counts, rows);
+    }
+
     public async Task<TripDetails?> TripDetailsAsync(Guid tripId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();

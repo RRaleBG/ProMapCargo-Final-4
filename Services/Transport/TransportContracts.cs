@@ -220,3 +220,27 @@ public sealed record TripCountrySegmentDetails(int Sequence, string CountryCode,
 public sealed record TripBorderCrossingDetails(Guid Id, string CountryFrom, string CountryTo, string BorderPoint, string Status, DateTimeOffset? EnteredAt, DateTimeOffset? ClearedAt, int WaitingMinutes, bool Inspection, decimal CostAmount, string Currency, string? Notes);
 public sealed record TripWaitingEventDetails(Guid Id, string Reason, DateTimeOffset StartedAt, DateTimeOffset? EndedAt, int DurationMinutes, decimal CostAmount, string Currency, string? Notes);
 public sealed record TripRouteInfo(Guid Id, string Status, string Engine, bool UsedFallback, double DistanceMeters, double DurationSeconds, DateTimeOffset? EstimatedArrival, DateTimeOffset? ActivatedAt, DateTimeOffset CreatedAt);
+
+/// <summary>The trips page, built on the server: counters per status and one row per trip with names joined.</summary>
+public sealed record TripBoard(IReadOnlyDictionary<string, int> Counts, IReadOnlyList<TripRow> Rows);
+
+public sealed record TripRow(
+    Guid Id,
+    string Number,
+    string Status,
+    string StatusLabel,
+    string StatusCss,
+    string StateLabel,
+    bool OffRoute,
+    string? OrderNumber,
+    string? CustomerName,
+    string? Driver,
+    string? Vehicle,
+    string Route,
+    double ProgressPercent,
+    double CoveredMeters,
+    double RemainingMeters,
+    double PlannedMeters,
+    DateTimeOffset? From,
+    DateTimeOffset? To,
+    DateTimeOffset? LastGpsAt);
