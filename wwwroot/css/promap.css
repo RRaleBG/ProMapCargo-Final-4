@@ -17998,12 +17998,12 @@ select:focus-visible {
 
 .pm-vehicles-table {
   width: 100%;
-  min-width: 980px;
+  min-width: 640px;
   border-collapse: collapse;
 }
 
 .pm-vehicles-table th {
-  padding: 12px 18px;
+  padding: 12px 12px;
   border-bottom: 1px solid var(--pm-border-soft);
   color: var(--pm-text-dim);
   font-size: var(--pm-font-2xs);
@@ -18015,7 +18015,7 @@ select:focus-visible {
 }
 
 .pm-vehicles-table td {
-  padding: 13px 18px;
+  padding: 11px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.035);
   color: var(--pm-text-soft);
   font-size: var(--pm-font-2xs);
@@ -18040,7 +18040,7 @@ select:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 225px;
+  min-width: 170px;
 }
 
 .pm-vehicle-icon {

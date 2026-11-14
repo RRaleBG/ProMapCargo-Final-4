@@ -31,7 +31,10 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] Region `rusija-zapad` built (143 MB routing, 15 MB places, 3.0 GB map). `skandinavija` rebuilding after a builder fix (grid index past the outermost node).
 - [x] EES: the 13 stays from the paper list (109 days) are in `ees_manual_stays` for RALE; one was entered as 27.04 instead of 23.04, corrected. Today: 65 used, 25 left.
 - [x] (2026-11-14 night) Driver details (/drivers/details/{id}) rendered by .NET and compact: header with status, phone and actions; three columns (Sada + Kontakt, Dozvole, EES) as label/value rows; one list of Schengen stays (manual with delete, GPS-only without); trips one row each, costs on opening. One screen at 1500 px (was about four). Script only adds/deletes stays.
-- [ ] R3 next: Vozila, Finansije, Transportni nalozi, Usklađenost, Upozorenja (still joined and rendered in JavaScript).
+- [x] (2026-11-14 night) R3 Vozila rendered by .NET (`VehicleService.VehicleBoardAsync`, `Pages/Vehicles/_VehiclePanel.cshtml`): counters, table, panel with document states and the assignment form; script 980 -> 110 lines (filter, panel, save assignment). Fixed on the way: GPS was always "Offline" (the script read a `lastGpsAt` the vehicle list never had; now the newest position of the vehicle) and the trip came from the stale `current_trip_id` (now the open trip). Table fits beside the panel (was 980 px wide, GPS column hidden).
+- [ ] Vozila counter "Dokumenta" leaves trailers out (as before); a trailer with an expired registration shows only in its row. Decide whether to count trailers.
+- [ ] Vozači table still has `min-width: 940px` (same sideways scroll beside the panel as Vozila had).
+- [ ] R3 next: Finansije, Transportni nalozi, Usklađenost, Upozorenja (still joined and rendered in JavaScript).
 - [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
 - [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
 - [ ] `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.

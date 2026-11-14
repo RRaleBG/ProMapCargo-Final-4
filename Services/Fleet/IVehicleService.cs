@@ -7,6 +7,9 @@ public interface IVehicleService
 {
     Task<List<Vehicle>> VehiclesAsync(CancellationToken ct);
 
+    /// <summary>Everything the vehicles page shows, as it is now.</summary>
+    Task<VehicleBoard> VehicleBoardAsync(CancellationToken ct);
+
     Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct);
 
     Task<Vehicle> CreateVehicleAsync(VehicleInput input, CancellationToken ct);

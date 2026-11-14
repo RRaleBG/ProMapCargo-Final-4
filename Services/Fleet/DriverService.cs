@@ -88,11 +88,11 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
                 d.LastGpsAt,
                 d.CurrentCountryCode,
                 [
-                    Document("Vozačka dozvola", d.LicenseNumber, d.LicenseExpiry, true, today),
-                    Document("Kod 95", null, d.Code95Expiry, true, today),
-                    Document("Tahograf kartica", d.TachographCardNumber, d.TachographCardExpiry, true, today),
-                    Document("Lekarski pregled", null, d.MedicalExpiry, true, today),
-                    Document("ADR", null, d.AdrExpiry, false, today),
+                    DriverDocument.Of("Vozačka dozvola", d.LicenseNumber, d.LicenseExpiry, true, today),
+                    DriverDocument.Of("Kod 95", null, d.Code95Expiry, true, today),
+                    DriverDocument.Of("Tahograf kartica", d.TachographCardNumber, d.TachographCardExpiry, true, today),
+                    DriverDocument.Of("Lekarski pregled", null, d.MedicalExpiry, true, today),
+                    DriverDocument.Of("ADR", null, d.AdrExpiry, false, today),
                 ]);
         }).ToList();
 
@@ -105,21 +105,6 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
                 rows.Count(x => x.Status is nameof(DriverStatus.OnLeave) or nameof(DriverStatus.Suspended)),
                 rows.Count(x => x.DocumentsState is "expired" or "soon")),
             rows);
-    }
-
-    private static DriverDocument Document(string name, string? number, DateOnly? validUntil, bool required, DateOnly today)
-    {
-        if (validUntil is not { } until)
-        {
-            return new DriverDocument(name, number, null, required, "missing", required ? "nije uneto" : "—");
-        }
-
-        var days = until.DayNumber - today.DayNumber;
-        return days < 0
-            ? new DriverDocument(name, number, until, required, "expired", $"isteklo {until:dd.MM.yyyy.}")
-            : days <= 30
-                ? new DriverDocument(name, number, until, required, "soon", $"ističe za {days} d ({until:dd.MM.yyyy.})")
-                : new DriverDocument(name, number, until, required, "ok", $"do {until:dd.MM.yyyy.}");
     }
 
     private static string Initials(string name)

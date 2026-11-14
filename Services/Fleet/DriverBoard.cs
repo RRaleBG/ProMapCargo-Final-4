@@ -46,5 +46,21 @@ public sealed record DriverRow(
         : "ok";
 }
 
-/// <summary>A licence or certificate of the driver and how long it is valid.</summary>
-public sealed record DriverDocument(string Name, string? Number, DateOnly? ValidUntil, bool Required, string State, string Label);
+/// <summary>A licence, certificate or vehicle document and how long it is valid.</summary>
+public sealed record DriverDocument(string Name, string? Number, DateOnly? ValidUntil, bool Required, string State, string Label)
+{
+    public static DriverDocument Of(string name, string? number, DateOnly? validUntil, bool required, DateOnly today)
+    {
+        if (validUntil is not { } until)
+        {
+            return new DriverDocument(name, number, null, required, "missing", required ? "nije uneto" : "—");
+        }
+
+        var days = until.DayNumber - today.DayNumber;
+        return days < 0
+            ? new DriverDocument(name, number, until, required, "expired", $"isteklo {until:dd.MM.yyyy.}")
+            : days <= 30
+                ? new DriverDocument(name, number, until, required, "soon", $"ističe za {days} d ({until:dd.MM.yyyy.})")
+                : new DriverDocument(name, number, until, required, "ok", $"do {until:dd.MM.yyyy.}");
+    }
+}

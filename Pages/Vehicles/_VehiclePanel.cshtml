@@ -1,0 +1,157 @@
+@model ProMapCargo.Api.Pages.Vehicles.VehiclePanel
+@{
+    var v = Model.Row;
+    var docCss = new Dictionary<string, string> { ["ok"] = "active", ["soon"] = "maintenance", ["expired"] = "inactive", ["missing"] = "inactive" };
+}
+<div class="pm-vehicle-profile">
+    <div class="pm-vehicle-profile-top">
+        <div class="pm-vehicle-profile-icon"><i data-lucide="@(v.IsTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
+        <div>
+            <h2 class="pm-vehicle-profile-registration">@v.Registration</h2>
+            <div class="pm-vehicle-profile-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
+            <div class="pm-vehicle-profile-status">
+                <span class="pm-vehicle-status @v.StatusCss" title="Status vozila"><span class="pm-vehicle-status-dot"></span>@v.StatusLabel</span>
+                @if (!v.IsTrailer)
+                {
+                    <span class="pm-vehicle-gps @v.GpsState" title="GPS vozila"><span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (!v.IsTrailer)
+{
+    <div class="pm-vehicle-detail-section">
+        <h3 class="pm-vehicle-detail-heading">Sada</h3>
+        <div class="pm-vehicle-operational">
+            <div class="pm-vehicle-operation-row">
+                <div class="pm-vehicle-operation-label">Vozač</div>
+                <div class="pm-vehicle-operation-value">
+                    @if (v.DriverId is { } driverId)
+                    {
+                        <a href="/drivers/details/@driverId">@v.DriverName</a>
+                    }
+                    else
+                    {
+                        <text>Nije dodeljen</text>
+                    }
+                </div>
+            </div>
+            <div class="pm-vehicle-operation-row">
+                <div class="pm-vehicle-operation-label">Tura</div>
+                <div class="pm-vehicle-operation-value">
+                    @if (v.TripId is { } tripId)
+                    {
+                        <a href="/trips/details/@tripId">Tura @v.TripNumber</a>@($" · {v.TripState}")@(v.TripRoute is null ? "" : $" · {v.TripRoute}")
+                    }
+                    else
+                    {
+                        <text>Nema ture u toku</text>
+                    }
+                </div>
+            </div>
+            <div class="pm-vehicle-operation-row">
+                <div class="pm-vehicle-operation-label">Poslednji GPS</div>
+                <div class="pm-vehicle-operation-value">@(v.LastGpsAt is null ? "—" : $"{DisplayFormat.DateTime(v.LastGpsAt)} ({DisplayFormat.Ago(v.LastGpsAt)})")</div>
+            </div>
+            <div class="pm-vehicle-operation-row">
+                <div class="pm-vehicle-operation-label">Prikolica</div>
+                <div class="pm-vehicle-operation-value">@(v.Trailer ?? "Bez prikolice")</div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="pm-vehicle-detail-section" id="vehicleAssignment">
+    <h3 class="pm-vehicle-detail-heading">Dodela vozača i prikolice</h3>
+    @if (v.IsTrailer)
+    {
+        <p class="pm-vehicle-assignment-note">
+            @(v.TowedBy is null
+                ? "Prikolica nije zakačena ni za jedno vozilo. Dodeljuje se na kamionu."
+                : $"Prikolica je trenutno na vozilu {v.TowedBy}. Menja se na tom vozilu.")
+        </p>
+    }
+    else
+    {
+        <p class="pm-vehicle-assignment-note">
+            Jedino mesto gde se vozač i prikolica vezuju za vozilo. Zamena je moguća u svakom trenutku:
+            vozač prelazi sa prethodnog vozila, a njegove nezavršene ture idu na ovo vozilo.
+        </p>
+        <form class="pm-vehicle-assignment-form" id="vehicleAssignmentForm" data-vehicle-id="@v.Id" data-registration="@v.Registration" novalidate>
+            <label class="pm-field">
+                <span>Vozač</span>
+                <select name="driverId" class="pm-select">
+                    <option value="">Bez vozača</option>
+                    @foreach (var driver in Model.Board.Drivers)
+                    {
+                        <option value="@driver.Id" selected="@(driver.OnVehicleId == v.Id)">@driver.Label@(driver.OnVehicleId is { } on && on != v.Id ? $" (sada na {driver.OnVehicle})" : "")</option>
+                    }
+                </select>
+            </label>
+            <label class="pm-field">
+                <span>Prikolica</span>
+                <select name="trailerId" class="pm-select">
+                    <option value="">Bez prikolice</option>
+                    @foreach (var trailer in Model.Board.Trailers)
+                    {
+                        <option value="@trailer.Id" selected="@(trailer.Id == v.TrailerId)">@trailer.Label@(trailer.OnVehicleId is { } on && on != v.Id ? $" (sada na {trailer.OnVehicle})" : "")</option>
+                    }
+                </select>
+            </label>
+            <div class="pm-vehicle-assignment-actions">
+                <span class="pm-help" data-assignment-status role="status"></span>
+                <button type="submit" class="pm-btn pm-btn-primary pm-btn-sm">Sačuvaj dodelu</button>
+            </div>
+        </form>
+    }
+</div>
+
+<div class="pm-vehicle-detail-section">
+    <h3 class="pm-vehicle-detail-heading">Dokumenta</h3>
+    <div class="pm-vehicle-detail-grid">
+        @foreach (var doc in v.Documents)
+        {
+            <div class="pm-vehicle-detail-item">
+                <div class="pm-vehicle-detail-label">@doc.Name</div>
+                <div class="pm-vehicle-detail-value"><span class="pm-vehicle-status @docCss[doc.State]"><span class="pm-vehicle-status-dot"></span>@doc.Label</span></div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="pm-vehicle-detail-section">
+    <h3 class="pm-vehicle-detail-heading">Podaci vozila</h3>
+    <div class="pm-vehicle-detail-grid">
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">VIN</div><div class="pm-vehicle-detail-value">@(v.Vin ?? "Nije unet")</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Godina</div><div class="pm-vehicle-detail-value">@(v.Year?.ToString() ?? "—")</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Fleet broj</div><div class="pm-vehicle-detail-value">@(v.FleetNumber ?? "—")</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Euro klasa</div><div class="pm-vehicle-detail-value">@(v.EmissionClass ?? "—")</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Masa</div><div class="pm-vehicle-detail-value">@v.WeightLabel</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Dimenzije (D×Š×V)</div><div class="pm-vehicle-detail-value">@v.Dimensions</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Osovine / osovinsko</div><div class="pm-vehicle-detail-value">@v.AxlesLabel</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Kilometraža</div><div class="pm-vehicle-detail-value">@(v.OdometerKm is { } km ? DisplayFormat.Number((decimal)km, 0, "km") : "—")</div></div>
+        <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Kartica goriva</div><div class="pm-vehicle-detail-value">@(v.FuelCard ?? "—")</div></div>
+        @if (!string.IsNullOrWhiteSpace(v.Notes))
+        {
+            <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Napomena</div><div class="pm-vehicle-detail-value" title="@v.Notes">@v.Notes</div></div>
+        }
+    </div>
+</div>
+
+<div class="pm-vehicle-detail-section">
+    <div class="pm-vehicle-detail-actions">
+        @if (v.TripId is { } openTripId)
+        {
+            <a class="pm-vehicle-detail-action" href="/trips/details/@openTripId">Otvori turu</a>
+        }
+        @if (!v.IsTrailer)
+        {
+            <a class="pm-vehicle-detail-action" href="/dispatch?vehicle=@v.Id">Na mapi</a>
+        }
+        <a class="pm-vehicle-detail-action" href="/vehicles/details/@v.Id">Karton vozila</a>
+        @* The same form as a new vehicle, filled with this one (PUT). *@
+        <a class="pm-vehicle-detail-action" href="/vehicles/new?id=@v.Id">Izmeni podatke</a>
+    </div>
+</div>

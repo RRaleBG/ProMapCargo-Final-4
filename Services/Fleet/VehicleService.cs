@@ -21,6 +21,158 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             .ToListAsync(ct);
     }
 
+    public async Task<VehicleBoard> VehicleBoardAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage", "trips.manage", "compliance.manage");
+
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).OrderBy(x => x.Registration).ToListAsync(ct);
+        var ids = vehicles.Select(x => x.Id).ToList();
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId)
+            .OrderBy(x => x.FullName)
+            .Select(x => new { x.Id, x.FullName })
+            .ToListAsync(ct);
+
+        // The trip of each vehicle as it is now: Active or Paused, else the next Planned one.
+        var openTrips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.VehicleId != null && ids.Contains(x.VehicleId.Value) &&
+                        (x.Status == TripStatus.Active || x.Status == TripStatus.Paused || x.Status == TripStatus.Planned))
+            .Select(x => new { VehicleId = x.VehicleId!.Value, x.Id, x.TripNumber, x.DriverId, x.TransportOrderId, x.Status, x.ExecutionState, x.LastGpsAt, At = x.StartedAt ?? x.PlannedStartAt ?? x.CreatedAt })
+            .ToListAsync(ct);
+        var orderIds = openTrips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == companyId && orderIds.Contains(x.TransportOrderId))
+            .OrderBy(x => x.Sequence).ToListAsync(ct);
+
+        // Vehicle has no last-GPS column: the newest position sent for it (phone or telematics).
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var lastFixes = await db.VehiclePositionEvents.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && ids.Contains(x.VehicleId) && x.Timestamp > since)
+            .GroupBy(x => x.VehicleId)
+            .Select(g => new { VehicleId = g.Key, At = g.Max(x => x.Timestamp) })
+            .ToDictionaryAsync(x => x.VehicleId, x => x.At, ct);
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateTimeOffset.UtcNow;
+        var byId = vehicles.ToDictionary(x => x.Id);
+
+        var rows = vehicles.Select(v =>
+        {
+            var isTrailer = v.Type == VehicleType.Trailer;
+            var trip = openTrips.Where(x => x.VehicleId == v.Id)
+                .OrderBy(x => x.Status == TripStatus.Planned ? 1 : 0)
+                .ThenByDescending(x => x.At)
+                .FirstOrDefault();
+            var own = trip is null ? [] : stops.Where(s => s.TransportOrderId == trip.TransportOrderId).ToList();
+            var driverId = v.CurrentDriverId ?? trip?.DriverId;
+            var driver = driverId is Guid d ? drivers.FirstOrDefault(x => x.Id == d) : null;
+            var trailer = v.TrailerId is Guid t ? byId.GetValueOrDefault(t) : null;
+            var towing = isTrailer ? vehicles.FirstOrDefault(x => x.TrailerId == v.Id) : null;
+
+            var fix = lastFixes.TryGetValue(v.Id, out var at) ? at : (DateTimeOffset?)null;
+            if (trip?.LastGpsAt is { } tripFix && (fix is null || tripFix > fix)) fix = tripFix;
+            var minutes = fix is { } seen ? (now - seen).TotalMinutes : (double?)null;
+            var (gpsState, gpsLabel) = minutes switch
+            {
+                null => ("offline", isTrailer ? "—" : "Bez GPS-a"),
+                <= 2 => ("online", "GPS online"),
+                <= 15 => ("stale", $"GPS pre {minutes:0} min"),
+                _ => ("offline", "GPS bez signala"),
+            };
+            var (statusLabel, statusCss) = v.Status switch
+            {
+                VehicleStatus.Active => ("Aktivno", "active"),
+                VehicleStatus.Maintenance => ("Servis", "maintenance"),
+                VehicleStatus.OutOfService => ("Blokirano", "inactive"),
+                _ => ("Neaktivno", "inactive"),
+            };
+
+            return new VehicleRow(
+                v.Id,
+                v.Registration,
+                Describe(v),
+                v.VIN,
+                v.Make,
+                v.Model,
+                v.Year,
+                isTrailer,
+                TypeLabel(v.Type),
+                Tons(v.GrossWeightTons) + (v.EmptyWeightTons is { } empty ? $" (prazno {Tons(empty)})" : ""),
+                v.Status.ToString(),
+                statusLabel,
+                statusCss,
+                driver?.Id,
+                driver?.FullName,
+                trip?.Id,
+                trip?.TripNumber,
+                trip is null ? null : TripLabels.State(trip.ExecutionState.ToString()),
+                own.Count == 0 ? null : $"{own[0].City ?? own[0].Name} → {own[^1].City ?? own[^1].Name}",
+                gpsState,
+                gpsLabel,
+                fix,
+                v.FleetNumber,
+                v.EmissionClass is { Length: > 0 } euro ? euro.Replace("euro", "Euro ", StringComparison.OrdinalIgnoreCase) : null,
+                v.FuelCard,
+                trailer?.Id,
+                trailer is null ? null : $"{trailer.Registration} · {Describe(trailer)}",
+                towing?.Registration,
+                v.OdometerKm,
+                $"{Meters(v.LengthMeters)} × {Meters(v.WidthMeters)} × {Meters(v.HeightMeters)} m",
+                $"{v.Axles} / {Tons(v.AxleLoadTons)}",
+                v.Notes,
+                [
+                    DriverDocument.Of("Registracija", null, v.RegistrationExpiry, true, today),
+                    DriverDocument.Of("Tehnički pregled", null, v.TechnicalInspectionExpiry, true, today),
+                    DriverDocument.Of("Tahograf", null, v.TachographCalibrationExpiry, !isTrailer, today),
+                    DriverDocument.Of("TIR", null, v.TirExpiry, false, today),
+                ]);
+        }).ToList();
+
+        var motor = rows.Where(x => !x.IsTrailer).ToList();
+        return new VehicleBoard(
+            new VehicleBoardKpi(
+                motor.Count,
+                motor.Count(x => x.Status == nameof(VehicleStatus.Active)),
+                motor.Count(x => x.DocumentsState is "expired" or "soon"),
+                motor.Count(x => x.Status is nameof(VehicleStatus.Inactive) or nameof(VehicleStatus.OutOfService)),
+                rows.Count - motor.Count,
+                motor.Count(x => x.Status == nameof(VehicleStatus.Maintenance))),
+            rows,
+            drivers.Select(d =>
+            {
+                var on = vehicles.FirstOrDefault(x => x.CurrentDriverId == d.Id);
+                return new VehicleAssignmentOption(d.Id, d.FullName, on?.Id, on?.Registration);
+            }).ToList(),
+            vehicles.Where(x => x.Type == VehicleType.Trailer).Select(t =>
+            {
+                var on = vehicles.FirstOrDefault(x => x.TrailerId == t.Id);
+                return new VehicleAssignmentOption(t.Id, $"{t.Registration} · {Describe(t)}", on?.Id, on?.Registration);
+            }).ToList());
+
+        static string Tons(decimal value) => DisplayFormat.Number(value, value % 1 == 0 ? 0 : 1, "t");
+
+        static string Meters(decimal value) => value.ToString("0.##", DisplayFormat.Culture);
+
+        static string Describe(Vehicle v)
+        {
+            var makeModel = string.Join(" ", new[] { v.Make, v.Model }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            // A vehicle made from an iTrack link has only its registration as the name.
+            return makeModel.Length > 0 ? makeModel
+                : !string.IsNullOrWhiteSpace(v.Name) && v.Name != v.Registration ? v.Name
+                : TypeLabel(v.Type);
+        }
+
+        static string TypeLabel(VehicleType type) => type switch
+        {
+            VehicleType.Truck => "Kamion",
+            VehicleType.Tractor => "Tegljač",
+            VehicleType.Trailer => "Prikolica",
+            VehicleType.Van => "Lako teretno vozilo",
+            VehicleType.Bus => "Autobus",
+            VehicleType.Car => "Putničko vozilo",
+            _ => "Specijalno vozilo",
+        };
+    }
+
     public async Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();

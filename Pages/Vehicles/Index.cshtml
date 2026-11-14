@@ -2,105 +2,65 @@
 @model ProMapCargo.Api.Pages.Vehicles.IndexModel
 @{
     ViewData["Title"] = "ProMap Cargo · Vozila";
+    var k = Model.Board.Kpi;
+    var total = Model.Board.Rows.Count;
+    (string Label, int Value, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Ukupno", k.Total, "vozila bez prikolica", "compliance-kpi-total", "truck"),
+        ("Aktivna", k.Active, "status Aktivno", "compliance-kpi-good", "check-check"),
+        ("Dokumenta", k.DocumentsDue, "istekla ili ističu za 30 dana", k.DocumentsDue > 0 ? "compliance-kpi-warning" : "compliance-kpi-good", "triangle-alert"),
+        ("Neaktivna", k.Inactive, "neaktivna ili blokirana", "compliance-kpi-danger", "shield-x"),
+        ("Prikolice", k.Trailers, "registrovane prikolice", "compliance-kpi-info", "container"),
+        ("Servis", k.Maintenance, "na servisu", "compliance-kpi-neutral", "wrench"),
+    ];
 }
 
-<!-- Page Content -->
-<div class="pm-page pm-page--vehicles" data-module="vehicles">
-          
-    <!-- Page Header -->
+@* Rendered by the server (VehicleService.VehicleBoardAsync); vehicles-index.js only filters the
+   table, loads another vehicle's panel (?handler=Panel) and saves the assignment. *@
+<div class="pm-page pm-page--vehicles" data-module="vehicles" data-selected="@Model.Panel?.Row.Id">
+
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <div class="pm-page-kicker">
                 <span class="pm-kicker-dot"></span>
                 Fleet · Vozila
             </div>
-            <p class="pm-page-subtitle">
-                Pregled kompletnog voznog parka, statusa vozila, dodeljenih vozača,  aktivnih tura i GPS aktivnosti.
-            </p>
+            <p class="pm-page-subtitle">Status vozila, vozač, tura u toku, GPS i dokumenta.</p>
         </div>
         <div class="pm-header-actions">
-            <button class="pm-btn" type="button" id="refreshVehicles">
-                <span> <i data-lucide="refresh-cw" class="compliance-kpi-icon"></i> </span>
+            <a class="pm-btn" href="/vehicles" id="refreshVehicles">
+                <span><i data-lucide="refresh-cw" class="compliance-kpi-icon"></i></span>
                 <small>Osveži</small>
-            </button>
+            </a>
             <a class="pm-btn" href="/vehicles/itrack">
-                <span> <i data-lucide="satellite" class="compliance-kpi-icon"></i> </span>
+                <span><i data-lucide="satellite" class="compliance-kpi-icon"></i></span>
                 <small>iTrack linkovi</small>
             </a>
-            <button class="pm-btn pm-btn-secondary" type="button" id="addVehicle">
-                <span> <i data-lucide="plus" class="compliance-kpi-icon"></i> </span>
+            <a class="pm-btn pm-btn-secondary" href="/vehicles/new">
+                <span><i data-lucide="plus" class="compliance-kpi-icon"></i></span>
                 <small>Novo vozilo</small>
-            </button>
+            </a>
         </div>
     </header>
 
-    <!-- KPI Grid -->
     <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Statistika vozila">
-
-        <article class="compliance-kpi compliance-kpi-total pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ukupno</span>               
-                <i data-lucide="truck" class="compliance-kpi-icon"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiTotal">-</strong>
-            <span class="compliance-kpi-meta">registrovanih vozila</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-good pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Aktivna</span>            
-                <i data-lucide="check-check" class="compliance-kpi-icon"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="activeVehicles">-</strong>
-            <span class="compliance-kpi-meta">bez kritičnih problema</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ističe uskoro</span>
-                <i data-lucide="triangle-alert" class="compliance-kpi-icon"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="expiringVehicles">-</strong>
-            <span class="compliance-kpi-meta">dokumenti u narednih 30 dana</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-danger pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Neaktivna</span>
-                <i data-lucide="shield-x" class="compliance-kpi-icon"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="inactiveVehicles">-</strong>
-            <span class="compliance-kpi-meta">van upotrebe</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-info pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Prikolice</span>
-                <i data-lucide="trailer" class="compliance-kpi-icon"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="trailerVehicles">-</strong>
-            <span class="compliance-kpi-meta">registrovane prikolice</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Servis</span>
-                <i data-lucide="wrench" class="compliance-kpi-icon"></i>
-            </div>
-
-            <strong class="compliance-kpi-value" id="serviceVehicles">-</strong>
-
-            <span class="compliance-kpi-meta">na servisu</span>
-        </article>
-
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="compliance-kpi-value">@card.Value</strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
     </section>
 
-
-    <!-- FILTER TOOLBAR -->
-    <section class="pm-toolbar moderation-toolbar pm-card">
+    <section class="pm-toolbar moderation-toolbar pm-card" aria-label="Filteri vozila">
         <div class="pm-search-wrap moderation-search">
             <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-            <input id="vehicleSearch" class="pm-search-input" type="search" placeholder="Pretraži registraciju, marku, model ili VIN..." autocomplete="off" />
+            <input id="vehicleSearch" class="pm-search-input" type="search" placeholder="Pretraži registraciju, marku, model, VIN ili vozača..." autocomplete="off" />
         </div>
 
         <select id="vehicleStatusFilter" class="pm-select moderation-select" aria-label="Status vozila">
@@ -114,422 +74,90 @@
         <select id="vehicleGpsFilter" class="pm-select moderation-select" aria-label="GPS status">
             <option value="">Svi GPS statusi</option>
             <option value="online">GPS online</option>
-            <option value="stale">GPS zastareo</option>
-            <option value="offline">GPS offline</option>
+            <option value="stale">Javio se do 15 min</option>
+            <option value="offline">Bez signala</option>
         </select>
 
-        <p class="pm-vehicle-results" id="vehicleResults">
-            Učitavanje...
-        </p>
+        <p class="pm-vehicle-results" id="vehicleResults">@total od @total vozila</p>
     </section>
-       
-   
+
     <section class="pm-vehicles-workspace">
-            <div class="pm-vehicles-card pm-panel pm-card">
-                <div class="pm-vehicles-card-head pm-panel-heading">
-                    <div class="pm-vehicles-card-title-wrap">
-                        <h2 class="pm-vehicles-card-title">
-                            Operativni spisak vozila
-                        </h2>
-                        <p class="pm-vehicles-card-subtitle">
-                            Fleet podaci · status · vozač · tura · GPS
-                        </p>
-                    </div>
-                    <button type="button" class="pm-vehicles-refresh" id="refreshVehiclesSmall" title="Osveži podatke" aria-label="Osveži podatke">
-                         <span> <i data-lucide="refresh-cw"></i> </span>
-                    </button>
-
-                </div>
-
-                <div class="pm-vehicles-table-wrap">
-
-                    <table class="pm-vehicles-table">
-
-                        <thead>
+        <div class="pm-vehicles-card pm-panel pm-card">
+            <div class="pm-vehicles-table-wrap">
+                <table class="pm-vehicles-table">
+                    <thead>
+                        <tr>
+                            <th>Vozilo</th>
+                            <th>Status</th>
+                            <th>Vozač</th>
+                            <th>Tura</th>
+                            <th>GPS</th>
+                            <th>Dokumenta</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vehiclesTableBody">
+                        @if (total == 0)
+                        {
                             <tr>
-                                <th>Vozilo</th>
-                                <th>Status</th>
-                                <th>Tip</th>
-                                <th>Vozač</th>
-                                <th>Tura</th>
-                                <th>GPS</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-
-                        <tbody id="vehiclesTableBody">
-
-                            <tr>
-                                <td colspan="7">
-
-                                    <div class="pm-vehicle-loading">
-
-                                        <div class="pm-vehicle-state-icon">
-
-                                            <svg class="pm-vehicle-spin" viewBox="0 0 24 24" fill="none"
-                                                 stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-
-                                                <path d="M12 3a9 9 0 1 0 9 9"></path>
-
-                                            </svg>
-
-                                        </div>
-
-                                        <div class="pm-vehicle-state-title">
-                                            Učitavanje vozila
-                                        </div>
-
-                                        <div class="pm-vehicle-state-text">
-                                            Preuzimanje podataka iz ProMap Cargo Fleet API-ja.
-                                        </div>
-
+                                <td colspan="6">
+                                    <div class="pm-vehicle-empty">
+                                        <div class="pm-vehicle-state-title">Nema vozila</div>
+                                        <div class="pm-vehicle-state-text"><a href="/vehicles/new">Dodajte prvo vozilo</a> ili ga povežite preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
                                     </div>
-
                                 </td>
                             </tr>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
+                        }
+                        @foreach (var v in Model.Board.Rows)
+                        {
+                            var search = string.Join(' ', new[] { v.Registration, v.Make, v.Model, v.Vin, v.TypeLabel, v.FleetNumber, v.DriverName, v.TripNumber }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+                            var (docCss, docLabel) = v.DocumentsState switch
+                            {
+                                "expired" => ("inactive", "Isteklo"),
+                                "soon" => ("maintenance", "Ističe uskoro"),
+                                "missing" => ("inactive", "Nepotpuno"),
+                                _ => ("active", "U redu"),
+                            };
+                            <tr class="@(v.Id == Model.Panel?.Row.Id ? "selected" : "")" data-vehicle-id="@v.Id" data-status="@v.Status" data-gps="@(v.IsTrailer ? "" : v.GpsState)" data-search="@search" tabindex="0">
+                                <td>
+                                    <div class="pm-vehicle-identity">
+                                        <div class="pm-vehicle-icon"><i data-lucide="@(v.IsTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
+                                        <div>
+                                            <div class="pm-vehicle-registration">@v.Registration</div>
+                                            <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><span class="pm-vehicle-status @v.StatusCss"><span class="pm-vehicle-status-dot"></span>@v.StatusLabel</span></td>
+                                <td><div class="pm-vehicle-cell-main">@(v.IsTrailer ? (v.TowedBy is null ? "Nije zakačena" : $"Na vozilu {v.TowedBy}") : v.DriverName ?? "Nije dodeljen")</div></td>
+                                <td><div class="pm-vehicle-cell-main">@(v.TripNumber is null ? "Nema ture" : $"Tura {v.TripNumber}")</div><div class="pm-vehicle-cell-sub">@v.TripState</div></td>
+                                <td>
+                                    @if (v.IsTrailer)
+                                    {
+                                        <span class="pm-vehicle-cell-sub">—</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="pm-vehicle-gps @v.GpsState"><span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
+                                        <div class="pm-vehicle-cell-sub">@(v.LastGpsAt is null ? "" : DisplayFormat.Ago(v.LastGpsAt))</div>
+                                    }
+                                </td>
+                                <td><span class="pm-vehicle-status @docCss"><span class="pm-vehicle-status-dot"></span>@docLabel</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
-
-            <aside class="pm-vehicles-card pm-vehicle-details pm-panel pm-card" id="vehicleDetails">
-
-                <div class="pm-vehicle-profile">
-
-                    <div class="pm-vehicle-profile-top">
-
-                        <div class="pm-vehicle-profile-icon">
-
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                 aria-hidden="true">
-                                <path d="M3 17h3"></path>
-                                <path d="M18 17h3"></path>
-                                <path d="M5 17V9h10l4 4v4"></path>
-                                <circle cx="8" cy="17" r="2"></circle>
-                                <circle cx="17" cy="17" r="2"></circle>
-                                <path d="M15 9v4h4"></path>
-                            </svg>
-
-                        </div>
-
-                        <div>
-
-                            <h2 class="pm-vehicle-profile-registration" id="detailRegistration">
-                                Izaberite vozilo
-                            </h2>
-
-                            <div class="pm-vehicle-profile-meta" id="detailVehicleName">
-                                Detalji vozila će biti prikazani ovde.
-                            </div>
-
-                            <div class="pm-vehicle-profile-status" id="detailStatus">
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section">
-
-                    <h3 class="pm-vehicle-detail-heading">
-                        Identifikacija
-                    </h3>
-
-                    <div class="pm-vehicle-detail-grid">
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Registracija</div>
-                            <div class="pm-vehicle-detail-value" id="detailRegistrationValue">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">VIN</div>
-                            <div class="pm-vehicle-detail-value" id="detailVin">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Marka</div>
-                            <div class="pm-vehicle-detail-value" id="detailMake">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Model</div>
-                            <div class="pm-vehicle-detail-value" id="detailModel">—</div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section">
-
-                    <h3 class="pm-vehicle-detail-heading">
-                        Operativni status
-                    </h3>
-
-                    <div class="pm-vehicle-operational">
-
-                        <div class="pm-vehicle-operation-row">
-
-                            <div class="pm-vehicle-operation-label">
-
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                     aria-hidden="true">
-                                    <circle cx="12" cy="7" r="4"></circle>
-                                    <path d="M4 21a8 8 0 0 1 16 0"></path>
-                                </svg>
-
-                                Vozač
-
-                            </div>
-
-                            <div class="pm-vehicle-operation-value" id="detailDriver">
-                                —
-                            </div>
-
-                        </div>
-
-                        <div class="pm-vehicle-operation-row">
-
-                            <div class="pm-vehicle-operation-label">
-
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                     aria-hidden="true">
-                                    <path d="M5 4h14v16H5z"></path>
-                                    <path d="M8 8h8"></path>
-                                    <path d="M8 12h8"></path>
-                                    <path d="M8 16h5"></path>
-                                </svg>
-
-                                Aktivna tura
-
-                            </div>
-
-                            <div class="pm-vehicle-operation-value" id="detailTrip">
-                                —
-                            </div>
-
-                        </div>
-
-                        <div class="pm-vehicle-operation-row">
-
-                            <div class="pm-vehicle-operation-label">
-
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                     aria-hidden="true">
-                                    <path d="M12 2v4"></path>
-                                    <path d="M12 18v4"></path>
-                                    <path d="M2 12h4"></path>
-                                    <path d="M18 12h4"></path>
-                                    <circle cx="12" cy="12" r="4"></circle>
-                                </svg>
-
-                                GPS stanje
-
-                            </div>
-
-                            <div class="pm-vehicle-operation-value" id="detailGpsStatus">
-                                —
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section" id="vehicleAssignment">
-
-                    <h3 class="pm-vehicle-detail-heading">
-                        Dodela vozača i prikolice
-                    </h3>
-
-                    <p class="pm-vehicle-assignment-note" id="vehicleAssignmentNote">
-                        Jedino mesto gde se vozač i prikolica vezuju za vozilo. Zamena je moguća u svakom trenutku:
-                        vozač prelazi sa prethodnog vozila, a njegove nezavršene ture idu na ovo vozilo.
-                    </p>
-
-                    <form class="pm-vehicle-assignment-form" id="vehicleAssignmentForm" novalidate>
-                        <label class="pm-field">
-                            <span>Vozač</span>
-                            <select id="assignmentDriver" class="pm-select">
-                                <option value="">Bez vozača</option>
-                            </select>
-                        </label>
-                        <label class="pm-field">
-                            <span>Prikolica</span>
-                            <select id="assignmentTrailer" class="pm-select">
-                                <option value="">Bez prikolice</option>
-                            </select>
-                        </label>
-                        <div class="pm-vehicle-assignment-actions">
-                            <span class="pm-help" id="assignmentStatus" role="status"></span>
-                            <button type="submit" class="pm-btn pm-btn-primary pm-btn-sm" id="assignmentSave">Sačuvaj dodelu</button>
-                        </div>
-                    </form>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section">
-
-                    <h3 class="pm-vehicle-detail-heading">
-                        Tehnički podaci
-                    </h3>
-
-                    <div class="pm-vehicle-detail-grid">
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Godina</div>
-                            <div class="pm-vehicle-detail-value" id="detailYear">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Tip</div>
-                            <div class="pm-vehicle-detail-value" id="detailType">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Težina</div>
-                            <div class="pm-vehicle-detail-value" id="detailWeight">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Poslednji GPS</div>
-                            <div class="pm-vehicle-detail-value" id="detailGpsTime">—</div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section">
-
-                    <h3 class="pm-vehicle-detail-heading">
-                        Registracija i dokumenta
-                    </h3>
-
-                    <div class="pm-vehicle-detail-grid">
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Fleet broj</div>
-                            <div class="pm-vehicle-detail-value" id="detailFleet">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Euro klasa</div>
-                            <div class="pm-vehicle-detail-value" id="detailEuro">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Registracija do</div>
-                            <div class="pm-vehicle-detail-value" id="detailRegExpiry">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Tehnički pregled do</div>
-                            <div class="pm-vehicle-detail-value" id="detailInspection">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Tahograf do</div>
-                            <div class="pm-vehicle-detail-value" id="detailTacho">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">TIR do</div>
-                            <div class="pm-vehicle-detail-value" id="detailTir">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Kartica goriva</div>
-                            <div class="pm-vehicle-detail-value" id="detailFuelCard">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Prikolica</div>
-                            <div class="pm-vehicle-detail-value" id="detailTrailer">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Kilometraža</div>
-                            <div class="pm-vehicle-detail-value" id="detailOdometer">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Dimenzije (D×Š×V)</div>
-                            <div class="pm-vehicle-detail-value" id="detailDimensions">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Osovine / osovinsko</div>
-                            <div class="pm-vehicle-detail-value" id="detailAxles">—</div>
-                        </div>
-
-                        <div class="pm-vehicle-detail-item">
-                            <div class="pm-vehicle-detail-label">Napomena</div>
-                            <div class="pm-vehicle-detail-value" id="detailNotes">—</div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <div class="pm-vehicle-detail-section">
-
-                    <div class="pm-vehicle-detail-actions">
-
-                        <button type="button" class="pm-vehicle-detail-action" id="showVehicleTrip">
-
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                 aria-hidden="true">
-                                <circle cx="6" cy="18" r="2"></circle>
-                                <circle cx="18" cy="6" r="2"></circle>
-                                <path d="M8 18c5 0 3-8 8-12"></path>
-                            </svg>
-
-                            Otvori turu
-
-                        </button>
-
-                        <button type="button" class="pm-vehicle-detail-action" id="showVehicleNavigation">
-
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                 aria-hidden="true">
-                                <path d="m12 19 7-14-14 7 6 1 1 6Z"></path>
-                            </svg>
-
-                            Na mapi
-
-                        </button>
-
-                        @* The same form as a new vehicle, filled with this one (PUT). *@
-                        <button type="button" class="pm-vehicle-detail-action" id="editVehicle">
-
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                 aria-hidden="true">
-                                <path d="M12 20h9"></path>
-                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
-                            </svg>
-
-                            Izmeni podatke
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </aside>
-
-        </section>
-
-
+        </div>
+
+        <aside class="pm-vehicles-card pm-vehicle-details pm-panel pm-card" id="vehicleDetails" aria-live="polite">
+            @if (Model.Panel is { } panel)
+            {
+                <partial name="_VehiclePanel" model="panel" />
+            }
+            else
+            {
+                <div class="pm-vehicle-detail-section"><div class="pm-vehicle-detail-value">Izaberite vozilo.</div></div>
+            }
+        </aside>
+    </section>
 </div>
-
-
