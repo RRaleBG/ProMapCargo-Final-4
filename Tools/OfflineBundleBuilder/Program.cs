@@ -554,8 +554,14 @@ for (var r = 0; r < roadCount; r++)
         loLat = Math.Min(loLat, c[i + 1]); hiLat = Math.Max(hiLat, c[i + 1]);
     }
 
-    for (var row = (int)((loLat - minLat) / cell); row <= (int)((hiLat - minLat) / cell); row++)
-    for (var col = (int)((loLon - minLon) / cell); col <= (int)((hiLon - minLon) / cell); col++)
+    // The grid is sized from the graph nodes; a road's shape can bulge past the outermost
+    // node (long roads without junctions in the north of Norway): such points go to the edge cells.
+    var rowFrom = Math.Clamp((int)((loLat - minLat) / cell), 0, rows - 1);
+    var rowTo = Math.Clamp((int)((hiLat - minLat) / cell), 0, rows - 1);
+    var colFrom = Math.Clamp((int)((loLon - minLon) / cell), 0, cols - 1);
+    var colTo = Math.Clamp((int)((hiLon - minLon) / cell), 0, cols - 1);
+    for (var row = rowFrom; row <= rowTo; row++)
+    for (var col = colFrom; col <= colTo; col++)
     {
         (cells[row * cols + col] ??= []).Add(r);
     }
