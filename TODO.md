@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-11-14, audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+Last review: 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
 
 ## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
 
@@ -22,6 +22,19 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] Auto-arrival at a stop needs < 25 km/h (passing a stop on the motorway counted as arrival); GPS no longer released after an auto-completion (restart from the background is refused on Android 12+).
 - [x] App update: a download cut short is no longer installed as a broken APK.
 
+## Restructuring 2026-11-14 evening (committed step by step: f4588fd .. 5db529f)
+
+- [x] R2 Services by area (folder = namespace), one class per file; BusinessService split into Vehicle/Driver/Order/Trip/FleetDashboard services on `CompanyScopedService`; BusinessController split into five controllers (21 routes unchanged); `Models/BusinessModels.cs` split into six files; hub in `Hubs/`, filters in `Infrastructure/Web`.
+- [x] One page Dispečing instead of Dispatch + Praćenje + web navigation (`/monitoring` and `/navigation` without the app's parameters redirect; the phone keeps `/navigation?embedded=1&mobile=1`). Shows every iTrack value and all sensors, driver, running trip, actions. Position: the truck's tracking while it reports, the phone only when it is silent for 30 min.
+- [x] R3 so far: Dispečing, Vozači, Ture and trip details are rendered by .NET (typed board models, Razor partials, `DisplayFormat`, `TripLabels`, `CostLabels`); their scripts only filter, open panels and draw the map.
+- [x] iTrack no longer creates a second profile for a driver it names differently; duplicates merged into "RALE" (backup `%USERPROFILE%\promap-backups\drivers-vehicles-2026-11-14.sql`).
+- [x] Region `rusija-zapad` built (143 MB routing, 15 MB places, 3.0 GB map). `skandinavija` rebuilding after a builder fix (grid index past the outermost node).
+- [x] EES: the 13 stays from the paper list (109 days) are in `ees_manual_stays` for RALE; one was entered as 27.04 instead of 23.04, corrected. Today: 65 used, 25 left.
+- [ ] R3 next: Vozila, Finansije, Transportni nalozi, Usklađenost, Upozorenja (still joined and rendered in JavaScript).
+- [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
+- [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
+- [ ] `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.
+- [ ] Not from this work, uncommitted in the tree: `Pages/Drivers/Details.*`, `driver-details-page.js`, `promap-v2.css`, `ProMapCargo.Api.csproj` (pmtiles excluded from static web assets): check that Docker still serves `/maps` after that csproj change.
 ## Done 2026-11-14 afternoon (not committed; API rebuilt in Docker, app 1.1 build 8 on the SM-S928B)
 
 - [x] Vozači: GPS "Offline" and "Nema aktivne ture" for a driver on a trip sending GPS. `drivers.last_gps_at` / `current_trip_id` were never written. GPS intake now writes the driver's last fix; list and details take trip, vehicle and last fix from trips and positions (`ApplyLiveStateAsync`). Checked: RALE shows trip 2, PŽ 047-BV, GPS a minute old.
