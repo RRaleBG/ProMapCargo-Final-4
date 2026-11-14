@@ -7,6 +7,9 @@ public interface IDriverService
 {
     Task<List<Driver>> DriversAsync(CancellationToken ct);
 
+    /// <summary>The drivers page: counters and every driver with vehicle, trip, phone state and documents.</summary>
+    Task<DriverBoard> DriverBoardAsync(CancellationToken ct);
+
     Task<DriverDetails?> DriverDetailsAsync(Guid driverId, CancellationToken ct);
 
     Task<List<DriverAccountOption>> DriverAccountsWithoutProfileAsync(CancellationToken ct);

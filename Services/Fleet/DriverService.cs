@@ -23,6 +23,116 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         return drivers;
     }
 
+    public async Task<DriverBoard> DriverBoardAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        var drivers = await DriversAsync(ct);
+        var vehicleIds = drivers.Where(x => x.CurrentVehicleId != null).Select(x => x.CurrentVehicleId!.Value).Distinct().ToList();
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId && vehicleIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+        var tripIds = drivers.Where(x => x.CurrentTripId != null).Select(x => x.CurrentTripId!.Value).ToList();
+        var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId && tripIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+        var orderIds = trips.Values.Select(x => x.TransportOrderId).ToList();
+        var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == companyId && orderIds.Contains(x.TransportOrderId))
+            .OrderBy(x => x.Sequence).ToListAsync(ct);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateTimeOffset.UtcNow;
+
+        var rows = drivers.Select(d =>
+        {
+            var vehicle = d.CurrentVehicleId is Guid v ? vehicles.GetValueOrDefault(v) : null;
+            var trip = d.CurrentTripId is Guid t ? trips.GetValueOrDefault(t) : null;
+            var own = trip is null ? [] : stops.Where(s => s.TransportOrderId == trip.TransportOrderId).ToList();
+            var minutes = d.LastGpsAt is { } at ? (now - at).TotalMinutes : (double?)null;
+            var (phoneState, phoneLabel) = minutes switch
+            {
+                null => ("offline", "Telefon se nije javio"),
+                <= 2 => ("online", "Telefon online"),
+                <= 15 => ("stale", $"Telefon pre {minutes:0} min"),
+                _ => ("offline", "Telefon bez signala"),
+            };
+            var (statusLabel, statusCss) = d.Status switch
+            {
+                DriverStatus.Active => ("Aktivan", "active"),
+                DriverStatus.OnLeave => ("Na odmoru", "leave"),
+                DriverStatus.Suspended => ("Suspendovan", "suspended"),
+                _ => ("Neaktivan", "inactive"),
+            };
+
+            return new DriverRow(
+                d.Id,
+                d.FullName,
+                Initials(d.FullName),
+                d.EmployeeNumber,
+                d.Phone,
+                d.Email,
+                d.Address,
+                d.Notes,
+                d.HireDate,
+                d.UserId is not null,
+                d.Status.ToString(),
+                statusLabel,
+                statusCss,
+                d.LicenseNumber,
+                d.LicenseCategories,
+                vehicle?.Id,
+                vehicle?.Registration,
+                vehicle is null ? null : string.Join(" ", new[] { vehicle.Make, vehicle.Model }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                trip?.Id,
+                trip?.TripNumber,
+                trip is null ? null : TripLabels.State(trip.ExecutionState.ToString()),
+                own.Count == 0 ? null : $"{own[0].City ?? own[0].Name} → {own[^1].City ?? own[^1].Name}",
+                phoneState,
+                phoneLabel,
+                d.LastGpsAt,
+                d.CurrentCountryCode,
+                [
+                    Document("Vozačka dozvola", d.LicenseNumber, d.LicenseExpiry, true, today),
+                    Document("Kod 95", null, d.Code95Expiry, true, today),
+                    Document("Tahograf kartica", d.TachographCardNumber, d.TachographCardExpiry, true, today),
+                    Document("Lekarski pregled", null, d.MedicalExpiry, true, today),
+                    Document("ADR", null, d.AdrExpiry, false, today),
+                ]);
+        }).ToList();
+
+        return new DriverBoard(
+            new DriverBoardKpi(
+                rows.Count,
+                rows.Count(x => x.Status == nameof(DriverStatus.Active)),
+                rows.Count(x => x.TripId is not null),
+                rows.Count(x => x.PhoneState == "online"),
+                rows.Count(x => x.Status is nameof(DriverStatus.OnLeave) or nameof(DriverStatus.Suspended)),
+                rows.Count(x => x.DocumentsState is "expired" or "soon")),
+            rows);
+    }
+
+    private static DriverDocument Document(string name, string? number, DateOnly? validUntil, bool required, DateOnly today)
+    {
+        if (validUntil is not { } until)
+        {
+            return new DriverDocument(name, number, null, required, "missing", required ? "nije uneto" : "—");
+        }
+
+        var days = until.DayNumber - today.DayNumber;
+        return days < 0
+            ? new DriverDocument(name, number, until, required, "expired", $"isteklo {until:dd.MM.yyyy.}")
+            : days <= 30
+                ? new DriverDocument(name, number, until, required, "soon", $"ističe za {days} d ({until:dd.MM.yyyy.})")
+                : new DriverDocument(name, number, until, required, "ok", $"do {until:dd.MM.yyyy.}");
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(),
+            _ => $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant(),
+        };
+    }
+
     /// <summary>
     /// Trip, vehicle and last GPS of each driver as they are now: the open trip of the driver
     /// (Active, Paused, else the next Planned one), its vehicle when none is assigned, and the

@@ -1,0 +1,103 @@
+@model ProMapCargo.Api.Pages.Drivers.DriverPanel
+@{
+    var d = Model.Row;
+    var docCss = new Dictionary<string, string> { ["ok"] = "active", ["soon"] = "leave", ["expired"] = "suspended", ["missing"] = "inactive" };
+}
+<div class="pm-driver-profile">
+    <div class="pm-driver-profile-top">
+        <div class="pm-driver-profile-avatar">@d.Initials</div>
+        <div>
+            <h2 class="pm-driver-profile-name">@d.FullName</h2>
+            <div class="pm-driver-profile-meta">@(d.EmployeeNumber is null ? "" : $"{d.EmployeeNumber} · ")@(d.LinkedToAccount ? "nalog na telefonu" : "bez naloga na telefonu")</div>
+            <div class="pm-driver-profile-status">
+                <span class="pm-driver-status @d.StatusCss" title="Radni status"><span class="pm-driver-status-dot"></span>@d.StatusLabel</span>
+                <span class="pm-driver-gps @d.PhoneState" title="Telefon vozača (GPS)"><span class="pm-driver-gps-dot"></span>@d.PhoneLabel</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="pm-driver-detail-section">
+    <h3 class="pm-driver-detail-heading">Sada</h3>
+    <div class="pm-driver-operational">
+        <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">Vozilo</div><div class="pm-driver-operation-value">@(d.Vehicle is null ? "Nije dodeljeno" : $"{d.Vehicle}{(string.IsNullOrEmpty(d.VehicleDescription) ? "" : " · " + d.VehicleDescription)}")</div></div>
+        <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">Tura</div><div class="pm-driver-operation-value">@(d.TripId is null ? "Nema ture u toku" : $"Tura {d.TripNumber} · {d.TripState}{(d.TripRoute is null ? "" : " · " + d.TripRoute)}")</div></div>
+        <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">Poslednji GPS</div><div class="pm-driver-operation-value">@(d.LastGpsAt is null ? "—" : $"{DisplayFormat.DateTime(d.LastGpsAt)} ({DisplayFormat.Ago(d.LastGpsAt)})")@(d.CountryCode is null ? "" : $" · {d.CountryCode}")</div></div>
+    </div>
+</div>
+
+<div class="pm-driver-detail-section">
+    <h3 class="pm-driver-detail-heading">Kontakt</h3>
+    <div class="pm-driver-detail-grid">
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Telefon</div><div class="pm-driver-detail-value">@(d.Phone ?? "—")</div></div>
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">E-pošta</div><div class="pm-driver-detail-value">@(d.Email ?? "—")</div></div>
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Adresa</div><div class="pm-driver-detail-value">@(d.Address ?? "—")</div></div>
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Zaposlen od</div><div class="pm-driver-detail-value">@(d.HireDate?.ToString("dd.MM.yyyy.") ?? "—")</div></div>
+    </div>
+</div>
+
+<div class="pm-driver-detail-section">
+    <h3 class="pm-driver-detail-heading">Dozvole i sertifikati</h3>
+    <div class="pm-driver-detail-grid">
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Broj dozvole</div><div class="pm-driver-detail-value">@(d.LicenseNumber ?? "—")</div></div>
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Kategorije</div><div class="pm-driver-detail-value">@(d.LicenseCategories ?? "—")</div></div>
+        @foreach (var doc in d.Documents)
+        {
+            <div class="pm-driver-detail-item">
+                <div class="pm-driver-detail-label">@doc.Name</div>
+                <div class="pm-driver-detail-value"><span class="pm-driver-status @docCss[doc.State]"><span class="pm-driver-status-dot"></span>@doc.Label</span>@(doc.Number is null || doc.Name == "Vozačka dozvola" ? "" : $" · {doc.Number}")</div>
+            </div>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(d.Notes))
+    {
+        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Napomena</div><div class="pm-driver-detail-value">@d.Notes</div></div>
+    }
+</div>
+
+<div class="pm-driver-detail-section">
+    <h3 class="pm-driver-detail-heading">Ture i troškovi</h3>
+    <div class="pm-driver-trip-details">
+        @if (Model.Details is null || Model.Details.Trips.Count == 0)
+        {
+            <div class="pm-driver-detail-value">Vozač nema evidentiranih tura.</div>
+        }
+        else
+        {
+            foreach (var trip in Model.Details.Trips)
+            {
+                <article class="pm-driver-trip-card">
+                    <div class="pm-driver-trip-card-head">
+                        <div>
+                            <strong>Tura @trip.TripNumber</strong>
+                            <div class="pm-driver-detail-label">@(string.IsNullOrEmpty(trip.Route) ? "Ruta nije definisana" : trip.Route)</div>
+                        </div>
+                        <a class="pm-btn pm-btn-sm" href="/trips/details/@trip.Id">Detalji ture</a>
+                    </div>
+                    <div class="pm-driver-detail-grid">
+                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Nalog · kupac</div><div class="pm-driver-detail-value">@(trip.OrderNumber ?? "—") · @(trip.CustomerName ?? "—")</div></div>
+                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Stanje</div><div class="pm-driver-detail-value">@TripLabels.Status(trip.Status) · @TripLabels.State(trip.ExecutionState)</div></div>
+                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Troškovi</div><div class="pm-driver-detail-value">@DisplayFormat.Number(trip.SpentAmount, 2, trip.Currency) · na čekanju @DisplayFormat.Number(trip.PendingAmount, 2, trip.Currency)</div></div>
+                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Početak</div><div class="pm-driver-detail-value">@DisplayFormat.DateTime(trip.StartedAt ?? trip.PlannedStartAt)</div></div>
+                    </div>
+                </article>
+            }
+        }
+    </div>
+</div>
+
+<div class="pm-driver-detail-section">
+    <div class="pm-driver-detail-actions">
+        @if (!string.IsNullOrWhiteSpace(d.Phone))
+        {
+            <a class="pm-driver-detail-action" href="tel:@d.Phone">Pozovi</a>
+        }
+        <a class="pm-driver-detail-action" href="/messages?driver=@d.Id">Poruka</a>
+        @if (d.VehicleId is { } vehicleId)
+        {
+            <a class="pm-driver-detail-action" href="/dispatch?vehicle=@vehicleId">Na mapi</a>
+        }
+        <a class="pm-driver-detail-action" href="/drivers/details/@d.Id">Karton vozača</a>
+        <a class="pm-driver-detail-action" href="/drivers/new?id=@d.Id">Izmeni podatke</a>
+    </div>
+</div>

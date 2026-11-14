@@ -50,22 +50,5 @@ public sealed record DispatchView(DispatchBoard Board, Guid? SelectedId)
         _ => ("red", "BEZ SIGNALA"),
     };
 
-    public static string TripState(string state) => state switch
-    {
-        "Planned" => "Planirana",
-        "Assigned" => "Dodeljena",
-        "ReadyForDeparture" => "Spremna za polazak",
-        "Loading" => "Utovar",
-        "Loaded" => "Utovareno",
-        "InTransit" => "U vožnji",
-        "ApproachingStop" => "Prilazi stanici",
-        "AtStop" => "Na stanici",
-        "Waiting" => "Čeka",
-        "BorderCrossing" => "Na granici",
-        "Unloading" => "Istovar",
-        "Completed" => "Završena",
-        "Cancelled" => "Otkazana",
-        "Suspended" => "Zaustavljena",
-        _ => state,
-    };
+    public static string TripState(string state) => TripLabels.State(state);
 }

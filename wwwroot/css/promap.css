@@ -20276,3 +20276,16 @@ body > .pm-page {
     max-height: 360px;
   }
 }
+/* Vozači: search and filters in one row */
+.pm-page--drivers .pm-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px 210px auto;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .pm-page--drivers .pm-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
