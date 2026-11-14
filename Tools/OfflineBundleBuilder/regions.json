@@ -33,5 +33,32 @@
     "geofabrik": [ "poland", "lithuania", "latvia", "estonia", "finland" ],
     "map": [ "PL", "LT", "LV", "EE", "FI" ],
     "slim": true
+  },
+  "skandinavija": {
+    "title": "Skandinavija",
+    "geofabrik": [
+      "denmark",
+      "sweden",
+      "norway",
+      "finland"
+    ],
+    "map": [
+      "DK",
+      "SE",
+      "Norway",
+      "FI"
+    ],
+    "slim": true
+  },
+  "rusija-zapad": {
+    "title": "Rusija (zapad)",
+    "geofabrik": [
+      "russia/northwestern-fed-district",
+      "russia/central-fed-district"
+    ],
+    "map": [
+      "bbox:26.5,49.5,45,70"
+    ],
+    "slim": true
   }
 }

@@ -236,7 +236,18 @@ public sealed class ITrackSyncService(
     {
         var key = NameKey(driverName);
         var drivers = await db.Drivers.Where(x => x.CompanyId == companyId).ToListAsync(ct);
-        var driver = drivers.FirstOrDefault(x => NameKey(x.FullName) == key);
+        // Same person when the names match, or one holds every word of the other
+        // ("Rados Rajcic" = "Rados Rale Rajcic").
+        var driver = drivers.FirstOrDefault(x => NameKey(x.FullName) == key)
+                     ?? drivers.FirstOrDefault(x => SameWords(NameKey(x.FullName), key));
+        // A name the company does not know, on a vehicle a dispatcher already gave a driver:
+        // the dispatcher's choice stays (no second profile of the same driver under the
+        // name typed into iTrack).
+        if (driver is null && vehicle.CurrentDriverId is Guid assigned && drivers.FirstOrDefault(x => x.Id == assigned) is { } current)
+        {
+            driver = current;
+        }
+
         if (driver is null)
         {
             driver = new Driver
@@ -446,6 +457,15 @@ public sealed class ITrackSyncService(
     /// <summary>"PŽ 047-BV", "PZ047BV" and "pž-047-bv" are the same plate.</summary>
     public static string PlateKey(string? value) => new(Fold(value).Where(char.IsLetterOrDigit).ToArray());
 
+    private static bool SameWords(string a, string b)
+    {
+        if (a.Length == 0 || b.Length == 0) return false;
+        var shorter = a.Length <= b.Length ? a : b;
+        var longer = ReferenceEquals(shorter, a) ? b : a;
+        var words = longer.Split(' ');
+        var needed = shorter.Split(' ');
+        return needed.Length >= 2 && needed.All(word => words.Contains(word));
+    }
     private static string NameKey(string? value) =>
         string.Join(' ', new string(Fold(value).Select(ch => char.IsLetterOrDigit(ch) ? ch : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
 

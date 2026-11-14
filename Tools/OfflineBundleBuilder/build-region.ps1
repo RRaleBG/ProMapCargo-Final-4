@@ -54,7 +54,9 @@ try {
             $file = Join-Path $extracts (($country -replace "/", "-") + "-latest.osm.pbf")
             $stale = -not (Test-Path $file) -or ((Get-Date) - (Get-Item $file).LastWriteTime).TotalDays -gt $MaxAgeDays
             if ($stale -and -not $SkipDownload) {
-                $url = "https://download.geofabrik.de/europe/$country-latest.osm.pbf"
+                # Russia is its own continent on Geofabrik (russia/<district>), everything else under europe/.
+                $path = if ($country -like "russia/*") { $country } else { "europe/$country" }
+                $url = "https://download.geofabrik.de/$path-latest.osm.pbf"
                 Write-Host "  downloading $url"
                 & $curl -L --fail --retry 3 -o "$file.part" $url
                 if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
