@@ -17,7 +17,6 @@ public sealed class RolePageFilter : IAsyncPageFilter
         ("/Dispatch/", Dispatch),
         ("/Orders/", ["orders.manage", "dispatch.manage"]),
         ("/Messages/", Dispatch),
-        ("/Monitoring/", Dispatch),
         ("/Vehicles/", ["vehicles.manage", "dispatch.manage", "trips.manage"]),
         ("/Drivers/", ["drivers.manage", "dispatch.manage", "trips.manage"]),
         ("/Alerts/", ["alerts.manage", "dispatch.manage", "compliance.manage"]),

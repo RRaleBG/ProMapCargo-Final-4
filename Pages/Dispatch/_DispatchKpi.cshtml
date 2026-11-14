@@ -1,0 +1,24 @@
+@model ProMapCargo.Api.Pages.Dispatch.DispatchView
+@{
+    var k = Model.Board.Kpi;
+    (string Label, int Value, string Meta, string Css, string Icon, string? Filter)[] cards =
+    [
+        ("Vozila", k.Vehicles, $"{k.Moving} vozi · {k.Stopped} stoji", "compliance-kpi-total", "truck", "all"),
+        ("U vožnji", k.Moving, "brzina iznad 3 km/h", "compliance-kpi-good", "gauge", "moving"),
+        ("Bez signala", k.Offline, "poslednja pozicija > 30 min", "compliance-kpi-neutral", "wifi-off", "offline"),
+        ("Aktivne ture", k.ActiveTrips, $"{k.PlannedTrips} planirano", "compliance-kpi-info", "route", null),
+        ("Upozorenja", k.OpenAlerts, $"{k.Delays} kašnjenja · {k.Incidents} incidenata", k.OpenAlerts > 0 ? "compliance-kpi-danger" : "compliance-kpi-good", "triangle-alert", null),
+        ("Dispečeri", k.Dispatchers, $"{k.DispatchersOnline} online · {k.Borders} na granici", "compliance-kpi-neutral", "headset", null),
+    ];
+}
+@foreach (var card in cards)
+{
+    <article class="compliance-kpi @card.Css pm-kpi" @(card.Filter is null ? null : Html.Raw($"data-filter-shortcut=\"{card.Filter}\" role=\"button\" tabindex=\"0\""))>
+        <div class="compliance-kpi-top">
+            <span class="compliance-kpi-label">@card.Label</span>
+            <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+        </div>
+        <strong class="compliance-kpi-value">@card.Value</strong>
+        <span class="compliance-kpi-meta">@card.Meta</span>
+    </article>
+}

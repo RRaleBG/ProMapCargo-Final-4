@@ -34,8 +34,8 @@
     // OperationalAlert.Type → category, title, suggested action.
     const TYPES = {
         Delay: ["orders", "Kašnjenje ture", "Proverite turu i obavestite kupca o novom ETA.", "/trips"],
-        OffRoute: ["navigation", "Vozilo je van planirane rute", "Otvorite navigaciju i proverite poziciju vozila.", "/navigation"],
-        GpsLost: ["gps", "GPS signal izgubljen", "Proverite poziciju vozila u monitoringu.", "/monitoring"],
+        OffRoute: ["navigation", "Vozilo je van planirane rute", "Otvorite dispečing i proverite poziciju vozila.", "/dispatch"],
+        GpsLost: ["gps", "GPS signal izgubljen", "Proverite poziciju vozila u dispečingu.", "/dispatch"],
         Maintenance: ["maintenance", "Vozilo na servisu", "Proverite servis i raspoloživost vozila.", "/compliance"],
         Compliance: ["compliance", "Problem sa dokumentacijom", "Otvorite Compliance i unesite važeći dokument.", "/compliance"],
         Incident: ["driver", "Incident prijavljen od vozača", "Kontaktirajte vozača i evidentirajte rešenje.", "/dispatch"],

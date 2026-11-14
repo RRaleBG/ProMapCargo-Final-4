@@ -1,139 +1,76 @@
 @page "/dispatch"
 @model ProMapCargo.Api.Pages.Dispatch.IndexModel
 @{
-    ViewData["Title"] = "Command Center · ProMap Cargo";
+    ViewData["Title"] = "Dispečing · ProMap Cargo";
+    var view = Model.View;
 }
 
-<div class="pm-page pm-page--dispatch" data-module="dispatch">     
+@* One live page of the fleet: counters, vehicle list, map and the chosen vehicle with every
+   iTrack value. The server renders the HTML (partials, refreshed by ?handler=Live every 15 s);
+   dispatch-index.js draws the map, moves phones' positions live (SignalR) and filters the list. *@
+<div class="pm-page pm-page--dispatch" data-module="dispatch" data-selected="@view.SelectedId">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <div class="pm-page-kicker">
                 <span class="pm-kicker-dot"></span>
-                ProMap Cargo · Dispatch
+                ProMap Cargo · Dispečing
             </div>
-            <p class="pm-page-subtitle">
-                Vozila uživo, ture i stanje flote iz baze.
-            </p>
+            <p class="pm-page-subtitle">Vozila uživo (iTrack i telefoni vozača), ture u toku i upozorenja na jednom mestu.</p>
         </div>
 
         <div class="pm-header-actions">
-            <div class="pm-alerts-live">
-                <span class="pm-alerts-live-dot"></span>
-                <span> Alert engine </span>
-                <strong> LIVE   </strong>
-            </div>
-            <button class="pm-btn pm-btn-secondary" type="button" id="dispatchRefresh">
-                <span>↻</span>
-                Osveži
-            </button>
-          
-            <a asp-page="/Navigation/Index" class="pm-btn pm-btn-primary">
-                Nova ruta
-            </a>
+            <span class="pm-telematics-sync" data-slot="updated" role="status">Ažurirano @DisplayFormat.Local(view.Board.GeneratedAt).ToString("HH:mm:ss")</span>
+            <a class="pm-btn pm-btn-secondary" href="/vehicles/itrack">iTrack linkovi</a>
+            <button class="pm-btn pm-btn-secondary" type="button" id="dispatchRefresh">↻ Osveži</button>
+            <a class="pm-btn pm-btn-primary" href="/orders/new">Novi nalog</a>
         </div>
     </header>
 
-
-
     <div class="pm-page-content">
-
-        <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Dispatch pregled">
-            <article class="compliance-kpi compliance-kpi-good pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Aktivne ture</span>
-                    <i data-lucide="route" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiActiveTrips">—</strong>
-                <span class="compliance-kpi-meta">trenutno u vožnji</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-total pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Dispečeri</span>
-                    <i data-lucide="headset" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiDispatchers">—</strong>
-                <span class="compliance-kpi-meta"><span id="kpiDispatchersMeta">aktivni korisnici</span></span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-info pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Vozila</span>
-                    <i data-lucide="truck" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiVehicles">—</strong>
-                <span class="compliance-kpi-meta">fleet ukupno</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Kašnjenja</span>
-                    <i data-lucide="clock-alert" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiDelays">—</strong>
-                <span class="compliance-kpi-meta">zahteva pažnju</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Granice</span>
-                    <i data-lucide="flag" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiBorders">—</strong>
-                <span class="compliance-kpi-meta">vozila na čekanju</span>
-            </article>
-
-            <article class="compliance-kpi compliance-kpi-danger pm-kpi">
-                <div class="compliance-kpi-top">
-                    <span class="compliance-kpi-label">Incidenti</span>
-                    <i data-lucide="siren" class="compliance-kpi-icon" aria-hidden="true"></i>
-                </div>
-                <strong class="compliance-kpi-value" id="kpiIncidents">—</strong>
-                <span class="compliance-kpi-meta">otvoren slučaj</span>
-            </article>
+        <section class="moderation-kpi-grid pm-kpi-grid pm-dispatch-kpis" aria-label="Pregled flote" data-slot="kpi">
+            <partial name="_DispatchKpi" model="view" />
         </section>
 
-
-
-
-        <section class="pm-dispatch-main-grid">
-            <article class="pm-dispatch-card pm-card">
+        <section class="pm-dispatch-board">
+            <aside class="pm-dispatch-card pm-card pm-dispatch-col-list" aria-label="Vozila">
                 <div class="pm-dispatch-card-head">
                     <div class="pm-dispatch-card-heading">
-                        <div class="pm-dispatch-card-title">Mapa flote</div>
-                        <div class="pm-dispatch-card-subtitle">Pozicije iz iTrack-a i telefona, osvežavanje na 15 s</div>
-                    </div>
-                    <div class="pm-dispatch-card-actions">
-                        <span class="pm-telematics-sync" id="dispatchSync" role="status"></span>
+                        <div class="pm-dispatch-card-title">Vozila</div>
+                        <div class="pm-dispatch-card-subtitle">Klik: svi podaci, trag i položaj</div>
                     </div>
                 </div>
+                <div class="pm-dispatch-filters">
+                    <input type="search" id="dispatchSearch" class="pm-input" placeholder="Registracija, vozač, mesto, tura…" aria-label="Pretraga vozila" autocomplete="off" />
+                    <div class="pm-dispatch-chips" role="group" aria-label="Filter po stanju">
+                        <button type="button" class="pm-dispatch-chip is-active" data-filter="all">Sva</button>
+                        <button type="button" class="pm-dispatch-chip" data-filter="moving">Vozi</button>
+                        <button type="button" class="pm-dispatch-chip" data-filter="stopped">Stoji</button>
+                        <button type="button" class="pm-dispatch-chip" data-filter="offline">Bez signala</button>
+                    </div>
+                </div>
+                <div class="pm-dispatch-vehicle-list" role="list" data-slot="list">
+                    <partial name="_DispatchList" model="view" />
+                </div>
+            </aside>
 
+            <article class="pm-dispatch-card pm-card pm-dispatch-col-map">
                 <div class="pm-dispatch-map-wrap">
                     <div class="pm-dispatch-map-overlay">
                         <div class="pm-dispatch-map-chip"><i></i><strong id="mapFleetCount">—</strong> vozila na mapi</div>
                     </div>
-
                     <div id="dispatchMap" class="pm-map" data-map-archive="/maps/europe.pmtiles" data-map-max-zoom="19"></div>
-
                     <div class="pm-dispatch-map-controls pm-map-controls">
                         <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchFitMap" title="Cela flota" aria-label="Prikaži celu flotu">⛶</button>
                     </div>
                 </div>
             </article>
 
-            <article class="pm-dispatch-card pm-card pm-dispatch-vehicles">
-                <div class="pm-dispatch-card-head">
-                    <div class="pm-dispatch-card-heading">
-                        <div class="pm-dispatch-card-title">Vozila</div>
-                        <div class="pm-dispatch-card-subtitle">Klik na vozilo: podaci, putanja i položaj na mapi</div>
-                    </div>
-                    <a class="pm-dispatch-small-btn pm-btn" href="/vehicles/itrack">iTrack linkovi</a>
-                </div>
-
-                <div class="pm-dispatch-vehicle-list" id="dispatchVehicleList" role="list"></div>
-                <div class="pm-dispatch-vehicle-detail" id="dispatchVehicleDetail" hidden></div>
-            </article>
+            <aside class="pm-dispatch-card pm-card pm-dispatch-col-side" aria-label="Detalji" data-slot="side">
+                <partial name="_DispatchSide" model="view" />
+            </aside>
         </section>
     </div>
+
+    <script type="application/json" data-slot="positions">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(view.Positions, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"))</script>
 </div>

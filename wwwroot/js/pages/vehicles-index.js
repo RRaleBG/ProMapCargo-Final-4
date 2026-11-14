@@ -968,7 +968,7 @@
             }
 
             window.location.href =
-                "/navigation?vehicleId=" +
+                "/dispatch?vehicle=" +
                 encodeURIComponent(
                     vehicle.id
                 );

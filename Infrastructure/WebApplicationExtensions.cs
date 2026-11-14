@@ -53,6 +53,8 @@ public static class WebApplicationExtensions
         app.MapHealthChecks("/health").AllowAnonymous().DisableRateLimiting();
         app.MapControllers();
         app.MapRazorPages();
+        // Praćenje was merged into Dispečing (old bookmarks).
+        app.MapGet("/monitoring", () => Results.Redirect("/dispatch")).AllowAnonymous();
         app.MapHub<NavigationHub>("/hubs/navigation-telemetry");
 
         return app;

@@ -1,0 +1,7 @@
+@model ProMapCargo.Api.Pages.Dispatch.DispatchView
+@* Answer of ?handler=Live: the page script puts each slot into the slot of the same name. *@
+<div data-slot="kpi"><partial name="_DispatchKpi" model="Model" /></div>
+<div data-slot="list"><partial name="_DispatchList" model="Model" /></div>
+<div data-slot="side"><partial name="_DispatchSide" model="Model" /></div>
+<script type="application/json" data-slot="positions">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Positions, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)).Replace("<", "\\u003c"))</script>
+<span data-slot="updated">Ažurirano @DisplayFormat.Local(Model.Board.GeneratedAt).ToString("HH:mm:ss")</span>

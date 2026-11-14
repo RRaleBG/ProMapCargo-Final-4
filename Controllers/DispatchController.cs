@@ -11,10 +11,11 @@ namespace ProMapCargo.Api.Controllers;
 [Route("api/dispatch")]
 public sealed class DispatchController(DispatchQueries queries) : ControllerBase
 {
+    // The whole dispatch board (counters, vehicles with tracking values, trips, alerts).
     [HttpGet("overview")]
     public async Task<ActionResult<object>> Overview(CancellationToken ct)
     {
-        var data = await queries.OverviewAsync(ct);
+        var data = await queries.BoardAsync(ct);
         return data is null ? Unauthorized() : Ok(data);
     }
 
