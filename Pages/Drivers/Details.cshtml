@@ -1,133 +1,210 @@
 @page "/drivers/details/{driverId:guid}"
+@using ProMapCargo.Api.Services.Ees
 @model ProMapCargo.Api.Pages.Drivers.DetailsModel
 @{
-    ViewData["Title"] = "Detalji vozača";
+    var d = Model.Driver;
+    ViewData["Title"] = d.FullName;
+    var docCss = new Dictionary<string, string> { ["ok"] = "active", ["soon"] = "leave", ["expired"] = "suspended", ["missing"] = "inactive" };
 }
 
 <div class="pm-page pm-page--drivers">
     <div class="pm-page-content">
-        <header class="pm-header pm-page-header">
-            <div class="pm-heading">
-                <div class="pm-page-kicker"><span class="pm-kicker-dot"></span>Vozači</div>
-                <h1 class="pm-page-title">Detalji vozača</h1>
-                <p class="pm-subtitle">Kompletan pregled vozača, njegovih tura, troškova i vezanog vozila.</p>
+        <header class="pm-dd-head">
+            <div class="pm-driver-profile-avatar">@d.Initials</div>
+            <div class="pm-dd-head-main">
+                <h1 class="pm-dd-name">@d.FullName</h1>
+                <div class="pm-dd-meta">
+                    <span class="pm-driver-status @d.StatusCss" title="Radni status"><span class="pm-driver-status-dot"></span>@d.StatusLabel</span>
+                    <span class="pm-driver-gps @d.PhoneState" title="Telefon vozača (GPS)"><span class="pm-driver-gps-dot"></span>@d.PhoneLabel</span>
+                    <span>@(d.EmployeeNumber is null ? "" : $"{d.EmployeeNumber} · ")@(d.LinkedToAccount ? "nalog na telefonu" : "bez naloga na telefonu")</span>
+                </div>
             </div>
-            <div class="pm-header-actions">
-                <a href="/drivers" class="pm-btn">Nazad na vozače</a>
+            <div class="pm-dd-actions">
+                @if (!string.IsNullOrWhiteSpace(d.Phone))
+                {
+                    <a class="pm-btn pm-btn-sm" href="tel:@d.Phone">Pozovi</a>
+                }
+                <a class="pm-btn pm-btn-sm" href="/messages?driver=@d.Id">Poruka</a>
+                @if (d.VehicleId is { } mapVehicleId)
+                {
+                    <a class="pm-btn pm-btn-sm" href="/dispatch?vehicle=@mapVehicleId">Na mapi</a>
+                }
+                <a class="pm-btn pm-btn-sm" href="/drivers/new?id=@d.Id">Izmeni podatke</a>
+                <a class="pm-btn pm-btn-sm" href="/drivers?driver=@d.Id">Nazad</a>
             </div>
         </header>
 
-        <section class="pm-drivers-card pm-driver-details pm-card" id="driverDetailsPage">
-            <div class="pm-driver-profile">
-                <div class="pm-driver-profile-top">
-                    <div class="pm-driver-profile-avatar" id="detailAvatar">—</div>
-                    <div>
-                        <h2 class="pm-driver-profile-name" id="detailName">Učitavanje vozača…</h2>
-                        <div class="pm-driver-profile-meta" id="detailLicense">Detalji vozača će biti prikazani ovde.</div>
-                        <div class="pm-driver-profile-status" id="detailStatus"></div>
-                    </div>
+        <section class="pm-card pm-dd" id="driverDetailsPage" data-driver-id="@d.Id">
+            <div class="pm-dd-cols">
+                <div class="pm-dd-block">
+                    <h2 class="pm-dd-heading">Sada</h2>
+                    <dl class="pm-dd-kv">
+                        <dt>Vozilo</dt>
+                        <dd>
+                            @if (d.VehicleId is { } vehicleId)
+                            {
+                                <a href="/vehicles/details/@vehicleId">@d.Vehicle</a>@(string.IsNullOrEmpty(d.VehicleDescription) ? "" : $" · {d.VehicleDescription}")
+                            }
+                            else
+                            {
+                                <text>Nije dodeljeno</text>
+                            }
+                        </dd>
+                        <dt>Tura</dt>
+                        <dd>
+                            @if (d.TripId is { } tripId)
+                            {
+                                <a href="/trips/details/@tripId">Tura @d.TripNumber</a>@($" · {d.TripState}")@(d.TripRoute is null ? "" : $" · {d.TripRoute}")
+                            }
+                            else
+                            {
+                                <text>Nema ture u toku</text>
+                            }
+                        </dd>
+                        <dt>Poslednji GPS</dt>
+                        <dd>@(d.LastGpsAt is null ? "—" : $"{DisplayFormat.DateTime(d.LastGpsAt)} ({DisplayFormat.Ago(d.LastGpsAt)})")@(d.CountryCode is null ? "" : $" · {d.CountryCode}")</dd>
+                    </dl>
+
+                    <h2 class="pm-dd-heading">Kontakt</h2>
+                    <dl class="pm-dd-kv">
+                        <dt>Telefon</dt>
+                        <dd>@(d.Phone ?? "—")</dd>
+                        <dt>E-pošta</dt>
+                        <dd>@(d.Email ?? "—")</dd>
+                        <dt>Adresa</dt>
+                        <dd>@(d.Address ?? "—")</dd>
+                        <dt>Zaposlen od</dt>
+                        <dd>@(d.HireDate?.ToString("dd.MM.yyyy.") ?? "—")</dd>
+                    </dl>
+                </div>
+
+                <div class="pm-dd-block">
+                    <h2 class="pm-dd-heading">Dozvole i sertifikati</h2>
+                    <dl class="pm-dd-kv">
+                        <dt>Broj dozvole</dt>
+                        <dd>@(d.LicenseNumber ?? "—")</dd>
+                        <dt>Kategorije</dt>
+                        <dd>@(d.LicenseCategories ?? "—")</dd>
+                        @foreach (var doc in d.Documents)
+                        {
+                            <dt>@doc.Name</dt>
+                            <dd><span class="pm-driver-status @docCss[doc.State]"><span class="pm-driver-status-dot"></span>@doc.Label</span>@(doc.Number is null || doc.Name == "Vozačka dozvola" ? "" : $" · {doc.Number}")</dd>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(d.Notes))
+                        {
+                            <dt>Napomena</dt>
+                            <dd class="pm-dd-wrap">@d.Notes</dd>
+                        }
+                    </dl>
+                </div>
+
+                <div class="pm-dd-block" id="eesSection">
+                    <h2 class="pm-dd-heading" title="Broji se svaki dan proveden u Šengen zoni (i dan ulaska i dan izlaska), u bilo kojih 180 dana najviše 90. Dani se računaju sami iz GPS-a telefona; boravke bez telefona unesite ručno.">EES · Šengen 90/180 <span class="pm-dd-hint" aria-hidden="true">?</span></h2>
+                    @if (Model.Ees is { } s)
+                    {
+                        var level = s.Level switch { EesLevel.Ok => "ok", EesLevel.Warning => "warning", _ => "critical" };
+                        var levelLabel = s.Level switch { EesLevel.Ok => "U redu", EesLevel.Warning => "Pažnja", EesLevel.Critical => "Kritično", _ => "Prekoračenje" };
+                        <div class="pm-ees-summary">
+                            <div class="pm-ees-gauge pm-ees-@level" style="--ees-used:@(Math.Min(100, s.UsedDays * 100 / 90))%">
+                                <strong>@s.UsedDays</strong><span>/ 90 dana</span>
+                            </div>
+                            <dl class="pm-dd-kv">
+                                <dt>Preostalo</dt>
+                                <dd>@s.RemainingDays dana <span class="pm-ees-badge pm-ees-@level">@levelLabel</span></dd>
+                                <dt>Sada</dt>
+                                <dd>@(s.InSchengenNow ? "u Šengenu" : "van Šengena")</dd>
+                                <dt>Može da ostane do</dt>
+                                <dd>@(s.CanStayUntil?.ToString("dd.MM.yyyy.") ?? "Ne sme da uđe")</dd>
+                                <dt>Sledeći ulazak</dt>
+                                <dd>@(s.NextEntryPossibleOn?.ToString("dd.MM.yyyy.") ?? "Odmah")</dd>
+                                <dt>Oslobađa se za 30 dana</dt>
+                                <dd>@s.FreesUp.Count dana</dd>
+                                <dt>Period</dt>
+                                <dd>@s.WindowStart.ToString("dd.MM.yyyy.") – @s.Today.ToString("dd.MM.yyyy.")</dd>
+                            </dl>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="pm-dd-empty">EES podaci trenutno nisu dostupni.</p>
+                    }
                 </div>
             </div>
 
-            <div class="pm-driver-detail-section">
-                <h3 class="pm-driver-detail-heading">Osnovni podaci</h3>
-                <div class="pm-driver-detail-grid">
-                    <div class="pm-driver-detail-item">
-                        <div class="pm-driver-detail-label">Telefon</div>
-                        <div class="pm-driver-detail-value" id="detailPhone">—</div>
-                    </div>
-                    <div class="pm-driver-detail-item">
-                        <div class="pm-driver-detail-label">Licenca</div>
-                        <div class="pm-driver-detail-value" id="detailLicenseValue">—</div>
-                    </div>
-                    <div class="pm-driver-detail-item">
-                        <div class="pm-driver-detail-label">Zemlja</div>
-                        <div class="pm-driver-detail-value" id="detailCountry">—</div>
-                    </div>
-                    <div class="pm-driver-detail-item">
-                        <div class="pm-driver-detail-label">GPS poslednji signal</div>
-                        <div class="pm-driver-detail-value" id="detailGps">—</div>
-                    </div>
+            <div class="pm-dd-block pm-dd-wide">
+                <h2 class="pm-dd-heading">Boravci u Šengenu</h2>
+                <div id="eesStays">
+                    @if (Model.Stays.Count > 0)
+                    {
+                        <ul class="pm-ees-compact">
+                            @foreach (var stay in Model.Stays)
+                            {
+                                <li title="@stay.Note">
+                                    <span>@stay.From.ToString("dd.MM") – @(stay.To?.ToString("dd.MM") ?? "i dalje")</span>
+                                    @if (stay.ManualId is { } stayId)
+                                    {
+                                        <button type="button" class="pm-ees-delete" data-ees-delete="@stayId" aria-label="Obriši boravak @stay.From.ToString("dd.MM.yyyy")">×</button>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
                 </div>
-            </div>
-
-            <div class="pm-driver-detail-section">
-                <h3 class="pm-driver-detail-heading">Dozvole i sertifikati</h3>
-                <div class="pm-driver-detail-grid">
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Broj vozača</div><div class="pm-driver-detail-value" id="detailEmployee">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">E-mail</div><div class="pm-driver-detail-value" id="detailEmail">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Kategorije</div><div class="pm-driver-detail-value" id="detailCategories">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Vozačka do</div><div class="pm-driver-detail-value" id="detailLicenseExpiry">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Kod 95 do</div><div class="pm-driver-detail-value" id="detailCode95">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">ADR do</div><div class="pm-driver-detail-value" id="detailAdr">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Tahograf kartica</div><div class="pm-driver-detail-value" id="detailTachoCard">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Lekarski do</div><div class="pm-driver-detail-value" id="detailMedical">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Zaposlen od</div><div class="pm-driver-detail-value" id="detailHired">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Adresa</div><div class="pm-driver-detail-value" id="detailAddress">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Napomena</div><div class="pm-driver-detail-value" id="detailNotes">—</div></div>
-                </div>
-            </div>
-
-
-            <div class="pm-driver-detail-section" id="eesSection">
-                <h3 class="pm-driver-detail-heading">EES · Šengen 90/180 dana</h3>
-                <p class="pm-ees-note">Broji se svaki dan proveden u Šengen zoni (i dan ulaska i dan izlaska), u bilo kojih 180 dana najviše 90. Dani se računaju sami iz GPS-a telefona; boravke bez telefona unesite ručno.</p>
-                <div class="pm-ees-summary" id="eesSummary">
-                    <div class="pm-driver-detail-value">Učitavanje…</div>
-                </div>
-
                 <form class="pm-ees-form" id="eesStayForm">
                     <label>Ulazak <input type="date" name="enteredOn" required /></label>
                     <label>Izlazak <input type="date" name="exitedOn" /></label>
                     <label class="pm-ees-form-note">Napomena <input type="text" name="note" maxlength="200" placeholder="npr. pečat u pasošu, bez telefona" /></label>
                     <button type="submit" class="pm-btn pm-btn-sm">Dodaj boravak</button>
                 </form>
-                <div class="pm-ees-stays" id="eesStays">
-                    @if (Model.ManualStays.Count > 0)
-                    {
-                        <div class="pm-driver-detail-label">Ručno uneti boravci</div>
-                        <ul class="pm-ees-compact">
-                            @foreach (var stay in Model.ManualStays)
-                            {
-                                <li title="@stay.Note">
-                                    <span>@stay.EnteredOn.ToString("dd.MM") – @(stay.ExitedOn?.ToString("dd.MM") ?? "i dalje")</span>
-                                    <button type="button" class="pm-ees-delete" data-ees-delete="@stay.Id" aria-label="Obriši boravak @stay.EnteredOn.ToString("dd.MM.yyyy")">×</button>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </div>
-                <div class="pm-ees-periods" id="eesPeriods"></div>
             </div>
 
-
-            <div class="pm-driver-detail-section">
-                <h3 class="pm-driver-detail-heading">Operativni status</h3>
-                <div class="pm-driver-operational">
-                    <div class="pm-driver-operation-row">
-                        <div class="pm-driver-operation-label">Vozilo</div>
-                        <div class="pm-driver-operation-value" id="detailVehicle">—</div>
+            <div class="pm-dd-block pm-dd-wide">
+                <h2 class="pm-dd-heading">Ture i troškovi</h2>
+                @if (Model.Trips.Count == 0)
+                {
+                    <p class="pm-dd-empty">Vozač nema evidentiranih tura.</p>
+                }
+                else
+                {
+                    <div class="pm-dd-trips">
+                        @foreach (var trip in Model.Trips)
+                        {
+                            <details class="pm-dd-trip">
+                                <summary>
+                                    <strong>Tura @trip.TripNumber</strong>
+                                    <span class="pm-dd-trip-route">@(string.IsNullOrEmpty(trip.Route) ? "Ruta nije definisana" : trip.Route)</span>
+                                    <span>@(trip.OrderNumber ?? "—") · @(trip.CustomerName ?? "—")</span>
+                                    <span>@TripLabels.Status(trip.Status) · @TripLabels.State(trip.ExecutionState)</span>
+                                    <span>@DisplayFormat.DateTime(trip.StartedAt ?? trip.PlannedStartAt)</span>
+                                    <span class="pm-dd-trip-money">@DisplayFormat.Number(trip.SpentAmount, 2, trip.Currency)@(trip.PendingAmount > 0 ? $" · čeka {DisplayFormat.Number(trip.PendingAmount, 2, trip.Currency)}" : "")</span>
+                                    <a class="pm-btn pm-btn-sm" href="/trips/details/@trip.Id">Detalji</a>
+                                </summary>
+                                @if (trip.Costs.Count == 0)
+                                {
+                                    <p class="pm-dd-empty">Nema unetih troškova za ovu turu.</p>
+                                }
+                                else
+                                {
+                                    <ul class="pm-dd-costs">
+                                        @foreach (var cost in trip.Costs)
+                                        {
+                                            <li>
+                                                <span>@DisplayFormat.Time(cost.At)</span>
+                                                <strong>@CostLabels.Category(cost.Category)</strong>
+                                                <span>@DisplayFormat.Number(cost.Amount, 2, cost.Currency)</span>
+                                                <span>@CostLabels.Payment(cost.PaymentMethod)@(string.IsNullOrEmpty(cost.Location) ? "" : $" · {cost.Location}")</span>
+                                                @if (cost.ReceiptFileId is { } receiptId)
+                                                {
+                                                    <a href="/api/files/@receiptId" target="_blank" rel="noopener">Račun</a>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </details>
+                        }
                     </div>
-                    <div class="pm-driver-operation-row">
-                        <div class="pm-driver-operation-label">Aktivna tura</div>
-                        <div class="pm-driver-operation-value" id="detailTrip">—</div>
-                    </div>
-                    <div class="pm-driver-operation-row">
-                        <div class="pm-driver-operation-label">GPS stanje</div>
-                        <div class="pm-driver-operation-value" id="detailGpsStatus">—</div>
-                    </div>
-                </div>
-                <div class="pm-filter-group" style="margin-top:12px;">
-                    <a id="detailVehicleLink" class="pm-btn pm-btn-sm" href="/vehicles">Otvori vozilo</a>
-                    <a id="detailTripLink" class="pm-btn pm-btn-sm" href="/trips">Otvori aktivnu turu</a>
-                </div>
-            </div>
-
-            <div class="pm-driver-detail-section">
-                <h3 class="pm-driver-detail-heading">Ture vozača i troškovi</h3>
-                <div id="driverTripDetails" class="pm-driver-trip-details">
-                    <div class="pm-driver-detail-value">Učitavanje detalja vozača…</div>
-                </div>
+                }
             </div>
         </section>
     </div>
