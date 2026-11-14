@@ -75,6 +75,7 @@ public partial class App : Application
         initialNavigationApplied = true;
 
         window.Page = appShell;
+        AppSettings.ApplyKeepScreenOn();
         SafeUi.Run(async () =>
         {
             await AppNavigation.GoToAsync(StartRoute(signedIn));
@@ -94,6 +95,7 @@ public partial class App : Application
     {
         base.OnResume();
         AppLifecycle.Resume();
+        AppSettings.ApplyKeepScreenOn();
         if (!initialNavigationApplied)
         {
             return;

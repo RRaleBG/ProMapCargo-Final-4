@@ -37,7 +37,7 @@ public sealed class MobileTokenService
         var refreshTokenValue = GenerateRefreshToken();
         var refreshExpiresAt = DateTimeOffset.UtcNow.AddDays(authOptions.RefreshTokenDays);
 
-        await RevokeActiveRefreshTokensAsync(user.Id, ct).ConfigureAwait(false);
+        await RevokeOldestRefreshTokensAsync(user.Id, ct).ConfigureAwait(false);
 
         db.MobileRefreshTokens.Add(new MobileRefreshToken
         {
@@ -102,11 +102,18 @@ public sealed class MobileTokenService
     private static string HashRefreshToken(string token) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
 
-    private async Task RevokeActiveRefreshTokensAsync(Guid userId, CancellationToken ct)
+    // An account may be signed in on several devices at once (a dispatcher's phone and tablet):
+    // signing in on one must not end the session on the other. Only the oldest sessions go
+    // when there are more than MaxDevices - 1 already; a refresh revokes just its own token.
+    private const int MaxDevices = 5;
+
+    private async Task RevokeOldestRefreshTokensAsync(Guid userId, CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
         var tokens = await db.MobileRefreshTokens
             .Where(x => x.UserId == userId && !x.RevokedAt.HasValue && x.ExpiresAt > now)
+            .OrderByDescending(x => x.ExpiresAt)
+            .Skip(MaxDevices - 1)
             .ToListAsync(ct)
             .ConfigureAwait(false);
 

@@ -15,6 +15,20 @@ public static class AppSettings
     }
 
     /// <summary>The screen stays on on the navigation screen.</summary>
+    /// <summary>Applies "Ekran uvek uključen" to the app's window (start, resume, change of the setting).</summary>
+    public static void ApplyKeepScreenOn()
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            try
+            {
+                DeviceDisplay.Current.KeepScreenOn = KeepScreenOn;
+            }
+            catch (Exception)
+            {
+                // No window yet (very early start): applied again on resume.
+            }
+        });
+
     public static bool KeepScreenOn
     {
         get => Preferences.Default.Get(KeepScreenOnKey, true);

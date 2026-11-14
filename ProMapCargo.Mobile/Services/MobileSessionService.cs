@@ -25,7 +25,7 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
     public bool IsSessionValid =>
         CurrentSession is not null && CurrentSession.ExpiresAt > DateTimeOffset.UtcNow;
 
-    public bool IsDriver => CurrentSession?.User.Roles.Any(role => string.Equals(role, "Driver", StringComparison.OrdinalIgnoreCase)) == true;
+    public bool IsDriver => HasRole("Driver");
 
     public bool IsAdministrator => HasRole("Administrator");
 
@@ -63,7 +63,7 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
     public bool CanManageUsers => IsAdministrator;
 
     private bool HasRole(string role)
-        => CurrentSession?.User.Roles.Any(x => x.Equals(role, StringComparison.OrdinalIgnoreCase)) == true;
+        => CurrentSession?.User?.Roles?.Any(x => string.Equals(x, role, StringComparison.OrdinalIgnoreCase)) == true;
 
     public string LastStatus { get; private set; } = "Niste prijavljeni.";
 

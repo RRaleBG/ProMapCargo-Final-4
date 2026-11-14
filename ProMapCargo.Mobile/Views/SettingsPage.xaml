@@ -111,7 +111,7 @@
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
                                 <Label Style="{StaticResource PmRowTitleLabel}" Text="Ekran uvek uključen" />
-                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Na ekranu navigacije ekran se ne gasi." />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Dok je aplikacija otvorena, ekran se ne gasi." />
                             </VerticalStackLayout>
                             <Switch
                                 Grid.Column="1"

@@ -82,6 +82,16 @@
 		<AndroidSigningKeyPass>env:PROMAP_KEYSTORE_PASS</AndroidSigningKeyPass>
 	</PropertyGroup>
 
+	<!--
+		Release: all code compiled ahead of time instead of only the start-up path (the default,
+		profiled AOT). Without it the first tap on every screen and button waits for the JIT,
+		seconds on a slow device (Galaxy Tab A). The package is larger.
+	-->
+	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android' and '$(Configuration)' == 'Release'">
+		<RunAOTCompilation>true</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+	</PropertyGroup>
+
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
 		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
 		<!-- .NET 10 builds only 64-bit by default; 32-bit Android tablets/phones (e.g. Galaxy Tab A SM-T290) need android-arm. -->

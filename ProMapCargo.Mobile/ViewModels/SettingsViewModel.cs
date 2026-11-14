@@ -137,6 +137,7 @@ public sealed class SettingsViewModel : ViewModelBase
         {
             if (AppSettings.KeepScreenOn == value) return;
             AppSettings.KeepScreenOn = value;
+            AppSettings.ApplyKeepScreenOn();
             RaisePropertyChanged();
         }
     }

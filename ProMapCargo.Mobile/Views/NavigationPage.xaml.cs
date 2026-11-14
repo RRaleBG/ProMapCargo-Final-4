@@ -65,8 +65,6 @@ public partial class MobileNavigationPage : ContentPage
         base.OnAppearing();
 
         pageActive = true;
-        // While guiding, the screen does not go dark (Podešavanja → Ekran uvek uključen).
-        DeviceDisplay.Current.KeepScreenOn = AppSettings.KeepScreenOn;
         mapState.ResetLocation();
 
         // Back from another tab: the map is still loaded, keep it (route, zoom, position)
@@ -145,7 +143,6 @@ public partial class MobileNavigationPage : ContentPage
         webViewReady = false;
 
         viewModel.StopGpsTracking();
-        DeviceDisplay.Current.KeepScreenOn = false;
 
         base.OnDisappearing();
     }
