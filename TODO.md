@@ -39,6 +39,9 @@ Fixed on request ("proveri i unapredi Maui"):
 - [ ] A Debug build from Visual Studio (1.0 build 1, debug key) cannot be updated from the server (other signing key) and blocks the release install: uninstall it first. Consider a separate application id for Debug so both can live on one device.
 - [ ] NullReferenceException in Visual Studio on tapping the Profil tab on the tablet (Debug, administrator): not reproduced outside the debugger (server up or down), nothing reported to the server. Needs the Call Stack; suspect `Platforms/Android/BadgeShellRenderer.cs` (runs on every tab change, catches its own exceptions).
 - [ ] Phone: "Flota uživo" with the vehicle list under the map and details that open in place, like the web Dispečing (Finansije on the web postponed by the developer).
+- [x] (2026-11-14 21:50) App 1.1 build 10 published and installed on both devices: screen stays on in the whole app (tablet: system timeout 1 min, phone 10 min), full AOT (APK 49 -> 71 MB; start on the tablet 4.0 s), one account on up to five devices (a sign-in revoked every other session of the account). Still to be judged by hand: button response on the tablet.
+- [ ] Phone, requested 2026-11-14: assign a trip from the phone (dispatcher away from the computer), then "Flota uživo" with the vehicle list.
+- [ ] Phone: "Ekran uvek uključen" was not seen as set on the SM-S928B right after the install of build 10 (screen may have been locked); check by hand.
 - [ ] R3 next: Finansije, Transportni nalozi, Usklađenost, Upozorenja (still joined and rendered in JavaScript).
 - [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
 - [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
