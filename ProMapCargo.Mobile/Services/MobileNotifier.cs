@@ -175,6 +175,19 @@ public sealed class MobileNotifier : IMobileNotifier
         };
     }
 
+    /// <summary>
+    /// The layer the toasts are shown on, above the page's content. A page whose content is a
+    /// Grid gets the layer as one more child; any other content is put into a new Grid first.
+    /// </summary>
+    /// <remarks>
+    /// The page's content is taken off the page before it is put into the new Grid, in that
+    /// order. The other way round (add to the Grid, then replace the page's content) left the
+    /// content without a parent: the page clears the parent of the content it drops, also when
+    /// that content already sits in the Grid. Without a parent it lost the page's binding
+    /// context, so every binding on the screen went blank after the first toast on it:
+    /// all sections visible at once, "Prijavi se" for a signed-in user, buttons without commands.
+    /// Nothing gets its own binding context here; it is inherited from the page as usual.
+    /// </remarks>
     private static AbsoluteLayout EnsureToastHost(Page page)
     {
         if (page is not ContentPage contentPage)
@@ -182,27 +195,18 @@ public sealed class MobileNotifier : IMobileNotifier
             throw new InvalidOperationException("Toast host requires a ContentPage.");
         }
 
-        if (contentPage.Content is not Layout baseLayout)
+        if (contentPage.Content is not Grid grid)
         {
-            var fallbackGrid = new Grid
+            var content = contentPage.Content;
+            grid = new Grid();
+            contentPage.Content = grid;
+            if (content is not null)
             {
-                BindingContext = contentPage.BindingContext
-            };
-
-            if (contentPage.Content is BindableObject existingContent)
-            {
-                existingContent.BindingContext ??= contentPage.BindingContext;
-                fallbackGrid.Children.Add((View)existingContent);
+                grid.Children.Add(content);
             }
-
-            contentPage.Content = fallbackGrid;
-            baseLayout = fallbackGrid;
         }
 
-        var host = baseLayout
-            .OfType<AbsoluteLayout>()
-            .FirstOrDefault(layout => layout.StyleId == "PmToastHost");
-
+        var host = grid.OfType<AbsoluteLayout>().FirstOrDefault(layout => layout.StyleId == "PmToastHost");
         if (host is not null)
         {
             return host;
@@ -215,25 +219,12 @@ public sealed class MobileNotifier : IMobileNotifier
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
             ZIndex = 9999,
-            BindingContext = contentPage.BindingContext
         };
 
-        if (baseLayout is Grid grid)
-        {
-            grid.BindingContext ??= contentPage.BindingContext;
-            grid.Children.Add(host);
-        }
-        else
-        {
-            var wrapper = new Grid
-            {
-                BindingContext = contentPage.BindingContext
-            };
-            wrapper.Children.Add(baseLayout);
-            wrapper.Children.Add(host);
-            contentPage.Content = wrapper;
-        }
-
+        // Over every row and column of the page's own grid, not only its first cell.
+        if (grid.RowDefinitions.Count > 1) Grid.SetRowSpan(host, grid.RowDefinitions.Count);
+        if (grid.ColumnDefinitions.Count > 1) Grid.SetColumnSpan(host, grid.ColumnDefinitions.Count);
+        grid.Children.Add(host);
         return host;
     }
 

@@ -132,6 +132,17 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             // Free the previous graph first: two large graphs may not fit together.
             router = null;
             loadedKey = null;
+
+            // The whole graph is held in memory (the file plus the search arrays, about half
+            // as much again). A region too large for the device closed the app on a 2 GB
+            // tablet (Istočna Evropa, 257 MB), so it is refused here and routes come from the server.
+            var needed = (long)(new FileInfo(candidate.Bundle.GraphLocalPath).Length * 1.5);
+            if (!DeviceMemory.CanTake(needed))
+            {
+                LoadProblem = $"Uređaj nema dovoljno memorije za offline rute regiona „{candidate.Bundle.DisplayName}“ (treba oko {needed / 1024 / 1024} MB). " +
+                              "Rute se računaju na serveru dok ima veze; za rad bez interneta instalirajte manji region.";
+                return false;
+            }
             router = await Task.Run(() =>
             {
                 using var graphStream = new BufferedStream(File.OpenRead(candidate.Bundle.GraphLocalPath), 1 << 20);
