@@ -32,10 +32,22 @@
             <div class="pm-driver-detail-section">
                 <h3 class="pm-driver-detail-heading">Osnovni podaci</h3>
                 <div class="pm-driver-detail-grid">
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Telefon</div><div class="pm-driver-detail-value" id="detailPhone">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Licenca</div><div class="pm-driver-detail-value" id="detailLicenseValue">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Zemlja</div><div class="pm-driver-detail-value" id="detailCountry">—</div></div>
-                    <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">GPS poslednji signal</div><div class="pm-driver-detail-value" id="detailGps">—</div></div>
+                    <div class="pm-driver-detail-item">
+                        <div class="pm-driver-detail-label">Telefon</div>
+                        <div class="pm-driver-detail-value" id="detailPhone">—</div>
+                    </div>
+                    <div class="pm-driver-detail-item">
+                        <div class="pm-driver-detail-label">Licenca</div>
+                        <div class="pm-driver-detail-value" id="detailLicenseValue">—</div>
+                    </div>
+                    <div class="pm-driver-detail-item">
+                        <div class="pm-driver-detail-label">Zemlja</div>
+                        <div class="pm-driver-detail-value" id="detailCountry">—</div>
+                    </div>
+                    <div class="pm-driver-detail-item">
+                        <div class="pm-driver-detail-label">GPS poslednji signal</div>
+                        <div class="pm-driver-detail-value" id="detailGps">—</div>
+                    </div>
                 </div>
             </div>
 
@@ -56,28 +68,54 @@
                 </div>
             </div>
 
+
             <div class="pm-driver-detail-section" id="eesSection">
                 <h3 class="pm-driver-detail-heading">EES · Šengen 90/180 dana</h3>
                 <p class="pm-ees-note">Broji se svaki dan proveden u Šengen zoni (i dan ulaska i dan izlaska), u bilo kojih 180 dana najviše 90. Dani se računaju sami iz GPS-a telefona; boravke bez telefona unesite ručno.</p>
                 <div class="pm-ees-summary" id="eesSummary">
                     <div class="pm-driver-detail-value">Učitavanje…</div>
                 </div>
-                <div class="pm-ees-periods" id="eesPeriods"></div>
+
                 <form class="pm-ees-form" id="eesStayForm">
                     <label>Ulazak <input type="date" name="enteredOn" required /></label>
                     <label>Izlazak <input type="date" name="exitedOn" /></label>
                     <label class="pm-ees-form-note">Napomena <input type="text" name="note" maxlength="200" placeholder="npr. pečat u pasošu, bez telefona" /></label>
                     <button type="submit" class="pm-btn pm-btn-sm">Dodaj boravak</button>
                 </form>
-                <div class="pm-ees-stays" id="eesStays"></div>
+                <div class="pm-ees-stays" id="eesStays">
+                    @if (Model.ManualStays.Count > 0)
+                    {
+                        <div class="pm-driver-detail-label">Ručno uneti boravci</div>
+                        <ul class="pm-ees-compact">
+                            @foreach (var stay in Model.ManualStays)
+                            {
+                                <li title="@stay.Note">
+                                    <span>@stay.EnteredOn.ToString("dd.MM") – @(stay.ExitedOn?.ToString("dd.MM") ?? "i dalje")</span>
+                                    <button type="button" class="pm-ees-delete" data-ees-delete="@stay.Id" aria-label="Obriši boravak @stay.EnteredOn.ToString("dd.MM.yyyy")">×</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+                <div class="pm-ees-periods" id="eesPeriods"></div>
             </div>
+
 
             <div class="pm-driver-detail-section">
                 <h3 class="pm-driver-detail-heading">Operativni status</h3>
                 <div class="pm-driver-operational">
-                    <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">Vozilo</div><div class="pm-driver-operation-value" id="detailVehicle">—</div></div>
-                    <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">Aktivna tura</div><div class="pm-driver-operation-value" id="detailTrip">—</div></div>
-                    <div class="pm-driver-operation-row"><div class="pm-driver-operation-label">GPS stanje</div><div class="pm-driver-operation-value" id="detailGpsStatus">—</div></div>
+                    <div class="pm-driver-operation-row">
+                        <div class="pm-driver-operation-label">Vozilo</div>
+                        <div class="pm-driver-operation-value" id="detailVehicle">—</div>
+                    </div>
+                    <div class="pm-driver-operation-row">
+                        <div class="pm-driver-operation-label">Aktivna tura</div>
+                        <div class="pm-driver-operation-value" id="detailTrip">—</div>
+                    </div>
+                    <div class="pm-driver-operation-row">
+                        <div class="pm-driver-operation-label">GPS stanje</div>
+                        <div class="pm-driver-operation-value" id="detailGpsStatus">—</div>
+                    </div>
                 </div>
                 <div class="pm-filter-group" style="margin-top:12px;">
                     <a id="detailVehicleLink" class="pm-btn pm-btn-sm" href="/vehicles">Otvori vozilo</a>

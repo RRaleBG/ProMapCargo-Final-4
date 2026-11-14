@@ -158,10 +158,13 @@
         return value ? new Date(`${value}T00:00:00`).toLocaleDateString("sr-Latn-RS") : "—";
     }
 
+    function dateOnlyShort(value) {
+        return value ? new Date(`${value}T00:00:00`).toLocaleDateString("sr-Latn-RS", { month: "2-digit", day: "2-digit" }) : "—";
+    }
+
     function renderEes(report) {
         const summary = document.getElementById("eesSummary");
         const periods = document.getElementById("eesPeriods");
-        const stays = document.getElementById("eesStays");
         if (!summary || !report) return;
 
         const s = report.status;
@@ -180,15 +183,9 @@
             </div>`;
 
         periods.innerHTML = s.periods.length
-            ? `<div class="pm-driver-detail-label">Boravci u Šengenu (poslednjih 180 dana)</div><ul class="pm-ees-list">${s.periods.slice().reverse().map(p =>
-                `<li>${dateOnly(p.from)} – ${dateOnly(p.to)} <strong>${p.days} d</strong></li>`).join("")}</ul>`
+            ? `<div class="pm-driver-detail-label">Boravci u Šengenu (poslednjih 180 dana)</div><ul class="pm-ees-compact">${s.periods.slice().reverse().map(p =>
+                `<li>${dateOnlyShort(p.from)} – ${dateOnlyShort(p.to)}</li>`).join("")}</ul>`
             : '<div class="pm-driver-detail-value">Nema dana u Šengenu u poslednjih 180 dana.</div>';
-
-        stays.innerHTML = report.manualStays.length
-            ? `<div class="pm-driver-detail-label">Ručno uneti boravci</div><ul class="pm-ees-list">${report.manualStays.map(m =>
-                `<li>${dateOnly(m.enteredOn)} – ${m.exitedOn ? dateOnly(m.exitedOn) : "i dalje"} ${m.note ? "· " + escapeHtml(m.note) : ""}
-                 <button type="button" class="pm-btn pm-btn-sm" data-ees-delete="${escapeHtml(m.id)}">Obriši</button></li>`).join("")}</ul>`
-            : "";
     }
 
     async function loadEes() {
@@ -205,8 +202,7 @@
                 exitedOn: form.get("exitedOn") || null,
                 note: form.get("note") || null,
             });
-            event.currentTarget.reset();
-            renderEes(await http.get(eesUrl));
+            window.location.reload();
         } catch (error) {
             window.ProMapCargo?.toast?.error(error?.message || "Boravak nije sačuvan.");
         }
@@ -215,8 +211,12 @@
     document.getElementById("eesStays")?.addEventListener("click", async function (event) {
         const id = event.target?.closest?.("[data-ees-delete]")?.dataset.eesDelete;
         if (!id || !confirm("Obrisati ovaj boravak?")) return;
-        await http.delete(`/api/ees/stays/${encodeURIComponent(id)}`);
-        renderEes(await http.get(eesUrl));
+        try {
+            await http.delete(`/api/ees/stays/${encodeURIComponent(id)}`);
+            window.location.reload();
+        } catch (error) {
+            window.ProMapCargo?.toast?.error(error?.message || "Boravak nije obrisan.");
+        }
     });
 
     loadEes().catch(function () {

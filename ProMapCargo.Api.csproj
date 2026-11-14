@@ -54,6 +54,11 @@
   </ItemGroup>
   <ItemGroup>
     <Content Remove="wwwroot\maps\pmtiles.exe" />
+    <!-- Large PMTiles bundles are runtime assets used from the source tree; excluding them from
+         static-web-asset processing avoids file locks during build when the app or browser is
+         currently reading the map bundle. -->
+    <Content Remove="wwwroot\maps\**\*.pmtiles" />
+    <None Remove="wwwroot\maps\**\*.pmtiles" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="session-state\files\" />

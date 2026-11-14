@@ -319,14 +319,20 @@
 .pm-ees-badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--pm-success-bg); color: var(--pm-success); }
 .pm-ees-badge.pm-ees-warning { background: var(--pm-warning-bg); color: var(--pm-warning); }
 .pm-ees-badge.pm-ees-critical { background: var(--pm-danger-bg); color: var(--pm-danger); }
-.pm-ees-list { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; gap: 6px; }
-.pm-ees-list li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.pm-ees-periods { margin-top: 14px; }
+.pm-ees-compact { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.pm-ees-compact li { font-size: 12px; padding: 2px 4px; display: flex; align-items: center; gap: 6px; }
+.pm-ees-delete { border: 0; background: none; color: var(--pm-text-muted, #9fb3ad); font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.pm-ees-delete:hover, .pm-ees-delete:focus-visible { color: var(--pm-danger); background: var(--pm-danger-bg); }
+.pm-ees-periods { margin-top: 0; }
 .pm-ees-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0; }
 .pm-ees-form label { display: grid; gap: 4px; font-size: 12px; color: var(--pm-text-muted, #9fb3ad); }
 .pm-ees-form-note { flex: 1 1 220px; }
 .pm-ees-form input { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: inherit; }
-@media (max-width: 640px) { .pm-ees-summary { grid-template-columns: 1fr; justify-items: start; } }
+@media (max-width: 900px) { .pm-ees-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .pm-ees-summary { grid-template-columns: 1fr; justify-items: start; }
+  .pm-ees-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---- Top-right user menu (profile, administration, settings, sign-out) ---- */
 .pm-user-menu { position: relative; }

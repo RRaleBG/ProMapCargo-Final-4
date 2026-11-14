@@ -34,7 +34,7 @@ Fixed on request ("proveri i unapredi Maui"):
 - [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
 - [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
 - [ ] `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.
-- [ ] Not from this work, uncommitted in the tree: `Pages/Drivers/Details.*`, `driver-details-page.js`, `promap-v2.css`, `ProMapCargo.Api.csproj` (pmtiles excluded from static web assets): check that Docker still serves `/maps` after that csproj change.
+- [x] (2026-11-14 night) Compact EES lists on driver details committed. Fixed in them: the summary called a removed `dateOnly` (page showed "EES podaci trenutno nisu dostupni"); deleting a manual stay was gone (now "×" per stay, note as tooltip); both lists labelled. pmtiles excluded from static web assets: Docker serves `/maps` from the bind mount (checked 206 after rebuild).
 ## Done 2026-11-14 afternoon (not committed; API rebuilt in Docker, app 1.1 build 8 on the SM-S928B)
 
 - [x] Vozači: GPS "Offline" and "Nema aktivne ture" for a driver on a trip sending GPS. `drivers.last_gps_at` / `current_trip_id` were never written. GPS intake now writes the driver's last fix; list and details take trip, vehicle and last fix from trips and positions (`ApplyLiveStateAsync`). Checked: RALE shows trip 2, PŽ 047-BV, GPS a minute old.
