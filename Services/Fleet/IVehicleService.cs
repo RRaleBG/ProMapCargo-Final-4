@@ -1,0 +1,17 @@
+using ProMapCargo.Api.Models;
+
+namespace ProMapCargo.Api.Services.Fleet;
+
+/// <summary>Vehicles of the company: list, details, new vehicle, driver and trailer assignment.</summary>
+public interface IVehicleService
+{
+    Task<List<Vehicle>> VehiclesAsync(CancellationToken ct);
+
+    Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct);
+
+    Task<Vehicle> CreateVehicleAsync(VehicleInput input, CancellationToken ct);
+
+    Task<Vehicle> UpdateVehicleAsync(Guid vehicleId, VehicleInput input, CancellationToken ct);
+
+    Task<Vehicle> AssignVehicleAsync(Guid vehicleId, VehicleAssignmentInput input, CancellationToken ct);
+}

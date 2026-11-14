@@ -81,13 +81,11 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddSingleton<UserPresenceTracker>();
-        // One scoped BusinessService behind the area interfaces callers depend on.
-        services.AddScoped<BusinessService>();
-        services.AddScoped<IVehicleService>(sp => sp.GetRequiredService<BusinessService>());
-        services.AddScoped<IDriverService>(sp => sp.GetRequiredService<BusinessService>());
-        services.AddScoped<IOrderService>(sp => sp.GetRequiredService<BusinessService>());
-        services.AddScoped<ITripService>(sp => sp.GetRequiredService<BusinessService>());
-        services.AddScoped<IFleetDashboardService>(sp => sp.GetRequiredService<BusinessService>());
+        services.AddScoped<IVehicleService, VehicleService>();
+        services.AddScoped<IDriverService, DriverService>();
+        services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ITripService, TripService>();
+        services.AddScoped<IFleetDashboardService, FleetDashboardService>();
         // Read side of the web pages: used by the API controllers and by the Razor pages,
         // which embed the first load in the page (see InitialDataPageModel).
         services.AddScoped<DispatchQueries>();

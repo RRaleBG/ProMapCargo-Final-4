@@ -1,5 +1,5 @@
 using ProMapCargo.Api.Controllers;
-using ProMapCargo.Api.Services;
+using ProMapCargo.Api.Services.TruckBans;
 
 namespace ProMapCargo.Tests;
 
