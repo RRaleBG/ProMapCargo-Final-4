@@ -4,20 +4,31 @@
 {
     <div class="pm-dispatch-empty">Nema vozila. Dodajte vozilo ručno ili preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
 }
+@* One row per vehicle; the chosen one is open and shows its details under the row. *@
 @foreach (var v in Model.Board.Vehicles)
 {
     var (css, label) = DispatchView.Motion(v.Motion);
+    var open = v.Id == Model.SelectedId;
     var search = string.Join(' ', new[] { v.Registration, v.Name, v.Driver, v.Address, v.Trip?.TripNumber, v.Trip?.Route }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
-    <button type="button" class="pm-dispatch-vehicle@(v.Id == Model.SelectedId ? " is-selected" : "")" data-vehicle="@v.Id" data-motion="@v.Motion" data-search="@search" role="listitem">
-        <span class="pm-dispatch-vehicle-top">
-            <strong>@v.Registration</strong>
-            <span class="pm-dispatch-trip-status @css">@label</span>
-        </span>
-        <span class="pm-dispatch-vehicle-meta">@(v.Driver ?? "Vozač nije dodeljen")@(v.Trip is { } t ? $" · tura {t.TripNumber}" : "")</span>
-        <span class="pm-dispatch-vehicle-meta">@DisplayFormat.Number(v.SpeedKmh, 0, "km/h") · @(v.Address ?? (v.Latitude is null ? "bez pozicije" : "pozicija poznata")) · @DisplayFormat.Ago(v.FixAt)</span>
-        @if (v.OpenAlerts > 0)
+    <div class="pm-dispatch-item@(open ? " is-open" : "")" role="listitem" data-vehicle-item="@v.Id" data-motion="@v.Motion" data-search="@search">
+        <button type="button" class="pm-dispatch-vehicle@(open ? " is-selected" : "")" data-vehicle="@v.Id" aria-expanded="@(open ? "true" : "false")">
+            <span class="pm-dispatch-vehicle-top">
+                <strong>@v.Registration</strong>
+                <span class="pm-dispatch-trip-status @css">@label</span>
+                <i class="pm-dispatch-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
+            </span>
+            <span class="pm-dispatch-vehicle-meta">@(v.Driver ?? "Vozač nije dodeljen")@(v.Trip is { } t ? $" · tura {t.TripNumber}" : "")</span>
+            <span class="pm-dispatch-vehicle-meta">@DisplayFormat.Number(v.SpeedKmh, 0, "km/h") · @(v.Address ?? (v.Latitude is null ? "bez pozicije" : "pozicija poznata")) · @DisplayFormat.Ago(v.FixAt)</span>
+            @if (v.OpenAlerts > 0)
+            {
+                <span class="pm-dispatch-vehicle-alert">@v.OpenAlerts @(v.OpenAlerts == 1 ? "upozorenje" : "upozorenja")</span>
+            }
+        </button>
+        @if (open)
         {
-            <span class="pm-dispatch-vehicle-alert">@v.OpenAlerts @(v.OpenAlerts == 1 ? "upozorenje" : "upozorenja")</span>
+            <div class="pm-dispatch-item-body">
+                <partial name="_DispatchVehicle" model="v" />
+            </div>
         }
-    </button>
+    </div>
 }

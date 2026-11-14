@@ -1,12 +1,13 @@
 (() => {
     "use strict";
 
-    // Dispečing. The server renders counters, the vehicle list and the side panel
+    // Dispečing. The map is the page; one panel on the right holds the vehicle list, where the
+    // chosen vehicle opens downwards with its details. The server renders the panel
     // (Pages/Dispatch/_Dispatch*.cshtml); this script only:
     // - draws the map from the positions the server put into the page,
     // - asks the server for the same HTML again (?handler=Live) every 15 s and on a choice,
     // - moves a vehicle at once when a phone sends a position (SignalR),
-    // - filters the list and draws the 12-hour path of the chosen vehicle.
+    // - filters the list, draws the 12-hour path of the chosen vehicle, hides/shows the panel.
 
     const root = document.querySelector('[data-module="dispatch"]');
     if (!root) return;
@@ -14,6 +15,7 @@
     const $ = id => document.getElementById(id);
     const REFRESH_MS = 15000;
     const TRACK_HOURS = 12;
+    const PANEL_KEY = "promap.dispatch.panelHidden";
     const COLORS = { moving: "#10b981", stopped: "#f59e0b", offline: "#94a3b8" };
 
     const state = {
@@ -25,7 +27,9 @@
         selectedId: root.dataset.selected || null,
         filter: "all",
         fitted: false,
-        loading: null
+        loading: null,
+        kept: new Map(),
+        reveal: false
     };
 
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
@@ -43,15 +47,24 @@
 
     function applySlots(html) {
         const doc = new DOMParser().parseFromString(`<div>${html}</div>`, "text/html");
+        // Sections the dispatcher opened or closed (sensors, trips, alerts) stay as he left them.
+        root.querySelectorAll("details[data-keep]").forEach(item => state.kept.set(item.dataset.keep, item.open));
         ["kpi", "list", "side", "updated"].forEach(name => {
             const incoming = doc.querySelector(`[data-slot="${name}"]`);
             const target = root.querySelector(`[data-slot="${name}"]`);
             if (incoming && target) target.innerHTML = incoming.innerHTML;
         });
+        root.querySelectorAll("details[data-keep]").forEach(item => {
+            if (state.kept.has(item.dataset.keep)) item.open = state.kept.get(item.dataset.keep);
+        });
         state.positions = readPositions(doc);
         window.lucide?.createIcons?.();
-        applyFilter();
+        setFilter(state.filter);
         renderMarkers();
+        if (state.reveal) {
+            state.reveal = false;
+            root.querySelector(".pm-dispatch-item.is-open")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
     }
 
     async function loadLive() {
@@ -91,6 +104,7 @@
         L.control.scale({ imperial: false, position: "bottomleft" }).addTo(state.map);
         void window.ProMap?.MapLayers?.attachToLeaflet(state.map, { archiveUrl: element.dataset.mapArchive || "/maps/europe.pmtiles" }).catch(console.error);
         setTimeout(() => state.map.invalidateSize(), 150);
+        if (window.ResizeObserver) new ResizeObserver(() => state.map.invalidateSize()).observe(element);
     }
 
     function icon(vehicle, selected) {
@@ -181,6 +195,11 @@
             state.trackFor = null;
         }
         root.querySelectorAll("[data-vehicle].pm-dispatch-vehicle").forEach(item => item.classList.toggle("is-selected", item.dataset.vehicle === state.selectedId));
+        // A vehicle chosen on the map must be seen in the list: show the panel and scroll to it.
+        if (state.selectedId) {
+            setPanelHidden(false);
+            state.reveal = true;
+        }
         renderMarkers();
         if (state.selectedId) focusSelected(); else fitMap();
         loadLive();
@@ -189,14 +208,14 @@
     function applyFilter() {
         const text = ($("dispatchSearch")?.value || "").trim().toLowerCase();
         let shown = 0;
-        root.querySelectorAll(".pm-dispatch-vehicle[data-vehicle]").forEach(item => {
+        root.querySelectorAll(".pm-dispatch-item").forEach(item => {
             const visible = (state.filter === "all" || item.dataset.motion === state.filter) && (!text || (item.dataset.search || "").includes(text));
             item.hidden = !visible;
             if (visible) shown++;
         });
         const list = root.querySelector('[data-slot="list"]');
         let empty = list?.querySelector(".pm-dispatch-filter-empty");
-        if (list && shown === 0 && list.querySelector(".pm-dispatch-vehicle")) {
+        if (list && shown === 0 && list.querySelector(".pm-dispatch-item")) {
             if (!empty) {
                 empty = document.createElement("div");
                 empty.className = "pm-dispatch-empty pm-dispatch-filter-empty";
@@ -212,6 +231,16 @@
         state.filter = filter;
         root.querySelectorAll(".pm-dispatch-chip").forEach(chip => chip.classList.toggle("is-active", chip.dataset.filter === filter));
         applyFilter();
+    }
+
+    // ---- Panel: hidden, the map takes the whole page ----
+
+    function setPanelHidden(hidden) {
+        root.classList.toggle("is-panel-hidden", hidden);
+        $("dispatchPanelToggle")?.setAttribute("aria-expanded", hidden ? "false" : "true");
+        try {
+            localStorage.setItem(PANEL_KEY, hidden ? "1" : "0");
+        } catch { /* private mode: the choice just is not remembered */ }
     }
 
     // ---- Live positions from the phones (SignalR, company fleet group) ----
@@ -252,16 +281,15 @@
             const vehicle = event.target.closest("[data-vehicle]");
             if (vehicle && !event.target.closest("a[href]:not([data-vehicle])")) {
                 event.preventDefault();
-                select(vehicle.dataset.vehicle);
+                const isRow = vehicle.classList.contains("pm-dispatch-vehicle");
+                select(isRow && vehicle.dataset.vehicle === state.selectedId ? null : vehicle.dataset.vehicle);
                 return;
             }
-            if (event.target.closest("[data-back]")) select(null);
             if (event.target.closest("[data-track]")) toggleTrack();
             const chip = event.target.closest(".pm-dispatch-chip");
             if (chip) setFilter(chip.dataset.filter);
-            const shortcut = event.target.closest("[data-filter-shortcut]");
-            if (shortcut) setFilter(shortcut.dataset.filterShortcut);
         });
+        $("dispatchPanelToggle")?.addEventListener("click", () => setPanelHidden(!root.classList.contains("is-panel-hidden")));
         $("dispatchSearch")?.addEventListener("input", applyFilter);
         $("dispatchFitMap")?.addEventListener("click", fitMap);
         $("dispatchRefresh")?.addEventListener("click", loadLive);
@@ -275,6 +303,12 @@
 
     function initialize() {
         state.positions = readPositions(root);
+        let hidden = false;
+        try {
+            hidden = localStorage.getItem(PANEL_KEY) === "1";
+        } catch { /* ignore */ }
+        setPanelHidden(hidden && !state.selectedId);
+        setFilter(state.filter);
         initMap();
         bindEvents();
         renderMarkers();

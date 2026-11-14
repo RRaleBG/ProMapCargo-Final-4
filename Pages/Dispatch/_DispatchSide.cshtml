@@ -1,129 +1,44 @@
 @model ProMapCargo.Api.Pages.Dispatch.DispatchView
 @using ProMapCargo.Api.Pages.Dispatch
-@if (Model.Selected is { } v)
-{
-    var (css, label) = DispatchView.Motion(v.Motion);
-    (string Name, string Value)[] rows =
-    [
-        ("Vozač", v.Driver ?? "Nije dodeljen"),
-        (v.Source == "GPS" ? "Adresa (iTrack)" : "Lokacija", v.Address ?? "—"),
-        ("Koordinate", v.Latitude is { } lat && v.Longitude is { } lon ? $"{lat.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture)}, {lon.ToString("0.00000", System.Globalization.CultureInfo.InvariantCulture)}" : "—"),
-        ("Brzina", DisplayFormat.Number(v.SpeedKmh, 0, "km/h")),
-        ("Smer", v.Bearing is { } b ? $"{b:0}°" : "—"),
-        ("Poslednja pozicija", v.FixAt is null ? "—" : $"{DisplayFormat.DateTime(v.FixAt)} ({DisplayFormat.Ago(v.FixAt)})"),
-        ("Izvor pozicije", v.Source switch { "iTrack" => "iTrack", "GPS" => "telefon vozača", _ => "—" }),
-        ("Kilometraža (FMS)", DisplayFormat.Number(v.OdometerKm, 0, "km")),
-        ("Napon akumulatora", DisplayFormat.Number(v.BatteryVoltage, 2, "V")),
-        ("Gorivo 1", DisplayFormat.Number(v.Fuel1Liters, 2, "l")),
-        ("Gorivo 2", DisplayFormat.Number(v.Fuel2Liters, 2, "l")),
-        ("Gorivo ukupno", DisplayFormat.Number(v.FuelTotalLiters, 2, "l")),
-        ("Temperatura motora", DisplayFormat.Number(v.EngineTemperatureC, 0, "°C")),
-    ];
-    <div class="pm-dispatch-side-head">
-        <button type="button" class="pm-dispatch-small-btn pm-btn" data-back>← Pregled</button>
-        <span class="pm-dispatch-trip-status @css">@label</span>
-    </div>
-    <div class="pm-dispatch-detail-title">@v.Registration</div>
-    @if (!string.IsNullOrWhiteSpace(v.Description) || v.Name is not null)
-    {
-        <div class="pm-dispatch-detail-sub">@(v.Description ?? v.Name)</div>
-    }
-
-    <div class="pm-dispatch-actions">
-        @if (!string.IsNullOrWhiteSpace(v.DriverPhone))
-        {
-            <a class="pm-dispatch-small-btn pm-btn" href="tel:@v.DriverPhone">Pozovi</a>
-        }
-        @if (v.DriverId is { } driverId)
-        {
-            <a class="pm-dispatch-small-btn pm-btn" href="/messages?driver=@driverId">Poruka</a>
-        }
-        @if (v.Trip is { } trip)
-        {
-            <a class="pm-dispatch-small-btn pm-btn" href="/trips/details/@trip.Id">Tura</a>
-        }
-        <a class="pm-dispatch-small-btn pm-btn" href="/vehicles/details/@v.Id">Karton</a>
-        <button type="button" class="pm-dispatch-small-btn pm-btn" data-track>Trag 12 h</button>
-    </div>
-
-    @if (v.Trip is { } t)
-    {
-        <section class="pm-dispatch-side-block">
-            <div class="pm-dispatch-side-title">Tura @t.TripNumber · @DispatchView.TripState(t.State)</div>
-            <div class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</div>
-            <div class="pm-dispatch-progress" role="progressbar" aria-valuenow="@((int)t.ProgressPercent)" aria-valuemin="0" aria-valuemax="100"><span style="width:@(Math.Clamp(t.ProgressPercent, 0, 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
-            <dl class="pm-dispatch-detail-grid">
-                <dt>Napredak</dt><dd>@DisplayFormat.Number(t.ProgressPercent, 0, "%")@(t.RemainingMeters > 0 ? $" · preostalo {DisplayFormat.Distance(t.RemainingMeters)}" : "")</dd>
-                <dt>Sledeća stanica</dt><dd>@(t.NextStop ?? "—")@(t.NextStopPlannedAt is null ? "" : $" · plan {DisplayFormat.Time(t.NextStopPlannedAt)}")</dd>
-                <dt>Planirani dolazak</dt><dd>@DisplayFormat.DateTime(t.PlannedArrivalAt)</dd>
-            </dl>
-        </section>
-    }
-
-    <section class="pm-dispatch-side-block">
-        <div class="pm-dispatch-side-title">Podaci vozila</div>
-        <dl class="pm-dispatch-detail-grid">
-            @foreach (var (name, value) in rows)
-            {
-                <dt>@name</dt><dd>@value</dd>
-            }
-        </dl>
-    </section>
-
-    @if (v.Sensors.Count > 0)
-    {
-        <section class="pm-dispatch-side-block">
-            <div class="pm-dispatch-side-title">Svi senzori (@(v.TrackingName ?? "iTrack"))</div>
-            <dl class="pm-dispatch-detail-grid pm-dispatch-sensors">
-                @foreach (var sensor in v.Sensors)
-                {
-                    <dt>@sensor.Name</dt>
-                    <dd>@sensor.Value<small>@(sensor.At is null ? "" : DisplayFormat.DateTime(sensor.At))</small></dd>
-                }
-            </dl>
-            <div class="pm-dispatch-detail-foot">Iz iTrack-a @DisplayFormat.Ago(v.TrackingUpdatedAt) · <a href="/vehicles/itrack">iTrack linkovi</a></div>
-        </section>
-    }
-    else if (v.Source != "iTrack")
-    {
-        <div class="pm-dispatch-detail-foot">Vozilo nema iTrack link. <a href="/vehicles/itrack">Dodaj iTrack link</a></div>
-    }
+@{
+    var k = Model.Board.Kpi;
 }
-else
-{
-    <section class="pm-dispatch-side-block">
-        <div class="pm-dispatch-side-title">Ture u toku (@Model.Board.Trips.Count)</div>
-        @if (Model.Board.Trips.Count == 0)
-        {
-            <div class="pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
-        }
-        @foreach (var t in Model.Board.Trips)
-        {
-            var vehicleId = Model.Board.Vehicles.FirstOrDefault(x => x.Registration == t.Vehicle)?.Id;
-            <a class="pm-dispatch-trip" href="@(vehicleId is null ? $"/trips/details/{t.Id}" : $"/dispatch?vehicle={vehicleId}")" @(vehicleId is null ? null : Html.Raw($"data-vehicle=\"{vehicleId}\""))>
-                <span class="pm-dispatch-trip-top">
-                    <strong class="pm-dispatch-trip-id">Tura @t.TripNumber</strong>
-                    <span class="pm-dispatch-trip-status @(t.Status == "Planned" ? "yellow" : "green")">@DispatchView.TripState(t.State)</span>
-                </span>
-                <span class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</span>
-                <span class="pm-dispatch-trip-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
-            </a>
-        }
-    </section>
+@* Under the vehicle list: running trips and open alerts, each a section that opens downwards
+   (the page script keeps them open or closed across the 15-second refresh). *@
+<details class="pm-dispatch-more" data-keep="trips" open>
+    <summary>Ture u toku (@Model.Board.Trips.Count)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
+    @if (Model.Board.Trips.Count == 0)
+    {
+        <div class="pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
+    }
+    @foreach (var t in Model.Board.Trips)
+    {
+        var vehicleId = Model.Board.Vehicles.FirstOrDefault(x => x.Registration == t.Vehicle)?.Id;
+        <a class="pm-dispatch-trip" href="@(vehicleId is null ? $"/trips/details/{t.Id}" : $"/dispatch?vehicle={vehicleId}")" @(vehicleId is null ? null : Html.Raw($"data-vehicle=\"{vehicleId}\""))>
+            <span class="pm-dispatch-trip-top">
+                <strong class="pm-dispatch-trip-id">Tura @t.TripNumber</strong>
+                <span class="pm-dispatch-trip-status @(t.Status == "Planned" ? "yellow" : "green")">@DispatchView.TripState(t.State)</span>
+            </span>
+            <span class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</span>
+            <span class="pm-dispatch-trip-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
+        </a>
+    }
+</details>
 
-    <section class="pm-dispatch-side-block">
-        <div class="pm-dispatch-side-title">Otvorena upozorenja (@Model.Board.Kpi.OpenAlerts)</div>
-        @if (Model.Board.Alerts.Count == 0)
-        {
-            <div class="pm-dispatch-empty">Nema otvorenih upozorenja.</div>
-        }
-        @foreach (var a in Model.Board.Alerts)
-        {
-            <a class="pm-dispatch-event" href="/alerts">
-                <span class="pm-dispatch-event-title">@a.Type · @(a.Vehicle ?? "flota")</span>
-                <span class="pm-dispatch-event-text">@a.Message</span>
-                <span class="pm-dispatch-event-time">@DisplayFormat.Ago(a.CreatedAt)</span>
-            </a>
-        }
-    </section>
-}
+<details class="pm-dispatch-more@(k.OpenAlerts > 0 ? " has-alerts" : "")" data-keep="alerts" open="@(k.OpenAlerts > 0)">
+    <summary>Upozorenja (@k.OpenAlerts)@(k.Delays + k.Incidents > 0 ? $" · {k.Delays} kašnjenja · {k.Incidents} incidenata" : "")</summary>
+    @if (Model.Board.Alerts.Count == 0)
+    {
+        <div class="pm-dispatch-empty">Nema otvorenih upozorenja.</div>
+    }
+    @foreach (var a in Model.Board.Alerts)
+    {
+        <a class="pm-dispatch-event" href="/alerts">
+            <span class="pm-dispatch-event-title">@a.Type · @(a.Vehicle ?? "flota")</span>
+            <span class="pm-dispatch-event-text">@a.Message</span>
+            <span class="pm-dispatch-event-time">@DisplayFormat.Ago(a.CreatedAt)</span>
+        </a>
+    }
+</details>
+
+<div class="pm-dispatch-panel-foot">Dispečeri: @k.Dispatchers (@k.DispatchersOnline online) · na granici: @k.Borders</div>
