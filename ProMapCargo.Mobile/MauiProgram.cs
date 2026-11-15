@@ -127,6 +127,7 @@ public static class MauiProgram
         builder.Services.AddTransient<ManageViewModel>();
         builder.Services.AddTransient<MessagesViewModel>();
         builder.Services.AddTransient<ProfileViewModel>();
+        builder.Services.AddSingleton<NotificationSync>();
         builder.Services.AddTransient<NewTripViewModel>();
         builder.Services.AddTransient<HistoryViewModel>();
         builder.Services.AddTransient<LoginPage>();

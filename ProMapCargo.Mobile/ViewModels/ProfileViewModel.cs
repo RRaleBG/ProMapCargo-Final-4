@@ -183,6 +183,7 @@ public sealed class ProfileViewModel : ViewModelBase
             await chatClient.StopAsync().ConfigureAwait(false);
         }
         portalStore.Clear();
+        NotificationSync.Reset();
         await session.LogoutAsync().ConfigureAwait(false);
         await notifier.ShowInfoAsync("Odjavljeni ste.").ConfigureAwait(false);
     }

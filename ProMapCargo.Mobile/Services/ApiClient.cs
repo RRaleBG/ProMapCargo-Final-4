@@ -319,6 +319,10 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
         => await GetAsync<List<DriverMessage>>("api/driver/messages", cancellationToken).ConfigureAwait(false) ?? [];
 
     /// <summary>The driver's record: documents with expiry dates, vehicle, trips done.</summary>
+    /// <summary>What is new for the signed-in user since <paramref name="after"/> (background notifications).</summary>
+    public async Task<UserNotificationFeed?> GetNotificationsAsync(DateTimeOffset after, CancellationToken cancellationToken)
+        => await GetAsync<UserNotificationFeed>($"api/mobile/notifications?after={Uri.EscapeDataString(after.UtcDateTime.ToString("O"))}", cancellationToken).ConfigureAwait(false);
+
     /// <summary>The finished trips of the driver with countries, places and earning ("Istorija").</summary>
     public async Task<DriverTripHistory?> GetDriverHistoryAsync(CancellationToken cancellationToken)
         => await GetAsync<DriverTripHistory>("api/driver/history", cancellationToken).ConfigureAwait(false);

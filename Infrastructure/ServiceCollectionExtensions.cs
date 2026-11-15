@@ -81,6 +81,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddScoped<ICurrentUserContext, CurrentUserContext>();
         services.AddSingleton<UserPresenceTracker>();
+        services.AddScoped<INotificationFeed, NotificationFeed>();
         services.AddScoped<IVehicleService, VehicleService>();
         services.AddScoped<IDriverService, DriverService>();
         services.AddScoped<IOrderService, OrderService>();

@@ -37,6 +37,8 @@ public class MainApplication : MauiApplication
 		base.OnCreate();
 		// New version notice at the top of the phone, also while the app is not in use.
 		UpdateCheckWorker.Schedule(this);
+		// What is new for the signed-in user (trip, route, alerts, messages, approvals), every 15 minutes.
+		NotificationSyncWorker.Schedule(this);
 	}
 
 	protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();

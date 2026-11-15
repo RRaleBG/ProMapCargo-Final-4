@@ -8,7 +8,7 @@ using AndroidX.Work;
 namespace ProMapCargo.Mobile;
 
 /// <summary>
-/// Looks for a newer app on the company server every few hours, also when the app is closed
+/// Looks for a newer app on the company server every hour, also when the app is closed
 /// (Android WorkManager). A newer version shows a notification at the top of the phone with
 /// the app icon; a tap opens the app, which offers "Ažuriraj" right away (AppUpdateService).
 /// Each version is announced once.
@@ -29,10 +29,10 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
             var constraints = new Constraints.Builder()
                 .SetRequiredNetworkType(NetworkType.Connected!)
                 .Build();
-            var request = new PeriodicWorkRequest.Builder(Java.Lang.Class.FromType(typeof(UpdateCheckWorker)), 3, Java.Util.Concurrent.TimeUnit.Hours!)
+            var request = new PeriodicWorkRequest.Builder(Java.Lang.Class.FromType(typeof(UpdateCheckWorker)), 1, Java.Util.Concurrent.TimeUnit.Hours!)
                 .SetConstraints(constraints)
                 .Build();
-            WorkManager.GetInstance(context).EnqueueUniquePeriodicWork(UniqueName, ExistingPeriodicWorkPolicy.Keep!, (PeriodicWorkRequest)request);
+            WorkManager.GetInstance(context).EnqueueUniquePeriodicWork(UniqueName, ExistingPeriodicWorkPolicy.Update!, (PeriodicWorkRequest)request);
         }
         catch (Exception ex)
         {

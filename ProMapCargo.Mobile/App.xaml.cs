@@ -82,6 +82,7 @@ public partial class App : Application
             // GPS ready from the first start (permissions, location on), then a newer app version.
             await services.GetRequiredService<GpsSetup>().EnsureReadyAsync();
             await services.GetRequiredService<AppUpdateService>().CheckAsync();
+            await services.GetRequiredService<NotificationSync>().RunAsync(CancellationToken.None);
         });
     }
 
@@ -106,6 +107,7 @@ public partial class App : Application
         {
             await services.GetRequiredService<ChatClient>().RefreshUnreadAsync(CancellationToken.None);
             await services.GetRequiredService<AppUpdateService>().CheckAsync();
+            await services.GetRequiredService<NotificationSync>().RunAsync(CancellationToken.None);
         });
     }
 
