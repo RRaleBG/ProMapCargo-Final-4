@@ -12,8 +12,11 @@ public partial class AppShell : Shell
     // Index of the Poruke tab in AppShell.xaml.
     private const int MessagesTabIndex = 3;
 
-    public AppShell(ChatClient chat)
+    private readonly MobileSessionService session;
+
+    public AppShell(ChatClient chat, MobileSessionService session)
     {
+        this.session = session;
         InitializeComponent();
         Routing.RegisterRoute(AppNavigation.TripDetails, typeof(TripDetailsPage));
         Routing.RegisterRoute(AppNavigation.Expense, typeof(ExpensePage));
@@ -33,6 +36,29 @@ public partial class AppShell : Shell
 #if ANDROID
         TabBadges.Set(MessagesTabIndex, count);
 #endif
+    }
+
+    /// <summary>
+    /// Without a session only the sign-in screen and the server address open: there is no
+    /// "continue without sign-in". Any other target is replaced by sign-in.
+    /// </summary>
+    protected override void OnNavigating(ShellNavigatingEventArgs args)
+    {
+        base.OnNavigating(args);
+        var target = args.Target?.Location.OriginalString ?? string.Empty;
+        if (session.IsSignedIn ||
+            target.Contains("login", StringComparison.OrdinalIgnoreCase) ||
+            target.Contains("settings", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (args.CanCancel)
+        {
+            args.Cancel();
+        }
+
+        Dispatcher.Dispatch(() => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Login)));
     }
 
     public static string? LastRoute => Preferences.Default.Get<string?>(LastRouteKey, null);

@@ -21,7 +21,6 @@ public sealed class LoginViewModel : ViewModelBase
         this.serverEndpointService = serverEndpointService;
         this.notifier = notifier;
         LoginCommand = new Command(async () => await LoginAsync(), () => !IsBusy);
-        SkipCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Dashboard), () => !IsBusy);
         OpenSettingsCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Settings));
         TogglePasswordCommand = new Command(() => IsPasswordHidden = !IsPasswordHidden);
     }
@@ -29,8 +28,6 @@ public sealed class LoginViewModel : ViewModelBase
     public event EventHandler? LoginSucceeded;
 
     public ICommand LoginCommand { get; }
-
-    public ICommand SkipCommand { get; }
 
     public ICommand OpenSettingsCommand { get; }
 
@@ -86,7 +83,6 @@ public sealed class LoginViewModel : ViewModelBase
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     (LoginCommand as Command)?.ChangeCanExecute();
-                    (SkipCommand as Command)?.ChangeCanExecute();
                 });
             }
         }
@@ -134,7 +130,7 @@ public sealed class LoginViewModel : ViewModelBase
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            ErrorMessage = $"Server {serverEndpointService.CurrentApiBaseUrl} ne odgovara. Proverite vezu ili adresu servera.";
+            ErrorMessage = "Server ne odgovara. Proverite internet vezu i pokušajte ponovo.";
         }
         catch (Exception ex)
         {
