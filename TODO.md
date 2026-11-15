@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+Last review: 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
 
 ## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
 
@@ -52,7 +52,11 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] (2026-11-15) R3 Transportni nalozi (`/orders` list) rendered by .NET (`OrderService.OrderBoardAsync`, `Services/Transport/OrderBoard.cs`, `OrderLabels`, `_OrderPanel.cshtml`, 4 tests): money per currency, a Cena column, Serbian statuses and priorities, Belgrade times, script 400 -> 113 lines; the table no longer overflows its card at 1500 px (Status and Akcije were off-screen). `/api/business/orders*` unchanged byte for byte. One order in the database: several currencies, delayed, cancelled and delivered orders are covered by tests only. The order form (`New.cshtml`) stays on the JSON API.
 - [ ] Transportni nalozi, to decide: English headings (Selected order, Transport route, Cargo, Order, Pickup / Delivery); `costsAmount` in `/api/business/orders/overview` still adds costs of different currencies (changing it changes the contract); the order of a running trip still reads "Planirano" (order status Assigned).
 - [ ] Phone SM-S928B could not be reached on 2026-11-15 (USB enumeration error VID_0000, wireless debugging refused): still on build 13, build 14 waits on the server.
-- [ ] R3 next: Transportni nalozi, Usklađenost, Upozorenja (still joined and rendered in JavaScript).
+- [x] (2026-11-15) R3 finished: Usklađenost (`ComplianceQueries.BoardAsync`, `Services/Fleet/ComplianceBoard.cs`, 5 tests; every modal sends the same request as before, checked by interception) and Upozorenja (`AlertQueries.BoardAsync`, `Services/Dispatch/AlertBoard.cs`, 5 tests; page 1188 -> 226 lines, no inline script). Dispečing, Nalozi, Ture, Vozila, Vozači, Usklađenost, Upozorenja and Finansije are all rendered by .NET. All 11 main pages load at 1500 and 390 px with no console error and no sideways overflow; 40 tests.
+- [x] (2026-11-15) Nalozi and Finansije: English headings translated; an order whose trip is running shows "Utovar" / "U transportu" instead of "Planirano" (the order's own status stays Assigned).
+- [ ] Not seen with real data (database has none; unit tests and injected rows only): cost rows on Finansije, alert rows and panel on Upozorenja, service/repair/fault/note rows on Usklađenost, several currencies on Nalozi. Check each page when the first real record appears. No real save was let through on any converted page.
+- [ ] To decide: counters "Blokirano" (Usklađenost) and "Dokumenta" (Vozila) leave trailers out while the filters count them (AB-490-PŽ is blocked, the counter says 0); an older document of the same type stays listed with its own state (mark as "zamenjen"?); "Odloži" on an alert has no end (needs a column); Upozorenja and its feed read the newest 500 alerts while the bell counts all open ones; the compliance API computes "today" in UTC, the page in Belgrade time.
+- [ ] Not converted (plain forms and admin): Vozila/Novo, Vozači/Novi, Nalozi/Novi (stay on the JSON API by decision), Poruke, Izveštaji, Moderacija, Revizija, iTrack linkovi.
 - [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
 - [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
 - [ ] `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.
