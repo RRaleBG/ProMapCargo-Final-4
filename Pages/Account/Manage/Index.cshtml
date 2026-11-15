@@ -60,7 +60,7 @@
 
                     <form method="post" asp-page-handler="ProfileImage" enctype="multipart/form-data" id="avatarForm">
                         <label class="pm-profile-avatar-edit" for="avatarUpload" title="Promeni profilnu fotografiju" aria-label="Promeni profilnu fotografiju">+</label>
-                        <input asp-for="ProfileImage" id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp" hidden />
+                        <input asp-for="ProfileImage" id="avatarUpload" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.gif" hidden />
                     </form>
                 </div>
 
@@ -91,7 +91,7 @@
                                 <button type="submit" class="pm-btn pm-btn-sm pm-btn-ghost">Ukloni fotografiju</button>
                             </form>
                         }
-                        <small>JPG, PNG ili WEBP, najviše 5 MB.</small>
+                        <small>JPG, PNG, WEBP ili GIF. Slika se sama smanjuje pre slanja.</small>
                     </div>
                 </div>
             </article>

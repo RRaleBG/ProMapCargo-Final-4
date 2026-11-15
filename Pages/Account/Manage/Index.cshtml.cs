@@ -24,8 +24,8 @@ public sealed class IndexModel(
     ProMapCargoDbContext db,
     FileStorageService fileStorageService) : PageModel
 {
-    private static readonly string[] AllowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
-    private const long MaxImageBytes = 5 * 1024 * 1024;
+    // The page's script sends a small JPEG; this is for a picture sent as it is (the storage's own limit).
+    private const long MaxImageBytes = FileStorageService.MaxBytes;
 
     public ApplicationUser CurrentUser { get; private set; } = null!;
     public string? CompanyName { get; private set; }
@@ -112,19 +112,11 @@ public sealed class IndexModel(
             return RedirectToPage();
         }
 
-        // Phones often send no type or "application/octet-stream": the extension and the
-        // file's first bytes (checked by the storage) decide, not the browser's label.
-        var extension = Path.GetExtension(ProfileImage.FileName).ToLowerInvariant();
-        var typeKnown = AllowedImageTypes.Contains(ProfileImage.ContentType, StringComparer.OrdinalIgnoreCase);
-        if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp") || (!typeKnown && !string.IsNullOrEmpty(ProfileImage.ContentType) && ProfileImage.ContentType != "application/octet-stream"))
-        {
-            TempData["Toast.Error"] = "Slika mora biti JPG, PNG ili WEBP.";
-            return RedirectToPage();
-        }
-
+        // Neither the file's name nor the browser's label is asked: the storage reads the
+        // first bytes and stores the picture as what it really is (JPG, PNG, WEBP or GIF).
         if (ProfileImage.Length > MaxImageBytes)
         {
-            TempData["Toast.Error"] = "Slika može imati najviše 5 MB.";
+            TempData["Toast.Error"] = "Slika može imati najviše 10 MB.";
             return RedirectToPage();
         }
 
@@ -146,9 +138,10 @@ public sealed class IndexModel(
             return RedirectToPage();
         }
 
-        if (stored is null)
+        if (stored is null || !stored.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
-            TempData["Toast.Error"] = "Slika nije sačuvana.";
+            // A PDF is a valid upload elsewhere (receipts), not a profile photo.
+            TempData["Toast.Error"] = "Izabrani fajl nije slika. Podržane su JPG, PNG, WEBP i GIF.";
             return RedirectToPage();
         }
 

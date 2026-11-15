@@ -8,22 +8,75 @@
         return;
     }
 
-    upload.addEventListener("change", () => {
+    // The photo is shown at most a few hundred pixels wide, so it is made small in the
+    // browser before it is sent: any picture the browser can open (PNG, JPG, WEBP, GIF, AVIF,
+    // BMP, any size) becomes a JPEG of at most this many pixels on its longer side. A 12 MB
+    // PNG from a phone used to be refused for its size.
+    const MAX_SIDE = 640;
+    const MAX_INPUT_BYTES = 40 * 1024 * 1024;
+    const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+    const toast = (message, type) => window.ProMapCargo?.toast?.show(message, type || "danger");
+
+    async function shrink(file) {
+        let bitmap;
+        try {
+            bitmap = await createImageBitmap(file);
+        } catch {
+            return null; // not a picture the browser can open
+        }
+
+        const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        // JPEG has no transparency: a transparent PNG gets a dark background, not a black one by accident.
+        context.fillStyle = "#0b1b17";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close?.();
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+        return blob ? new File([blob], "profil.jpg", { type: "image/jpeg" }) : null;
+    }
+
+    upload.addEventListener("change", async () => {
         const file = upload.files?.[0];
         if (!file) {
             return;
         }
 
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-            window.ProMapCargo?.toast?.show("Slika mora biti JPG, PNG ili WEBP i manja od 5 MB.", "danger");
+        if (file.size > MAX_INPUT_BYTES) {
+            toast("Slika je prevelika (najviše 40 MB).");
             upload.value = "";
             return;
         }
 
+        const small = await shrink(file);
+        if (!small && file.size > MAX_UPLOAD_BYTES) {
+            toast("Pregledač ne može da otvori ovu sliku, a prevelika je da se pošalje kakva jeste. Sačuvajte je kao JPG ili PNG.");
+            upload.value = "";
+            return;
+        }
+
+        // The prepared picture replaces the chosen file in the form; a picture the browser
+        // could not open goes as it is and the server decides.
+        if (small) {
+            try {
+                const transfer = new DataTransfer();
+                transfer.items.add(small);
+                upload.files = transfer.files;
+            } catch {
+                // Very old browsers cannot replace the file: the original is sent.
+            }
+        }
+
+        const shown = upload.files?.[0] || file;
         const image = document.getElementById("avatarImage");
         const initials = document.getElementById("avatarInitials");
         if (image) {
-            image.src = URL.createObjectURL(file);
+            image.src = URL.createObjectURL(shown);
             image.hidden = false;
         }
         if (initials) {
