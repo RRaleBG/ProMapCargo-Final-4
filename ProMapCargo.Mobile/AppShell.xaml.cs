@@ -22,6 +22,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(AppNavigation.FleetMap, typeof(FleetMapPage));
         Routing.RegisterRoute(AppNavigation.Manage, typeof(ManagePage));
         Routing.RegisterRoute(AppNavigation.NewTrip, typeof(NewTripPage));
+        Routing.RegisterRoute(AppNavigation.History, typeof(HistoryPage));
 
         // Unread messages from dispatch as a number on the Poruke tab.
         chat.UnreadChanged += (_, _) => ShowUnread(chat.UnreadCount);

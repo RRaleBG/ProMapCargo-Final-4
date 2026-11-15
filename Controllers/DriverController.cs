@@ -53,6 +53,9 @@ public sealed class DriverController(IDriverAppService driverApp, DriverPortalQu
     [HttpGet("profile")]
     public async Task<ActionResult<object>> Profile(CancellationToken ct) => Ok(await driverApp.ProfileAsync(ct));
 
+    [HttpGet("history")]
+    public async Task<ActionResult<DriverTripHistory>> History(CancellationToken ct) => Ok(await driverApp.HistoryAsync(ct));
+
     [HttpGet("dashboard")]
     public async Task<ActionResult<object>> Dashboard(CancellationToken ct) => Ok(await driverApp.DashboardAsync(ct));
 

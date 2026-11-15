@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Istorija (driver): finished trips as a list. A tap opens a trip: country, loading and
+  unloading place, earning and the average earning of the driver.
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.HistoryPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:HistoryViewModel"
+    Title="Istorija"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout
+            Padding="20,24,20,10"
+            MaximumWidthRequest="720"
+            Spacing="12">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <ImageButton
+                    BackgroundColor="{StaticResource SurfaceOverlay}"
+                    Clicked="OnBackClicked"
+                    SemanticProperties.Description="Nazad"
+                    Source="ic_back.svg"
+                    Style="{StaticResource PmMapFloatingButton}" />
+                <VerticalStackLayout
+                    Grid.Column="1"
+                    Spacing="0"
+                    VerticalOptions="Center">
+                    <Label Style="{StaticResource PmPageTitleLabel}" Text="Istorija" />
+                    <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StatusText}" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <!--  Ukratko  -->
+            <Border IsVisible="{Binding SummaryText, Converter={StaticResource StringNotEmptyConverter}}" Style="{StaticResource PmHeroBorder}">
+                <VerticalStackLayout Spacing="4">
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="Ukratko" />
+                    <Label
+                        FontFamily="OpenSansSemibold"
+                        FontSize="15"
+                        Text="{Binding SummaryText}"
+                        TextColor="{StaticResource TextPrimary}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border IsVisible="{Binding HasEmptyText}" Style="{StaticResource PmCardBorder}">
+                <Label Style="{StaticResource PmMutedLabel}" Text="{Binding EmptyText}" />
+            </Border>
+        </VerticalStackLayout>
+
+        <RefreshView
+            Grid.Row="1"
+            Command="{Binding RefreshCommand}"
+            IsRefreshing="{Binding IsPullRefreshing}"
+            RefreshColor="{StaticResource Brand}">
+            <CollectionView
+                Margin="20,0,20,12"
+                ItemsSource="{Binding Trips}"
+                MaximumWidthRequest="720"
+                SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout ItemSpacing="8" Orientation="Vertical" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HistoryTripItem">
+                        <Border Padding="14,10" Style="{StaticResource PmCardBorder}">
+                            <VerticalStackLayout Spacing="8">
+                                <!--  The row: a tap opens or closes the trip  -->
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="1">
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Title}" />
+                                        <Label
+                                            LineBreakMode="TailTruncation"
+                                            Style="{StaticResource PmRowDetailLabel}"
+                                            Text="{Binding Short}" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding DateText}" />
+                                    </VerticalStackLayout>
+                                    <Label
+                                        Grid.Column="1"
+                                        Style="{StaticResource PmAccentLabel}"
+                                        Text="{Binding EarningShort}"
+                                        VerticalOptions="Center" />
+                                    <Label
+                                        Grid.Column="2"
+                                        FontSize="18"
+                                        Text="{Binding Chevron}"
+                                        TextColor="{StaticResource TextTertiary}"
+                                        VerticalOptions="Center" />
+                                    <Button
+                                        Grid.ColumnSpan="3"
+                                        Margin="-14,-10"
+                                        Clicked="OnTripClicked"
+                                        SemanticProperties.Description="{Binding Title}"
+                                        Style="{StaticResource PmTapTarget}" />
+                                </Grid>
+
+                                <!--  Opened  -->
+                                <VerticalStackLayout IsVisible="{Binding IsExpanded}" Spacing="0">
+                                    <BoxView Margin="0,0,0,4" Style="{StaticResource PmDivider}" />
+                                    <Grid
+                                        Padding="0,5"
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="14">
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Država" />
+                                        <Label
+                                            Grid.Column="1"
+                                            FontFamily="OpenSansSemibold"
+                                            FontSize="13"
+                                            HorizontalTextAlignment="End"
+                                            Text="{Binding CountriesText}"
+                                            TextColor="{StaticResource TextPrimary}" />
+                                    </Grid>
+                                    <Grid
+                                        Padding="0,5"
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="14">
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Utovar – istovar" />
+                                        <Label
+                                            Grid.Column="1"
+                                            FontFamily="OpenSansSemibold"
+                                            FontSize="13"
+                                            HorizontalTextAlignment="End"
+                                            Text="{Binding PlacesText}"
+                                            TextColor="{StaticResource TextPrimary}" />
+                                    </Grid>
+                                    <Grid
+                                        Padding="0,5"
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="14">
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Zarada" />
+                                        <Label
+                                            Grid.Column="1"
+                                            FontFamily="OpenSansSemibold"
+                                            FontSize="13"
+                                            HorizontalTextAlignment="End"
+                                            Text="{Binding EarningText}"
+                                            TextColor="{StaticResource TextPrimary}" />
+                                    </Grid>
+                                    <Grid
+                                        Padding="0,5"
+                                        ColumnDefinitions="Auto,*"
+                                        ColumnSpacing="14">
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Prosek zarade" />
+                                        <Label
+                                            Grid.Column="1"
+                                            FontFamily="OpenSansSemibold"
+                                            FontSize="13"
+                                            HorizontalTextAlignment="End"
+                                            Text="{Binding AverageText}"
+                                            TextColor="{StaticResource TextPrimary}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

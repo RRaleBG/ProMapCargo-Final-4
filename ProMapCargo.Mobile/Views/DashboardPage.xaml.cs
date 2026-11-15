@@ -109,6 +109,7 @@ public partial class DashboardPage : ContentPage
             "ees" => AppNavigation.Ees,
             "fleet-map" => AppNavigation.FleetMap,
             "new-trip" => AppNavigation.NewTrip,
+            "history" => AppNavigation.History,
             "expenses" => AppNavigation.Expenses,
             "maps" => AppNavigation.InstallMaps,
             "settings" => AppNavigation.Settings,

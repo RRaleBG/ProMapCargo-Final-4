@@ -24,6 +24,8 @@ public static class AppNavigation
     public const string Manage = "manage";
     // Dispatch: a new trip for a driver, from the phone.
     public const string NewTrip = "new-trip";
+    // Driver: finished trips with places and earning.
+    public const string History = "history";
 
     public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 

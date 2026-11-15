@@ -21,6 +21,9 @@ public interface IDriverAppService
 
     Task<object> ProfileAsync(CancellationToken ct);
 
+    /// <summary>The driver's finished trips with countries, places and his earning ("Istorija" on the phone).</summary>
+    Task<DriverTripHistory> HistoryAsync(CancellationToken ct);
+
     Task<object> DashboardAsync(CancellationToken ct);
 
     Task AcceptRouteAsync(Guid dispatchId, CancellationToken ct);
@@ -242,6 +245,27 @@ public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContex
             CompletedTrips = completed,
             CompletedTripsThisMonth = completedThisMonth,
         };
+    }
+
+    public async Task<DriverTripHistory> HistoryAsync(CancellationToken ct)
+    {
+        var (c, driver) = await DriverAsync(ct);
+        var trips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.DriverId == driver.Id &&
+                        (x.Status == TripStatus.Completed || x.Status == TripStatus.Active || x.Status == TripStatus.Paused))
+            // The running trip first, then the finished ones, newest first.
+            .OrderBy(x => x.Status == TripStatus.Completed ? 1 : 0)
+            .ThenByDescending(x => x.CompletedAt ?? x.StartedAt ?? x.CreatedAt)
+            .Take(300)
+            .ToListAsync(ct);
+        var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var orders = await db.TransportOrders.AsNoTracking()
+            .Where(x => x.CompanyId == c && orderIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, ct);
+        var stops = await db.TransportStops.AsNoTracking()
+            .Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId))
+            .ToListAsync(ct);
+        return DriverTripHistoryBuilder.Build(trips, orders, stops);
     }
 
     public async Task<object> DashboardAsync(CancellationToken ct)
