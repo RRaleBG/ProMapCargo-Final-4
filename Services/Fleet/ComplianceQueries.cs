@@ -26,54 +26,34 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
         ["fire"] = "PP aparat / sertifikat",
     };
 
-    private static readonly string[] MandatoryTruck = ["registration", "technical", "euro-truck", "tachograph"];
-    private static readonly string[] MandatoryTrailer = ["registration", "technical", "euro-trailer"];
+    /// <summary>The page /compliance, rendered by the server (ComplianceBoardBuilder).</summary>
+    public async Task<ComplianceBoard> BoardAsync(CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+        return ComplianceBoardBuilder.Build(await LoadAsync(c, ct), DateTimeOffset.UtcNow);
+    }
 
-    /// <summary>Null when the request has no company context.</summary>
+    /// <summary>The JSON of GET /api/compliance. Null when the request has no company context.</summary>
     public async Task<object?> OverviewAsync(CancellationToken ct)
     {
         if (current.CompanyId is not Guid c) return null;
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).OrderBy(x => x.Type == VehicleType.Trailer).ThenBy(x => x.Registration).ToListAsync(ct);
-        var documents = await db.ComplianceDocuments.AsNoTracking().Where(x => x.CompanyId == c).ToListAsync(ct);
-        var log = await db.VehicleLogEntries.AsNoTracking().Where(x => x.CompanyId == c).OrderByDescending(x => x.OccurredAt).ToListAsync(ct);
-        var assignments = await db.TrailerAssignments.AsNoTracking().Where(x => x.CompanyId == c).OrderByDescending(x => x.AssignedAt).ToListAsync(ct);
-        var ids = vehicles.Select(v => v.Id.ToString()).ToList();
-        var history = await db.AuditLogs.AsNoTracking()
-            .Where(x => x.CompanyId == c && ids.Contains(x.EntityId))
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(1000)
-            .ToListAsync(ct);
-        var userIds = history.Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToList();
-        var users = await db.Users.AsNoTracking().Where(x => userIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName.Length > 0 ? x.DisplayName : x.Email ?? "", ct);
+        var (vehicles, documents, log, assignments, history, users) = await LoadAsync(c, ct);
 
         string State(DateOnly? expiry) => expiry is null ? "missing"
             : expiry < today ? "expired"
             : expiry <= today.AddDays(ExpiringDays) ? "expiring"
             : "valid";
 
-        // Newest document of each type; the vehicle record's own dates fill the gaps.
-        DateOnly? Expiry(Vehicle v, string type)
-        {
-            var document = documents.Where(d => d.VehicleId == v.Id && d.DocumentType == type).MaxBy(d => d.ExpiryDate);
-            return document?.ExpiryDate ?? type switch
-            {
-                "registration" => v.RegistrationExpiry,
-                "technical" => v.TechnicalInspectionExpiry,
-                "tir" => v.TirExpiry,
-                "euro-truck" or "euro-trailer" => v.EuroConfirmationExpiry,
-                "tachograph" => v.TachographCalibrationExpiry,
-                _ => null,
-            };
-        }
+        // The rules (mandatory documents, which date counts, TIR) are shared with the page: ComplianceBoardBuilder.
+        DateOnly? Expiry(Vehicle v, string type) => ComplianceBoardBuilder.Expiry(v, type, documents);
 
-        // TIR counts only for vehicles that carry one.
-        string TirState(Vehicle v) => v.TirExpiry is not null || documents.Any(d => d.VehicleId == v.Id && d.DocumentType == "tir") ? State(Expiry(v, "tir")) : "none";
+        string TirState(Vehicle v) => ComplianceBoardBuilder.CarriesTir(v, documents) ? State(Expiry(v, "tir")) : "none";
 
         (string Status, int Critical, int Expiring) Assess(Vehicle v)
         {
-            var mandatory = v.Type == VehicleType.Trailer ? MandatoryTrailer : MandatoryTruck;
+            var mandatory = ComplianceBoardBuilder.Mandatory(v);
             var states = mandatory.Select(t => State(Expiry(v, t))).Append(TirState(v)).ToList();
             var critical = states.Count(s => s is "expired" or "missing");
             var expiring = states.Count(s => s == "expiring");
@@ -86,9 +66,8 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
             var isTrailer = v.Type == VehicleType.Trailer;
             var (status, critical, expiring) = Assess(v);
             var tir = TirState(v);
-            var mandatory = isTrailer ? MandatoryTrailer : MandatoryTruck;
-            var requirementTypes = mandatory.ToList();
-            if (v.TirExpiry is not null || documents.Any(d => d.VehicleId == v.Id && d.DocumentType == "tir"))
+            var requirementTypes = ComplianceBoardBuilder.Mandatory(v).ToList();
+            if (ComplianceBoardBuilder.CarriesTir(v, documents))
                 requirementTypes.Add("tir");
             var requirements = requirementTypes.Select(type =>
             {
@@ -180,6 +159,24 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
             Trailers = vehicles.Where(v => v.Type == VehicleType.Trailer).Select(v => new { v.Id, v.Registration, v.Make, v.Model }),
             Vehicles = vehicles.Select(Card),
         });
+    }
+
+    // Everything of the company that the page and the API show; vehicles: trucks first, then trailers.
+    private async Task<ComplianceBoardData> LoadAsync(Guid c, CancellationToken ct)
+    {
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).OrderBy(x => x.Type == VehicleType.Trailer).ThenBy(x => x.Registration).ToListAsync(ct);
+        var documents = await db.ComplianceDocuments.AsNoTracking().Where(x => x.CompanyId == c).ToListAsync(ct);
+        var log = await db.VehicleLogEntries.AsNoTracking().Where(x => x.CompanyId == c).OrderByDescending(x => x.OccurredAt).ToListAsync(ct);
+        var assignments = await db.TrailerAssignments.AsNoTracking().Where(x => x.CompanyId == c).OrderByDescending(x => x.AssignedAt).ToListAsync(ct);
+        var ids = vehicles.Select(v => v.Id.ToString()).ToList();
+        var history = await db.AuditLogs.AsNoTracking()
+            .Where(x => x.CompanyId == c && ids.Contains(x.EntityId))
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(1000)
+            .ToListAsync(ct);
+        var userIds = history.Where(x => x.UserId != null).Select(x => x.UserId!.Value).Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(x => userIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName.Length > 0 ? x.DisplayName : x.Email ?? "", ct);
+        return new ComplianceBoardData(vehicles, documents, log, assignments, history, users);
     }
 
     private static object Entry(VehicleLogEntry l) => new

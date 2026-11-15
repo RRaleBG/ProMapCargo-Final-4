@@ -471,3 +471,14 @@ html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white
   .pm-itrack-form, .pm-itrack-row { grid-template-columns: 1fr; }
   .pm-itrack-state { justify-items: start; text-align: left; }
 }
+
+/* ---- /compliance: server-rendered list ---- */
+.compliance-empty-state { display: grid; gap: 4px; padding: 22px 16px; color: var(--pm-text-dim); font-size: var(--pm-font-2xs); }
+.compliance-empty-state strong { color: var(--pm-text); font-size: var(--pm-font-sm); }
+#vehicleDetailPanel[aria-busy="true"] { opacity: .6; }
+/* A state such as "isteklo pre 11 d" wraps instead of being cut off. */
+.pm-page--compliance .vehicle-card-details strong { white-space: normal; overflow: visible; }
+/* The button under the list of missing documents stays inside its box on a phone (it was 100% wide plus a 50px margin). */
+@media (max-width: 620px) {
+  .pm-page--compliance .compliance-lock .lock-action { width: auto; flex: 1 1 100%; margin-left: 0; }
+}

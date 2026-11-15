@@ -1,0 +1,15 @@
+@model ComplianceLogRow
+@{
+    var (title, what) = Model.Form switch
+    {
+        "service" => ("Izmena servisa", "servis"),
+        "repair" => ("Izmena popravke", "popravku"),
+        "fault" => ("Izmena greške", "grešku"),
+        _ => ("Izmena napomene", "napomenu"),
+    };
+}
+@* The edit button of a service, repair, fault or note: the form is filled from its data-* attributes. *@
+<button type="button" class="icon-action" title="Izmeni @what" aria-label="Izmeni @what @Model.Title"
+        data-edit-log="@Model.Id" data-form="@Model.Form" data-modal-title="@title" data-kind="@Model.Kind" data-title="@Model.Title"
+        data-description="@Model.Description" data-occurred="@Model.OccurredInput" data-odometer="@Model.OdometerKm" data-cost="@Model.CostInput"
+        data-currency="@Model.Currency" data-severity="@Model.Severity" data-workshop="@Model.Workshop" data-open="@(Model.Open ? "1" : "")">✎</button>

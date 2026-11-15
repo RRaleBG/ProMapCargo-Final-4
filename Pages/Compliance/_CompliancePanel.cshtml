@@ -1,0 +1,392 @@
+@model ProMapCargo.Api.Pages.Compliance.CompliancePanel
+@{
+    var v = Model.Vehicle;
+    (string Tab, string Label, int? Count)[] tabs =
+    [
+        ("documents", "Dokumenti", v.Documents.Count),
+        ("trailer", "Prikolica", v.TrailerId is null ? 0 : 1),
+        ("service", "Servis", v.Service.Count),
+        ("repairs", "Popravke", v.Repairs.Count),
+        ("faults", "Greške", v.OpenFaults),
+        ("notes", "Napomene", v.Notes.Count),
+        ("history", "Istorija", null),
+    ];
+    string Active(string tab) => tab == Model.Tab ? "active" : "";
+    string Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+}
+@* The panel of one vehicle; the script reads the vehicle from data-panel-vehicle and the values
+   of an edit form from the data-* attributes of the row's edit button. *@
+<div class="detail-header" data-panel-vehicle="@v.Id" data-registration="@v.Registration" data-odometer="@v.OdometerKm" data-trailer="@v.TrailerId">
+
+    <div class="detail-vehicle">
+
+        <div class="detail-vehicle-icon">@(v.IsTrailer ? "🚚" : "🚛")</div>
+
+        <div>
+            <span class="detail-kicker">@(v.IsTrailer ? "IZABRANA PRIKOLICA" : "IZABRANO VOZILO")</span>
+            <h2>@v.Registration</h2>
+            <p>@v.Subtitle</p>
+        </div>
+
+    </div>
+
+    <div class="detail-header-status"><span class="status-badge @v.StatusCss">@v.StatusLabel</span></div>
+
+</div>
+
+@if (v.Status == "blocked")
+{
+    var first = v.Issues.FirstOrDefault();
+    <section class="compliance-lock">
+
+        <div class="lock-icon">!</div>
+
+        <div class="lock-content">
+            <strong>BLOKADA VOZILA</strong>
+
+            <span>
+                Ovo vozilo trenutno nije odobreno za operativnu upotrebu
+                @(v.Issues.Count > 0 ? "zbog kritičnog dokumenta." : "")
+            </span>
+
+            @if (v.OutOfService)
+            {
+                <small>Vozilo je označeno kao van upotrebe.</small>
+            }
+            <ul class="compliance-issues">
+                @foreach (var issue in v.Issues)
+                {
+                    <li>
+                        <span><strong>@issue.Title</strong><small>@issue.Text</small></span>
+                        <button type="button" class="document-fix-button" data-fix-type="@issue.Type" data-fix-document="@issue.DocumentId">Unesi</button>
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @if (first is not null)
+        {
+            <button type="button" class="lock-action" data-fix-type="@first.Type" data-fix-document="@first.DocumentId">
+                Unesi važeći dokument
+            </button>
+        }
+
+    </section>
+}
+
+<nav class="detail-tabs" role="tablist" aria-label="Detalji usklađenosti">
+    @foreach (var tab in tabs)
+    {
+        <button type="button" class="detail-tab @Active(tab.Tab)" data-tab="@tab.Tab" role="tab" aria-selected="@(tab.Tab == Model.Tab ? "true" : "false")" tabindex="@(tab.Tab == Model.Tab ? 0 : -1)">
+            @tab.Label
+            @if (tab.Count is { } count)
+            {
+                <span>@count</span>
+            }
+        </button>
+    }
+</nav>
+
+
+<section class="detail-tab-content @Active("documents")" data-content="documents" role="tabpanel" aria-label="Dokumenti vozila">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">KONTROLA DOKUMENATA</span>
+            <h3>Dokumenti vozila</h3>
+            <p>Svi obavezni dokumenti, licence i potvrde za vozilo.</p>
+        </div>
+        <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-new-document>
+            ＋ Dodaj dokument
+        </button>
+    </div>
+
+    <div class="document-list">
+        @if (v.Documents.Count == 0)
+        {
+            <article class="document-row"><div class="document-main"><strong>Nema unetih dokumenata</strong><span class="document-meta">Dodajte dokument dugmetom iznad.</span></div></article>
+        }
+        @foreach (var doc in v.Documents)
+        {
+            <article class="document-row @(doc.Expired ? "document-expired" : "document-valid")">
+                <div class="document-icon @doc.IconCss">@doc.Icon</div>
+                <div class="document-main">
+                    <div class="document-title-row">
+                        <strong>@doc.Title</strong>
+                        <span class="document-status @doc.StatusCss">@doc.StatusLabel</span>
+                    </div>
+                    <span class="document-meta">@doc.Meta</span>
+                    <span class="document-expiry @(doc.Expired ? "document-expired-text" : "")">
+                        @(doc.Expired ? "Isteklo" : "Važi do") <strong>@doc.Until</strong>@(doc.Remaining is null ? "" : $" · {doc.Remaining}")
+                    </span>
+                </div>
+                <div class="document-actions">
+                    @if (doc.FileId is { } fileId)
+                    {
+                        <a class="icon-action" href="/api/files/@fileId/inline" target="_blank" rel="noopener" aria-label="Pregled dokumenta @doc.Title">◉</a>
+                    }
+                    <button type="button" class="icon-action" title="Izmeni dokument" aria-label="Izmeni dokument @doc.Title"
+                            data-document-id="@doc.Id" data-type="@doc.Type" data-number="@doc.Number" data-issue-date="@Iso(doc.IssueDate)"
+                            data-expiry-date="@Iso(doc.ExpiryDate)" data-issuer="@doc.Issuer" data-note="@doc.Note" data-has-file="@(doc.FileId is null ? "" : "1")">✎</button>
+                </div>
+            </article>
+        }
+    </div>
+
+</section>
+
+
+<section class="detail-tab-content @Active("trailer")" data-content="trailer" role="tabpanel" aria-label="Povezana prikolica">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">VOZILO → PRIKOLICA</span>
+            <h3>Povezana prikolica</h3>
+            <p>Veza između kamiona i konkretne prikolice ili poluprikolice.</p>
+        </div>
+        @if (!v.IsTrailer)
+        {
+            <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-change-trailer>
+                Promeni prikolicu
+            </button>
+        }
+    </div>
+
+    @if (v.Link is { } link)
+    {
+        <div class="combination-card">
+            <div class="combination-vehicle">
+                <div class="combination-icon">🚛</div>
+                <span>VOZILO</span>
+                <strong>@v.Registration</strong>
+                <small>@v.Description</small>
+            </div>
+            <div class="combination-connector">⇄</div>
+            <div class="combination-vehicle">
+                <div class="combination-icon trailer-icon">🚚</div>
+                <span>PRIKOLICA</span>
+                <strong>@link.TrailerRegistration</strong>
+                <small>@link.TrailerDescription</small>
+            </div>
+        </div>
+        <div class="trailer-compliance-grid">
+            @foreach (var card in link.Cards)
+            {
+                <article class="trailer-info-card"><span>@card.Label</span><strong class="@card.Css">@card.Text</strong><small>@card.Meta</small></article>
+            }
+        </div>
+        <div class="trailer-history">
+            <div class="subsection-heading"><h4>Istorija povezivanja</h4></div>
+            <div class="timeline">
+                @if (v.TrailerHistory.Count == 0)
+                {
+                    <div class="timeline-item"><span class="timeline-dot"></span><div><strong>—</strong><span>Nema promena prikolice</span></div></div>
+                }
+                @foreach (var change in v.TrailerHistory)
+                {
+                    <div class="timeline-item"><span class="timeline-dot"></span><div><strong>@change.Label</strong><span>@change.Text</span></div></div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="trailer-history"><div class="subsection-heading"><h4>@(v.TowedBy is null ? "Prikolica trenutno nije povezana" : $"Vuče je {v.TowedBy}")</h4></div></div>
+    }
+
+</section>
+
+
+<section class="detail-tab-content @Active("service")" data-content="service" role="tabpanel" aria-label="Servis vozila">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">ODRŽAVANJE</span>
+            <h3>Servis</h3>
+            <p>Mali i veliki servisi, kilometraža, radionica i troškovi.</p>
+        </div>
+        <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-new-log="service" data-kind="ServiceMinor" data-modal-title="Novi servis">
+            ＋ Novi servis
+        </button>
+    </div>
+
+    <div class="service-summary-grid">
+        @foreach (var box in v.ServiceSummary)
+        {
+            <div><span>@box.Label</span><strong>@box.Text</strong><small>@box.Meta</small></div>
+        }
+    </div>
+
+    <div class="service-list">
+        @if (v.Service.Count == 0)
+        {
+            <article class="service-row"><div><strong>Nema servisa</strong><span>Dodajte servis dugmetom iznad.</span></div></article>
+        }
+        @foreach (var item in v.Service)
+        {
+            <article class="service-row">
+                <div class="service-type @item.Css">@item.Badge</div>
+                <div>
+                    <strong>@item.Title</strong>
+                    <span>@item.Line</span>
+                </div>
+                <div class="service-cost"><span>Trošak</span><strong>@(item.Cost?.Text ?? "—")</strong></div>
+                <partial name="_ComplianceLogEdit" model="item" />
+            </article>
+        }
+    </div>
+
+</section>
+
+
+<section class="detail-tab-content @Active("repairs")" data-content="repairs" role="tabpanel" aria-label="Popravke vozila">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">POPRAVKE</span>
+            <h3>Popravke</h3>
+            <p>Istorija i status svih popravki na vozilu.</p>
+        </div>
+        <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-new-log="repair" data-kind="Repair" data-modal-title="Nova popravka">
+            ＋ Nova popravka
+        </button>
+    </div>
+
+    <div class="repair-list">
+        @if (v.Repairs.Count == 0)
+        {
+            <article class="repair-row"><div class="repair-main"><strong>Nema popravki</strong></div></article>
+        }
+        @foreach (var item in v.Repairs)
+        {
+            <article class="repair-row @item.Css">
+                <div class="repair-status-dot"></div>
+                <div class="repair-main">
+                    <strong>@item.Title</strong>
+                    <span>@item.Line</span>
+                    <small>@item.Description</small>
+                </div>
+                <div class="repair-cost">
+                    <span>@(item.Open ? "Status" : "Trošak")</span>
+                    <strong>@(item.Open ? item.Badge : item.Cost?.Text ?? "—")</strong>
+                    <div class="compliance-row-actions">
+                        <partial name="_ComplianceLogEdit" model="item" />
+                        @if (item.Open)
+                        {
+                            <button type="button" class="icon-action" data-resolve="@item.Id" title="Označi kao završeno" aria-label="Označi popravku @item.Title kao završenu">✓</button>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+
+</section>
+
+
+<section class="detail-tab-content @Active("faults")" data-content="faults" role="tabpanel" aria-label="Greške na vozilu">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">PRAĆENJE GREŠAKA</span>
+            <h3>Greške</h3>
+            <p>Prijavljene greške, upozorenja i njihovo rešavanje.</p>
+        </div>
+        <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-new-log="fault" data-kind="Fault" data-modal-title="Prijava greške">
+            ＋ Prijavi grešku
+        </button>
+    </div>
+
+    <div class="fault-list">
+        @if (v.Faults.Count == 0)
+        {
+            <article class="fault-row fault-resolved"><div class="fault-main"><strong>Nema prijavljenih grešaka</strong></div></article>
+        }
+        @foreach (var item in v.Faults)
+        {
+            <article class="fault-row @item.Css">
+                <div class="fault-level">@item.Badge</div>
+                <div class="fault-main">
+                    <strong>@item.Title</strong>
+                    <span>@item.Line</span>
+                    <small>@item.Description</small>
+                </div>
+                <div class="compliance-row-actions">
+                    <partial name="_ComplianceLogEdit" model="item" />
+                    @if (item.Open)
+                    {
+                        <button type="button" class="fault-open-status" data-resolve="@item.Id" title="Označi kao rešeno">OTVORENO</button>
+                    }
+                    else
+                    {
+                        <span class="fault-resolved-status">REŠENO</span>
+                    }
+                </div>
+            </article>
+        }
+    </div>
+
+</section>
+
+
+<section class="detail-tab-content @Active("notes")" data-content="notes" role="tabpanel" aria-label="Napomene za vozilo">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">NAPOMENE</span>
+            <h3>Napomene</h3>
+            <p>Operativne i administrativne napomene vezane za vozilo.</p>
+        </div>
+        <button type="button" class="compliance-btn compliance-btn-primary pm-btn" data-new-log="note" data-kind="Note" data-modal-title="Nova napomena">
+            ＋ Nova napomena
+        </button>
+    </div>
+
+    <div class="notes-list">
+        @if (v.Notes.Count == 0)
+        {
+            <article class="note-card"><strong>Nema napomena</strong></article>
+        }
+        @foreach (var item in v.Notes)
+        {
+            <article class="note-card">
+                <div class="note-date">@item.Date</div>
+                <strong>@item.Title</strong>
+                <span>@item.Line</span>
+                <partial name="_ComplianceLogEdit" model="item" />
+            </article>
+        }
+    </div>
+
+</section>
+
+
+<section class="detail-tab-content @Active("history")" data-content="history" role="tabpanel" aria-label="Istorija promena">
+
+    <div class="detail-section-header">
+        <div>
+            <span class="detail-section-kicker">TRAG PROMENA</span>
+            <h3>Istorija</h3>
+            <p>Promene dokumentacije i statusa usklađenosti vozila.</p>
+        </div>
+    </div>
+
+    <div class="audit-timeline">
+        @if (v.History.Count == 0)
+        {
+            <article><div class="audit-dot audit-blue"></div><div><strong>Nema zabeleženih promena</strong></div></article>
+        }
+        @foreach (var change in v.History)
+        {
+            <article>
+                <div class="audit-dot @change.Css"></div>
+                <div>
+                    <strong>@change.Title</strong>
+                    <span>@change.Meta</span>
+                    <small>@change.Details</small>
+                </div>
+            </article>
+        }
+    </div>
+
+</section>

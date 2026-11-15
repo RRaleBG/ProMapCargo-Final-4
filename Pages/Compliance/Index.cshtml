@@ -1,17 +1,40 @@
 @page "/compliance"
 @model ProMapCargo.Api.Pages.Compliance.IndexModel
 @{
-    ViewData["Title"] = "Compliance · ProMap Cargo";
+    ViewData["Title"] = "ProMap Cargo · Usklađenost";
+    var board = Model.Board;
+    var k = board.Kpi;
+    var total = board.Vehicles.Count;
+    var blocked = board.CountOf("blocked");
+    (string Label, int Value, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Ukupno vozila", k.Total, "aktivna flota", "compliance-kpi-total", "truck"),
+        ("Ispravna", k.Compliant, "bez kritičnih problema", "compliance-kpi-good", "circle-check"),
+        ("Ističe uskoro", k.Expiring, "dokumenti u narednih 30 dana", "compliance-kpi-warning", "triangle-alert"),
+        ("Blokirano", k.Blocked, "zahtevaju važeći dokument", "compliance-kpi-danger", "shield-x"),
+        ("Prikolice", k.Trailers, "registrovane prikolice", "compliance-kpi-info", "trailer"),
+        ("Dokumenti", k.Documents, "evidentiranih zapisa", "compliance-kpi-neutral", "file-text"),
+    ];
+    (string Value, string Label, int Count)[] filters =
+    [
+        ("all", "Sva vozila", total),
+        ("compliant", "Ispravna", board.CountOf("compliant")),
+        ("expiring", "Ističe", board.CountOf("expiring")),
+        ("blocked", "Blokirana", blocked),
+    ];
+    var selected = Model.Panel?.Vehicle.Id;
 }
 
-<div class="pm-page pm-page--compliance" data-module="compliance">
+@* Rendered by the server (ComplianceQueries.BoardAsync); compliance-index.js only filters the
+   cards, loads another vehicle's panel (?handler=Panel), opens the modals and sends their forms. *@
+<div class="pm-page pm-page--compliance" data-module="compliance" data-now="@board.NowInput">
 
     <header class="pm-header pm-page-header">
 
         <div class="pm-heading">
             <div class="pm-page-kicker">
                 <span class="pm-kicker-dot"></span>
-                Compliance
+                Usklađenost
             </div>
             <p class="pm-page-subtitle">
                 Pregled i upravljanje dokumentacijom vozila, prikolica i opreme. Obezbedite da sva vozila u floti budu u skladu sa zakonskim propisima i bez kritičnih problema.
@@ -19,101 +42,51 @@
         </div>
 
         <div class="pm-header-actions">
-            <button class="pm-btn pm-btn-secondary" type="button" id="refreshCompliance">
+            <a class="pm-btn pm-btn-secondary" href="/compliance" id="refreshCompliance">
                 <span>↻</span>
                 Osveži
-            </button>
+            </a>
 
-            <button class="pm-btn pm-btn-secondary" type="button" id="addDocumentTop">
+            <button class="pm-btn pm-btn-secondary" type="button" data-new-document>
                 <span>＋</span>
                 Novi dokument
             </button>
         </div>
     </header>
 
+    @if (blocked > 0)
+    {
+        <section class="compliance-critical-banner">
+            <div class="critical-banner-icon">!</div>
 
-    <!-- GLOBAL CRITICAL ALERT -->
+            <div class="critical-banner-content">
+                <strong>@(blocked == 1 ? "1 vozilo zahteva intervenciju" : $"{blocked} vozila zahtevaju intervenciju")</strong>
 
-    <section class="compliance-critical-banner" id="criticalBanner">
-        <div class="critical-banner-icon">!</div>
+                <span>
+                    Postoje istekli ili nedostajući obavezni dokumenti.
+                    Vozila sa kritičnim problemima mogu biti blokirana za operativnu upotrebu.
+                </span>
+            </div>
 
-        <div class="critical-banner-content">
-            <strong id="criticalBannerTitle">
-                Učitavanje…
-            </strong>
+            <button type="button" class="critical-banner-action" id="showBlockedVehicles">
+                Prikaži blokirana vozila
+            </button>
+        </section>
+    }
 
-            <span id="criticalBannerText">
-                Postoje istekli ili nedostajući obavezni dokumenti.
-                Vozila sa kritičnim problemima mogu biti blokirana za operativnu upotrebu.
-            </span>
-        </div>
-
-        <button type="button" class="critical-banner-action" id="showBlockedVehicles">
-            Prikaži blokirana vozila
-        </button>
+    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Pregled usklađenosti">
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="compliance-kpi-value">@card.Value</strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
     </section>
-
-
-    <!-- FLEET STATUS -->
-
-    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Usklađenost pregled">
-        <article class="compliance-kpi compliance-kpi-total pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ukupno vozila</span>
-                <i data-lucide="truck" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="totalVehicles">—</strong>
-            <span class="compliance-kpi-meta">aktivna flota</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-good pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ispravna</span>
-                <i data-lucide="circle-check" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="compliantVehicles">—</strong>
-            <span class="compliance-kpi-meta">bez kritičnih problema</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ističe uskoro</span>
-                <i data-lucide="triangle-alert" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="expiringVehicles">—</strong>
-            <span class="compliance-kpi-meta">dokumenti u narednih 30 dana</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-danger pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Blokirano</span>
-                <i data-lucide="shield-x" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="blockedVehicles">—</strong>
-            <span class="compliance-kpi-meta">zahtevaju važeći dokument</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-info pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Prikolice</span>
-                <i data-lucide="trailer" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="trailerCount">—</strong>
-            <span class="compliance-kpi-meta">registrovane prikolice</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Dokumenti</span>
-                <i data-lucide="file-text" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="documentCount">—</strong>
-            <span class="compliance-kpi-meta">evidentiranih zapisa</span>
-        </article>
-    </section>
-
-
-    <!-- SEARCH / FILTER -->
 
     <section class="compliance-toolbar pm-toolbar">
 
@@ -129,333 +102,86 @@
         </div>
 
         <div class="compliance-filter-group pm-filter-group">
-
-            <button
-                type="button"
-                class="compliance-filter pm-filter-btn active pm-btn"
-                data-status-filter="all"
-                aria-pressed="true">
-                Sva vozila
-                <span>42</span>
-            </button>
-
-            <button
-                type="button"
-                class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="compliant"
-                aria-pressed="false">
-                Compliant
-                <span>31</span>
-            </button>
-
-            <button
-                type="button"
-                class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="expiring"
-                aria-pressed="false">
-                Ističe
-                <span>7</span>
-            </button>
-
-            <button
-                type="button"
-                class="compliance-filter pm-filter-btn pm-btn"
-                data-status-filter="blocked"
-                aria-pressed="false">
-                Blokirana
-                <span>4</span>
-            </button>
-
+            @foreach (var filter in filters)
+            {
+                <button type="button" class="compliance-filter pm-filter-btn pm-btn @(filter.Value == "all" ? "active" : "")"
+                        data-status-filter="@filter.Value" aria-pressed="@(filter.Value == "all" ? "true" : "false")">
+                    @filter.Label
+                    <span>@filter.Count</span>
+                </button>
+            }
         </div>
 
-        <select class="compliance-select pm-select" id="vehicleTypeFilter">
-            <option value="all">Sva vozila</option>
-            <option value="truck">Kamioni</option>
+        <select class="compliance-select pm-select" id="vehicleTypeFilter" aria-label="Vrsta vozila">
+            <option value="all">Vozila i prikolice</option>
+            <option value="truck">Vozila</option>
             <option value="trailer">Prikolice</option>
         </select>
 
     </section>
 
-
-    <!-- MAIN WORKSPACE -->
-
     <section class="compliance-workspace pm-workspace-split">
-
-        <!-- VEHICLE LIST -->
 
         <div class="vehicle-list-panel pm-panel">
 
             <div class="panel-heading pm-panel-heading">
                 <div>
-                    <span class="panel-kicker pm-page-kicker">FLEET</span>
+                    <span class="panel-kicker pm-page-kicker">FLOTA</span>
                     <h2>Vozila</h2>
                 </div>
 
-                <span class="vehicle-count" id="visibleVehicleCount">—</span>
+                <span class="vehicle-count" id="visibleVehicleCount">@total od @total</span>
             </div>
 
             <div class="vehicle-list" id="vehicleList">
-
+                @foreach (var v in board.Vehicles)
+                {
+                    <article class="vehicle-card @(v.Status == "blocked" ? "vehicle-card-blocked" : v.Status == "expiring" ? "vehicle-card-expiring" : "") @(v.Id == selected ? "selected" : "")"
+                             data-vehicle-id="@v.Id" data-status="@v.Status" data-type="@(v.IsTrailer ? "trailer" : "truck")" data-search="@v.Search"
+                             role="button" tabindex="0" aria-pressed="@(v.Id == selected ? "true" : "false")">
+                        <div class="vehicle-card-top">
+                            <div class="vehicle-identity">
+                                <div class="vehicle-avatar vehicle-avatar-truck">@(v.IsTrailer ? "🚚" : "🚛")</div>
+                                <div>
+                                    <strong>@v.Registration</strong>
+                                    <span>@v.Description</span>
+                                </div>
+                            </div>
+                            <span class="status-badge @v.StatusCss">@v.StatusLabel</span>
+                        </div>
+                        <div class="vehicle-card-details">
+                            @foreach (var check in v.Checks)
+                            {
+                                <div><span>@check.Label</span><strong class="@check.Css">@check.Text</strong></div>
+                            }
+                        </div>
+                        @if (v.TrailerLine is not null)
+                        {
+                            <div class="vehicle-trailer-line"><span>Prikolica</span><strong>@v.TrailerLine</strong></div>
+                        }
+                        @if (v.Warning is not null)
+                        {
+                            <div class="@(v.Issues.Count > 0 ? "vehicle-card-alert" : "vehicle-card-warning")"><span>!</span>@v.Warning</div>
+                        }
+                    </article>
+                }
+                <div class="compliance-empty-state" id="vehicleListEmpty" hidden="@(total > 0)">
+                    <strong>Nema vozila</strong>
+                    <span>@(total == 0 ? "Vozila se unose na strani Vozila." : "Promenite filter ili pretragu.")</span>
+                </div>
             </div>
 
         </div>
 
-
-        <!-- DETAIL PANEL -->
-
-        <div class="vehicle-detail-panel" id="vehicleDetailPanel">
-
-            <div class="detail-header">
-
-                <div class="detail-vehicle">
-
-                    <div class="detail-vehicle-icon" id="detailVehicleIcon">
-                        🚛
-                    </div>
-
-                    <div>
-                        <span class="detail-kicker">SELECTED VEHICLE</span>
-                        <h2 id="detailVehicleTitle">—</h2>
-                        <p id="detailVehicleSubtitle">
-                            Izaberite vozilo
-                        </p>
-                    </div>
-
-                </div>
-
-                <div class="detail-header-status" id="detailStatus"></div>
-
-            </div>
-
-
-            <!-- COMPLIANCE LOCK -->
-
-            <section class="compliance-lock" id="complianceLock" hidden>
-
-                <div class="lock-icon">
-                    !
-                </div>
-
-                <div class="lock-content">
-                    <strong>COMPLIANCE BLOKADA</strong>
-
-                    <span>
-                        Ovo vozilo trenutno nije odobreno za operativnu upotrebu
-                        zbog kritičnog dokumenta.
-                    </span>
-
-                    <small id="complianceLockText"></small>
-                    <ul class="compliance-issues" id="complianceIssueList"></ul>
-                </div>
-
-                <button type="button" class="lock-action" id="repairCompliance">
-                    Unesi važeći dokument
-                </button>
-
-            </section>
-
-
-            <!-- TABS -->
-
-            <nav class="detail-tabs" role="tablist" aria-label="Compliance detalji">
-
-                <button type="button" class="detail-tab active" data-tab="documents" role="tab" aria-selected="true" tabindex="0">
-                    Dokumenti
-                    <span data-tab-count="documents">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="trailer" role="tab" aria-selected="false" tabindex="-1">
-                    Prikolica
-                    <span data-tab-count="trailer">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="service" role="tab" aria-selected="false" tabindex="-1">
-                    Servis
-                    <span data-tab-count="service">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="repairs" role="tab" aria-selected="false" tabindex="-1">
-                    Popravke
-                    <span data-tab-count="repairs">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="faults" role="tab" aria-selected="false" tabindex="-1">
-                    Greške
-                    <span data-tab-count="faults">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="notes" role="tab" aria-selected="false" tabindex="-1">
-                    Napomene
-                    <span data-tab-count="notes">0</span>
-                </button>
-
-                <button type="button" class="detail-tab" data-tab="history" role="tab" aria-selected="false" tabindex="-1">
-                    Istorija
-                </button>
-
-            </nav>
-
-
-            <!-- DOCUMENTS -->
-
-            <section class="detail-tab-content active" data-content="documents" role="tabpanel" aria-label="Dokumenti vozila">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">DOCUMENT CONTROL</span>
-                        <h3>Dokumenti vozila</h3>
-                        <p>
-                            Svi obavezni dokumenti, licence i potvrde za vozilo.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="addDocument">
-                        ＋ Dodaj dokument
-                    </button>
-
-                </div>
-
-                <div class="document-list" id="documentList"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="trailer" role="tabpanel" aria-label="Povezana prikolica">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">TRUCK → TRAILER</span>
-                        <h3>Povezana prikolica</h3>
-                        <p>
-                            Veza između kamiona i konkretne prikolice ili poluprikolice.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="changeTrailer">
-                        Promeni prikolicu
-                    </button>
-
-                </div>
-
-                <div id="trailerContent"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="service" role="tabpanel" aria-label="Servis vozila">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">MAINTENANCE</span>
-                        <h3>Servis</h3>
-                        <p>
-                            Mali i veliki servisi, kilometraža, radionica i troškovi.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="addService">
-                        ＋ Novi servis
-                    </button>
-
-                </div>
-
-                <div class="service-summary-grid" id="serviceSummary"></div>
-
-                <div class="service-list" id="serviceList"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="repairs" role="tabpanel" aria-label="Popravke vozila">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">REPAIRS</span>
-                        <h3>Popravke</h3>
-                        <p>
-                            Istorija i status svih popravki na vozilu.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="addRepair">
-                        ＋ Nova popravka
-                    </button>
-
-                </div>
-
-                <div class="repair-list" id="repairList"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="faults" role="tabpanel" aria-label="Greške na vozilu">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">FAULT MONITORING</span>
-                        <h3>Greške</h3>
-                        <p>
-                            Prijavljene greške, upozorenja i njihovo rešavanje.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="addFault">
-                        ＋ Prijavi grešku
-                    </button>
-
-                </div>
-
-                <div class="fault-list" id="faultList"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="notes" role="tabpanel" aria-label="Napomene za vozilo">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">NOTES</span>
-                        <h3>Napomene</h3>
-                        <p>
-                            Operativne i administrativne napomene vezane za vozilo.
-                        </p>
-                    </div>
-
-                    <button type="button" class="compliance-btn compliance-btn-primary pm-btn" id="addNote">
-                        ＋ Nova napomena
-                    </button>
-
-                </div>
-
-                <div class="notes-list" id="notesList"></div>
-
-            </section>
-
-
-            <section class="detail-tab-content" data-content="history" role="tabpanel" aria-label="Istorija promena">
-
-                <div class="detail-section-header">
-
-                    <div>
-                        <span class="detail-section-kicker">AUDIT TRAIL</span>
-                        <h3>Istorija</h3>
-                        <p>
-                            Promene dokumentacije i compliance statusa vozila.
-                        </p>
-                    </div>
-
-                </div>
-
-                <div class="audit-timeline" id="auditTimeline"></div>
-
-            </section>
-
+        <div class="vehicle-detail-panel" id="vehicleDetailPanel" aria-live="polite">
+            @if (Model.Panel is { } panel)
+            {
+                <partial name="_CompliancePanel" model="panel" />
+            }
+            else
+            {
+                <div class="detail-header"><div class="detail-vehicle"><div><h2>—</h2><p>Izaberite vozilo</p></div></div></div>
+            }
         </div>
 
     </section>
@@ -474,7 +200,7 @@
         <div class="compliance-modal-header">
 
             <div>
-                <span class="modal-kicker">DOCUMENT MANAGEMENT</span>
+                <span class="modal-kicker">DOKUMENTI VOZILA</span>
                 <h2 id="documentModalTitle">Novi dokument</h2>
             </div>
 
@@ -492,41 +218,37 @@
                 <label class="form-field form-field-full">
                     <span>Tip dokumenta</span>
 
-                    <select id="documentType" required>
+                    <select id="documentType" name="documentType" required>
                         <option value="">Izaberi dokument</option>
-                        <option value="registration">Saobraćajna dozvola</option>
-                        <option value="euro-truck">Euro 6 potvrda · kamion</option>
-                        <option value="euro-trailer">Euro potvrda · prikolica</option>
-                        <option value="technical">Tehnički pregled</option>
-                        <option value="tir">TIR sertifikat</option>
-                        <option value="license">Licenca / dozvola Republike Srbije</option>
-                        <option value="tachograph">Tahograf</option>
-                        <option value="fire">PP aparat / sertifikat</option>
+                        @foreach (var type in board.DocumentTypes)
+                        {
+                            <option value="@type.Value">@type.Label</option>
+                        }
                     </select>
                 </label>
 
 
                 <label class="form-field">
                     <span>Broj dokumenta</span>
-                    <input id="documentNumber" type="text" placeholder="npr. TIR-2026-001" />
+                    <input id="documentNumber" name="number" type="text" placeholder="npr. TIR-2026-001" />
                 </label>
 
 
                 <label class="form-field">
                     <span>Datum izdavanja</span>
-                    <input id="documentIssueDate" type="date" />
+                    <input id="documentIssueDate" name="issueDate" type="date" />
                 </label>
 
 
                 <label class="form-field">
                     <span>Datum važenja</span>
-                    <input id="documentExpiryDate" type="date" required />
+                    <input id="documentExpiryDate" name="expiryDate" type="date" required />
                 </label>
 
 
                 <label class="form-field">
                     <span>Organ / izdavalac</span>
-                    <input id="documentIssuer" type="text" placeholder="Naziv organa ili organizacije" />
+                    <input id="documentIssuer" name="issuer" type="text" placeholder="Naziv organa ili organizacije" />
                 </label>
 
 
@@ -537,12 +259,13 @@
 
                         <input
                             id="documentFile"
+                            name="file"
                             type="file"
                             accept=".pdf,.jpg,.jpeg,.png" />
 
                         <div class="file-upload-content">
-                            <strong>Dodaj dokument</strong>
-                            <span>PDF, JPG ili PNG</span>
+                            <strong id="documentFileTitle">Dodaj dokument</strong>
+                            <span id="documentFileHint">PDF, JPG ili PNG</span>
                         </div>
 
                     </div>
@@ -553,6 +276,7 @@
                     <span>Napomena</span>
                     <textarea
                         id="documentNote"
+                        name="note"
                         rows="4"
                         placeholder="Dodatne informacije..."></textarea>
                 </label>
@@ -592,7 +316,7 @@
                 </button>
 
             </div>
-            <p class="compliance-save-status" id="documentSaveStatus" role="status" aria-live="polite" hidden></p>
+            <p class="compliance-save-status" role="status" aria-live="polite" hidden></p>
 
         </form>
 
@@ -612,7 +336,7 @@
         <div class="compliance-modal-header">
 
             <div>
-                <span class="modal-kicker" id="logModalKicker">MAINTENANCE</span>
+                <span class="modal-kicker">EVIDENCIJA VOZILA</span>
                 <h2 id="logModalTitle">Novi servis</h2>
             </div>
 
@@ -626,7 +350,7 @@
 
             <div class="form-grid">
 
-                <label class="form-field" id="logKindField">
+                <label class="form-field" id="logKindField" data-forms="service">
                     <span>Vrsta servisa</span>
                     <select id="logKind">
                         <option value="ServiceMinor">Mali servis</option>
@@ -634,7 +358,7 @@
                     </select>
                 </label>
 
-                <label class="form-field" id="logSeverityField">
+                <label class="form-field" id="logSeverityField" data-forms="fault">
                     <span>Ozbiljnost</span>
                     <select id="logSeverity">
                         <option value="Warning">Upozorenje</option>
@@ -652,22 +376,22 @@
                     <input id="logDate" type="datetime-local" />
                 </label>
 
-                <label class="form-field" id="logOdometerField">
+                <label class="form-field" id="logOdometerField" data-forms="service repair fault">
                     <span>Kilometraža</span>
                     <input id="logOdometer" type="number" min="0" placeholder="km" />
                 </label>
 
-                <label class="form-field" id="logCostField">
-                    <span>Trošak (EUR)</span>
+                <label class="form-field" id="logCostField" data-forms="service repair">
+                    <span>Trošak (<span id="logCurrency">EUR</span>)</span>
                     <input id="logCost" type="number" min="0" step="0.01" placeholder="0.00" />
                 </label>
 
-                <label class="form-field" id="logWorkshopField">
+                <label class="form-field" id="logWorkshopField" data-forms="service repair">
                     <span>Radionica</span>
                     <input id="logWorkshop" type="text" placeholder="Naziv servisa" />
                 </label>
 
-                <label class="form-field form-field-full" id="logCompletedField">
+                <label class="form-field form-field-full" id="logCompletedField" data-forms="repair fault">
                     <span>Status</span>
                     <select id="logCompleted">
                         <option value="false">Otvoreno</option>
@@ -693,6 +417,7 @@
                 </button>
 
             </div>
+            <p class="compliance-save-status" role="status" aria-live="polite" hidden></p>
 
         </form>
 
@@ -703,7 +428,7 @@
 
 <!-- TRAILER MODAL -->
 
-<div class="compliance-modal" id="trailerModal" role="dialog" aria-modal="true" aria-hidden="true">
+<div class="compliance-modal" id="trailerModal" role="dialog" aria-modal="true" aria-labelledby="trailerModalTitle" aria-hidden="true">
 
     <div class="compliance-modal-backdrop" data-close-modal></div>
 
@@ -712,8 +437,8 @@
         <div class="compliance-modal-header">
 
             <div>
-                <span class="modal-kicker">TRUCK → TRAILER</span>
-                <h2>Promena prikolice</h2>
+                <span class="modal-kicker">VOZILO → PRIKOLICA</span>
+                <h2 id="trailerModalTitle">Promena prikolice</h2>
             </div>
 
             <button type="button" class="modal-close" data-close-modal>
@@ -729,6 +454,10 @@
                     <span>Prikolica</span>
                     <select id="trailerSelect">
                         <option value="">Bez prikolice</option>
+                        @foreach (var trailer in board.Trailers)
+                        {
+                            <option value="@trailer.Value">@trailer.Label</option>
+                        }
                     </select>
                 </label>
             </div>
@@ -744,11 +473,10 @@
                 </button>
 
             </div>
+            <p class="compliance-save-status" role="status" aria-live="polite" hidden></p>
 
         </form>
 
     </div>
 
 </div>
-
-
