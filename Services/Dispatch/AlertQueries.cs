@@ -7,16 +7,23 @@ namespace ProMapCargo.Api.Services.Dispatch;
 /// <summary>Data of the alert center (/alerts): alerts with the vehicle, driver and trip they concern.</summary>
 public sealed class AlertQueries(ProMapCargoDbContext db, ICurrentUserContext current)
 {
-    /// <summary>Null when the request has no company context.</summary>
+    /// <summary>The page and the feed show the newest alerts, at most this many.</summary>
+    public const int Limit = 500;
+
+    /// <summary>The page /alerts, rendered by the server (AlertBoardBuilder).</summary>
+    public async Task<AlertBoard> BoardAsync(CancellationToken ct)
+    {
+        var companyId = current.CompanyId ?? throw new UnauthorizedAccessException();
+        return AlertBoardBuilder.Build(await LoadAsync(companyId, ct), DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>The JSON of GET /api/alerts/feed. Null when the request has no company context.</summary>
     public async Task<object?> FeedAsync(CancellationToken ct)
     {
         if (current.CompanyId is not Guid companyId)
             return null;
 
-        var alerts = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct);
-        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
-        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
-        var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => new { x.TripNumber, x.CurrentLatitude, x.CurrentLongitude }, ct);
+        var (alerts, vehicles, drivers, trips) = await LoadAsync(companyId, ct);
 
         return (alerts.Select(x => new
         {
@@ -35,5 +42,14 @@ public sealed class AlertQueries(ProMapCargoDbContext db, ICurrentUserContext cu
             Latitude = x.TripId is { } t2 && trips.TryGetValue(t2, out var position) ? position.CurrentLatitude : null,
             Longitude = x.TripId is { } t3 && trips.TryGetValue(t3, out var position2) ? position2.CurrentLongitude : null,
         }));
+    }
+
+    private async Task<AlertBoardData> LoadAsync(Guid companyId, CancellationToken ct)
+    {
+        var alerts = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedAt).Take(Limit).ToListAsync(ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => new AlertTrip(x.TripNumber, x.CurrentLatitude, x.CurrentLongitude), ct);
+        return new AlertBoardData(alerts, vehicles, drivers, trips);
     }
 }

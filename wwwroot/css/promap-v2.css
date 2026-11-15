@@ -482,3 +482,16 @@ html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white
 @media (max-width: 620px) {
   .pm-page--compliance .compliance-lock .lock-action { width: auto; flex: 1 1 100%; margin-left: 0; }
 }
+
+/* ---- /alerts: server-rendered list ---- */
+.pm-alert-row[hidden], .pm-alerts-empty[hidden] { display: none; }
+.pm-alert-row-icon svg { width: 16px; height: 16px; }
+.pm-alert-row:focus-visible { outline: 2px solid var(--pm-border-strong); outline-offset: -2px; }
+#alertDetails[aria-busy="true"] { opacity: .6; }
+/* Scrolled to on a phone when an alert is chosen: stays clear of the fixed top bar. */
+.pm-alerts-detail-card { scroll-margin-top: 88px; }
+/* The bars are coloured by severity, not by their place ("Srednje" is shown only when such an alert exists). */
+.pm-alert-severity-bars > div.medium i { background: var(--pm-warning); }
+.pm-alert-severity-bars > div.info i { background: var(--pm-info); }
+/* "Otvori modul" is a link among the buttons of the panel. */
+.pm-alert-detail-actions a.pm-alert-detail-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }

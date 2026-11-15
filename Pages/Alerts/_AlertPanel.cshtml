@@ -1,0 +1,62 @@
+@model AlertRow
+@{
+    var a = Model;
+    (string Label, string? Value)[] items =
+    [
+        ("Kategorija", a.CategoryLabel),
+        ("Status", a.StatusLabel),
+        ("Vozilo", a.Vehicle),
+        ("Vozač", a.Driver),
+        ("Tura", a.Trip),
+        ("Pozicija ture", a.Position),
+        ("Izvor", a.SourceLabel),
+        ("Nastalo", a.Created),
+    ];
+}
+@* The details of one alert; the buttons carry the status alerts-index.js asks /api/alerts/{id}/status for. *@
+<div class="pm-alert-detail" data-panel-alert="@a.Id">
+
+    <div class="pm-alert-detail-top">
+        <div>
+            <div class="pm-alert-detail-id">@a.CategoryLabel · @DisplayFormat.Ago(a.CreatedAt)</div>
+            <h3>@a.Title</h3>
+        </div>
+        <span class="pm-alert-severity-badge @a.Severity">@a.SeverityLabel</span>
+    </div>
+
+    <div class="pm-alert-detail-message">@a.Message</div>
+
+    <div class="pm-alert-detail-grid">
+        @foreach (var item in items)
+        {
+            <div class="pm-alert-detail-item">
+                <span>@item.Label</span>
+                <strong title="@item.Value">@(item.Value ?? "—")</strong>
+            </div>
+        }
+        @if (a.Resolved is not null)
+        {
+            <div class="pm-alert-detail-item">
+                <span>Rešeno</span>
+                <strong>@a.Resolved</strong>
+            </div>
+        }
+    </div>
+
+    <div class="pm-alert-detail-action">
+        <span>Preporučena akcija</span>
+        <p>@a.Advice</p>
+    </div>
+
+    <div class="pm-alert-detail-actions">
+        @foreach (var action in a.Actions)
+        {
+            <button type="button" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" data-alert-status="@action.Status">@action.Label</button>
+        }
+        @if (a.ModuleUrl is not null)
+        {
+            <a class="pm-alert-detail-btn pm-btn" href="@a.ModuleUrl">Otvori modul</a>
+        }
+    </div>
+
+</div>

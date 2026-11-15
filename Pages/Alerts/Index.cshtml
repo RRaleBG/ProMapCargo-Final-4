@@ -1,461 +1,222 @@
 @page "/alerts"
 @model ProMapCargo.Api.Pages.Alerts.IndexModel
 @{
-    ViewData["Title"] = "Alerts";
+    ViewData["Title"] = "Upozorenja";
+    var board = Model.Board;
+    var k = board.Kpi;
+    (string Label, int Value, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Otvorena", k.Open, "zahtevaju pažnju", "compliance-kpi-total", "bell-ring"),
+        ("Kritična", k.Critical, "bezbednosna / blokirajuća", "compliance-kpi-danger", "octagon-alert"),
+        ("Visoka", k.High, "visok prioritet", "compliance-kpi-warning", "arrow-up"),
+        ("Danas", k.Today, "nastalo danas", "compliance-kpi-info", "clock"),
+        ("Rešena", k.Resolved, "uspešno rešeno", "compliance-kpi-good", "circle-check"),
+    ];
+    var shown = board.Rows.Count(Model.Shows);
+    var selected = Model.Panel?.Id;
 }
 
+@* Rendered by the server (AlertQueries.BoardAsync); alerts-index.js only filters the rows,
+   loads another alert's panel (?handler=Panel) and sends the status buttons to /api/alerts. *@
 <div class="pm-page pm-page--alerts" data-module="alerts">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <div class="pm-page-kicker">
                 <span class="pm-kicker-dot"></span>
-                Alerti
+                Upozorenja
             </div>
             <p class="pm-subtitle">
-                Pregled alerti, statusa, dodeljenih vozila, aktivnih tura i poslednje GPS aktivnosti.
+                Pregled upozorenja i njihovog statusa, sa vozilom, vozačem i turom na koje se odnose.
             </p>
         </div>
 
         <div class="pm-header-actions">
             <div class="pm-alerts-live">
                 <span class="pm-alerts-live-dot"></span>
-                <span>
-                    Alert engine
-                </span>
-                <strong>
-                    LIVE
-                </strong>
+                <span>Stanje u</span>
+                <strong>@board.AsOf</strong>
             </div>
-            <button type="button" class="pm-btn" id="alertsRefresh">
+            <a class="pm-btn" href="/alerts" id="alertsRefresh">
                 Osveži
-            </button>
+            </a>
             <button type="button" class="pm-btn" id="alertsClearResolved">
                 Očisti rešene
             </button>
         </div>
     </header>
 
-
-    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--5" aria-label="Alert statistika">
-        <article class="compliance-kpi compliance-kpi-total pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Otvoreni alerti</span>
-                <i data-lucide="bell-ring" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="alertsOpenCount">—</strong>
-            <span class="compliance-kpi-meta">zahtevaju pažnju</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-danger pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Kritični</span>
-                <i data-lucide="octagon-alert" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="alertsCriticalCount">—</strong>
-            <span class="compliance-kpi-meta">bezbednosni / blokirajući</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Visoki</span>
-                <i data-lucide="arrow-up" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="alertsHighCount">—</strong>
-            <span class="compliance-kpi-meta">visoki prioritet</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-info pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Danas</span>
-                <i data-lucide="clock" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="alertsTodayCount">—</strong>
-            <span class="compliance-kpi-meta">generisano danas</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-good pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Rešeni</span>
-                <i data-lucide="circle-check" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="alertsResolvedCount">—</strong>
-            <span class="compliance-kpi-meta">uspešno rešeno</span>
-        </article>
+    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--5" aria-label="Statistika upozorenja">
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="compliance-kpi-value">@card.Value</strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
     </section>
-
 
     <section class="pm-alerts-workspace">
         <div class="pm-alerts-main">
             <section class="pm-alerts-card pm-card">
                 <div class="pm-alerts-card-header">
                     <div>
-                        <div class="pm-alerts-eyebrow">
-                            ALERT STREAM
-                        </div>
-                        <h2>
-                            Svi operativni alerti
-                        </h2>
+                        <div class="pm-alerts-eyebrow">Lista upozorenja</div>
+                        <h2>Sva operativna upozorenja</h2>
                         <p>
-                            Centralizovani događaji iz svih ProMap Cargo modula.
+                            Događaji iz svih delova sistema, najnoviji prvi@(board.Rows.Count >= AlertQueries.Limit ? $" (poslednjih {AlertQueries.Limit})" : "").
                         </p>
                     </div>
-                    <div class="pm-alerts-result-count" id="alertsResultCount">
-                        —
-                    </div>
+                    <div class="pm-alerts-result-count" id="alertsResultCount">@shown od @board.Rows.Count</div>
                 </div>
-
 
                 <div class="pm-toolbar pm-alerts-filters">
                     <div class="pm-search-wrap pm-alerts-search">
                         <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-
-                        <input
-                        id="alertsSearch"
-                        class="pm-search-input"
-                        type="search"
-                        autocomplete="off"
-                        placeholder="Pretraži alert, vozilo, vozača, turu..."
-                        />
-
+                        <input id="alertsSearch" class="pm-search-input" type="search" autocomplete="off" value="@Model.Query"
+                               aria-label="Pretraga upozorenja" placeholder="Pretraži upozorenje, vozilo, vozača, turu..." />
                     </div>
 
-
-                    <select id="alertsSeverity" class="pm-select pm-alerts-select">
-
-                        <option value="">
-                            Sve severity
-                        </option>
-
-                        <option value="critical">
-                            Critical
-                        </option>
-
-                        <option value="high">
-                            High
-                        </option>
-
-                        <option value="medium">
-                            Medium
-                        </option>
-
-                        <option value="low">
-                            Low
-                        </option>
-
-                        <option value="info">
-                            Info
-                        </option>
-
+                    <select id="alertsSeverity" class="pm-select pm-alerts-select" aria-label="Prioritet">
+                        <option value="">Svi prioriteti</option>
+                        @foreach (var choice in board.Severities)
+                        {
+                            <option value="@choice.Value" selected="@(Model.Severity == choice.Value)">@choice.Label</option>
+                        }
                     </select>
 
-
-                    <select id="alertsCategory" class="pm-select pm-alerts-select">
-
-                        <option value="">
-                            Sve kategorije
-                        </option>
-
-                        <option value="navigation">
-                            Navigacija
-                        </option>
-
-                        <option value="gps">
-                            GPS
-                        </option>
-
-                        <option value="compliance">
-                            Compliance
-                        </option>
-
-                        <option value="border">
-                            Granica
-                        </option>
-
-                        <option value="maintenance">
-                            Servis
-                        </option>
-
-                        <option value="tachograph">
-                            Tachograph
-                        </option>
-
-                        <option value="fuel">
-                            Gorivo / Fuel card
-                        </option>
-
-                        <option value="orders">
-                            Transportni nalozi
-                        </option>
-
-                        <option value="trips">
-                            Ture
-                        </option>
-
-                        <option value="driver">
-                            Vozači
-                        </option>
-
-                        <option value="vehicle">
-                            Vozila
-                        </option>
-
-                        <option value="finance">
-                            Finansije
-                        </option>
-
-                        <option value="system">
-                            Sistem
-                        </option>
-
+                    <select id="alertsCategory" class="pm-select pm-alerts-select" aria-label="Kategorija">
+                        <option value="">Sve kategorije</option>
+                        @foreach (var choice in board.Categories)
+                        {
+                            <option value="@choice.Value" selected="@(Model.Category == choice.Value)">@choice.Label</option>
+                        }
                     </select>
 
-
-                    <select id="alertsStatus" class="pm-alerts-select">
-
-                        <option value="open">
-                            Otvoreni
-                        </option>
-
-                        <option value="">
-                            Svi statusi
-                        </option>
-
-                        <option value="acknowledged">
-                            Acknowledged
-                        </option>
-
-                        <option value="snoozed">
-                            Snoozed
-                        </option>
-
-                        <option value="resolved">
-                            Resolved
-                        </option>
-
+                    <select id="alertsStatus" class="pm-alerts-select" aria-label="Status">
+                        <option value="">Svi statusi</option>
+                        @foreach (var choice in board.Statuses)
+                        {
+                            <option value="@choice.Value" selected="@(Model.Status == choice.Value)">@choice.Label</option>
+                        }
                     </select>
-
                 </div>
-
 
                 <div class="pm-alerts-list" id="alertsList">
+                    @foreach (var row in board.Rows)
+                    {
+                        <div class="pm-alert-row @row.Severity @(row.Id == selected ? "selected" : "")" role="button" tabindex="0" aria-pressed="@(row.Id == selected ? "true" : "false")"
+                             data-alert-id="@row.Id" data-severity="@row.Severity" data-category="@row.Category" data-status="@row.Status" data-search="@row.Search" hidden="@(!Model.Shows(row))">
+                            <div class="pm-alert-severity-line"></div>
+                            <div class="pm-alert-row-icon"><i data-lucide="@row.Icon" aria-hidden="true"></i></div>
+                            <div class="pm-alert-row-content">
+                                <div class="pm-alert-row-title">@row.Title</div>
+                                <div class="pm-alert-row-message">@row.Message</div>
+                                <div class="pm-alert-row-meta">@row.CategoryLabel · @row.Created · @DisplayFormat.Ago(row.CreatedAt)</div>
+                            </div>
+                            <div class="pm-alert-row-context">
+                                <div class="pm-alert-context-main">@row.ContextMain</div>
+                                <div class="pm-alert-context-sub">@row.ContextSub</div>
+                            </div>
+                            <div class="pm-alert-row-status">
+                                <div>
+                                    <span class="pm-alert-severity-badge @row.Severity">@row.SeverityLabel</span>
+                                    <br />
+                                    <span class="pm-alert-status @row.Status">@row.StatusLabel</span>
+                                </div>
+                            </div>
+                            <div class="pm-alert-row-action" aria-hidden="true">›</div>
+                        </div>
+                    }
                 </div>
 
-
-                <div class="pm-alerts-empty" id="alertsEmpty" hidden>
-
-                    <div class="pm-alerts-empty-icon">
-                        ✓
+                @if (board.Rows.Count == 0)
+                {
+                    <div class="pm-alerts-empty">
+                        <div class="pm-alerts-empty-icon">✓</div>
+                        <strong>Nema upozorenja</strong>
+                        <span>Kada sistem ili vozač prijavi problem, pojaviće se ovde.</span>
                     </div>
-
-                    <strong>
-                        Nema alerta
-                    </strong>
-
-                    <span>
-                        Za izabrane filtere nema rezultata.
-                    </span>
-
-                </div>
-
+                }
+                else
+                {
+                    <div class="pm-alerts-empty" id="alertsEmpty" hidden="@(shown > 0)">
+                        <div class="pm-alerts-empty-icon">✓</div>
+                        <strong>Nema upozorenja za izabrane filtere</strong>
+                        <span>Promenite pretragu, prioritet, kategoriju ili status.</span>
+                    </div>
+                }
             </section>
-
         </div>
-
 
         <aside class="pm-alerts-side">
 
-
             <section class="pm-alerts-card pm-alerts-detail-card pm-card">
-
-
                 <div class="pm-alerts-card-header">
-
                     <div>
-
-                        <div class="pm-alerts-eyebrow">
-                            ALERT DETAIL
-                        </div>
-
-                        <h2>
-                            Detalji
-                        </h2>
-
+                        <div class="pm-alerts-eyebrow">Izabrano upozorenje</div>
+                        <h2>Detalji</h2>
                     </div>
-
                 </div>
 
-
-                <div id="alertDetails" class="pm-alerts-details">
-
-                    <div class="pm-alerts-detail-empty">
-
-                        <div>
-                            !
+                <div id="alertDetails" class="pm-alerts-details" aria-live="polite">
+                    @if (Model.Panel is { } panel)
+                    {
+                        <partial name="_AlertPanel" model="panel" />
+                    }
+                    else
+                    {
+                        <div class="pm-alert-detail-empty">
+                            <div>!</div>
+                            <strong>Izaberite upozorenje</strong>
+                            <span>Kliknite na upozorenje iz liste da vidite sve podatke i akcije.</span>
                         </div>
-
-                        <strong>
-                            Izaberite alert
-                        </strong>
-
-                        <span>
-                            Kliknite na alert iz liste da vidite
-                            kompletan kontekst i akcije.
-                        </span>
-
-                    </div>
-
+                    }
                 </div>
-
             </section>
 
-
             <section class="pm-alerts-card pm-card">
-
-
                 <div class="pm-alerts-card-header">
-
                     <div>
-
-                        <div class="pm-alerts-eyebrow">
-                            SOURCES
-                        </div>
-
-                        <h2>
-                            Izvori alerta
-                        </h2>
-
+                        <div class="pm-alerts-eyebrow">Otvorena po izvoru</div>
+                        <h2>Izvori upozorenja</h2>
                     </div>
-
                 </div>
-
 
                 <div class="pm-alert-source-list">
-
-                    <div>
-                        <span class="pm-alert-source-dot navigation"></span>
-                        <strong>Navigacija</strong>
-                        <em id="sourceNavigation">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot compliance"></span>
-                        <strong>Compliance</strong>
-                        <em id="sourceCompliance">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot gps"></span>
-                        <strong>GPS / Monitoring</strong>
-                        <em id="sourceGps">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot fleet"></span>
-                        <strong>Fleet / Vozila</strong>
-                        <em id="sourceFleet">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot driver"></span>
-                        <strong>Vozači</strong>
-                        <em id="sourceDriver">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot finance"></span>
-                        <strong>Finansije</strong>
-                        <em id="sourceFinance">0</em>
-                    </div>
-
-                    <div>
-                        <span class="pm-alert-source-dot operations"></span>
-                        <strong>Operacije</strong>
-                        <em id="sourceOperations">0</em>
-                    </div>
-
+                    @foreach (var source in board.Sources)
+                    {
+                        <div>
+                            <span class="pm-alert-source-dot @source.Css"></span>
+                            <strong>@source.Label</strong>
+                            <em>@source.Count</em>
+                        </div>
+                    }
                 </div>
-
             </section>
 
-
             <section class="pm-alerts-card pm-card">
-
-
                 <div class="pm-alerts-card-header">
-
                     <div>
-
-                        <div class="pm-alerts-eyebrow">
-                            SEVERITY
-                        </div>
-
-                        <h2>
-                            Prioritet
-                        </h2>
-
+                        <div class="pm-alerts-eyebrow">Otvorena po prioritetu</div>
+                        <h2>Prioritet</h2>
                     </div>
-
                 </div>
-
 
                 <div class="pm-alert-severity-bars">
-
-                    <div>
-
-                        <span>
-                            Critical
-                        </span>
-
-                        <div>
-                            <i id="severityCriticalBar" style="width:0%">
-                            </i>
+                    @foreach (var bar in board.Bars)
+                    {
+                        <div class="@bar.Css">
+                            <span>@bar.Label</span>
+                            <div><i style="width:@(bar.Percent)%"></i></div>
+                            <strong>@bar.Count</strong>
                         </div>
-
-                        <strong id="severityCriticalValue">
-                            0
-                        </strong>
-
-                    </div>
-
-
-                    <div>
-
-                        <span>
-                            High
-                        </span>
-
-                        <div>
-                            <i id="severityHighBar" style="width:0%">
-                            </i>
-                        </div>
-
-                        <strong id="severityHighValue">
-                            0
-                        </strong>
-
-                    </div>
-
-
-                    <div>
-
-                        <span>
-                            Medium
-                        </span>
-
-                        <div>
-                            <i id="severityMediumBar" style="width:0%">
-                            </i>
-                        </div>
-
-                        <strong id="severityMediumValue">
-                            0
-                        </strong>
-
-                    </div>
-
+                    }
                 </div>
-
             </section>
 
         </aside>
@@ -463,726 +224,3 @@
     </section>
 
 </div>
-
-
-
-
-
-@section Scripts
-{
-    <script src="~/js/alerts.js" asp-append-version="true"></script>
-
-    <script>
-        (function() {
-            "use strict";
-
-            function escapeHtml(value) {
-                return String(value ?? "")
-                    .replaceAll("&", "&amp;")
-                    .replaceAll("<", "&lt;")
-                    .replaceAll(">", "&gt;")
-                    .replaceAll('"', "&quot;")
-                    .replaceAll("'", "&#039;");
-            }
-
-            function $(id) {
-                return document.getElementById(id);
-            }
-
-            function formatDate(value) {
-                if (!value) {
-                    return "—";
-                }
-
-                const date = new Date(value);
-
-                if (Number.isNaN(date.getTime())) {
-                    return String(value);
-                }
-
-                return new Intl.DateTimeFormat("sr-Latn-RS", {
-                    dateStyle: "short",
-                    timeStyle: "short"
-                }).format(date);
-            }
-
-            function severityLabel(value) {
-                return window.ProMap.Alerts.severityLabel(value);
-            }
-
-            function categoryLabel(value) {
-                return window.ProMap.Alerts.categoryLabel(value);
-            }
-
-            function statusLabel(value) {
-                switch (value) {
-                    case "open":
-                        return "OPEN";
-
-                    case "acknowledged":
-                        return "ACKNOWLEDGED";
-
-                    case "snoozed":
-                        return "SNOOZED";
-
-                    case "resolved":
-                        return "RESOLVED";
-
-                    default:
-                        return String(value || "").toUpperCase();
-                }
-            }
-
-            function alertIcon(alert) {
-                switch (alert.category) {
-                    case "navigation":
-                        return "◎";
-
-                    case "gps":
-                        return "◉";
-
-                    case "compliance":
-                        return "▣";
-
-                    case "maintenance":
-                        return "🔧";
-
-                    case "fuel":
-                        return "⛽";
-
-                    case "tachograph":
-                        return "◷";
-
-                    case "border":
-                        return "⌂";
-
-                    case "finance":
-                        return "₿";
-
-                    case "driver":
-                        return "♙";
-
-                    case "vehicle":
-                        return "▣";
-
-                    case "orders":
-                        return "▤";
-
-                    case "trips":
-                        return "↗";
-
-                    default:
-                        return "!";
-                }
-            }
-
-            function getContextMain(alert) {
-                return (
-                    alert.vehicle ||
-                    alert.driver ||
-                    alert.trip ||
-                    alert.location ||
-                    "Sistem"
-                );
-            }
-
-            function getContextSub(alert) {
-                const values = [];
-
-                if (alert.vehicle) {
-                    values.push(alert.vehicle);
-                }
-
-                if (alert.driver) {
-                    values.push(alert.driver);
-                }
-
-                if (alert.trip) {
-                    values.push(alert.trip);
-                }
-
-                return values.filter(Boolean).join(" · ");
-            }
-
-            const state = {
-                alerts: [],
-                filtered: [],
-                selectedId: null
-            };
-
-            const elements = {
-                list: $("alertsList"),
-                empty: $("alertsEmpty"),
-                resultCount: $("alertsResultCount"),
-
-                search: $("alertsSearch"),
-                severity: $("alertsSeverity"),
-                category: $("alertsCategory"),
-                status: $("alertsStatus"),
-
-                detail: $("alertDetails"),
-
-                open: $("alertsOpenCount"),
-                critical: $("alertsCriticalCount"),
-                high: $("alertsHighCount"),
-                today: $("alertsTodayCount"),
-                resolved: $("alertsResolvedCount"),
-
-                sourceNavigation: $("sourceNavigation"),
-                sourceCompliance: $("sourceCompliance"),
-                sourceGps: $("sourceGps"),
-                sourceFleet: $("sourceFleet"),
-                sourceDriver: $("sourceDriver"),
-                sourceFinance: $("sourceFinance"),
-                sourceOperations: $("sourceOperations"),
-
-                criticalBar: $("severityCriticalBar"),
-                highBar: $("severityHighBar"),
-                mediumBar: $("severityMediumBar"),
-
-                criticalValue: $("severityCriticalValue"),
-                highValue: $("severityHighValue"),
-                mediumValue: $("severityMediumValue")
-            };
-
-            function updateKpis() {
-                const alerts = state.alerts;
-
-                const open = alerts.filter(alert => alert.status === "open");
-
-                const critical = open.filter(alert => alert.severity === "critical");
-
-                const high = open.filter(alert => alert.severity === "high");
-
-                const resolved = alerts.filter(alert => alert.status === "resolved");
-
-                elements.open.textContent = open.length;
-
-                elements.critical.textContent = critical.length;
-
-                elements.high.textContent = high.length;
-
-                elements.today.textContent = window.ProMap.Alerts.getTodayCount();
-
-                elements.resolved.textContent = resolved.length;
-
-                const sourceCounts = {
-                    navigation: 0,
-                    compliance: 0,
-                    gps: 0,
-                    fleet: 0,
-                    driver: 0,
-                    finance: 0,
-                    operations: 0
-                };
-
-                open.forEach(function(alert) {
-                    switch (alert.category) {
-                        case "navigation":
-                            sourceCounts.navigation++;
-                            break;
-
-                        case "compliance":
-                            sourceCounts.compliance++;
-                            break;
-
-                        case "gps":
-                            sourceCounts.gps++;
-                            break;
-
-                        case "vehicle":
-                        case "maintenance":
-                            sourceCounts.fleet++;
-                            break;
-
-                        case "driver":
-                        case "tachograph":
-                            sourceCounts.driver++;
-                            break;
-
-                        case "finance":
-                        case "fuel":
-                            sourceCounts.finance++;
-                            break;
-
-                        default:
-                            sourceCounts.operations++;
-                            break;
-                    }
-                });
-
-                elements.sourceNavigation.textContent = sourceCounts.navigation;
-
-                elements.sourceCompliance.textContent = sourceCounts.compliance;
-
-                elements.sourceGps.textContent = sourceCounts.gps;
-
-                elements.sourceFleet.textContent = sourceCounts.fleet;
-
-                elements.sourceDriver.textContent = sourceCounts.driver;
-
-                elements.sourceFinance.textContent = sourceCounts.finance;
-
-                elements.sourceOperations.textContent = sourceCounts.operations;
-
-                const severityTotal = Math.max(1, open.length);
-
-                const criticalCount = open.filter(
-                    a => a.severity === "critical"
-                ).length;
-
-                const highCount = open.filter(a => a.severity === "high").length;
-
-                const mediumCount = open.filter(a => a.severity === "medium").length;
-
-                elements.criticalValue.textContent = criticalCount;
-
-                elements.highValue.textContent = highCount;
-
-                elements.mediumValue.textContent = mediumCount;
-
-                elements.criticalBar.style.width =
-                    (criticalCount / severityTotal * 100) + "%";
-
-                elements.highBar.style.width = (highCount / severityTotal * 100) + "%";
-
-                elements.mediumBar.style.width =
-                    (mediumCount / severityTotal * 100) + "%";
-            }
-
-            function applyFilters() {
-                const search = String(elements.search.value || "")
-                    .trim()
-                    .toLowerCase();
-
-                const severity = elements.severity.value;
-
-                const category = elements.category.value;
-
-                const status = elements.status.value;
-
-                state.filtered = state.alerts.filter(function(alert) {
-                    if (severity && alert.severity !== severity) {
-                        return false;
-                    }
-
-                    if (category && alert.category !== category) {
-                        return false;
-                    }
-
-                    if (status && alert.status !== status) {
-                        return false;
-                    }
-
-                    if (!search) {
-                        return true;
-                    }
-
-                    const haystack = [
-                        alert.id,
-                        alert.title,
-                        alert.message,
-                        alert.type,
-                        alert.vehicle,
-                        alert.driver,
-                        alert.trip,
-                        alert.location,
-                        alert.source,
-                        categoryLabel(alert.category)
-                    ]
-                        .filter(Boolean)
-                        .join(" ")
-                        .toLowerCase();
-
-                    return haystack.includes(search);
-                });
-
-                renderList();
-            }
-
-            function renderList() {
-                elements.resultCount.textContent = state.filtered.length + " rezultata";
-
-                elements.empty.hidden = state.filtered.length !== 0;
-
-                elements.list.innerHTML = "";
-
-                if (!state.filtered.length) {
-                    return;
-                }
-
-                state.filtered.forEach(function(alert) {
-                    const row = document.createElement("div");
-
-                    row.className =
-                        "pm-alert-row " +
-                        alert.severity +
-                        (state.selectedId === alert.id ? " selected" : "");
-
-                    row.dataset.alertId = alert.id;
-
-                    row.innerHTML = `
-                            <div class="pm-alert-severity-line"></div>
-
-                            <div class="pm-alert-row-icon">
-                                ${escapeHtml(alertIcon(alert))}
-                            </div>
-
-                            <div class="pm-alert-row-content">
-
-                                <div class="pm-alert-row-title">
-                                    ${escapeHtml(alert.title)}
-                                </div>
-
-                                <div class="pm-alert-row-message">
-                                    ${escapeHtml(alert.message)}
-                                </div>
-
-                                <div class="pm-alert-row-meta">
-                                    ${escapeHtml(alert.id)}
-                                    ·
-                                    ${escapeHtml(categoryLabel(alert.category))}
-                                    ·
-                                    ${escapeHtml(formatDate(alert.createdAt))}
-                                </div>
-
-                            </div>
-
-                            <div class="pm-alert-row-context">
-
-                                <div class="pm-alert-context-main">
-                                    ${escapeHtml(getContextMain(alert))}
-                                </div>
-
-                                <div class="pm-alert-context-sub">
-                                    ${escapeHtml(getContextSub(alert))}
-                                </div>
-
-                            </div>
-
-                            <div class="pm-alert-row-status">
-
-                                <div>
-
-                                    <span class="pm-alert-severity-badge ${escapeHtml(alert.severity)}">
-                                        ${escapeHtml(severityLabel(alert.severity))}
-                                    </span>
-
-                                    <br />
-
-                                    <span class="pm-alert-status ${escapeHtml(alert.status)}">
-                                        ${escapeHtml(statusLabel(alert.status))}
-                                    </span>
-
-                                </div>
-
-                            </div>
-
-                            <div class="pm-alert-row-action">
-                                ›
-                            </div>
-                            `;
-
-                    row.addEventListener("click", function() {
-                        state.selectedId = alert.id;
-
-                        renderList();
-
-                        renderDetails(alert);
-                    });
-
-                    elements.list.appendChild(row);
-                });
-            }
-
-            function renderDetails(alert) {
-                if (!alert) {
-                    elements.detail.innerHTML = `
-                        <div class="pm-alert-detail-empty">
-
-                            <div>
-                                !
-                            </div>
-
-                            <strong>
-                                Izaberite alert
-                            </strong>
-
-                            <span>
-                                Kliknite na alert iz liste da vidite
-                                kompletan kontekst i akcije.
-                            </span>
-
-                        </div>
-                        `;
-
-                    return;
-                }
-
-                elements.detail.innerHTML = `
-                    <div class="pm-alert-detail">
-
-                        <div class="pm-alert-detail-top">
-
-                            <div>
-
-                                <div class="pm-alert-detail-id">
-                                    ${escapeHtml(alert.id)}
-                                </div>
-
-                                <h3>
-                                    ${escapeHtml(alert.title)}
-                                </h3>
-
-                            </div>
-
-                            <span class="pm-alert-severity-badge ${escapeHtml(alert.severity)}">
-                                ${escapeHtml(severityLabel(alert.severity))}
-                            </span>
-
-                        </div>
-
-
-                        <div class="pm-alert-detail-message">
-                            ${escapeHtml(alert.message)}
-                        </div>
-
-
-                        <div class="pm-alert-detail-grid">
-
-                            <div class="pm-alert-detail-item">
-                                <span>Kategorija</span>
-                                <strong>
-                                    ${escapeHtml(categoryLabel(alert.category))}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Status</span>
-                                <strong>
-                                    ${escapeHtml(statusLabel(alert.status))}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Vozilo</span>
-                                <strong>
-                                    ${escapeHtml(alert.vehicle || "—")}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Vozač</span>
-                                <strong>
-                                    ${escapeHtml(alert.driver || "—")}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Tura</span>
-                                <strong>
-                                    ${escapeHtml(alert.trip || "—")}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Lokacija</span>
-                                <strong>
-                                    ${escapeHtml(alert.location || "—")}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Izvor</span>
-                                <strong>
-                                    ${escapeHtml(alert.source || "—")}
-                                </strong>
-                            </div>
-
-                            <div class="pm-alert-detail-item">
-                                <span>Vreme</span>
-                                <strong>
-                                    ${escapeHtml(formatDate(alert.createdAt))}
-                                </strong>
-                            </div>
-
-                        </div>
-
-
-                        <div class="pm-alert-detail-action">
-
-                            <span>
-                                Preporučena akcija
-                            </span>
-
-                            <p>
-                                ${escapeHtml(alert.action || "Proverite alert i preduzmite odgovarajuću akciju.")}
-                            </p>
-
-                        </div>
-
-
-                        <div class="pm-alert-detail-actions">
-
-                            ${alert.status === "resolved"
-                        ? `
-                                        <button
-                                            type="button"
-                                            class="pm-alert-detail-btn pm-btn"
-                                            data-alert-action="reopen">
-                                            Ponovo otvori
-                                        </button>
-                                    `
-                        : `
-                                        <button
-                                            type="button"
-                                            class="pm-alert-detail-btn primary pm-btn"
-                                            data-alert-action="resolve">
-                                            Reši alert
-                                        </button>
-                                    `
-                    }
-
-
-                            ${alert.status === "open"
-                        ? `
-                                        <button
-                                            type="button"
-                                            class="pm-alert-detail-btn pm-btn"
-                                            data-alert-action="acknowledge">
-                                            Preuzmi
-                                        </button>
-                                    `
-                        : `
-                                        <button
-                                            type="button"
-                                            class="pm-alert-detail-btn pm-btn"
-                                            data-alert-action="snooze">
-                                            Odloži 30 min
-                                        </button>
-                                    `
-                    }
-
-
-                            ${alert.actionUrl
-                        ? `
-                                        <button
-                                            type="button"
-                                            class="pm-alert-detail-btn pm-btn"
-                                            data-alert-action="open-source">
-                                            Otvori modul
-                                        </button>
-                                    `
-                        : ""
-                    }
-
-                        </div>
-
-                    </div>
-                    `;
-
-                elements.detail
-                    .querySelectorAll("[data-alert-action]")
-                    .forEach(function(button) {
-                        button.addEventListener("click", function() {
-                            const action = button.dataset.alertAction;
-
-                            if (action === "resolve") {
-                                window.ProMap.Alerts.resolve(alert.id);
-                            }
-
-                            if (action === "reopen") {
-                                window.ProMap.Alerts.reopen(alert.id);
-                            }
-
-                            if (action === "acknowledge") {
-                                window.ProMap.Alerts.acknowledge(alert.id);
-                            }
-
-                            if (action === "snooze") {
-                                window.ProMap.Alerts.snooze(alert.id, 30);
-                            }
-
-                            if (action === "open-source") {
-                                window.location.href = alert.actionUrl;
-                                return;
-                            }
-
-                            reload();
-                        });
-                    });
-            }
-
-            function reload() {
-                state.alerts = window.ProMap.Alerts.get();
-
-                updateKpis();
-
-                applyFilters();
-
-                if (state.selectedId) {
-                    const selected = state.alerts.find(
-                        alert => alert.id === state.selectedId
-                    );
-
-                    renderDetails(selected || null);
-                }
-            }
-
-                // Resolved alerts stay in the database (audit); "Očisti rešene" hides them.
-                function clearResolved() {
-                    elements.status.value = "open";
-                    state.selectedId = null;
-                    applyFilters();
-                    renderDetails(null);
-                }
-
-            function bind() {
-                [
-                    elements.search,
-                    elements.severity,
-                    elements.category,
-                    elements.status
-                ].forEach(function(element) {
-                    element.addEventListener("input", applyFilters);
-
-                    element.addEventListener("change", applyFilters);
-                });
-
-                $("alertsRefresh").addEventListener("click", load);
-
-                $("alertsClearResolved").addEventListener("click", clearResolved);
-
-                window.addEventListener("promap:alerts-changed", reload);
-            }
-
-            function init() {
-                if (!window.ProMap || !window.ProMap.Alerts) {
-                    console.error("ProMap Alerts module nije učitan.");
-
-                    return;
-                }
-
-                bind();
-
-                load();
-            }
-
-            function load() {
-                window.ProMap.Alerts.load().catch(function (error) {
-                    elements.list.innerHTML = "";
-                    elements.empty.hidden = false;
-                    elements.empty.textContent = error.message;
-                });
-            }
-
-            if (document.readyState === "loading") {
-                document.addEventListener("DOMContentLoaded", init);
-            } else {
-                init();
-            }
-        })();
-    </script>
-
-
-}
