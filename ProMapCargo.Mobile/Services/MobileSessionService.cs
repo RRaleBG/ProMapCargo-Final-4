@@ -53,6 +53,9 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
     /// <summary>Administrator or dispatch: the whole company (all trips, chat with every driver, fleet).</summary>
     public bool IsDispatch => Can("dispatch.manage") || Can("trips.manage");
 
+    /// <summary>New transport orders and their trips (the server asks for one of these two).</summary>
+    public bool CanCreateTrips => Can("orders.manage") || Can("dispatch.manage");
+
     /// <summary>Vehicles and drivers, pairing of driver, truck and trailer.</summary>
     public bool CanManageFleet => Can("vehicles.manage") || Can("drivers.manage") || Can("dispatch.manage");
 

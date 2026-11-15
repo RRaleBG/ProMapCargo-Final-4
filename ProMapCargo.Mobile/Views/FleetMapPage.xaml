@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  Flota uživo (dispatch): the company's vehicles on the navigation map, refreshed every 15 s.
-  The map is the same web page as navigation (offline maps work); the vehicles come from
-  api/dispatch/vehicles with the app's sign-in and are handed to window.ProMapFleet.
+  Flota uživo (dispatch): the company's vehicles on the navigation map with the list under it,
+  refreshed every 15 s. A vehicle chosen in the list opens downwards (every tracking value,
+  its trip, call the driver) and the map goes to it. The map is the same web page as
+  navigation (offline maps work); the vehicles come from api/dispatch/vehicles with the app's
+  sign-in and are handed to window.ProMapFleet.
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.FleetMapPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     Title="Flota uživo"
     BackgroundColor="{StaticResource SurfaceBase}"
-    Shell.NavBarIsVisible="False">
-    <Grid RowDefinitions="Auto,*">
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <Grid RowDefinitions="Auto,3*,Auto,2*">
         <Grid
             Padding="16,20,16,12"
             ColumnDefinitions="Auto,*"
@@ -40,5 +44,161 @@
             BackgroundColor="{StaticResource SurfaceBase}"
             HorizontalOptions="Fill"
             VerticalOptions="Fill" />
+
+        <!--  The fleet counters are the filter  -->
+        <ScrollView
+            Grid.Row="2"
+            HorizontalScrollBarVisibility="Never"
+            Orientation="Horizontal">
+            <HorizontalStackLayout Padding="16,10,16,6" Spacing="8">
+                <Button
+                    x:Name="FilterAll"
+                    Clicked="OnFilterClicked"
+                    CommandParameter="all"
+                    Style="{StaticResource PmChipButton}"
+                    Text="Sva" />
+                <Button
+                    x:Name="FilterMoving"
+                    Clicked="OnFilterClicked"
+                    CommandParameter="moving"
+                    Style="{StaticResource PmChipButton}"
+                    Text="Vozi" />
+                <Button
+                    x:Name="FilterStopped"
+                    Clicked="OnFilterClicked"
+                    CommandParameter="stopped"
+                    Style="{StaticResource PmChipButton}"
+                    Text="Stoji" />
+                <Button
+                    x:Name="FilterOffline"
+                    Clicked="OnFilterClicked"
+                    CommandParameter="offline"
+                    Style="{StaticResource PmChipButton}"
+                    Text="Bez signala" />
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <CollectionView
+            x:Name="VehicleList"
+            Grid.Row="3"
+            Margin="16,0,16,8"
+            SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label
+                    Padding="0,16"
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource PmRowDetailLabel}"
+                    Text="Nema vozila za ovaj filter." />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout ItemSpacing="8" Orientation="Vertical" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:FleetVehicleItem">
+                    <Border Padding="14,10" Style="{StaticResource PmCardBorder}">
+                        <VerticalStackLayout Spacing="8">
+                            <!--  The row: a tap opens or closes the vehicle  -->
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="1">
+                                    <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Registration}" />
+                                    <Label
+                                        LineBreakMode="TailTruncation"
+                                        Style="{StaticResource PmRowDetailLabel}"
+                                        Text="{Binding Line1}" />
+                                    <Label
+                                        LineBreakMode="TailTruncation"
+                                        Style="{StaticResource PmRowDetailLabel}"
+                                        Text="{Binding Line2}" />
+                                    <Label
+                                        FontSize="12"
+                                        IsVisible="{Binding HasAlert}"
+                                        Text="{Binding AlertText}"
+                                        TextColor="{StaticResource StatusDanger}" />
+                                </VerticalStackLayout>
+                                <Border
+                                    Grid.Column="1"
+                                    Padding="8,3"
+                                    Style="{StaticResource PmChip}"
+                                    VerticalOptions="Start">
+                                    <Label
+                                        FontSize="11"
+                                        Style="{StaticResource PmChipLabel}"
+                                        Text="{Binding MotionLabel}"
+                                        TextColor="{StaticResource StatusDanger}">
+                                        <Label.Triggers>
+                                            <DataTrigger
+                                                Binding="{Binding IsMoving}"
+                                                TargetType="Label"
+                                                Value="True">
+                                                <Setter Property="TextColor" Value="{StaticResource StatusSuccess}" />
+                                            </DataTrigger>
+                                            <DataTrigger
+                                                Binding="{Binding IsStopped}"
+                                                TargetType="Label"
+                                                Value="True">
+                                                <Setter Property="TextColor" Value="{StaticResource StatusWarning}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                </Border>
+                                <Label
+                                    Grid.Column="2"
+                                    FontSize="18"
+                                    Text="{Binding Chevron}"
+                                    TextColor="{StaticResource TextTertiary}"
+                                    VerticalOptions="Start" />
+                                <Button
+                                    Grid.ColumnSpan="3"
+                                    Margin="-14,-10"
+                                    Clicked="OnVehicleClicked"
+                                    SemanticProperties.Description="{Binding Registration}"
+                                    Style="{StaticResource PmTapTarget}" />
+                            </Grid>
+
+                            <!--  Opened: actions and every value  -->
+                            <VerticalStackLayout IsVisible="{Binding IsExpanded}" Spacing="8">
+                                <BoxView Style="{StaticResource PmDivider}" />
+                                <HorizontalStackLayout Spacing="8">
+                                    <Button
+                                        Clicked="OnCallClicked"
+                                        IsVisible="{Binding CanCall}"
+                                        Style="{StaticResource PmCardActionButton}"
+                                        Text="Pozovi" />
+                                    <Button
+                                        Clicked="OnTripClicked"
+                                        IsVisible="{Binding HasTrip}"
+                                        Style="{StaticResource PmCardActionButton}"
+                                        Text="Tura" />
+                                    <Button
+                                        Clicked="OnShowOnMapClicked"
+                                        IsVisible="{Binding HasPosition}"
+                                        Style="{StaticResource PmCardActionButton}"
+                                        Text="Na mapi" />
+                                </HorizontalStackLayout>
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Details}" Spacing="0">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:FleetDetailRow">
+                                            <Grid
+                                                Padding="0,5"
+                                                ColumnDefinitions="Auto,*"
+                                                ColumnSpacing="14">
+                                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Name}" />
+                                                <Label
+                                                    Grid.Column="1"
+                                                    FontFamily="OpenSansSemibold"
+                                                    FontSize="13"
+                                                    HorizontalTextAlignment="End"
+                                                    Text="{Binding Value}"
+                                                    TextColor="{StaticResource TextPrimary}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
     </Grid>
 </ContentPage>

@@ -33,6 +33,9 @@ public partial class TripDetailsPage : ContentPage
     private void OnBackClicked(object? sender, EventArgs e)
         => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.Dashboard));
 
+    private void OnNewTripClicked(object? sender, EventArgs e)
+        => SafeUi.Run(() => AppNavigation.GoToAsync(AppNavigation.NewTrip));
+
     private void OnOpenNavigationClicked(object? sender, EventArgs e)
         => viewModel.OpenNavigationCommand.Execute(null);
 

@@ -150,6 +150,8 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
 
     public bool ShowCompanyTrips => !sessionService.IsDriver && sessionService.IsDispatch;
 
+    public bool CanCreateTrips => ShowCompanyTrips && sessionService.CanCreateTrips;
+
     public bool HasTrip => selectedTrip is not null;
 
     public bool HasNoTrip => selectedTrip is null && !ShowCompanyTrips;
@@ -253,6 +255,7 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
                     Costs.Clear();
                     RaiseAll();
                     RaisePropertyChanged(nameof(ShowCompanyTrips));
+                    RaisePropertyChanged(nameof(CanCreateTrips));
                 });
                 await Company.LoadAsync().ConfigureAwait(false);
                 return;

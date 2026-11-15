@@ -564,6 +564,11 @@ public sealed class DashboardViewModel : ViewModelBase
         else if (sessionService.IsDispatch && !sessionService.IsDriver)
         {
             actions.Add(new("trip", "Ture firme", "Sve ture", "ic_tab_trip.svg", true));
+            if (sessionService.CanCreateTrips)
+            {
+                actions.Add(new("new-trip", "Nova tura", "Dodeli vozaču", "ic_tab_trip.svg"));
+            }
+
             actions.Add(new("fleet-map", "Flota uživo", "Vozila na mapi", "ic_map.svg"));
             actions.Add(new("messages", "Poruke", "Svi vozači", "ic_tab_messages.svg"));
             actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));

@@ -22,6 +22,8 @@ public static class AppNavigation
     public const string Messages = "//dashboard/messages";
     // Administrator / dispatch: Upravljanje (?mode=fleet|drivers|finance|users).
     public const string Manage = "manage";
+    // Dispatch: a new trip for a driver, from the phone.
+    public const string NewTrip = "new-trip";
 
     public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 

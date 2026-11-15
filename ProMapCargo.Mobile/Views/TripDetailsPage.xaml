@@ -37,7 +37,18 @@
 
                     <!--  Administrator / dispatcher: all trips of the company, a tap shows the details  -->
                     <VerticalStackLayout IsVisible="{Binding ShowCompanyTrips}" Spacing="10">
-                        <Label Style="{StaticResource PmSectionTitleLabel}" Text="Ture firme" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label
+                                Style="{StaticResource PmSectionTitleLabel}"
+                                Text="Ture firme"
+                                VerticalOptions="Center" />
+                            <Button
+                                Grid.Column="1"
+                                Clicked="OnNewTripClicked"
+                                IsVisible="{Binding CanCreateTrips}"
+                                Style="{StaticResource PmCardActionButton}"
+                                Text="+ Nova tura" />
+                        </Grid>
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Company.Status}" />
 
                         <Border IsVisible="{Binding Company.HasDetail}" Style="{StaticResource PmHeroBorder}">

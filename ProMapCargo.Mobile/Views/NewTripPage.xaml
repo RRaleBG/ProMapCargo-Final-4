@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Nova tura (dispatcher / administrator): customer, loading and unloading place found by
+  search, planned times, the driver and the price, with the send button always at the bottom.
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.NewTripPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:models="clr-namespace:ProMapCargo.Mobile.Models"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:NewTripViewModel"
+    Title="Nova tura"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <ContentPage.Resources>
+        <!--  Loading and unloading are the same block: search, results, chosen place, day and time.  -->
+        <DataTemplate x:Key="PlaceFieldTemplate" x:DataType="vm:TripPlaceField">
+            <Border Style="{StaticResource PmCardBorder}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{Binding Caption}" />
+                    <Border Style="{StaticResource PmFieldBorder}">
+                        <Entry
+                            ClearButtonVisibility="WhileEditing"
+                            IsSpellCheckEnabled="False"
+                            IsTextPredictionEnabled="False"
+                            Placeholder="Grad, ulica ili firma"
+                            ReturnType="Search"
+                            SemanticProperties.Description="{Binding Caption}"
+                            Style="{StaticResource PmEntry}"
+                            Text="{Binding SearchText}" />
+                    </Border>
+                    <Label
+                        IsVisible="{Binding IsSearching}"
+                        Style="{StaticResource PmRowDetailLabel}"
+                        Text="Tražim…" />
+                    <Label
+                        IsVisible="{Binding HasChosen}"
+                        Style="{StaticResource PmAccentLabel}"
+                        Text="{Binding ChosenText}" />
+                    <VerticalStackLayout
+                        BindableLayout.ItemsSource="{Binding Results}"
+                        IsVisible="{Binding HasResults}"
+                        Spacing="0">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="models:GeocodeResult">
+                                <Grid Padding="0,8" ColumnDefinitions="28,*">
+                                    <Label
+                                        FontSize="16"
+                                        Text="{Binding KindGlyph}"
+                                        VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{Binding Title}" />
+                                        <Label
+                                            LineBreakMode="TailTruncation"
+                                            Style="{StaticResource PmRowDetailLabel}"
+                                            Text="{Binding Subtitle}" />
+                                    </VerticalStackLayout>
+                                    <Button
+                                        Grid.ColumnSpan="2"
+                                        Margin="0,-8"
+                                        Clicked="OnPlaceClicked"
+                                        SemanticProperties.Description="{Binding DisplayName}"
+                                        Style="{StaticResource PmTapTarget}" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Border Style="{StaticResource PmFieldBorder}">
+                            <DatePicker
+                                Date="{Binding Date}"
+                                Format="dd.MM.yyyy."
+                                SemanticProperties.Description="Dan" />
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource PmFieldBorder}">
+                            <TimePicker
+                                Format="HH:mm"
+                                SemanticProperties.Description="Vreme"
+                                Time="{Binding Time}" />
+                        </Border>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout
+                Padding="20,24,20,24"
+                MaximumWidthRequest="720"
+                Spacing="16">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <ImageButton
+                        BackgroundColor="{StaticResource SurfaceOverlay}"
+                        Clicked="OnBackClicked"
+                        SemanticProperties.Description="Nazad"
+                        Source="ic_back.svg"
+                        Style="{StaticResource PmMapFloatingButton}" />
+                    <VerticalStackLayout
+                        Grid.Column="1"
+                        Spacing="0"
+                        VerticalOptions="Center">
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="Nova tura" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Vozač je dobija na telefon čim je pošaljete." />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <!--  Who it is for  -->
+                <Border Style="{StaticResource PmCardBorder}">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Kupac" />
+                            <Border Style="{StaticResource PmFieldBorder}">
+                                <Entry
+                                    Placeholder="Naziv firme"
+                                    SemanticProperties.Description="Kupac"
+                                    Style="{StaticResource PmEntry}"
+                                    Text="{Binding CustomerName}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Broj naloga" />
+                            <Border Style="{StaticResource PmFieldBorder}">
+                                <Entry
+                                    SemanticProperties.Description="Broj naloga"
+                                    Style="{StaticResource PmEntry}"
+                                    Text="{Binding OrderNumber}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--  Route  -->
+                <VerticalStackLayout
+                    BindableLayout.ItemTemplate="{StaticResource PlaceFieldTemplate}"
+                    BindableLayout.ItemsSource="{Binding Places}"
+                    Spacing="16" />
+
+                <!--  Driver, cargo, price  -->
+                <Border Style="{StaticResource PmCardBorder}">
+                    <VerticalStackLayout Spacing="14">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Vozač (dolazi sa vozilom koje sada vozi)" />
+                            <Border Style="{StaticResource PmFieldBorder}">
+                                <Picker
+                                    Title="Vozač"
+                                    ItemsSource="{Binding Drivers}"
+                                    SelectedItem="{Binding SelectedDriver}"
+                                    TextColor="{StaticResource TextPrimary}"
+                                    TitleColor="{StaticResource TextTertiary}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Teret (nije obavezno)" />
+                            <Border Style="{StaticResource PmFieldBorder}">
+                                <Entry
+                                    Placeholder="npr. 33 palete, 22 t"
+                                    SemanticProperties.Description="Teret"
+                                    Style="{StaticResource PmEntry}"
+                                    Text="{Binding CargoDescription}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Cena transporta (nije obavezno)" />
+                            <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
+                                <Border Style="{StaticResource PmFieldBorder}">
+                                    <Entry
+                                        Keyboard="Numeric"
+                                        Placeholder="0,00"
+                                        SemanticProperties.Description="Cena transporta"
+                                        Style="{StaticResource PmEntry}"
+                                        Text="{Binding PriceText}" />
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource PmFieldBorder}">
+                                    <Picker
+                                        Title="Valuta"
+                                        FontFamily="OpenSansSemibold"
+                                        ItemsSource="{Binding CurrencyOptions}"
+                                        SelectedItem="{Binding Currency}"
+                                        TextColor="{StaticResource TextPrimary}"
+                                        TitleColor="{StaticResource TextTertiary}" />
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!--  Send: always visible  -->
+        <Border
+            Grid.Row="1"
+            Padding="16,12,16,16"
+            BackgroundColor="{StaticResource SurfaceElevated}"
+            Stroke="{StaticResource StrokeSubtle}"
+            StrokeShape="RoundRectangle 24,24,0,0"
+            StrokeThickness="1">
+            <VerticalStackLayout Spacing="10">
+                <Border
+                    Padding="12,10"
+                    HorizontalOptions="Fill"
+                    IsVisible="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyConverter}}"
+                    Style="{StaticResource PmChipDanger}">
+                    <Label Style="{StaticResource PmErrorLabel}" Text="{Binding ErrorMessage}" />
+                </Border>
+                <Button
+                    Command="{Binding SubmitCommand}"
+                    Style="{StaticResource PmPrimaryButton}"
+                    Text="{Binding SubmitText}" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>
