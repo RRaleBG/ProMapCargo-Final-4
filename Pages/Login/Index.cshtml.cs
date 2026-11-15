@@ -61,6 +61,12 @@ public sealed class IndexModel(
 
         if (result.Succeeded)
         {
+            // No role yet: the account waits for an administrator and sees only that.
+            if ((await userManager.GetRolesAsync(user).ConfigureAwait(false)).Count == 0)
+            {
+                return Redirect(AppRoles.PendingPath);
+            }
+
             TempData["Toast.Success"] = "Uspešna prijava.";
 
             return Url.IsLocalUrl(Input.ReturnUrl)

@@ -55,6 +55,21 @@ public static class IdentityServiceCollectionExtensions
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+
+            // Refused: an API call gets 403 (a redirect to an HTML page is useless to a script);
+            // an account that still waits for its role goes to the waiting page; anyone else
+            // to "Pristup odbijen".
+            options.Events.OnRedirectToAccessDenied = context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+
+                context.Response.Redirect(AppRoles.IsApproved(context.HttpContext.User) ? context.RedirectUri : AppRoles.PendingPath);
+                return Task.CompletedTask;
+            };
         });
 
         var mobileAuth = AddMobileAuthOptions(services, configuration, environment);
@@ -109,14 +124,24 @@ public static class IdentityServiceCollectionExtensions
         {
             // Every page and API needs a signed-in user (cookie or phone token) unless it is
             // marked [AllowAnonymous]: login, public home, phone navigation shell, map catalogs.
-            options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            //
+            // Signed in is not enough: a registered account has no role until an administrator
+            // gives it one, and until then it sees nothing. The same rule is the default policy,
+            // so a plain [Authorize] cannot let such an account in either.
+            var approved = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
+                .RequireAssertion(context => AppRoles.IsApproved(context.User))
                 .Build();
+            options.FallbackPolicy = approved;
+            options.DefaultPolicy = approved;
+
+            options.AddPolicy(AppRoles.SignedInPolicy, policy => policy.RequireAuthenticatedUser());
 
             options.AddPolicy("MobileBearer", policy =>
             {
                 policy.AuthenticationSchemes.Add(JwtBearerDefaults.AuthenticationScheme);
                 policy.RequireAuthenticatedUser();
+                policy.RequireAssertion(context => AppRoles.IsApproved(context.User));
             });
 
             options.AddPolicy("AppOrMobile", policy =>
@@ -124,6 +149,7 @@ public static class IdentityServiceCollectionExtensions
                 policy.AuthenticationSchemes.Add(IdentityConstants.ApplicationScheme);
                 policy.AuthenticationSchemes.Add(JwtBearerDefaults.AuthenticationScheme);
                 policy.RequireAuthenticatedUser();
+                policy.RequireAssertion(context => AppRoles.IsApproved(context.User));
             });
 
             // One policy per permission of the catalog the admin page assigns to roles.

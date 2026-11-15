@@ -5,13 +5,16 @@
     var user = Model.CurrentUser;
     var name = string.IsNullOrWhiteSpace(user.DisplayName) ? (user.Email ?? user.UserName ?? "Korisnik") : user.DisplayName;
     var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
-    var isAdministrator = Model.Roles.Contains("Administrator");
-    string RoleLabel(string role) => role switch
+    var isAdministrator = Model.IsAdministrator;
+    string RoleLabel(string role) => AppRoles.Label(role);
+    var docCss = new Dictionary<string, string> { ["ok"] = "allowed", ["soon"] = "restricted", ["expired"] = "restricted", ["missing"] = "restricted" };
+    var levelText = Model.TopRole switch
     {
-        "Administrator" => "Administrator",
-        "Dispatcher" => "Dispečer",
-        "Driver" => "Vozač",
-        _ => role
+        AppRoles.Master => "Najviši nivo: sve stranice i podešavanja, uloge Master i Administrator, izmene drugih administratora.",
+        AppRoles.Administrator => "Sve stranice i podešavanja firme, nalozi i uloge (osim uloge Master).",
+        AppRoles.Dispatcher => "Dispečing, nalozi, ture, vozila i vozači prema dodeljenim dozvolama.",
+        AppRoles.Driver => "Sopstvena tura, troškovi, poruke i dokumenti.",
+        _ => "Nalog nema ulogu.",
     };
     var permissionLabels = new Dictionary<string, string>
     {
@@ -38,7 +41,7 @@
     <header class="pm-profile-header pm-page-header pm-header">
         <div class="pm-profile-heading pm-page-heading">
             <h2>Moj nalog</h2>
-            <p>Lični podaci, lozinka i pristup sistemu.</p>
+            <p>Lični podaci, fotografija, bezbednost i pristup sistemu.</p>
         </div>
     </header>
 
@@ -57,7 +60,7 @@
 
                     <form method="post" asp-page-handler="ProfileImage" enctype="multipart/form-data" id="avatarForm">
                         <label class="pm-profile-avatar-edit" for="avatarUpload" title="Promeni profilnu fotografiju" aria-label="Promeni profilnu fotografiju">+</label>
-                        <input asp-for="ProfileImage" id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+                        <input asp-for="ProfileImage" id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp" hidden />
                     </form>
                 </div>
 
@@ -77,7 +80,18 @@
 
                     <div class="pm-profile-meta">
                         <span>● @(user.IsActive ? "Nalog aktivan" : "Nalog neaktivan")</span>
-                        <span>Nalog od @user.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy.")</span>
+                        <span>Nalog od @DisplayFormat.Local(user.CreatedAt).ToString("dd.MM.yyyy.")</span>
+                    </div>
+
+                    <div class="pm-profile-photo-actions">
+                        <label class="pm-btn pm-btn-sm" for="avatarUpload">@(string.IsNullOrWhiteSpace(user.ProfileImageUrl) ? "Dodaj fotografiju" : "Promeni fotografiju")</label>
+                        @if (!string.IsNullOrWhiteSpace(user.ProfileImageUrl))
+                        {
+                            <form method="post" asp-page-handler="RemoveImage">
+                                <button type="submit" class="pm-btn pm-btn-sm pm-btn-ghost">Ukloni fotografiju</button>
+                            </form>
+                        }
+                        <small>JPG, PNG ili WEBP, najviše 5 MB.</small>
                     </div>
                 </div>
             </article>
@@ -120,6 +134,54 @@
                 </form>
             </article>
 
+            @if (Model.Driver is { } driver)
+            {
+                <article class="pm-profile-card pm-card">
+                    <div class="pm-profile-card-header">
+                        <div>
+                            <h2>Profil vozača</h2>
+                            <p>Podatke o dozvolama i vozilu unosi dispečer; ovde ih samo vidite.</p>
+                        </div>
+                    </div>
+                    <div class="pm-profile-access-list">
+                        <div><span>Broj vozača</span><b>@(driver.EmployeeNumber ?? "—")</b></div>
+                        <div><span>Vozilo</span><b>@(driver.Vehicle ?? "Nije dodeljeno")</b></div>
+                        <div><span>Kategorije</span><b>@(driver.LicenseCategories ?? "—")</b></div>
+                        <div><span>Zaposlen od</span><b>@(driver.HireDate?.ToString("dd.MM.yyyy.") ?? "—")</b></div>
+                        <div><span>Ture</span><b>@driver.CompletedTrips završenih · @driver.RunningTrips u toku</b></div>
+                        @foreach (var document in driver.Documents)
+                        {
+                            <div><span>@document.Name</span><b class="@docCss[document.State]">@document.Label</b></div>
+                        }
+                    </div>
+                    <div class="pm-profile-header-actions pm-header-actions">
+                        <a class="pm-profile-btn pm-btn pm-btn-secondary" href="/driver">Moja tura i troškovi</a>
+                    </div>
+                </article>
+            }
+
+            @if (Model.Company is { } company)
+            {
+                <article class="pm-profile-card pm-card">
+                    <div class="pm-profile-card-header">
+                        <div>
+                            <h2>@(Model.CompanyName ?? "Firma")</h2>
+                            <p>@(Model.IsMaster ? "Kao Master upravljate i administratorima firme." : "Kao Administrator upravljate nalozima i ulogama firme.")</p>
+                        </div>
+                    </div>
+                    <div class="pm-profile-access-list">
+                        <div><span>Nalozi</span><b>@company.Users ukupno · @company.ActiveUsers aktivnih</b></div>
+                        <div><span>Čekaju odobrenje</span><b class="@(company.PendingApprovals > 0 ? "restricted" : "allowed")">@company.PendingApprovals</b></div>
+                        <div><span>Vozači</span><b>@company.Drivers</b></div>
+                        <div><span>Vozila i prikolice</span><b>@company.Vehicles</b></div>
+                    </div>
+                    <div class="pm-profile-header-actions pm-header-actions">
+                        <a class="pm-profile-btn pm-btn pm-btn-primary" href="/Account/Admin/Index@(company.PendingApprovals > 0 ? "?Status=pending" : "")">@(company.PendingApprovals > 0 ? "Odobri naloge" : "Nalozi i uloge")</a>
+                        <a class="pm-profile-btn pm-btn pm-btn-secondary" href="/audit">Revizija</a>
+                    </div>
+                </article>
+            }
+
         </section>
 
         <aside class="pm-profile-side">
@@ -148,6 +210,40 @@
                             <span>@(user.EmailConfirmed ? "Potvrđen" : "Nije potvrđen")</span>
                         </div>
                     </div>
+
+                    <div class="pm-profile-security-item">
+                        <div class="pm-profile-security-icon @(Model.PhoneSessions.Count > 0 ? "success" : "warning")">@Model.PhoneSessions.Count</div>
+                        <div>
+                            <strong>Telefoni i tableti</strong>
+                            <span>
+                                @if (Model.PhoneSessions.Count == 0)
+                                {
+                                    <text>Nijedan uređaj nije prijavljen</text>
+                                }
+                                else
+                                {
+                                    <text>Poslednja prijava @DisplayFormat.DateTime(Model.PhoneSessions[0].SignedInAt)</text>
+                                }
+                            </span>
+                        </div>
+                        @if (Model.PhoneSessions.Count > 0)
+                        {
+                            <form method="post" asp-page-handler="SignOutPhones">
+                                <button type="submit" class="pm-profile-link-btn pm-btn">Odjavi sve</button>
+                            </form>
+                        }
+                    </div>
+
+                    <div class="pm-profile-security-item">
+                        <div class="pm-profile-security-icon success">✓</div>
+                        <div>
+                            <strong>Web sesije</strong>
+                            <span>Odjava sa svih drugih pregledača</span>
+                        </div>
+                        <form method="post" asp-page-handler="SignOutOtherSessions">
+                            <button type="submit" class="pm-profile-link-btn pm-btn">Odjavi ostale</button>
+                        </form>
+                    </div>
                 </div>
 
                 <form method="post" asp-page="/Account/Logout">
@@ -162,10 +258,14 @@
                     </div>
                 </div>
 
+                <p class="pm-profile-level">@levelText</p>
+
                 <div class="pm-profile-access-list">
                     @if (isAdministrator)
                     {
                         <div><span>Sve stranice i podešavanja</span><b class="allowed">PUN PRISTUP</b></div>
+                        <div><span>Uloga Administrator: dodela i uklanjanje</span><b class="allowed">DOZVOLJENO</b></div>
+                        <div><span>Uloga Master i izmene Master naloga</span><b class="@(Model.IsMaster ? "allowed" : "restricted")">@(Model.IsMaster ? "DOZVOLJENO" : "SAMO MASTER")</b></div>
                     }
                     else if (Model.Permissions.Count == 0)
                     {

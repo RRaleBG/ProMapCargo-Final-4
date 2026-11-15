@@ -159,7 +159,9 @@ public sealed class AccountAdminService(
                 LastDisconnectedAt = presence?.LastDisconnectedAt,
                 LastIpAddress = presence?.LastIpAddress,
                 LastLocation = FormatLocation(location),
-                Roles = userRoles.OrderBy(x => x).ToList()
+                Roles = userRoles.OrderBy(x => x).ToList(),
+                IsPending = userRoles.Count == 0,
+                CreatedAt = user.CreatedAt
             });
         }
 
@@ -179,6 +181,7 @@ public sealed class AccountAdminService(
             "inactive" => filtered.Where(x => !x.IsActive),
             "locked" => filtered.Where(x => x.IsLocked),
             "online" => filtered.Where(x => x.IsOnline),
+            "pending" => filtered.Where(x => x.IsPending),
             _ => filtered
         };
 
@@ -212,8 +215,10 @@ public sealed class AccountAdminService(
                 TotalUsers = userRows.Count,
                 ActiveUsers = userRows.Count(x => x.IsActive),
                 OnlineUsers = userRows.Count(x => x.IsOnline),
-                RolesCount = roles.Count
+                RolesCount = roles.Count,
+                PendingUsers = userRows.Count(x => x.IsPending)
             },
+            PendingUsers = userRows.Where(x => x.IsPending).OrderBy(x => x.CreatedAt).ToList(),
             Users = pageUsers,
             AvailableRoles = roles,
             RolePermissions = roles
@@ -246,6 +251,11 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail("Korisnik nije pronađen.");
         }
 
+        if (await ProtectedAccountProblemAsync(user).ConfigureAwait(false) is { } protectedProblem)
+        {
+            return AccountAdminOperationResult.Fail(protectedProblem);
+        }
+
         if (currentUser.UserId == user.Id && user.IsActive)
         {
             return AccountAdminOperationResult.Fail("Ne možete deaktivirati sopstveni nalog.");
@@ -273,6 +283,11 @@ public sealed class AccountAdminService(
         if (user is null)
         {
             return AccountAdminOperationResult.Fail("Korisnik nije pronađen.");
+        }
+
+        if (await ProtectedAccountProblemAsync(user).ConfigureAwait(false) is { } protectedProblem)
+        {
+            return AccountAdminOperationResult.Fail(protectedProblem);
         }
 
         if (currentUser.UserId == user.Id)
@@ -323,9 +338,26 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail(roleProblem);
         }
 
-        if (currentUser.UserId == user.Id && string.Equals(roleName, "Administrator", StringComparison.OrdinalIgnoreCase) && !assign)
+        if (await ProtectedAccountProblemAsync(user).ConfigureAwait(false) is { } protectedProblem)
         {
-            return AccountAdminOperationResult.Fail("Ne možete ukloniti Administrator rolu sa sopstvenog naloga.");
+            return AccountAdminOperationResult.Fail(protectedProblem);
+        }
+
+        if (currentUser.UserId == user.Id && !assign &&
+            (string.Equals(roleName, AppRoles.Administrator, StringComparison.OrdinalIgnoreCase) || string.Equals(roleName, AppRoles.Master, StringComparison.OrdinalIgnoreCase)))
+        {
+            return AccountAdminOperationResult.Fail("Ne možete ukloniti sopstvenu ulogu Administrator ili Master.");
+        }
+
+        var approving = assign && user.CompanyId is null;
+        if (approving)
+        {
+            Adopt(user);
+            var adopted = await userManager.UpdateAsync(user).ConfigureAwait(false);
+            if (!adopted.Succeeded)
+            {
+                return AccountAdminOperationResult.Fail(string.Join("; ", adopted.Errors.Select(x => x.Description)));
+            }
         }
 
         var result = assign
@@ -337,8 +369,12 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail(string.Join("; ", result.Errors.Select(x => x.Description)));
         }
 
-        await WriteAuditAsync("User.SetRole", "ApplicationUser", user.Id.ToString(), new { roleName, assign }, cancellationToken).ConfigureAwait(false);
-        return AccountAdminOperationResult.Ok(assign ? "Rola je dodeljena." : "Rola je uklonjena.");
+        // The new role (or its loss) reaches an open web session within a minute.
+        await userManager.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        await WriteAuditAsync(approving ? "User.Approve" : "User.SetRole", "ApplicationUser", user.Id.ToString(), new { roleName, assign }, cancellationToken).ConfigureAwait(false);
+        return AccountAdminOperationResult.Ok(approving
+            ? $"Nalog je odobren sa ulogom {AppRoles.Label(roleName)}."
+            : assign ? "Uloga je dodeljena." : "Uloga je uklonjena.");
     }
 
     public async Task<AccountAdminOperationResult> CreateUserAsync(AccountAdminCreateUserInput input, CancellationToken cancellationToken)
@@ -416,14 +452,23 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail("Kompnija nije određena za trenutnog administratora.");
         }
 
-        var user = await userManager.Users.SingleOrDefaultAsync(x => x.Id == input.UserId && x.CompanyId == companyId, cancellationToken).ConfigureAwait(false);
+        var user = await CompanyUsers().SingleOrDefaultAsync(x => x.Id == input.UserId, cancellationToken).ConfigureAwait(false);
         if (user is null)
         {
             return AccountAdminOperationResult.Fail("Korisnik nije pronađen.");
         }
 
+        if (await ProtectedAccountProblemAsync(user).ConfigureAwait(false) is { } protectedProblem)
+        {
+            return AccountAdminOperationResult.Fail(protectedProblem);
+        }
+
         var currentRoles = await userManager.GetRolesAsync(user).ConfigureAwait(false);
         var desiredRoles = NormalizeRoles(input.RoleNames);
+        if (desiredRoles.Count > 0)
+        {
+            Adopt(user);
+        }
         if (RoleChangeProblem(
                 desiredRoles.Where(role => !currentRoles.Contains(role, StringComparer.OrdinalIgnoreCase)),
                 currentRoles.Where(role => !desiredRoles.Contains(role, StringComparer.OrdinalIgnoreCase))) is { } roleProblem)
@@ -610,9 +655,29 @@ public sealed class AccountAdminService(
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Users of the signed-in administrator's company (none without a company).</summary>
+    /// <summary>
+    /// Users of the signed-in administrator's company, and registrations that wait for approval
+    /// (no company and no role yet): giving such an account a role takes it into the company.
+    /// </summary>
     private IQueryable<ApplicationUser> CompanyUsers()
-        => userManager.Users.Where(x => x.CompanyId != null && x.CompanyId == currentUser.CompanyId);
+        => userManager.Users.Where(x =>
+            (x.CompanyId != null && x.CompanyId == currentUser.CompanyId) ||
+            (x.CompanyId == null && !db.UserRoles.Any(role => role.UserId == x.Id)));
+
+    /// <summary>A registration that got its first role joins the administrator's company.</summary>
+    private void Adopt(ApplicationUser user)
+    {
+        if (user.CompanyId is null && currentUser.CompanyId is Guid companyId)
+        {
+            user.CompanyId = companyId;
+        }
+    }
+
+    /// <summary>Why the signed-in user may not change this account at all, or null: a Master is changed only by a Master.</summary>
+    private async Task<string?> ProtectedAccountProblemAsync(ApplicationUser user)
+        => !currentUser.IsInRole(AppRoles.Master) && await userManager.IsInRoleAsync(user, AppRoles.Master).ConfigureAwait(false)
+            ? "Nalog sa ulogom Master menja samo Master."
+            : null;
 
     /// <summary>
     /// Why the signed-in user may not make this role change, or null. Managing users
@@ -622,6 +687,11 @@ public sealed class AccountAdminService(
     private string? RoleChangeProblem(IEnumerable<string> added, IEnumerable<string> removed)
     {
         var changed = added.Concat(removed).ToList();
+        if (changed.Contains(AppRoles.Master, StringComparer.OrdinalIgnoreCase) && !currentUser.IsInRole(AppRoles.Master))
+        {
+            return "Ulogu Master dodeljuje i uklanja samo Master.";
+        }
+
         if (changed.Count == 0 || currentUser.IsAdministrator)
         {
             return null;
@@ -707,6 +777,9 @@ public sealed class AccountAdminDashboard
 {
     public AccountAdminSummary Summary { get; set; } = new();
     public IReadOnlyList<AccountAdminUserRow> Users { get; set; } = [];
+
+    /// <summary>Registered accounts without a role, oldest first: they see nothing until approved.</summary>
+    public IReadOnlyList<AccountAdminUserRow> PendingUsers { get; set; } = [];
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; set; } = [];
@@ -719,6 +792,7 @@ public sealed class AccountAdminSummary
     public int ActiveUsers { get; set; }
     public int OnlineUsers { get; set; }
     public int RolesCount { get; set; }
+    public int PendingUsers { get; set; }
 }
 
 public sealed class AccountAdminUserRow
@@ -739,6 +813,10 @@ public sealed class AccountAdminUserRow
     public string? LastIpAddress { get; set; }
     public string? LastLocation { get; set; }
     public List<string> Roles { get; set; } = [];
+
+    /// <summary>No role: registered and not approved yet, or every role was taken away. Sees nothing of the system.</summary>
+    public bool IsPending { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public sealed record AccountAdminCreateUserInput(

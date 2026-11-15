@@ -18,6 +18,12 @@ public sealed class IdentityClaimsFactory(
     {
         var identity = await base.GenerateClaimsAsync(user).ConfigureAwait(false);
 
+        // A Master passes every Administrator check (policies, services, pages).
+        if (identity.HasClaim(identity.RoleClaimType, AppRoles.Master) && !identity.HasClaim(identity.RoleClaimType, AppRoles.Administrator))
+        {
+            identity.AddClaim(new Claim(identity.RoleClaimType, AppRoles.Administrator));
+        }
+
         if (user.CompanyId.HasValue)
         {
             identity.AddClaim(new Claim("company_id", user.CompanyId.Value.ToString()));

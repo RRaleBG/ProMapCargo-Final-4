@@ -53,7 +53,7 @@ public sealed class RegisterModel(UserManager<ApplicationUser> userManager) : Pa
         var result = await userManager.CreateAsync(user, Input.Password).ConfigureAwait(false);
         if (result.Succeeded)
         {
-            TempData["Toast.Success"] = "Nalog je kreiran. Možete se prijaviti.";
+            TempData["Toast.Success"] = "Nalog je kreiran. Pristup sistemu dobijate kad vam administrator dodeli ulogu.";
             return Redirect("/login");
         }
 

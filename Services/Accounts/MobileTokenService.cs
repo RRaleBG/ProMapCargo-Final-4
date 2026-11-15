@@ -31,7 +31,7 @@ public sealed class MobileTokenService
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        var roles = (await userManager.GetRolesAsync(user).ConfigureAwait(false)).ToArray();
+        var roles = AppRoles.WithImplied(await userManager.GetRolesAsync(user).ConfigureAwait(false)).ToArray();
         var permissions = await PermissionsAsync(user.Id, ct).ConfigureAwait(false);
         var expiresAt = DateTimeOffset.UtcNow.AddMinutes(authOptions.AccessTokenMinutes);
         var refreshTokenValue = GenerateRefreshToken();
@@ -89,6 +89,12 @@ public sealed class MobileTokenService
         }
 
         if (existingToken.RevokedAt.HasValue || existingToken.ExpiresAt <= DateTimeOffset.UtcNow)
+        {
+            return null;
+        }
+
+        // Every role taken away: the account waits for an administrator again.
+        if ((await userManager.GetRolesAsync(existingToken.User).ConfigureAwait(false)).Count == 0)
         {
             return null;
         }

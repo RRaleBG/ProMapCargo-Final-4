@@ -1,0 +1,58 @@
+@page "/Account/Pending"
+@model ProMapCargo.Api.Pages.Account.PendingModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Nalog čeka odobrenje · ProMap Cargo";
+}
+
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#031c18" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
+</head>
+<body class="pm-page pm-auth-page">
+    @* No navigation and no data of the system: the account has no role yet. *@
+    <main class="pm-auth-shell">
+        <section class="pm-card pm-auth-card" aria-label="Nalog čeka odobrenje">
+            <header class="pm-card-header pm-auth-header">
+                <div>
+                    <div class="pm-eyebrow">Nalog · Odobrenje</div>
+                    <h2 class="pm-card-title">Nalog čeka odobrenje</h2>
+                    <p class="pm-card-subtitle">Registracija je uspela. Pristup sistemu dobijate kad vam administrator dodeli ulogu.</p>
+                </div>
+                <div class="pm-auth-lock" aria-hidden="true">◈</div>
+            </header>
+
+            <div class="pm-card-body">
+                <dl class="pm-pending-facts">
+                    <dt>Nalog</dt>
+                    <dd>@Model.DisplayName</dd>
+                    <dt>Email</dt>
+                    <dd>@Model.Email</dd>
+                    <dt>Registrovan</dt>
+                    <dd>@DisplayFormat.DateTime(Model.RegisteredAt)</dd>
+                    <dt>Stanje</dt>
+                    <dd>Čeka dodelu uloge (Vozač, Dispečer, Administrator ili Master)</dd>
+                </dl>
+
+                <p class="pm-pending-note">Javite se administratoru vaše firme. Kad vam dodeli ulogu, otvorite ovu stranicu ponovo ili se prijavite iznova.</p>
+
+                <div class="pm-pending-actions">
+                    <a class="pm-btn pm-btn-primary pm-btn-lg" href="/Account/Pending">Proveri ponovo</a>
+                    <form method="post" action="/Account/Logout">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="pm-btn pm-btn-secondary pm-btn-lg">Odjavi se</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

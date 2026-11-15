@@ -43,6 +43,16 @@ public sealed class MobileAuthController( UserManager<ApplicationUser> userManag
             return Unauthorized(new { message = "Pogrešna e-pošta ili lozinka." });
         }
 
+        // Registered, but no role yet: the phone gets nothing of the system either.
+        if ((await userManager.GetRolesAsync(user).ConfigureAwait(false)).Count == 0)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                code = "PendingApproval",
+                message = "Nalog čeka odobrenje administratora. Prijava će biti moguća kad vam se dodeli uloga.",
+            });
+        }
+
         return Ok(await tokenService.CreateAsync(user, ct).ConfigureAwait(false));
     }
 

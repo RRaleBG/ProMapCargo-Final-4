@@ -24,15 +24,19 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     [BindProperty(SupportsGet = true)]
     public string Role { get; set; } = "all";
 
-    [BindProperty(SupportsGet = true)]
-    // Page number of the user list (hides PageModel.Page(), which this page does not use).
-    public new int Page { get; set; } = 1;
+    // Page number of the user list, "?p=2". It must not be called "Page": that is the route
+    // value holding the page's own path, so a redirect carrying Page=1 looked for a page named
+    // "" and every action on this page (role, activate, lock, edit) ended in an error page
+    // after it had already been carried out.
+    [BindProperty(SupportsGet = true, Name = "p")]
+    public int PageNumber { get; set; } = 1;
 
     [BindProperty(SupportsGet = true)]
     public int PageSize { get; set; } = 20;
 
     public AccountAdminSummary Summary { get; private set; } = new();
     public IReadOnlyList<AccountAdminUserRow> Users { get; private set; } = [];
+    public IReadOnlyList<AccountAdminUserRow> PendingUsers { get; private set; } = [];
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; private set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; private set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; private set; } = [];
@@ -131,17 +135,18 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var dashboard = await accountAdminService
-            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, Page, PageSize), cancellationToken)
+            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize), cancellationToken)
             .ConfigureAwait(false);
 
         Summary = dashboard.Summary;
         Users = dashboard.Users;
+        PendingUsers = dashboard.PendingUsers;
         AvailableRoles = dashboard.AvailableRoles;
         RolePermissions = dashboard.RolePermissions;
         RecentAuditLogs = dashboard.RecentAuditLogs;
         Pager = dashboard.Pager;
 
-        Page = Pager.Page;
+        PageNumber = Pager.Page;
         PageSize = Pager.PageSize;
     }
 
@@ -151,8 +156,8 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
         var fallbackStatus = string.IsNullOrWhiteSpace(Status) ? Request.Query["Status"].ToString() : Status;
         var fallbackRole = string.IsNullOrWhiteSpace(Role) ? Request.Query["Role"].ToString() : Role;
 
-        var fallbackPage = Page;
-        if (fallbackPage <= 0 && int.TryParse(Request.Query["Page"], out var queryPage) && queryPage > 0)
+        var fallbackPage = PageNumber;
+        if (fallbackPage <= 0 && int.TryParse(Request.Query["p"], out var queryPage) && queryPage > 0)
         {
             fallbackPage = queryPage;
         }
@@ -168,7 +173,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
             Search = fallbackSearch,
             Status = string.IsNullOrWhiteSpace(fallbackStatus) ? "all" : fallbackStatus,
             Role = string.IsNullOrWhiteSpace(fallbackRole) ? "all" : fallbackRole,
-            Page = fallbackPage <= 0 ? 1 : fallbackPage,
+            p = fallbackPage <= 0 ? 1 : fallbackPage,
             PageSize = fallbackPageSize is < 5 or > 100 ? 20 : fallbackPageSize
         });
     }

@@ -10,6 +10,8 @@ public static class IdentitySeeder
 {
     public const string AdministratorEmail = "admin@admin.com";
     public const string DriverEmail = "vozac@vozac.com";
+    public const string DispatcherEmail = "dispatch@dispatch.com";
+    public const string MasterEmail = "master@master.com";
 
     private const string AdministratorRole = "Administrator";
 
@@ -19,19 +21,42 @@ public static class IdentitySeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();
 
-        await EnsureUserAsync(userManager, DriverEmail, "Vozac123!", "Vozač ProMap Cargo").ConfigureAwait(false);
-
-        if (!await roleManager.RoleExistsAsync(AdministratorRole).ConfigureAwait(false))
+        foreach (var role in AppRoles.Assignable)
         {
-            Check(await roleManager.CreateAsync(new ApplicationRole { Name = AdministratorRole }).ConfigureAwait(false),
-                $"seed role '{AdministratorRole}'");
+            if (!await roleManager.RoleExistsAsync(role).ConfigureAwait(false))
+            {
+                Check(await roleManager.CreateAsync(new ApplicationRole { Name = role }).ConfigureAwait(false), $"seed role '{role}'");
+            }
         }
 
         var admin = await EnsureUserAsync(userManager, AdministratorEmail, "Admin123!", "System Administrator").ConfigureAwait(false);
-        if (!await userManager.IsInRoleAsync(admin, AdministratorRole).ConfigureAwait(false))
+        await EnsureRoleAsync(userManager, admin, AdministratorRole).ConfigureAwait(false);
+
+        // The other development accounts work in the administrator's company.
+        (string Email, string Password, string Name, string Role)[] accounts =
+        [
+            (MasterEmail, "Master123!", "Master", AppRoles.Master),
+            (DispatcherEmail, "Dispatch123!", "Dispečer ProMap Cargo", AppRoles.Dispatcher),
+            (DriverEmail, "Vozac123!", "Vozač ProMap Cargo", AppRoles.Driver),
+        ];
+        foreach (var (email, password, name, role) in accounts)
         {
-            Check(await userManager.AddToRoleAsync(admin, AdministratorRole).ConfigureAwait(false),
-                $"assign role '{AdministratorRole}' to '{AdministratorEmail}'");
+            var user = await EnsureUserAsync(userManager, email, password, name).ConfigureAwait(false);
+            if (user.CompanyId is null && admin.CompanyId is not null)
+            {
+                user.CompanyId = admin.CompanyId;
+                Check(await userManager.UpdateAsync(user).ConfigureAwait(false), $"put '{email}' into the administrator's company");
+            }
+
+            await EnsureRoleAsync(userManager, user, role).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task EnsureRoleAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, string role)
+    {
+        if (!await userManager.IsInRoleAsync(user, role).ConfigureAwait(false))
+        {
+            Check(await userManager.AddToRoleAsync(user, role).ConfigureAwait(false), $"assign role '{role}' to '{user.Email}'");
         }
     }
 

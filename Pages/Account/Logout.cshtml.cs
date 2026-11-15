@@ -6,7 +6,7 @@ using ProMapCargo.Api.Models;
 
 namespace ProMapCargo.Api.Pages.Account;
 
-[Authorize]
+[Authorize(Policy = AppRoles.SignedInPolicy)]
 public sealed class LogoutModel(SignInManager<ApplicationUser> signInManager) : PageModel
 {
     public void OnGet()

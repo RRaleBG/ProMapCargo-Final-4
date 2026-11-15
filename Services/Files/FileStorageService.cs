@@ -18,6 +18,7 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         [".jpg"] = "image/jpeg",
         [".jpeg"] = "image/jpeg",
         [".png"] = "image/png",
+        [".webp"] = "image/webp",
     };
 
     private string Root => configuration["Storage:UploadsPath"] is { Length: > 0 } path
@@ -35,7 +36,7 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         var extension = Path.GetExtension(file.FileName);
         if (!AllowedTypes.TryGetValue(extension, out var contentType))
         {
-            throw new ArgumentException("Dozvoljeni su samo PDF, JPG i PNG fajlovi.");
+            throw new ArgumentException("Dozvoljeni su samo PDF, JPG, PNG i WEBP fajlovi.");
         }
 
         if (file.Length > MaxBytes)
@@ -47,7 +48,7 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         // renamed to .pdf is not stored and later served from our origin.
         if (!await HasSignatureAsync(file, contentType, ct))
         {
-            throw new ArgumentException("Sadržaj fajla ne odgovara tipu (PDF, JPG ili PNG).");
+            throw new ArgumentException("Sadržaj fajla ne odgovara njegovom tipu. Sačuvajte sliku kao JPG ili PNG pa pokušajte ponovo.");
         }
 
         var id = Guid.NewGuid();
@@ -78,6 +79,15 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
 
     private static async Task<bool> HasSignatureAsync(IFormFile file, string contentType, CancellationToken ct)
     {
+        if (contentType == "image/webp")
+        {
+            // "RIFF" + 4 bytes of size + "WEBP".
+            var riff = new byte[12];
+            await using var webp = file.OpenReadStream();
+            return await webp.ReadAtLeastAsync(riff, riff.Length, throwOnEndOfStream: false, ct) == riff.Length
+                   && riff.AsSpan(0, 4).SequenceEqual("RIFF"u8) && riff.AsSpan(8, 4).SequenceEqual("WEBP"u8);
+        }
+
         byte[] expected = contentType switch
         {
             "application/pdf" => "%PDF"u8.ToArray(),

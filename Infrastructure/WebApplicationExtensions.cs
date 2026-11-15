@@ -46,6 +46,25 @@ public static class WebApplicationExtensions
         app.UseCors(ServiceCollectionExtensions.FrontendCorsPolicy);
         app.UseRouting();
         app.UseAuthentication();
+
+        // An account without a role is kept on the waiting page: also on pages that are open
+        // to everyone (public home, "Pristup odbijen", sign-out confirmation), whose layout
+        // would show him the menu of the system. API calls and hubs answer through the policies.
+        app.Use(async (context, next) =>
+        {
+            var path = context.Request.Path;
+            if (HttpMethods.IsGet(context.Request.Method) &&
+                context.User.Identity?.IsAuthenticated == true && !AppRoles.IsApproved(context.User) &&
+                context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.RazorPages.PageActionDescriptor>() is not null &&
+                !path.StartsWithSegments(AppRoles.PendingPath))
+            {
+                context.Response.Redirect(AppRoles.PendingPath);
+                return;
+            }
+
+            await next();
+        });
+
         app.UseAuthorization();
         app.UseRateLimiter();
         app.UseOutputCache();

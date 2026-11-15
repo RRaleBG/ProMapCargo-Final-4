@@ -4,6 +4,7 @@
     // Role names are stored in English (Identity); the screen shows them in Serbian.
     private static string RoleLabel(string? role) => role switch
     {
+        "Master" => "Master",
         "Administrator" => "Administrator",
         "Dispatcher" => "Dispečer",
         "Driver" => "Vozač",
@@ -102,7 +103,7 @@
                     </div>
                     <fieldset class="pm-account-admin-role-picks pm-account-admin-create-user-roles">
                         <legend>Role korisnika</legend>
-                        @foreach (var role in Model.AvailableRoles)
+                        @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                         {
                             <label class="pm-account-admin-check">
                                 <input type="checkbox" name="CreateUser.RoleNames" value="@role.Name" />
@@ -116,6 +117,40 @@
                 </form>
             </div>
 
+            @* Registered accounts without a role see nothing of the system: approve them here. *@
+            @if (Model.PendingUsers.Count > 0)
+            {
+                var isMaster = User.IsInRole(AppRoles.Master);
+                <section class="pm-account-admin-pending" aria-label="Nalozi koji čekaju odobrenje">
+                    <h3>Čekaju odobrenje (@Model.PendingUsers.Count)</h3>
+                    <p>Registrovani nalozi bez uloge nemaju nikakav uvid u sistem. Dodelom uloge nalog ulazi u vašu firmu.</p>
+                    @foreach (var pending in Model.PendingUsers)
+                    {
+                        <div class="pm-account-admin-pending-row">
+                            <div>
+                                <strong>@pending.DisplayName</strong>
+                                <span>@pending.Email · registrovan @DisplayFormat.DateTime(pending.CreatedAt)</span>
+                            </div>
+                            <div class="pm-account-admin-pending-actions">
+                                @foreach (var role in AppRoles.Assignable.Where(role => isMaster || role != AppRoles.Master))
+                                {
+                                    <form method="post" asp-page-handler="SetRole">
+                                        <input type="hidden" name="userId" value="@pending.Id" />
+                                        <input type="hidden" name="roleName" value="@role" />
+                                        <input type="hidden" name="assign" value="true" />
+                                        <button class="pm-btn pm-btn-sm @(role == AppRoles.Driver ? "pm-btn-primary" : "pm-btn-secondary")" type="submit">Odobri kao @AppRoles.Label(role)</button>
+                                    </form>
+                                }
+                                <form method="post" asp-page-handler="ToggleActive">
+                                    <input type="hidden" name="userId" value="@pending.Id" />
+                                    <button class="pm-btn pm-btn-sm pm-btn-ghost" type="submit">@(pending.IsActive ? "Odbij (deaktiviraj)" : "Aktiviraj")</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                </section>
+            }
+
             <form method="get" class="pm-account-admin-toolbar pm-toolbar">
                 <input type="search" name="Search" value="@Model.Search" placeholder="Pretraga korisnika (ime/email)" class="pm-input" />
                 <select name="Status" class="pm-select">
@@ -124,10 +159,11 @@
                     <option value="inactive" selected="@(Model.Status == "inactive")">Neaktivni</option>
                     <option value="locked" selected="@(Model.Status == "locked")">Zaključani</option>
                     <option value="online" selected="@(Model.Status == "online")">Online</option>
+                    <option value="pending" selected="@(Model.Status == "pending")">Čekaju odobrenje</option>
                 </select>
                 <select name="Role" class="pm-select">
                     <option value="all" selected="@(Model.Role == "all")">Sve role</option>
-                    @foreach (var role in Model.AvailableRoles)
+                    @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                     {
                         <option value="@role.Name" selected="@(string.Equals(Model.Role, role.Name, StringComparison.OrdinalIgnoreCase))">@RoleLabel(role.Name)</option>
                     }
@@ -248,13 +284,13 @@
                                         <details class="pm-account-admin-role-editor">
                                             <summary class="pm-btn pm-btn-sm">Role</summary>
                                             <div class="pm-account-admin-role-editor-body">
-                                                @foreach (var role in Model.AvailableRoles)
+                                                @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                                                 {
                                                     var assigned = user.Roles.Contains(role.Name, StringComparer.OrdinalIgnoreCase);
                                                     <form method="post" asp-page-handler="SetRole" class="pm-account-admin-role-form">
                                                         <input type="hidden" name="userId" value="@user.Id" />
                                                         <input type="hidden" name="roleName" value="@role.Name" />
-                                                        <input type="hidden" name="assign" value="@(!assigned)" />
+                                                        <input type="hidden" name="assign" value="@(assigned ? "false" : "true")" />
                                                         <button class="pm-btn pm-btn-sm @(assigned ? "pm-btn-secondary" : "pm-btn-ghost")" type="submit">
                                                             @(assigned ? "Ukloni" : "Dodaj") @RoleLabel(role.Name)
                                                         </button>
@@ -283,7 +319,7 @@
                                                     <input type="file" name="EditUser.ProfileImage" class="pm-input" accept="image/png,image/jpeg,image/webp" />
                                                     <fieldset class="pm-account-admin-role-picks">
                                                         <legend class="pm-sr-only">Role korisnika</legend>
-                                                        @foreach (var role in Model.AvailableRoles)
+                                                        @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                                                         {
                                                             var checkedRole = user.Roles.Contains(role.Name, StringComparer.OrdinalIgnoreCase);
                                                             <label class="pm-account-admin-check">
@@ -316,11 +352,11 @@
                 <div class="pm-account-admin-pager-actions pm-filter-group">
                     @if (Model.Pager.Page > 1)
                     {
-                        <a class="pm-btn pm-btn-sm" asp-page="./Index" asp-route-Search="@Model.Search" asp-route-Status="@Model.Status" asp-route-Role="@Model.Role" asp-route-Page="@(Model.Pager.Page - 1)" asp-route-PageSize="@Model.PageSize">Prethodna</a>
+                        <a class="pm-btn pm-btn-sm" asp-page="./Index" asp-route-Search="@Model.Search" asp-route-Status="@Model.Status" asp-route-Role="@Model.Role" asp-route-p="@(Model.Pager.Page - 1)" asp-route-PageSize="@Model.PageSize">Prethodna</a>
                     }
                     @if (Model.Pager.Page < Model.Pager.TotalPages)
                     {
-                        <a class="pm-btn pm-btn-sm" asp-page="./Index" asp-route-Search="@Model.Search" asp-route-Status="@Model.Status" asp-route-Role="@Model.Role" asp-route-Page="@(Model.Pager.Page + 1)" asp-route-PageSize="@Model.PageSize">Sledeća</a>
+                        <a class="pm-btn pm-btn-sm" asp-page="./Index" asp-route-Search="@Model.Search" asp-route-Status="@Model.Status" asp-route-Role="@Model.Role" asp-route-p="@(Model.Pager.Page + 1)" asp-route-PageSize="@Model.PageSize">Sledeća</a>
                     }
                 </div>
             </div>
@@ -350,7 +386,7 @@
                                         <form method="post" asp-page-handler="TogglePermission" class="pm-account-admin-permission-form">
                                             <input type="hidden" name="roleId" value="@role.RoleId" />
                                             <input type="hidden" name="permission" value="@permission" />
-                                            <input type="hidden" name="grant" value="@(!hasPermission)" />
+                                            <input type="hidden" name="grant" value="@(hasPermission ? "false" : "true")" />
                                             <button class="pm-account-admin-permission-chip @(hasPermission ? "is-enabled" : "")" type="submit">
                                                 <span class="state-dot" aria-hidden="true"></span>
                                                 <span>@permission</span>
