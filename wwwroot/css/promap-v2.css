@@ -518,3 +518,14 @@ html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white
 .pm-profile-level { margin: 0 0 10px; color: var(--pm-text-dim); font-size: 13px; }
 .pm-profile-access-list > div > b:not(.allowed):not(.restricted) { color: var(--pm-text-soft); font-weight: 650; text-align: right; }
 .pm-profile-card > .pm-profile-level { padding: 12px 18px 0; }
+
+/* ---- Administration: permissions of one user, audit of one user ---- */
+.pm-account-admin-user-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.pm-account-admin-user-pick label { color: var(--pm-text-dim); font-size: 13px; }
+.pm-account-admin-user-pick .pm-select { flex: 1 1 320px; max-width: 640px; }
+.pm-account-admin-user-permissions { margin-bottom: 16px; }
+.pm-account-admin-user-note { margin: 0 0 12px; color: var(--pm-text-dim); font-size: 13px; }
+.pm-account-admin-user-note strong { color: var(--pm-text); }
+.pm-account-admin-permission-chip.is-locked { cursor: default; opacity: 0.75; }
+.pm-account-admin-audit-detail { display: block; color: var(--pm-text-dim); font-size: 12px; }
+[data-tab-panel="audit"] > .pm-account-admin-user-pick { padding: 0 16px; }

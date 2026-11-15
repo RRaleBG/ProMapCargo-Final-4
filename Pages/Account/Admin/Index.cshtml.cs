@@ -34,6 +34,21 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     [BindProperty(SupportsGet = true)]
     public int PageSize { get; set; } = 20;
 
+    /// <summary>The tab shown ("users", "roles", "audit"), kept across a post.</summary>
+    [BindProperty(SupportsGet = true)]
+    public string Tab { get; set; } = "users";
+
+    /// <summary>"Dozvole po korisniku": the chosen user.</summary>
+    [BindProperty(SupportsGet = true)]
+    public Guid? PermUser { get; set; }
+
+    /// <summary>Audit: only what this user did and what was done to him.</summary>
+    [BindProperty(SupportsGet = true)]
+    public Guid? AuditUser { get; set; }
+
+    public IReadOnlyList<AccountAdminUserPermissions> UserPermissions { get; private set; } = [];
+    public IReadOnlyDictionary<Guid, string> UserNames { get; private set; } = new Dictionary<Guid, string>();
+
     public AccountAdminSummary Summary { get; private set; } = new();
     public IReadOnlyList<AccountAdminUserRow> Users { get; private set; } = [];
     public IReadOnlyList<AccountAdminUserRow> PendingUsers { get; private set; } = [];
@@ -86,12 +101,27 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
         return RedirectWithFilters();
     }
 
+    public async Task<IActionResult> OnPostToggleUserPermissionAsync(Guid userId, string permission, bool grant, CancellationToken cancellationToken)
+    {
+        if (!HasPermission("permissions.manage"))
+        {
+            return Forbid();
+        }
+
+        var result = await accountAdminService.ToggleUserPermissionAsync(userId, permission, grant, cancellationToken).ConfigureAwait(false);
+        TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        Tab = "roles";
+        PermUser = userId;
+        return RedirectWithFilters();
+    }
+
     public async Task<IActionResult> OnPostTogglePermissionAsync(Guid roleId, string permission, bool grant, CancellationToken cancellationToken)
     {
         if (!HasPermission("permissions.manage"))
         {
             return Forbid();
         }
+        Tab = "roles";
         var result = await accountAdminService.TogglePermissionAsync(roleId, permission, grant, cancellationToken).ConfigureAwait(false);
         TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
         return RedirectWithFilters();
@@ -135,12 +165,15 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var dashboard = await accountAdminService
-            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize), cancellationToken)
+            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize, AuditUser), cancellationToken)
             .ConfigureAwait(false);
 
         Summary = dashboard.Summary;
         Users = dashboard.Users;
         PendingUsers = dashboard.PendingUsers;
+        UserPermissions = dashboard.UserPermissions;
+        UserNames = dashboard.UserNames;
+        Tab = Tab is "roles" or "audit" ? Tab : "users";
         AvailableRoles = dashboard.AvailableRoles;
         RolePermissions = dashboard.RolePermissions;
         RecentAuditLogs = dashboard.RecentAuditLogs;
@@ -174,6 +207,9 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
             Status = string.IsNullOrWhiteSpace(fallbackStatus) ? "all" : fallbackStatus,
             Role = string.IsNullOrWhiteSpace(fallbackRole) ? "all" : fallbackRole,
             p = fallbackPage <= 0 ? 1 : fallbackPage,
+            Tab = Tab is "roles" or "audit" ? Tab : null,
+            PermUser,
+            AuditUser,
             PageSize = fallbackPageSize is < 5 or > 100 ? 20 : fallbackPageSize
         });
     }

@@ -133,12 +133,19 @@ public sealed class MobileTokenService
     private async Task<string[]> PermissionsAsync(Guid userId, CancellationToken ct)
     {
         var roleIds = db.UserRoles.Where(x => x.UserId == userId).Select(x => x.RoleId);
-        return await db.RolePermissions.AsNoTracking()
+        var fromRoles = await db.RolePermissions.AsNoTracking()
             .Where(x => roleIds.Contains(x.RoleId))
             .Select(x => x.Permission)
-            .Distinct()
-            .ToArrayAsync(ct)
+            .ToListAsync(ct)
             .ConfigureAwait(false);
+
+        // Permissions given to the user himself (administration, "Dozvole po korisniku").
+        var direct = await db.UserClaims.AsNoTracking()
+            .Where(x => x.UserId == userId && x.ClaimType == AccountAdminService.PermissionClaim && x.ClaimValue != null)
+            .Select(x => x.ClaimValue!)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return fromRoles.Concat(direct).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private string CreateAccessToken(ApplicationUser user, IReadOnlyList<string> roles, IReadOnlyList<string> permissions, DateTimeOffset expiresAt)

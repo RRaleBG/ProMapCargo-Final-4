@@ -14,6 +14,9 @@ public interface IAccountAdminService
     Task<AccountAdminOperationResult> ToggleLockAsync(Guid targetUserId, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> SetRoleAsync(Guid targetUserId, string roleName, bool assign, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> TogglePermissionAsync(Guid roleId, string permission, bool grant, CancellationToken cancellationToken);
+
+    /// <summary>Gives one user a permission of the catalog directly (beside what his roles give), or takes it back.</summary>
+    Task<AccountAdminOperationResult> ToggleUserPermissionAsync(Guid userId, string permission, bool grant, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> CreateUserAsync(AccountAdminCreateUserInput input, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> UpdateOwnProfileAsync(ApplicationUser user, string displayName, string email, string? phoneNumber, CancellationToken cancellationToken);
@@ -47,6 +50,9 @@ public sealed class AccountAdminService(
         "audit.read",
         "settings.manage"
     ];
+
+    /// <summary>Claim type of a permission, from a role (RolePermission) or given to the user directly.</summary>
+    public const string PermissionClaim = "permission";
 
     private const string DriverRole = "Driver";
     private const string DispatcherRole = "Dispatcher";
@@ -200,13 +206,50 @@ public sealed class AccountAdminService(
             .Take(normalizedQuery.PageSize)
             .ToList();
 
-        var auditLogs = await db.AuditLogs
+        // Audit of accounts, roles and permissions: all of it, or what one user did and what was done to him.
+        var auditQuery = db.AuditLogs
             .AsNoTracking()
-            .Where(x => x.Action.StartsWith("User.") || x.Action.StartsWith("Role."))
+            .Where(x => x.Action.StartsWith("User.") || x.Action.StartsWith("Role."));
+        if (normalizedQuery.AuditUserId is Guid auditUser && userRows.Any(x => x.Id == auditUser))
+        {
+            var auditUserKey = auditUser.ToString();
+            auditQuery = auditQuery.Where(x => x.UserId == auditUser || (x.EntityType == "ApplicationUser" && x.EntityId == auditUserKey));
+        }
+
+        var auditLogs = await auditQuery
             .OrderByDescending(x => x.CreatedAt)
-            .Take(30)
+            .Take(normalizedQuery.AuditUserId is null ? 30 : 100)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        // Permissions each user has: through his roles, and given to him directly.
+        var userIds = userRows.Select(x => x.Id).ToList();
+        var directPermissions = (await db.UserClaims.AsNoTracking()
+                .Where(x => userIds.Contains(x.UserId) && x.ClaimType == PermissionClaim && x.ClaimValue != null)
+                .Select(x => new { x.UserId, x.ClaimValue })
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .ToLookup(x => x.UserId, x => x.ClaimValue!);
+        var roleIdsByName = roles.ToDictionary(x => x.Name, x => x.Id, StringComparer.OrdinalIgnoreCase);
+        var userPermissions = userRows
+            .OrderBy(x => x.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(row => new AccountAdminUserPermissions
+            {
+                UserId = row.Id,
+                DisplayName = row.DisplayName,
+                Email = row.Email,
+                Roles = row.Roles,
+                HasAllPermissions = row.Roles.Contains(AppRoles.Administrator, StringComparer.OrdinalIgnoreCase) || row.Roles.Contains(AppRoles.Master, StringComparer.OrdinalIgnoreCase),
+                FromRoles = row.Roles
+                    .Where(roleIdsByName.ContainsKey)
+                    .SelectMany(role => rolePermissions.TryGetValue(roleIdsByName[role], out var granted)
+                        ? granted.Select(permission => new { permission, role })
+                        : [])
+                    .GroupBy(x => x.permission, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => AppRoles.Label(x.role)).Distinct()), StringComparer.OrdinalIgnoreCase),
+                Direct = directPermissions[row.Id].ToHashSet(StringComparer.OrdinalIgnoreCase),
+            })
+            .ToList();
 
         return new AccountAdminDashboard
         {
@@ -233,6 +276,8 @@ public sealed class AccountAdminService(
                 })
                 .ToList(),
             RecentAuditLogs = auditLogs,
+            UserPermissions = userPermissions,
+            UserNames = userRows.ToDictionary(x => x.Id, x => x.DisplayName),
             Pager = new AccountAdminPager
             {
                 Page = page,
@@ -569,6 +614,63 @@ public sealed class AccountAdminService(
         return AccountAdminOperationResult.Ok("Profil je sačuvan.");
     }
 
+    /// <summary>
+    /// A permission for one user, beside his roles: stored as the user's own "permission" claim
+    /// (AspNetUserClaims), which the web cookie and the phone token carry like a role's
+    /// permission. What a role already gives cannot be taken away here, only at the role.
+    /// </summary>
+    public async Task<AccountAdminOperationResult> ToggleUserPermissionAsync(Guid userId, string permission, bool grant, CancellationToken cancellationToken)
+    {
+        if (!PermissionCatalog.Contains(permission, StringComparer.OrdinalIgnoreCase))
+        {
+            return AccountAdminOperationResult.Fail("Dozvola ne postoji u spisku dozvola.");
+        }
+
+        permission = PermissionCatalog.First(x => string.Equals(x, permission, StringComparison.OrdinalIgnoreCase));
+        var user = await CompanyUsers().SingleOrDefaultAsync(x => x.Id == userId, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+        {
+            return AccountAdminOperationResult.Fail("Korisnik nije pronađen.");
+        }
+
+        if (await ProtectedAccountProblemAsync(user).ConfigureAwait(false) is { } protectedProblem)
+        {
+            return AccountAdminOperationResult.Fail(protectedProblem);
+        }
+
+        // Rights over accounts, roles and permissions themselves are given only by an administrator.
+        if (!currentUser.IsAdministrator && permission is "users.manage" or "roles.manage" or "permissions.manage")
+        {
+            return AccountAdminOperationResult.Fail("Ovu dozvolu dodeljuje samo Administrator ili Master.");
+        }
+
+        if ((await userManager.GetRolesAsync(user).ConfigureAwait(false)).Count == 0)
+        {
+            return AccountAdminOperationResult.Fail("Nalog još nema ulogu. Prvo ga odobrite dodelom uloge.");
+        }
+
+        var existing = (await userManager.GetClaimsAsync(user).ConfigureAwait(false))
+            .Where(x => x.Type == PermissionClaim && string.Equals(x.Value, permission, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (grant == (existing.Count > 0))
+        {
+            return AccountAdminOperationResult.Ok(grant ? "Korisnik već ima ovu dozvolu." : "Korisnik nema ovu dozvolu kao ličnu.");
+        }
+
+        var result = grant
+            ? await userManager.AddClaimAsync(user, new System.Security.Claims.Claim(PermissionClaim, permission)).ConfigureAwait(false)
+            : await userManager.RemoveClaimsAsync(user, existing).ConfigureAwait(false);
+        if (!result.Succeeded)
+        {
+            return AccountAdminOperationResult.Fail(string.Join("; ", result.Errors.Select(x => x.Description)));
+        }
+
+        // An open web session takes the change within a minute.
+        await userManager.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        await WriteAuditAsync("User.TogglePermission", "ApplicationUser", user.Id.ToString(), new { permission, grant }, cancellationToken).ConfigureAwait(false);
+        return AccountAdminOperationResult.Ok(grant ? $"Dozvola {permission} je dodeljena korisniku." : $"Dozvola {permission} je uklonjena korisniku.");
+    }
+
     public async Task<AccountAdminOperationResult> TogglePermissionAsync(Guid roleId, string permission, bool grant, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(permission))
@@ -771,7 +873,24 @@ public sealed class AccountAdminService(
     }
 }
 
-public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize);
+public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize, Guid? AuditUserId = null);
+
+public sealed class AccountAdminUserPermissions
+{
+    public Guid UserId { get; set; }
+    public string DisplayName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public IReadOnlyList<string> Roles { get; set; } = [];
+
+    /// <summary>Administrator or Master: every permission, nothing to give.</summary>
+    public bool HasAllPermissions { get; set; }
+
+    /// <summary>Permission -> the roles of the user that give it ("Dispečer").</summary>
+    public IReadOnlyDictionary<string, string> FromRoles { get; set; } = new Dictionary<string, string>();
+
+    /// <summary>Permissions given to the user himself.</summary>
+    public IReadOnlySet<string> Direct { get; set; } = new HashSet<string>();
+}
 
 public sealed class AccountAdminDashboard
 {
@@ -783,6 +902,12 @@ public sealed class AccountAdminDashboard
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; set; } = [];
+
+    /// <summary>Every listed user with the permissions his roles give and those given to him directly.</summary>
+    public IReadOnlyList<AccountAdminUserPermissions> UserPermissions { get; set; } = [];
+
+    /// <summary>Names for the ids in the audit rows.</summary>
+    public IReadOnlyDictionary<Guid, string> UserNames { get; set; } = new Dictionary<Guid, string>();
     public AccountAdminPager Pager { get; set; } = new();
 }
 
