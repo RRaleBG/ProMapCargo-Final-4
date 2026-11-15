@@ -22,6 +22,34 @@ public static class CostLabels
         _ => category,
     };
 
+    /// <summary>The group a category is filtered and summed by on /finance: fuel, toll, parking, allowance, payment or other.</summary>
+    public static string Group(string category) => category switch
+    {
+        "Fuel" or "AdBlue" => "fuel",
+        "Toll" => "toll",
+        "Parking" => "parking",
+        "Allowance" => "allowance",
+        "Payment" => "payment",
+        _ => "other",
+    };
+
+    /// <summary>The tile of a cost on /finance: its colour class (finance-transaction-icon) and its sign.</summary>
+    public static (string Css, string Glyph) Icon(string category) => category switch
+    {
+        "Fuel" or "AdBlue" => ("fuel", "⛽"),
+        "Toll" => ("toll", "⇄"),
+        "Parking" => ("parking", "P"),
+        "Allowance" => ("allowance", "€"),
+        "Payment" => ("payment", "↗"),
+        "Border" => ("other", "B"),
+        "Waiting" => ("other", "◷"),
+        "Ferry" => ("other", "⛴"),
+        "Maintenance" => ("other", "⚙"),
+        "Food" => ("other", "☕"),
+        "Accommodation" => ("other", "⌂"),
+        _ => ("other", "◇"),
+    };
+
     public static string Payment(string? method) => method switch
     {
         "fuel-card" => "Kartica za gorivo",

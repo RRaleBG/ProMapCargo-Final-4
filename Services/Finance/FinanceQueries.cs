@@ -18,45 +18,9 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
     {
         if (current.CompanyId is not Guid c) return null;
 
-        var dispatcherDriverIds = current.IsAdministrator ? null : await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false);
-        var driversQuery = db.Drivers.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
-        {
-            driversQuery = driversQuery.Where(x => dispatcherDriverIds.Contains(x.Id));
-        }
-
-        var drivers = await driversQuery.OrderBy(x => x.FullName).ToListAsync(ct);
-        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).ToListAsync(ct);
-        var tripsQuery = db.Trips.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
-        {
-            tripsQuery = tripsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
-        }
-
-        var trips = await tripsQuery.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
-        var costsQuery = db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
-        {
-            costsQuery = costsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
-        }
-
-        var costs = await costsQuery.OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).Take(1000).ToListAsync(ct);
-        var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
-        var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId)).OrderBy(x => x.Sequence).ToListAsync(ct);
-
-        // Own view of a driver account; otherwise the chosen driver or the one on an active trip.
-        var me = drivers.FirstOrDefault(x => x.UserId == current.UserId);
-        // Someone else's costs only with a finance or dispatch permission.
-        if (me is null && !current.Can("finance.manage") && !current.Can("dispatch.manage"))
-        {
-            throw new PermissionDeniedException();
-        }
-
-        var driver = me
-                     ?? drivers.FirstOrDefault(x => x.Id == driverId)
-                     ?? drivers.FirstOrDefault(x => trips.Any(t => t.DriverId == x.Id && t.Status == TripStatus.Active))
-                     ?? drivers.FirstOrDefault();
-        var dispatchMode = me is null && string.Equals(mode, "dispatch", StringComparison.OrdinalIgnoreCase);
+        var data = await LoadAsync(c, driverId, mode, ct).ConfigureAwait(false);
+        var (drivers, vehicles, trips, costs, stops) = (data.Drivers, data.Vehicles, data.Trips, data.Costs, data.Stops);
+        var (me, driver, dispatchMode) = (data.Me, data.Driver, data.DispatchMode);
 
         string Route(Trip trip) => string.Join(" → ", stops.Where(s => s.TransportOrderId == trip.TransportOrderId).Select(s => s.City ?? s.Name));
         string? Registration(Guid? id) => vehicles.FirstOrDefault(v => v.Id == id)?.Registration;
@@ -186,6 +150,65 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
             },
         });
     }
+
+    /// <summary>
+    /// The /finance page built on the server (Pages/Finance): the same data and the same choice of
+    /// driver and trips as OverviewAsync, with totals per currency and every label resolved.
+    /// </summary>
+    public async Task<FinanceBoard> BoardAsync(string? mode, CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+        var data = await LoadAsync(c, null, mode ?? "driver", ct).ConfigureAwait(false);
+        return FinanceBoardBuilder.Build(data, DateTimeOffset.UtcNow);
+    }
+
+    /// <summary>What both the overview and the board are made of: rows of the company the user may see, and whose view it is.</summary>
+    private async Task<FinanceData> LoadAsync(Guid c, Guid? driverId, string mode, CancellationToken ct)
+    {
+        var dispatcherDriverIds = current.IsAdministrator ? null : await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false);
+        var driversQuery = db.Drivers.AsNoTracking().Where(x => x.CompanyId == c);
+        if (dispatcherDriverIds is { Count: > 0 })
+        {
+            driversQuery = driversQuery.Where(x => dispatcherDriverIds.Contains(x.Id));
+        }
+
+        var drivers = await driversQuery.OrderBy(x => x.FullName).ToListAsync(ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).ToListAsync(ct);
+        var tripsQuery = db.Trips.AsNoTracking().Where(x => x.CompanyId == c);
+        if (dispatcherDriverIds is { Count: > 0 })
+        {
+            tripsQuery = tripsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
+        }
+
+        var trips = await tripsQuery.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
+        var costsQuery = db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c);
+        if (dispatcherDriverIds is { Count: > 0 })
+        {
+            costsQuery = costsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
+        }
+
+        var costs = await costsQuery.OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).Take(1000).ToListAsync(ct);
+        var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId)).OrderBy(x => x.Sequence).ToListAsync(ct);
+
+        // Own view of a driver account; otherwise the chosen driver or the one on an active trip.
+        var me = drivers.FirstOrDefault(x => x.UserId == current.UserId);
+        // Someone else's costs only with a finance or dispatch permission.
+        if (me is null && !current.Can("finance.manage") && !current.Can("dispatch.manage"))
+        {
+            throw new PermissionDeniedException();
+        }
+
+        var driver = me
+                     ?? drivers.FirstOrDefault(x => x.Id == driverId)
+                     ?? drivers.FirstOrDefault(x => trips.Any(t => t.DriverId == x.Id && t.Status == TripStatus.Active))
+                     ?? drivers.FirstOrDefault();
+        var dispatchMode = me is null && string.Equals(mode, "dispatch", StringComparison.OrdinalIgnoreCase);
+
+        return new FinanceData(drivers, vehicles, trips, costs, stops, me, driver, dispatchMode,
+            current.IsInRole("Administrator") || current.IsInRole("Dispatcher"));
+    }
+
     private async Task<HashSet<Guid>?> ResolveDispatcherDriverIdsAsync(Guid companyId, CancellationToken ct)
     {
         if (!current.IsInRole("Dispatcher") || current.UserId is not Guid userId)

@@ -2,9 +2,33 @@
 @model ProMapCargo.Api.Pages.Finance.IndexModel
 @{
     ViewData["Title"] = "Finansije · ProMap Cargo";
+    var b = Model.Board;
+    var k = b.Kpi;
+    var trip = b.ActiveTrip;
+    var previous = b.PreviousTrip;
+    var fuel = b.FuelCard;
+    var self = b.DispatchMode ? "/finance?mode=dispatch" : "/finance";
+    var exportUrl = "/finance?handler=Export" + (b.DispatchMode ? "&mode=dispatch" : "");
+    var pendingRows = b.Pending.ToList();
+
+    // 1 trošak, 2 troška, 5 troškova.
+    string Count(int n, string one, string few, string many)
+        => $"{n} {(n % 10 == 1 && n % 100 != 11 ? one : n % 10 is >= 2 and <= 4 && n % 100 is < 12 or > 14 ? few : many)}";
+
+    // One line per currency.
+    (string Label, IEnumerable<string> Value, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Apsolutni saldo", k.Balance.Items.Select(x => x.Signed), $"{k.MonthDelta.Signed} ovaj mesec · Vozač", "compliance-kpi-total", "wallet"),
+        ("Aktivna tura", [k.ActiveRemaining?.Text ?? "—"], $"{k.ActiveTripNumber ?? "Nema ture"} · {(trip is { Budget: null } ? "Budžet nije unet" : "Preostalo")}", "compliance-kpi-info", "route"),
+        ("Prethodna tura", [k.PreviousNet?.Signed ?? "—"], $"Obračunata · {k.PreviousTripNumber ?? "—"}", "compliance-kpi-good", "circle-check"),
+        ("Troškovi ture", k.TripCosts.Items.Select(x => x.Text), $"{Count(k.TripCostCount, "transakcija", "transakcije", "transakcija")} · Aktivna tura", "compliance-kpi-neutral", "receipt"),
+        ("Na čekanju", k.PendingAmount.Items.Select(x => x.Text), $"{Count(k.PendingCount, "trošak", "troška", "troškova")} · Za proveru", "compliance-kpi-warning", "hourglass"),
+    ];
 }
 
-<div class="pm-page pm-page--finance" data-module="finance">
+@* Rendered by the server (FinanceQueries.BoardAsync), totals per currency; finance-index.js only
+   filters the ledger, runs the "Novi trošak" form and sends approve/reject, then reloads. *@
+<div class="pm-page pm-page--finance @(b.DispatchMode ? "finance-dispatch-mode" : "")" data-module="finance" data-self="@self">
 
     <div class="finance-bg-orb finance-bg-orb-one"></div>
     <div class="finance-bg-orb finance-bg-orb-two"></div>
@@ -13,19 +37,14 @@
          PAGE HEADER
     ========================================================== -->
     <section class="finance-page-header finance-reveal pm-page-header pm-header pm-reveal">
-  
-            <div class="finance-kicker">
-              
-            </div> 
-   
+
+        <div class="finance-kicker"></div>
 
         <div class="finance-header-actions pm-page-actions">
-            <button type="button"
-                    class="finance-btn pm-btn"
-                    id="financeRefreshButton">
+            <a class="finance-btn pm-btn" href="@self" id="financeRefreshButton">
                 <i data-lucide="rotate-cw" class="pm-icon" aria-hidden="true"></i>
                 Osveži
-            </button>
+            </a>
 
             <button type="button"
                     class="finance-btn finance-btn-primary pm-btn pm-btn-primary"
@@ -42,38 +61,29 @@
     <section class="finance-context-bar finance-reveal finance-delay-1 pm-panel pm-reveal">
 
         <div class="finance-context-main">
-            <div class="finance-context-icon" id="financeContextInitials">
-                —
-            </div>
+            <div class="finance-context-icon">@(b.DispatchMode ? "D" : b.Driver?.Initials ?? "—")</div>
 
             <div class="finance-context-copy">
                 <span>Finansijski kontekst</span>
-                <strong id="financeContextTitle">
-                    Učitavanje…
-                </strong>
+                <strong>@(b.DispatchMode ? "Dispatch · svi vozači" : b.Driver?.FullName ?? "Nema vozača")</strong>
 
                 <div class="finance-context-meta">
-                    <a id="financeContextDriverLink" href="/drivers" class="finance-context-link"><span id="financeContextDriver">—</span></a>
+                    <a href="@(b.Driver is null ? "/drivers" : $"/drivers/details/{b.Driver.Id}")" class="finance-context-link"><span>@(b.Driver is null ? "—" : $"Vozač {b.Driver.EmployeeNumber}".Trim())</span></a>
                     <i></i>
-                    <a id="financeContextTripLink" href="/trips" class="finance-context-link"><span id="financeContextTrip">—</span></a>
+                    <a href="@(trip is null ? "/trips" : $"/trips/details/{trip.Id}")" class="finance-context-link"><span>@(trip is null ? "Nema aktivne ture" : $"Aktivna tura {trip.Number}")</span></a>
                     <i></i>
-                    <a id="financeContextVehicleLink" href="/vehicles" class="finance-context-link"><span id="financeContextVehicle">—</span></a>
+                    <a href="@(trip?.VehicleId is { } contextVehicle ? $"/vehicles/details/{contextVehicle}" : "/vehicles")" class="finance-context-link"><span>@(trip?.Vehicle ?? fuel?.Vehicle ?? "—")</span></a>
                 </div>
             </div>
         </div>
 
+        @* A driver account sees only its own overview. *@
         <div class="finance-mode-switch" role="group">
-            <button class="finance-mode-button active"
-                    type="button"
-                    data-finance-mode="driver">
-                Moj pregled
-            </button>
-
-            <button class="finance-mode-button"
-                    type="button"
-                    data-finance-mode="dispatch">
-                Dispatch
-            </button>
+            <a class="finance-mode-button @(b.DispatchMode ? "" : "active")" href="/finance">Moj pregled</a>
+            @if (!b.IsDriverAccount)
+            {
+                <a class="finance-mode-button @(b.DispatchMode ? "active" : "")" href="/finance?mode=dispatch">Dispatch</a>
+            }
         </div>
 
     </section>
@@ -82,50 +92,22 @@
          KPI
     ========================================================== -->
     <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--5 finance-reveal finance-delay-2 pm-reveal" aria-label="Finansije pregled">
-        <article class="compliance-kpi compliance-kpi-total pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Apsolutni saldo</span>
-                <i data-lucide="wallet" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiBalance" data-finance-value="0" data-finance-format="currency">0,00 €</strong>
-            <span class="compliance-kpi-meta"><span id="kpiBalanceDelta">—</span> · Vozač</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-info pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Aktivna tura</span>
-                <i data-lucide="route" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiActiveRemaining">—</strong>
-            <span class="compliance-kpi-meta"><span id="kpiActiveTrip">—</span> · Preostalo</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-good pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Prethodna tura</span>
-                <i data-lucide="circle-check" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiPrevious">—</strong>
-            <span class="compliance-kpi-meta">Obračunata · <span id="kpiPreviousTrip">—</span></span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Troškovi ture</span>
-                <i data-lucide="receipt" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiTripCosts">—</strong>
-            <span class="compliance-kpi-meta"><span id="kpiTripCostCount">—</span> · Aktivna tura</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Na čekanju</span>
-                <i data-lucide="hourglass" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiPending">—</strong>
-            <span class="compliance-kpi-meta"><span id="kpiPendingCount">—</span> · Za proveru</span>
-        </article>
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="compliance-kpi-value @(card.Value.Count() > 1 ? "finance-kpi-value--multi" : "")">
+                    @foreach (var line in card.Value)
+                    {
+                        <span class="finance-money-line">@line</span>
+                    }
+                </strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
     </section>
 
     <!-- =========================================================
@@ -147,33 +129,60 @@
                             AKTIVNA TURA
                         </div>
 
-                        <h2 id="tripNumber">—</h2>
+                        <h2>
+                            @if (trip is null)
+                            {
+                                <text>—</text>
+                            }
+                            else
+                            {
+                                <a href="/trips/details/@trip.Id">@(trip.Number ?? "—")</a>
+                            }
+                        </h2>
 
-                        <p id="tripRoute">Nema aktivne ture</p>
+                        <p>@(trip is null ? "Nema aktivne ture" : trip.Route)</p>
                     </div>
 
-                    <span class="finance-status finance-status-live" id="tripStatus">—</span>
+                    <span class="finance-status finance-status-live">@(trip?.StatusLabel ?? "—")</span>
                 </header>
 
                 <div class="finance-trip-identity">
                     <div>
                         <span>Vozač</span>
-                        <strong id="tripDriver">—</strong>
+                        <strong>
+                            @if (trip?.DriverId is { } tripDriver && trip.Driver is not null)
+                            {
+                                <a href="/drivers/details/@tripDriver">@trip.Driver</a>
+                            }
+                            else
+                            {
+                                <text>—</text>
+                            }
+                        </strong>
                     </div>
 
                     <div>
                         <span>Vozilo</span>
-                        <strong id="tripVehicle">—</strong>
+                        <strong>
+                            @if (trip?.VehicleId is { } tripVehicle && trip.Vehicle is not null)
+                            {
+                                <a href="/vehicles/details/@tripVehicle">@trip.Vehicle</a>
+                            }
+                            else
+                            {
+                                <text>—</text>
+                            }
+                        </strong>
                     </div>
 
                     <div>
                         <span>Polazak</span>
-                        <strong id="tripStart">—</strong>
+                        <strong>@DisplayFormat.DateTime(trip?.StartedAt)</strong>
                     </div>
 
                     <div>
                         <span>Planirani dolazak</span>
-                        <strong id="tripArrival">—</strong>
+                        <strong>@DisplayFormat.DateTime(trip?.PlannedArrivalAt)</strong>
                     </div>
                 </div>
 
@@ -182,22 +191,29 @@
                     <div class="finance-budget-head">
                         <div>
                             <span>Budžet ture</span>
-                            <strong id="tripBudget">—</strong>
+                            <strong>@(trip is null ? "—" : trip.Budget?.Text ?? "Nije unet")</strong>
                         </div>
 
                         <div class="finance-budget-spent">
                             <span>Potrošeno</span>
-                            <strong id="tripSpent">—</strong>
+                            <strong>@(trip?.Spent.Text ?? "—")</strong>
                         </div>
                     </div>
 
                     <div class="finance-progress">
-                        <div class="finance-progress-bar" id="tripProgress" data-width="0"></div>
+                        <div class="finance-progress-bar" style="width:@((trip?.UsedPercent ?? 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
                     </div>
 
                     <div class="finance-budget-footer">
-                        <span id="tripBudgetUsed">—</span>
-                        <strong id="tripRemaining">—</strong>
+                        <span>
+                            @(trip is null ? "—" : trip.Budget is null ? "Budžet nije unet" : $"{DisplayFormat.Number(trip.UsedPercent, 1)}% budžeta iskorišćeno")
+                            @if (trip?.OutsideBudget is { } outside)
+                            {
+                                @* The budget is in one currency: costs in another one are not set against it. *@
+                                <text> · van budžeta (druga valuta): @outside.Text</text>
+                            }
+                        </span>
+                        <strong>@(trip?.Remaining is { } remaining ? $"{remaining.Text} preostalo" : "—")</strong>
                     </div>
 
                 </div>
@@ -205,22 +221,22 @@
                 <div class="finance-trip-stats">
                     <div>
                         <span>Gorivo</span>
-                        <strong id="tripFuel">—</strong>
+                        <strong>@(trip?.Fuel.Text ?? "—")</strong>
                     </div>
 
                     <div>
                         <span>Putarine</span>
-                        <strong id="tripToll">—</strong>
+                        <strong>@(trip?.Toll.Text ?? "—")</strong>
                     </div>
 
                     <div>
                         <span>Parking</span>
-                        <strong id="tripParking">—</strong>
+                        <strong>@(trip?.Parking.Text ?? "—")</strong>
                     </div>
 
                     <div>
                         <span>Ostalo</span>
-                        <strong id="tripOther">—</strong>
+                        <strong>@(trip?.Other.Text ?? "—")</strong>
                     </div>
                 </div>
 
@@ -250,7 +266,7 @@
 
                         <div class="finance-physical-top">
                             <div>
-                                <span class="finance-card-provider" id="fuelCardProvider">—</span>
+                                <span class="finance-card-provider">@(fuel?.Provider ?? "—")</span>
                                 <small>Fuel Card</small>
                             </div>
 
@@ -262,24 +278,24 @@
                             </div>
                         </div>
 
-                        <div class="finance-card-number" id="fuelCardNumber">
-                            •••• &nbsp; •••• &nbsp; •••• &nbsp; ••••
+                        <div class="finance-card-number">
+                            •••• &nbsp; •••• &nbsp; •••• &nbsp; @(fuel?.LastDigits ?? "••••")
                         </div>
 
                         <div class="finance-physical-bottom">
                             <div>
                                 <span>Dodeljena</span>
-                                <strong id="fuelCardVehicle">—</strong>
+                                <strong>@(fuel?.Vehicle ?? "—")</strong>
                             </div>
 
                             <div>
                                 <span>Vozač</span>
-                                <strong id="fuelCardDriver">—</strong>
+                                <strong>@(fuel?.Driver ?? "—")</strong>
                             </div>
 
                             <div>
                                 <span>Status</span>
-                                <strong class="finance-card-active" id="fuelCardStatus">—</strong>
+                                <strong class="finance-card-active">@(fuel is null ? "—" : fuel.Active ? "AKTIVNA" : "BLOKIRANA")</strong>
                             </div>
                         </div>
                     </div>
@@ -287,22 +303,22 @@
                     <div class="finance-fuel-summary">
                         <div class="finance-fuel-stat">
                             <span>Gorivo na turi</span>
-                            <strong id="fuelLiters">—</strong>
+                            <strong>@(fuel is null ? "—" : DisplayFormat.Number(fuel.Liters, 2, "L"))</strong>
                         </div>
 
                         <div class="finance-fuel-stat">
                             <span>Ukupno</span>
-                            <strong id="fuelAmount">—</strong>
+                            <strong>@(fuel?.Amount.Text ?? "—")</strong>
                         </div>
 
                         <div class="finance-fuel-stat">
                             <span>Prosečna cena</span>
-                            <strong id="fuelAverage">—</strong>
+                            <strong>@(fuel?.AveragePrice ?? "—")</strong>
                         </div>
 
                         <div class="finance-fuel-stat">
                             <span>Transakcije</span>
-                            <strong id="fuelCount">0</strong>
+                            <strong>@(fuel?.Transactions.Count ?? 0)</strong>
                         </div>
                     </div>
 
@@ -315,7 +331,37 @@
                     </div>
                 </div>
 
-                <div class="finance-fuel-transactions" id="fuelTransactions"></div>
+                <div class="finance-fuel-transactions">
+                    @if (fuel is null || fuel.Transactions.Count == 0)
+                    {
+                        <div class="finance-fuel-row"><div class="finance-transaction-main"><strong>Nema transakcija goriva</strong><span>Aktivna tura</span></div></div>
+                    }
+                    else
+                    {
+                        foreach (var item in fuel.Transactions)
+                        {
+                            <div class="finance-fuel-row">
+                                <div class="finance-transaction-icon fuel">⛽</div>
+                                <div class="finance-transaction-main">
+                                    <strong>@item.Title</strong>
+                                    <span>@DisplayFormat.DateTime(item.At)@(item.CountryCode is null ? "" : $" · {item.CountryCode}")</span>
+                                </div>
+                                <div class="finance-fuel-card-label">
+                                    <small>Kartica</small>
+                                    <strong>@(item.CardLabel ?? "—")</strong>
+                                </div>
+                                <div class="finance-fuel-volume">
+                                    <strong>@DisplayFormat.Number(item.Liters, 2, "L")</strong>
+                                    <span>@item.UnitPrice</span>
+                                </div>
+                                <div class="finance-transaction-amount">
+                                    <strong>-@item.Amount.Text</strong>
+                                    <span class="finance-status @item.StatusCss">@item.StatusLabel</span>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
 
             </article>
 
@@ -336,11 +382,11 @@
                     </div>
 
                     <div class="finance-card-actions">
-                        <button type="button"
-                                class="finance-btn finance-btn-small pm-btn"
-                                id="exportFinanceButton">
+                        <a class="finance-btn finance-btn-small pm-btn"
+                           id="exportFinanceButton"
+                           href="@exportUrl">
                             ⇩ Izvoz
-                        </button>
+                        </a>
                     </div>
                 </header>
 
@@ -351,11 +397,12 @@
                         <input id="financeSearch"
                                class="pm-search-input"
                                type="search"
+                               autocomplete="off"
                                placeholder="Pretraži transakcije..." />
                     </label>
 
-                    <select id="financeCategoryFilter" class="pm-select finance-select">
-                        <option value="all">Sve kategorije</option>
+                    <select id="financeCategoryFilter" class="pm-select finance-select" aria-label="Kategorija">
+                        <option value="">Sve kategorije</option>
                         <option value="fuel">Gorivo</option>
                         <option value="toll">Putarina</option>
                         <option value="parking">Parking</option>
@@ -364,11 +411,12 @@
                         <option value="other">Ostalo</option>
                     </select>
 
-                    <select id="financeStatusFilter" class="pm-select finance-select">
-                        <option value="all">Svi statusi</option>
-                        <option value="approved">Approved</option>
-                        <option value="pending">Pending</option>
-                        <option value="paid">Paid</option>
+                    <select id="financeStatusFilter" class="pm-select finance-select" aria-label="Status">
+                        <option value="">Svi statusi</option>
+                        @foreach (var status in new[] { "Pending", "Approved", "Paid", "Rejected" })
+                        {
+                            <option value="@status">@CostLabels.Status(status).Label</option>
+                        }
                     </select>
 
                 </div>
@@ -388,17 +436,81 @@
                         </thead>
 
                         <tbody id="financeTransactionTable">
-
+                            @foreach (var row in b.Rows)
+                            {
+                                var search = string.Join(' ', new[] { row.Title, row.CategoryLabel, row.PaymentLabel, row.TripNumber, row.Vehicle, row.Driver, row.Notes, row.StatusLabel }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
+                                var at = DisplayFormat.Local(row.At);
+                                <tr data-cost-id="@row.Id" data-category="@row.CategoryGroup" data-status="@row.Status" data-search="@search">
+                                    <td>
+                                        <div class="finance-table-transaction">
+                                            <span class="finance-transaction-icon @row.IconCss">@row.Icon</span>
+                                            <div>
+                                                <strong>@row.Title</strong>
+                                                <span>
+                                                    @row.Detail
+                                                    @if (b.DispatchMode && row.Driver is not null)
+                                                    {
+                                                        <text> · </text><a href="/drivers/details/@row.DriverId">@row.Driver</a>
+                                                    }
+                                                    @if (row.ReceiptFileId is { } receipt)
+                                                    {
+                                                        <text> · </text><a href="/api/files/@receipt" target="_blank" rel="noopener">račun</a>
+                                                    }
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (row.TripId is { } rowTrip)
+                                        {
+                                            <a href="/trips/details/@rowTrip"><strong>@(row.TripNumber ?? "—")</strong></a>
+                                        }
+                                        else
+                                        {
+                                            <strong>—</strong>
+                                        }
+                                        <div class="finance-table-sub">
+                                            @if (row.VehicleId is { } rowVehicle && row.Vehicle is not null)
+                                            {
+                                                <a href="/vehicles/details/@rowVehicle">@row.Vehicle</a>
+                                            }
+                                            else
+                                            {
+                                                <text>—</text>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td><span class="finance-payment-method">@row.PaymentLabel</span></td>
+                                    <td>
+                                        <strong>@at.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</strong>
+                                        <span class="finance-table-sub">@at.ToString("HH:mm", DisplayFormat.Culture)</span>
+                                    </td>
+                                    <td>
+                                        <span class="finance-status @row.StatusCss">@row.StatusLabel</span>
+                                        @if (b.CanReview && row.Status == "Pending")
+                                        {
+                                            <div class="finance-table-sub">
+                                                <button type="button" class="finance-btn finance-btn-small" data-review="Approved" data-id="@row.Id">Odobri</button>
+                                                <button type="button" class="finance-btn finance-btn-small" data-review="Rejected" data-id="@row.Id">Odbij</button>
+                                            </div>
+                                        }
+                                    </td>
+                                    <td class="align-right">
+                                        <strong class="@(row.Positive ? "finance-positive" : "finance-negative")">@row.AmountText</strong>
+                                    </td>
+                                </tr>
+                            }
                         </tbody>
                     </table>
 
                 </div>
 
                 <div class="finance-table-empty"
-                     id="financeTableEmpty">
+                     id="financeTableEmpty"
+                     style="@(b.Rows.Count == 0 ? "display:block" : null)">
                     <div>⌕</div>
-                    <strong>Nema pronađenih transakcija</strong>
-                    <span>Promeni filter ili pretragu.</span>
+                    <strong>@(b.Rows.Count == 0 ? "Nema evidentiranih transakcija" : "Nema pronađenih transakcija")</strong>
+                    <span>@(b.Rows.Count == 0 ? "Novi trošak se unosi dugmetom „Novi trošak“ ili iz aplikacije vozača." : "Promeni filter ili pretragu.")</span>
                 </div>
 
             </article>
@@ -416,8 +528,13 @@
                 <div class="finance-balance-ring">
                     <div class="finance-balance-ring-inner">
                         <span>Apsolutni saldo</span>
-                        <strong id="balanceRing">—</strong>
-                        <small id="balanceRingNote">u korist vozača</small>
+                        <strong>
+                            @foreach (var amount in b.Balance.Total.Items)
+                            {
+                                <span class="finance-money-line">@amount.Signed</span>
+                            }
+                        </strong>
+                        <small>@(b.Balance.Total.AnyNegative ? "dug vozača" : "u korist vozača")</small>
                     </div>
                 </div>
 
@@ -427,15 +544,16 @@
                             <i class="finance-bullet green"></i>
                             Potraživanja
                         </span>
-                        <strong id="balanceReceivables">—</strong>
+                        <strong>@b.Balance.Receivables.Signed</strong>
                     </div>
 
+                    @* Cash advances are not recorded yet. *@
                     <div>
                         <span>
                             <i class="finance-bullet yellow"></i>
                             Gotovinska zaduženja
                         </span>
-                        <strong id="balanceAdvances">—</strong>
+                        <strong>—</strong>
                     </div>
 
                     <div>
@@ -443,13 +561,13 @@
                             <i class="finance-bullet red"></i>
                             Isplate
                         </span>
-                        <strong id="balancePayments">—</strong>
+                        <strong>@b.Balance.Payments.Negated.Signed</strong>
                     </div>
                 </div>
 
                 <div class="finance-balance-total">
                     <span>Saldo</span>
-                    <strong id="balanceTotal">—</strong>
+                    <strong>@b.Balance.Total.Signed</strong>
                 </div>
 
                 <div class="finance-info-box">
@@ -472,37 +590,38 @@
                             PRETHODNA TURA
                         </div>
 
-                        <h3 id="previousNumber">—</h3>
+                        <h3>@(previous?.Number ?? "—")</h3>
 
-                        <p id="previousRoute">Nema završene ture</p>
+                        <p>@(previous is null ? "Nema završene ture" : previous.Route)</p>
                     </div>
 
-                    <span class="finance-status finance-status-success" id="previousStatus">—</span>
+                    <span class="finance-status finance-status-success">@(previous?.StatusLabel ?? "—")</span>
                 </header>
 
                 <div class="finance-previous-summary">
                     <div>
                         <span>Budžet</span>
-                        <strong id="previousBudget">—</strong>
+                        <strong>@(previous?.Budget?.Text ?? "—")</strong>
                     </div>
 
                     <div>
                         <span>Troškovi</span>
-                        <strong id="previousSpent">—</strong>
+                        <strong>@(previous?.Spent.Text ?? "—")</strong>
                     </div>
 
                     <div>
                         <span>Saldo ture</span>
-                        <strong class="finance-positive" id="previousNet">—</strong>
+                        <strong class="@(previous?.Remaining is { Amount: < 0 } ? "finance-negative" : "finance-positive")">@(previous?.Remaining?.Signed ?? "—")</strong>
                     </div>
                 </div>
 
-                <button type="button"
-                        class="finance-btn finance-btn-full pm-btn"
-                        id="previousTripDetails">
-                    Detalji prethodne ture
-                    <span>→</span>
-                </button>
+                @if (previous is not null)
+                {
+                    <a class="finance-btn finance-btn-full pm-btn" href="/trips/details/@previous.Id">
+                        Detalji prethodne ture
+                        <span>→</span>
+                    </a>
+                }
 
             </article>
 
@@ -518,10 +637,27 @@
                         <h3>Troškovi na čekanju</h3>
                     </div>
 
-                    <span class="finance-count-badge" id="pendingCount">0</span>
+                    <span class="finance-count-badge">@k.PendingCount</span>
                 </header>
 
-                <div class="finance-pending-list" id="pendingList"></div>
+                @* A click finds the cost in the ledger below. *@
+                <div class="finance-pending-list" id="pendingList">
+                    @if (pendingRows.Count == 0)
+                    {
+                        <div class="finance-pending-item"><span class="finance-pending-main"><strong>Nema troškova na čekanju</strong></span></div>
+                    }
+                    @foreach (var item in pendingRows)
+                    {
+                        <button class="finance-pending-item" type="button" data-search-for="@item.Title">
+                            <span class="finance-transaction-icon @item.IconCss">@item.Icon</span>
+                            <span class="finance-pending-main">
+                                <strong>@item.Title</strong>
+                                <small>@DisplayFormat.Local(item.At).ToString("dd.MM.", DisplayFormat.Culture) · @(item.TripNumber is null ? "bez ture" : $"tura {item.TripNumber}")</small>
+                            </span>
+                            <span class="finance-pending-value">@item.Amount.Text</span>
+                        </button>
+                    }
+                </div>
 
             </article>
 
@@ -538,7 +674,23 @@
                     </div>
                 </header>
 
-                <div class="finance-assigned-cards" id="assignedCards"></div>
+                <div class="finance-assigned-cards">
+                    @if (b.Cards.Count == 0)
+                    {
+                        <div class="finance-assigned-card"><div><strong>Nema dodeljenih kartica</strong><span>Kartica se upisuje na vozilu</span></div></div>
+                    }
+                    @foreach (var card in b.Cards)
+                    {
+                        <div class="finance-assigned-card">
+                            <span class="finance-assigned-logo @card.LogoCss">@card.Logo</span>
+                            <div>
+                                <strong>@card.Label</strong>
+                                <span>@card.Kind · @card.Vehicle</span>
+                            </div>
+                            <span class="finance-dot-online" style="@(card.Active ? null : "opacity:.3")" title="@(card.Active ? "Aktivna" : "Vozilo je blokirano")"></span>
+                        </div>
+                    }
+                </div>
 
             </article>
 
@@ -573,36 +725,36 @@
 
                 <button type="button"
                         class="finance-modal-close"
+                        aria-label="Zatvori"
                         data-close-expense-modal>
                     ×
                 </button>
             </div>
 
-            <form id="expenseForm">
+            @* Sent as multipart form data to POST /api/finance/costs (CostForm): the names are its fields. *@
+            <form id="expenseForm" novalidate>
 
                 <div class="finance-form-grid">
 
                     <label class="finance-field">
                         <span>Kategorija</span>
 
-                        <select id="expenseCategory"
-                                required>
-                            <option value="fuel">Gorivo</option>
-                            <option value="toll">Putarina</option>
-                            <option value="parking">Parking</option>
-                            <option value="ferry">Trajekt</option>
-                            <option value="service">Servis / popravka</option>
-                            <option value="adblue">AdBlue</option>
-                            <option value="food">Hrana</option>
-                            <option value="hotel">Smeštaj</option>
-                            <option value="other">Ostalo</option>
+                        <select id="expenseCategory" name="category" required>
+                            @foreach (var category in new[] { "Fuel", "Toll", "Parking", "Ferry", "Maintenance", "AdBlue", "Food", "Accommodation", "Other" })
+                            {
+                                <option value="@category">@CostLabels.Category(category)</option>
+                            }
                         </select>
                     </label>
 
                     <label class="finance-field">
                         <span>Tura</span>
-                        <select id="expenseTrip">
+                        <select id="expenseTrip" name="tripId">
                             <option value="">Bez ture</option>
+                            @foreach (var option in b.TripOptions)
+                            {
+                                <option value="@option.Id" selected="@option.Selected">@option.Label</option>
+                            }
                         </select>
                     </label>
 
@@ -610,21 +762,14 @@
                         <span>Iznos</span>
 
                         <div class="finance-money-input finance-money-input--currency">
-                            <input type="number" id="expenseAmount" min="0.01" step="0.01" placeholder="0.00" required />
+                            <input type="number" id="expenseAmount" name="amount" min="0.01" step="0.01" placeholder="0.00" required />
 
                             @* Stored as written (transport_costs.currency); the server takes any ISO 4217 code. *@
-                            <select id="expenseCurrency" aria-label="Valuta">
-                                <option value="EUR" selected>EUR</option>
-                                <option value="RSD">RSD</option>
-                                <option value="BAM">BAM</option>
-                                <option value="MKD">MKD</option>
-                                <option value="ALL">ALL</option>
-                                <option value="HUF">HUF</option>
-                                <option value="RON">RON</option>
-                                <option value="BGN">BGN</option>
-                                <option value="CZK">CZK</option>
-                                <option value="PLN">PLN</option>
-                                <option value="CHF">CHF</option>
+                            <select id="expenseCurrency" name="currency" aria-label="Valuta">
+                                @foreach (var currency in new[] { "EUR", "RSD", "BAM", "MKD", "ALL", "HUF", "RON", "BGN", "CZK", "PLN", "CHF" })
+                                {
+                                    <option value="@currency">@currency</option>
+                                }
                             </select>
                         </div>
                     </label>
@@ -638,25 +783,17 @@
                     <label class="finance-field finance-field-wide">
                         <span>Lokacija / prodajno mesto</span>
 
-                        <input type="text" id="expenseLocation" placeholder="npr. OMV Budapest" />
+                        <input type="text" id="expenseLocation" name="location" placeholder="npr. OMV Budapest" />
                     </label>
 
                     <label class="finance-field">
                         <span>Način plaćanja</span>
 
-                        <select id="expensePaymentMethod">
-                            <option value="fuel-card">
-                                Fuel kartica
-                            </option>
-                            <option value="company-card">
-                                Službena kartica
-                            </option>
-                            <option value="cash">
-                                Gotovina
-                            </option>
-                            <option value="driver-card">
-                                Lična kartica vozača
-                            </option>
+                        <select id="expensePaymentMethod" name="paymentMethod">
+                            @foreach (var method in new[] { "fuel-card", "company-card", "cash", "driver-card" })
+                            {
+                                <option value="@method">@CostLabels.Payment(method)</option>
+                            }
                         </select>
                     </label>
 
@@ -664,7 +801,12 @@
                            id="expenseCardField">
                         <span>Korišćena kartica</span>
 
-                        <select id="expenseCard"></select>
+                        <select id="expenseCard" name="cardLabel">
+                            @foreach (var card in b.Cards)
+                            {
+                                <option value="@card.Label">@card.Label</option>
+                            }
+                        </select>
                     </label>
 
                 </div>
@@ -682,7 +824,7 @@
                             <span>Količina</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseQuantity" min="0" step="0.01" placeholder="0.00" />
+                                <input type="number" id="expenseQuantity" name="quantity" min="0" step="0.01" placeholder="0.00" />
 
                                 <span>L</span>
                             </div>
@@ -692,9 +834,9 @@
                             <span>Cena po litru</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseUnitPrice" min="0" step="0.001" placeholder="0.000" />
+                                <input type="number" id="expenseUnitPrice" name="unitPrice" min="0" step="0.001" placeholder="0.000" />
 
-                                <span>€/L</span>
+                                <span>/L</span>
                             </div>
                         </label>
 
@@ -702,7 +844,7 @@
                             <span>Kilometraža vozila</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseOdometer" min="0" placeholder="684320" />
+                                <input type="number" id="expenseOdometer" name="odometerKm" min="0" placeholder="684320" />
 
                                 <span>km</span>
                             </div>
@@ -710,8 +852,12 @@
 
                         <label class="finance-field">
                             <span>Vozilo</span>
-                            <select id="expenseVehicle">
+                            <select id="expenseVehicle" name="vehicleId">
                                 <option value="">Vozilo ture</option>
+                                @foreach (var option in b.VehicleOptions)
+                                {
+                                    <option value="@option.Id">@option.Label</option>
+                                }
                             </select>
                         </label>
 
@@ -722,7 +868,7 @@
                 <label class="finance-field finance-field-block">
                     <span>Napomena</span>
 
-                    <textarea rows="3" id="expenseNotes" placeholder="Dodatna napomena uz trošak..."></textarea>
+                    <textarea rows="3" id="expenseNotes" name="notes" placeholder="Dodatna napomena uz trošak..."></textarea>
                 </label>
 
                 <div class="finance-upload">
@@ -740,7 +886,7 @@
                     <button type="button" class="finance-btn finance-btn-small pm-btn" id="expenseReceiptButton">
                         Izaberi fajl
                     </button>
-                    <input type="file" id="expenseReceipt" accept=".pdf,.jpg,.jpeg,.png" hidden />
+                    <input type="file" id="expenseReceipt" name="receipt" accept=".pdf,.jpg,.jpeg,.png" hidden />
                 </div>
 
                 <div class="finance-modal-footer">
@@ -766,7 +912,3 @@
 
 
 </div>
-
-
-
-

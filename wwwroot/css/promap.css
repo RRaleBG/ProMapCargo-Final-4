@@ -8678,6 +8678,24 @@ textarea:valid {
   background: var(--pm-emerald-400);
 }
 
+/* The two views are links (the server renders each). */
+a.finance-mode-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Totals per currency: one amount per line, never broken inside. */
+.finance-money-line {
+  display: block;
+  white-space: nowrap;
+}
+
+.finance-kpi-value--multi {
+  font-size: var(--pm-font-lg);
+  line-height: 1.3;
+}
+
 /* =========================================================
        CARDS
     ========================================================== */
@@ -8784,6 +8802,12 @@ textarea:valid {
   color: var(--pm-info);
   background: var(--pm-info-bg);
   border: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+.finance-status-danger {
+  color: #fda4af;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.16);
 }
 
 /* =========================================================
