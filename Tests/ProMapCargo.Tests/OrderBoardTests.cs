@@ -38,6 +38,29 @@ public class OrderBoardTests
         new OrderBoardData(orders, stops, trips, costs, new() { [driver.Id] = driver.FullName }, new() { [truck.Id] = truck.Registration }), Now);
 
     [Fact]
+    public void A_running_trip_decides_the_group_of_an_order_still_marked_assigned()
+    {
+        var driving = Order("1", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));
+        var loading = Order("2", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));
+        var finished = Order("3", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));
+        Order("4", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));
+        Trip Of(TransportOrder order) => trips.Single(x => x.TransportOrderId == order.Id);
+        (Of(driving).Status, Of(driving).ExecutionState) = (TripStatus.Active, TripExecutionState.InTransit);
+        (Of(loading).Status, Of(loading).ExecutionState) = (TripStatus.Active, TripExecutionState.Loading);
+        Of(finished).Status = TripStatus.Completed;
+
+        var board = Build();
+        string Group(string number) => board.Rows.Single(x => x.Number == number).Group;
+
+        Assert.Equal("in-transit", Group("1"));
+        Assert.Equal("loading", Group("2"));
+        Assert.Equal("delivered", Group("3"));
+        Assert.Equal("planned", Group("4"));
+        Assert.Equal(1, board.Kpi.InTransit);
+        Assert.Equal(1, board.Kpi.Planned);
+    }
+
+    [Fact]
     public void Money_is_kept_apart_per_currency()
     {
         var first = Order("1", TransportOrderStatus.Assigned, 6600m, "EUR", Now.AddDays(2), Now.AddDays(5));

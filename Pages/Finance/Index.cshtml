@@ -65,7 +65,7 @@
 
             <div class="finance-context-copy">
                 <span>Finansijski kontekst</span>
-                <strong>@(b.DispatchMode ? "Dispatch · svi vozači" : b.Driver?.FullName ?? "Nema vozača")</strong>
+                <strong>@(b.DispatchMode ? "Dispečing · svi vozači" : b.Driver?.FullName ?? "Nema vozača")</strong>
 
                 <div class="finance-context-meta">
                     <a href="@(b.Driver is null ? "/drivers" : $"/drivers/details/{b.Driver.Id}")" class="finance-context-link"><span>@(b.Driver is null ? "—" : $"Vozač {b.Driver.EmployeeNumber}".Trim())</span></a>
@@ -82,7 +82,7 @@
             <a class="finance-mode-button @(b.DispatchMode ? "" : "active")" href="/finance">Moj pregled</a>
             @if (!b.IsDriverAccount)
             {
-                <a class="finance-mode-button @(b.DispatchMode ? "active" : "")" href="/finance?mode=dispatch">Dispatch</a>
+                <a class="finance-mode-button @(b.DispatchMode ? "active" : "")" href="/finance?mode=dispatch">Dispečing</a>
             }
         </div>
 
@@ -248,7 +248,7 @@
                 <header class="finance-card-header pm-panel-heading">
                     <div>
                         <div class="finance-card-kicker">
-                            FUEL CONTROL
+                            GORIVO I KARTICE
                         </div>
 
                         <h2>Gorivo i kartice</h2>
@@ -267,7 +267,7 @@
                         <div class="finance-physical-top">
                             <div>
                                 <span class="finance-card-provider">@(fuel?.Provider ?? "—")</span>
-                                <small>Fuel Card</small>
+                                <small>Kartica za gorivo</small>
                             </div>
 
                             <div class="finance-card-chip">
@@ -371,7 +371,7 @@
                 <header class="finance-card-header finance-card-header-stack-mobile">
                     <div>
                         <div class="finance-card-kicker">
-                            LEDGER
+                            KNJIGA TROŠKOVA
                         </div>
 
                         <h2>Finansijske transakcije</h2>
@@ -667,7 +667,7 @@
                 <header class="finance-card-header compact">
                     <div>
                         <div class="finance-card-kicker">
-                            PAYMENT METHODS
+                            NAČINI PLAĆANJA
                         </div>
 
                         <h3>Dodeljene kartice</h3>
@@ -713,7 +713,7 @@
             <div class="finance-modal-header">
                 <div>
                     <div class="finance-card-kicker">
-                        TRIP EXPENSE
+                        TROŠAK TURE
                     </div>
 
                     <h2>Novi putni trošak</h2>

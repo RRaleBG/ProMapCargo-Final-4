@@ -29,7 +29,7 @@
                 Nalozi
             </div>
             <p class="pm-page-subtitle">
-                Planiranje pickup/delivery naloga, cargo statusa i izvršenja transporta
+                Planiranje utovara i istovara, stanje tereta i izvršenje transporta
             </p>
         </div>
         <div class="pm-header-actions">
@@ -104,7 +104,7 @@
 
             <div class="pm-orders-field">
                 <label class="pm-orders-label pm-label" for="orderPickup">
-                    Pickup
+                    Utovar
                 </label>
                 <select id="orderPickup" class="pm-orders-select pm-select">
                     <option value="">Sve lokacije</option>
@@ -177,7 +177,7 @@
                         Lista transportnih naloga
                     </div>
                     <div class="pm-orders-table-subtitle">
-                        Operativni pregled pickup / delivery zahteva
+                        Operativni pregled naloga za utovar i istovar
                     </div>
                 </div>
 
@@ -195,10 +195,10 @@
 
                     <thead>
                         <tr>
-                            <th class="pm-orders-col-order">Order</th>
+                            <th class="pm-orders-col-order">Nalog</th>
                             <th class="pm-orders-col-customer">Kupac</th>
-                            <th class="pm-orders-col-route">Pickup / Delivery</th>
-                            <th class="pm-orders-col-cargo">Cargo</th>
+                            <th class="pm-orders-col-route">Utovar / istovar</th>
+                            <th class="pm-orders-col-cargo">Teret</th>
                             <th class="pm-orders-col-date">Termin</th>
                             <th class="pm-orders-col-price">Cena</th>
                             <th class="pm-orders-col-status">Status</th>
@@ -286,7 +286,7 @@
             else
             {
                 <div class="pm-orders-detail-head pm-panel-heading">
-                    <div class="pm-orders-detail-kicker">Selected order</div>
+                    <div class="pm-orders-detail-kicker">Izabrani nalog</div>
                     <div class="pm-orders-detail-title">Nema naloga</div>
                     <div class="pm-orders-detail-customer">Prvi nalog se unosi dugmetom „Novi nalog“.</div>
                 </div>

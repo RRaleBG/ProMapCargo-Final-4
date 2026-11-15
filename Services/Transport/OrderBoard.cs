@@ -137,6 +137,21 @@ public static class OrderBoardBuilder
         var delivery = stops.LastOrDefault(x => x.Type is TransportStopType.Unloading or TransportStopType.LoadingAndUnloading) ?? stops.LastOrDefault();
 
         var group = OrderLabels.Group(order.Status);
+
+        // The order's own status is not moved when the driver starts the trip (it stays
+        // "Assigned"), so an order on the road read "Planirano". The running trip says where
+        // the order really is.
+        if (group == "planned" && trip is { Status: TripStatus.Active or TripStatus.Paused })
+        {
+            group = trip.ExecutionState is TripExecutionState.Loading or TripExecutionState.Loaded or TripExecutionState.ReadyForDeparture
+                ? "loading"
+                : "in-transit";
+        }
+        else if (group is "planned" or "loading" or "in-transit" && trip is { Status: TripStatus.Completed })
+        {
+            group = "delivered";
+        }
+
         var late = stops.Any(x => x.Status is not (TransportStopStatus.Completed or TransportStopStatus.Skipped) && x.PlannedAt < now - LateAfter);
         if (late && group is not ("delivered" or "cancelled")) group = "delayed";
         var (groupLabel, groupCss) = OrderLabels.GroupBadge(group);
