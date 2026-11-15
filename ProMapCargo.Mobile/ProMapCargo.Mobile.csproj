@@ -34,9 +34,15 @@
 		<!-- App Identifier -->
 		<ApplicationId>rs.promapcargo.mobile</ApplicationId>
 
-		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<!--
+			Versions: the one place the app's version is written. ApplicationDisplayVersion is
+			what the user sees ("1.1"); ApplicationVersion is the build number Android and the
+			server's update check compare (it must grow with every published release).
+			Tools/release/build-release.ps1 uses these unless -Version / -Build are given;
+			the published copy is app-releases/version.json.
+		-->
+		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
+		<ApplicationVersion>13</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -80,6 +86,17 @@
 		<AndroidSigningKeyAlias>promapcargo</AndroidSigningKeyAlias>
 		<AndroidSigningStorePass>env:PROMAP_KEYSTORE_PASS</AndroidSigningStorePass>
 		<AndroidSigningKeyPass>env:PROMAP_KEYSTORE_PASS</AndroidSigningKeyPass>
+	</PropertyGroup>
+
+	<!--
+		Debug (Visual Studio) is its own app on the device: another id and name, so it is
+		installed beside the published release instead of replacing it. A Debug build over the
+		release removed the release with its offline maps and sign-in, and the update from the
+		server could not be installed over it (another signing key).
+	-->
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+		<ApplicationId>rs.promapcargo.mobile.debug</ApplicationId>
+		<ApplicationTitle>ProMap Cargo (debug)</ApplicationTitle>
 	</PropertyGroup>
 
 	<!--
