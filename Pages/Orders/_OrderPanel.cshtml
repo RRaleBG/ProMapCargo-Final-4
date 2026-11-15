@@ -1,0 +1,183 @@
+@model OrderRow
+@{
+    var o = Model;
+    string At(DateTimeOffset? value) => value is { } v ? DisplayFormat.Local(v).ToString("dd.MM.yyyy. · HH:mm", DisplayFormat.Culture) : "—";
+}
+<div class="pm-orders-detail-head pm-panel-heading">
+
+    <div class="pm-orders-detail-kicker">
+        Selected order
+    </div>
+
+    <div class="pm-orders-detail-title">@o.Number</div>
+
+    <div class="pm-orders-detail-customer">@o.Customer@(o.TripNumber is null ? "" : $" · tura {o.TripNumber}")</div>
+
+    <div class="pm-orders-detail-status">
+        <span class="pm-orders-badge @o.GroupCss">@o.GroupLabel</span>
+        <span class="pm-orders-detail-state">@o.StatusLabel</span>
+        <span class="pm-orders-priority @o.PriorityCss" title="Prioritet"><i></i>@o.PriorityLabel</span>
+    </div>
+
+</div>
+
+<div class="pm-orders-detail-body pm-panel-body">
+
+    <section class="pm-orders-detail-section">
+
+        <div class="pm-orders-detail-section-title pm-panel-title">
+            Transport route
+        </div>
+
+        <div class="pm-orders-detail-route">
+
+            <div class="pm-orders-route-line"></div>
+
+            @if (o.Stops.Count == 0)
+            {
+                <div class="pm-orders-detail-point">
+                    <span class="pm-orders-detail-point-dot"></span>
+                    <div class="pm-orders-detail-point-place">Nalog nema transportnih tačaka</div>
+                </div>
+            }
+            @foreach (var stop in o.Stops)
+            {
+                <div class="pm-orders-detail-point">
+                    <span class="pm-orders-detail-point-dot @(stop.Unloading ? "delivery" : "")"></span>
+                    <div class="pm-orders-detail-point-label">@stop.TypeLabel</div>
+                    <div class="pm-orders-detail-point-place">@stop.FullPlace</div>
+                    <div class="pm-orders-detail-point-time">@At(stop.PlannedAt) · @stop.StatusLabel</div>
+                </div>
+            }
+
+        </div>
+
+    </section>
+
+    <section class="pm-orders-detail-section">
+
+        <div class="pm-orders-detail-section-title pm-panel-title">
+            Cargo
+        </div>
+
+        <div class="pm-orders-detail-grid">
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Tip</div>
+                <div class="pm-orders-detail-stat-value">@(o.Cargo ?? "—")@(o.Hazmat ? " · ADR" : "")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Zapremina</div>
+                <div class="pm-orders-detail-stat-value">@(o.Volume ?? "—")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Težina</div>
+                <div class="pm-orders-detail-stat-value">@(o.Weight ?? "—")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Palete</div>
+                <div class="pm-orders-detail-stat-value">@(o.Pallets ?? "—")</div>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="pm-orders-detail-section">
+
+        <div class="pm-orders-detail-section-title pm-panel-title">
+            Execution
+        </div>
+
+        <div class="pm-orders-detail-grid">
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Tura</div>
+                <div class="pm-orders-detail-stat-value">
+                    @if (o.TripId is { } tripId)
+                    {
+                        <a href="/trips/details/@tripId">@(o.TripNumber ?? "Otvori")</a>
+                    }
+                    else
+                    {
+                        <text>—</text>
+                    }
+                </div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Vozilo</div>
+                <div class="pm-orders-detail-stat-value">
+                    @if (o.VehicleId is { } vehicleId && o.Vehicle is not null)
+                    {
+                        <a href="/vehicles/details/@vehicleId">@o.Vehicle</a>
+                    }
+                    else
+                    {
+                        <text>—</text>
+                    }
+                </div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Vozač</div>
+                <div class="pm-orders-detail-stat-value">
+                    @if (o.DriverId is { } driverId && o.Driver is not null)
+                    {
+                        <a href="/drivers/details/@driverId">@o.Driver</a>
+                    }
+                    else
+                    {
+                        <text>Nije dodeljen</text>
+                    }
+                </div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Napredak</div>
+                <div class="pm-orders-detail-stat-value">@(o.Progress ?? "—")</div>
+            </div>
+        </div>
+
+    </section>
+
+    @* Every amount in its own currency: the order's for price, advance and earning; costs per currency. *@
+    <section class="pm-orders-detail-section">
+
+        <div class="pm-orders-detail-section-title pm-panel-title">
+            Finansije
+        </div>
+
+        <div class="pm-orders-detail-grid">
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Cena transporta</div>
+                <div class="pm-orders-detail-stat-value">@(o.Price?.Text ?? "—")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Akontacija</div>
+                <div class="pm-orders-detail-stat-value">@(o.Advance?.Text ?? "—")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Zarada vozača</div>
+                <div class="pm-orders-detail-stat-value">@(o.DriverEarning is null ? o.DriverShare ?? "—" : $"{o.DriverEarning.Text} ({o.DriverShare})")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Troškovi</div>
+                <div class="pm-orders-detail-stat-value">@(o.Costs?.Text ?? "—")</div>
+            </div>
+        </div>
+
+    </section>
+
+    <section class="pm-orders-detail-section">
+
+        <div class="pm-orders-detail-section-title pm-panel-title">
+            Actions
+        </div>
+
+        <div class="pm-orders-detail-actions pm-card-actions pm-filter-group">
+            @if (o.TripId is { } openTripId)
+            {
+                <a href="/trips/details/@openTripId" class="pm-orders-btn primary pm-btn">Otvori turu</a>
+            }
+            @* The order form, filled with this order (PUT). *@
+            <a href="/orders/new?id=@o.Id" class="pm-orders-btn pm-btn">Izmeni</a>
+        </div>
+
+    </section>
+
+</div>

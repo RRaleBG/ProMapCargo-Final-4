@@ -354,6 +354,35 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         }).ToList();
     }
 
+    public async Task<OrderBoard> OrderBoardAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage");
+
+        // The same orders as the overview: the newest 500.
+        var orders = await db.TransportOrders.AsNoTracking()
+            .Where(x => x.CompanyId == companyId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(500)
+            .ToListAsync(ct);
+        var ids = orders.Select(x => x.Id).ToList();
+        var stops = await db.TransportStops.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && ids.Contains(x.TransportOrderId))
+            .ToListAsync(ct);
+        var trips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && ids.Contains(x.TransportOrderId))
+            .ToListAsync(ct);
+        var tripIds = trips.Select(x => x.Id).ToList();
+        var costs = await db.TransportCosts.AsNoTracking()
+            .Where(x => x.CompanyId == companyId &&
+                        ((x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value)) || (x.TripId != null && tripIds.Contains(x.TripId.Value))))
+            .ToListAsync(ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
+
+        return OrderBoardBuilder.Build(new OrderBoardData(orders, stops, trips, costs, drivers, vehicles), DateTimeOffset.UtcNow);
+    }
+
     public async Task<OrderDetails?> OrderDetailsAsync(Guid orderId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();

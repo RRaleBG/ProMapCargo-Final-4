@@ -13,6 +13,9 @@ public interface IOrderService
 
     Task<List<OrderOverview>> OrdersOverviewAsync(CancellationToken ct);
 
+    /// <summary>The Transportni nalozi page: counters and one row per order, labels and money resolved.</summary>
+    Task<OrderBoard> OrderBoardAsync(CancellationToken ct);
+
     Task<OrderDetails?> OrderDetailsAsync(Guid orderId, CancellationToken ct);
 
     Task<TransportOrder> UpdateOrderAsync(Guid orderId, CreateTransportOrderRequest request, CancellationToken ct);

@@ -16446,6 +16446,143 @@ select:focus-visible {
   }
 }
 
+/* The list fits its card. It was a fixed 945px table in a 764px card (at 1500px), so it
+   scrolled sideways and hid Status and Akcije: now the columns take the width their content
+   needs and long text wraps. Weight is under the cargo and priority under the status. */
+.pm-page--orders .pm-orders-table {
+  min-width: 0;
+  table-layout: auto;
+}
+
+.pm-page--orders .pm-orders-table th,
+.pm-page--orders .pm-orders-table td {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.pm-page--orders .pm-orders-table th:first-child,
+.pm-page--orders .pm-orders-table td:first-child {
+  padding-left: 16px;
+}
+
+.pm-orders-table .pm-orders-actions {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.pm-page--orders .pm-orders-order-id,
+.pm-page--orders .pm-orders-location-copy strong {
+  white-space: normal;
+}
+
+.pm-page--orders .pm-orders-table td {
+  overflow-wrap: break-word;
+}
+
+.pm-orders-table tbody tr:focus-visible {
+  outline: 1px solid var(--orders-border-strong);
+  outline-offset: -1px;
+}
+
+.pm-orders-price {
+  color: var(--orders-text);
+  font-weight: 600;
+}
+
+.pm-orders-table td .pm-orders-priority {
+  display: flex;
+  margin-top: 7px;
+}
+
+a.pm-orders-action {
+  text-decoration: none;
+}
+
+/* Number, customer and status under each other (pm-panel-heading puts them in one row). */
+.pm-page--orders .pm-orders-detail-head {
+  display: block;
+}
+
+.pm-orders-detail-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.pm-orders-detail-state {
+  color: var(--orders-muted);
+  font-size: var(--pm-font-xs);
+}
+
+.pm-orders-detail-card[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* A narrow list (phone, or beside the panel on a small screen): one card per order instead
+   of a table wider than its card. */
+.pm-orders-table-card {
+  container: orders-list / inline-size;
+}
+
+@container orders-list (max-width: 719px) {
+  .pm-page--orders .pm-orders-table,
+  .pm-page--orders .pm-orders-table tbody {
+    display: block;
+  }
+
+  .pm-page--orders .pm-orders-table thead {
+    display: none;
+  }
+
+  .pm-page--orders .pm-orders-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 12px 14px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--orders-border);
+  }
+
+  .pm-page--orders .pm-orders-table tbody tr[hidden] {
+    display: none;
+  }
+
+  .pm-page--orders .pm-orders-table tbody tr:hover {
+    background: rgba(45, 212, 191, 0.035);
+  }
+
+  .pm-page--orders .pm-orders-table tbody tr.selected {
+    background: rgba(16, 185, 129, 0.065);
+  }
+
+  .pm-page--orders .pm-orders-table tbody tr td,
+  .pm-page--orders .pm-orders-table tbody tr td:first-child,
+  .pm-page--orders .pm-orders-table tbody tr:hover td {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .pm-page--orders .pm-orders-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--orders-dim);
+    font-size: var(--pm-font-2xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .pm-page--orders .pm-orders-table td[data-label="Relacija"] {
+    grid-column: span 2;
+  }
+
+  .pm-orders-table .pm-orders-actions {
+    flex-direction: row;
+  }
+}
+
 /* =========================================================
    ProMap Cargo · Orders / New
    Tabbed form

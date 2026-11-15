@@ -2,10 +2,24 @@
 @model ProMapCargo.Api.Pages.Orders.IndexModel
 @{
     ViewData["Title"] = "Transportni nalozi · ProMap Cargo";
+    var b = Model.Board;
+    var k = b.Kpi;
+    var total = b.Rows.Count;
+    (string Label, int Value, string Meta, string Css, string Icon)[] cards =
+    [
+        ("Ukupno naloga", k.Total, $"ugovoreno {k.Value.Text}", "compliance-kpi-total", "clipboard-list"),
+        ("U transportu", k.InTransit, "trenutno izvršenje", "compliance-kpi-info", "truck"),
+        ("Planirano", k.Planned, "čeka dodelu ture", "compliance-kpi-neutral", "calendar-clock"),
+        ("Kašnjenja", k.Delayed, "zahteva pažnju", "compliance-kpi-warning", "clock-alert"),
+        ("Isporuke danas", k.DeliveriesToday, $"{k.DeliveredToday} uspešno završeno", "compliance-kpi-good", "package-check"),
+    ];
+    // Value of the status filters and its name; a late order is "delayed", whatever its status.
+    var groups = new[] { "planned", "loading", "in-transit", "delivered", "delayed" };
 }
 
-<div class="pm-page pm-page--orders" data-module="orders">   
-
+@* Rendered by the server (OrderService.OrderBoardAsync), money per currency; orders-index.js only
+   filters and pages the rows and loads another order's panel (?handler=Panel). *@
+<div class="pm-page pm-page--orders" data-module="orders" data-selected="@Model.Selected?.Id">
 
     <!-- Page Header -->
     <header class="pm-header pm-page-header">
@@ -20,10 +34,10 @@
         </div>
         <div class="pm-header-actions">
 
-            <button class="pm-btn" type="button" id="ordersRefresh">
+            <a class="pm-btn" href="/orders" id="ordersRefresh">
                 <span> <i data-lucide="refresh-cw" class="compliance-kpi-icon"></i> </span>
                 <small>Osveži</small>
-            </button>
+            </a>
 
             <a class="pm-btn pm-btn-primary" href="/orders/new" id="newOrder">
                 <span> <i data-lucide="plus" class="compliance-kpi-icon"></i> </span>
@@ -32,550 +46,253 @@
         </div>
     </header>
 
-
-       
     <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--5" aria-label="Statistika naloga">
-        <article class="compliance-kpi compliance-kpi-total pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Ukupno naloga</span>
-                <i data-lucide="clipboard-list" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiTotal">—</strong>
-            <span class="compliance-kpi-meta">aktivni operativni period</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-info pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">U transportu</span>
-                <i data-lucide="truck" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiTransit">—</strong>
-            <span class="compliance-kpi-meta">trenutno izvršenje</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Planirano</span>
-                <i data-lucide="calendar-clock" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiPlanned">—</strong>
-            <span class="compliance-kpi-meta">čeka dodelu ture</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Kašnjenja</span>
-                <i data-lucide="clock-alert" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiDelayed">—</strong>
-            <span class="compliance-kpi-meta">zahteva pažnju</span>
-        </article>
-
-        <article class="compliance-kpi compliance-kpi-good pm-kpi">
-            <div class="compliance-kpi-top">
-                <span class="compliance-kpi-label">Isporuke danas</span>
-                <i data-lucide="package-check" class="compliance-kpi-icon" aria-hidden="true"></i>
-            </div>
-            <strong class="compliance-kpi-value" id="kpiDeliveredToday">—</strong>
-            <span class="compliance-kpi-meta"><span id="kpiDeliveredMeta">—</span></span>
-        </article>
+        @foreach (var card in cards)
+        {
+            <article class="compliance-kpi @card.Css pm-kpi">
+                <div class="compliance-kpi-top">
+                    <span class="compliance-kpi-label">@card.Label</span>
+                    <i data-lucide="@card.Icon" class="compliance-kpi-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="compliance-kpi-value">@card.Value</strong>
+                <span class="compliance-kpi-meta">@card.Meta</span>
+            </article>
+        }
     </section>
 
     <section class="pm-orders-filter-card pm-panel pm-card">
 
-            <div class="pm-orders-filter-head pm-toolbar">
+        <div class="pm-orders-filter-head pm-toolbar">
 
-                <div>
-
-                    <div class="pm-orders-filter-title pm-panel-title">
-                        Pretraga i filteri
-                    </div>
-
-                    <div class="pm-orders-filter-subtitle pm-panel-subtitle">
-                        Filtriraj naloge prema kupcu, relaciji, statusu i datumu
-                    </div>
-
+            <div>
+                <div class="pm-orders-filter-title pm-panel-title">
+                    Pretraga i filteri
                 </div>
-
-                <button type="button" class="pm-orders-filter-reset pm-btn pm-btn-ghost" id="resetFilters">
-                    Resetuj filtere
-                </button>
-
+                <div class="pm-orders-filter-subtitle pm-panel-subtitle">
+                    Filtriraj naloge prema kupcu, relaciji, statusu i datumu
+                </div>
             </div>
 
-            <div class="pm-orders-filters">
+            <button type="button" class="pm-orders-filter-reset pm-btn pm-btn-ghost" id="resetFilters">
+                Resetuj filtere
+            </button>
 
-                <div class="pm-orders-field">
+        </div>
 
-                    <label class="pm-orders-label pm-label" for="orderSearch">
-                        Pretraga
-                    </label>
+        <div class="pm-orders-filters">
 
-                    <input id="orderSearch" class="pm-orders-input pm-input" type="search"
-                           placeholder="ID naloga, kupac, referenca..." autocomplete="off" />
+            <div class="pm-orders-field">
+                <label class="pm-orders-label pm-label" for="orderSearch">
+                    Pretraga
+                </label>
+                <input id="orderSearch" class="pm-orders-input pm-input" type="search"
+                       placeholder="ID naloga, kupac, referenca..." autocomplete="off" />
+            </div>
 
-                </div>
-
-                <div class="pm-orders-field">
-
-                    <label class="pm-orders-label pm-label" for="orderCustomer">
-                        Kupac
-                    </label>
-
-                    <select id="orderCustomer" class="pm-orders-select pm-select">
+            <div class="pm-orders-field">
+                <label class="pm-orders-label pm-label" for="orderCustomer">
+                    Kupac
+                </label>
+                <select id="orderCustomer" class="pm-orders-select pm-select">
                     <option value="">Svi kupci</option>
+                    @foreach (var customer in b.Customers)
+                    {
+                        <option value="@customer">@customer</option>
+                    }
                 </select>
+            </div>
 
-                </div>
-
-                <div class="pm-orders-field">
-
-                    <label class="pm-orders-label pm-label" for="orderPickup">
-                        Pickup
-                    </label>
-
-                    <select id="orderPickup" class="pm-orders-select pm-select">
+            <div class="pm-orders-field">
+                <label class="pm-orders-label pm-label" for="orderPickup">
+                    Pickup
+                </label>
+                <select id="orderPickup" class="pm-orders-select pm-select">
                     <option value="">Sve lokacije</option>
+                    @foreach (var pickup in b.Pickups)
+                    {
+                        <option value="@pickup">@pickup</option>
+                    }
                 </select>
-
-                </div>
-
-                <div class="pm-orders-field">
-
-                    <label class="pm-orders-label pm-label" for="orderStatus">
-                        Status
-                    </label>
-
-                    <select id="orderStatus" class="pm-orders-select pm-select">
-
-                        <option value="">Svi statusi</option>
-                        <option value="in-transit">U transportu</option>
-                        <option value="loading">Utovar</option>
-                        <option value="planned">Planirano</option>
-                        <option value="delivered">Isporučeno</option>
-                        <option value="delayed">Kasni</option>
-
-                    </select>
-
-                </div>
-
-                <div class="pm-orders-field">
-
-                    <label class="pm-orders-label pm-label" for="orderDate">
-                        Datum
-                    </label>
-
-                    <select id="orderDate" class="pm-orders-select pm-select">
-
-                        <option value="">Svi datumi</option>
-                        <option value="today">Danas</option>
-                        <option value="tomorrow">Sutra</option>
-                        <option value="week">Ove nedelje</option>
-
-                    </select>
-
-                </div>
-
-                <button type="button" class="pm-orders-filter-action pm-btn pm-btn-primary" id="applyFilters">
-
-                    Primeni
-
-                </button>
-
             </div>
 
-            <div class="pm-orders-status-row pm-filter-group">
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn active pm-btn" data-status="all">
-
-                    Svi
-
-                    <span class="count">
-                        128
-                    </span>
-
-                </button>
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="planned">
-
-                    Planirano
-
-                    <span class="count">
-                        52
-                    </span>
-
-                </button>
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="loading">
-
-                    Utovar
-
-                    <span class="count">
-                        18
-                    </span>
-
-                </button>
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="in-transit">
-
-                    U transportu
-
-                    <span class="count">
-                        37
-                    </span>
-
-                </button>
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="delivered">
-
-                    Isporučeno
-
-                    <span class="count">
-                        13
-                    </span>
-
-                </button>
-
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="delayed">
-
-                    Kasni
-
-                    <span class="count">
-                        8
-                    </span>
-
-                </button>
-
+            <div class="pm-orders-field">
+                <label class="pm-orders-label pm-label" for="orderStatus">
+                    Status
+                </label>
+                <select id="orderStatus" class="pm-orders-select pm-select">
+                    <option value="">Svi statusi</option>
+                    @foreach (var group in groups.Append("cancelled"))
+                    {
+                        <option value="@group">@OrderLabels.GroupBadge(group).Label</option>
+                    }
+                </select>
             </div>
 
-        </section>
+            <div class="pm-orders-field">
+                <label class="pm-orders-label pm-label" for="orderDate">
+                    Datum
+                </label>
+                @* By the planned pickup; the server marks each row (data-when), in Europe/Belgrade. *@
+                <select id="orderDate" class="pm-orders-select pm-select">
+                    <option value="">Svi datumi</option>
+                    <option value="today">Danas</option>
+                    <option value="tomorrow">Sutra</option>
+                    <option value="week">Narednih 7 dana</option>
+                </select>
+            </div>
+
+            <button type="button" class="pm-orders-filter-action pm-btn pm-btn-primary" id="applyFilters">
+                Primeni
+            </button>
+
+        </div>
+
+        <div class="pm-orders-status-row pm-filter-group">
+
+            <button type="button" class="pm-orders-status-chip pm-filter-btn active pm-btn" data-status="all">
+                Svi
+                <span class="count">@total</span>
+            </button>
+
+            @foreach (var group in groups)
+            {
+                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="@group">
+                    @OrderLabels.GroupBadge(group).Label
+                    <span class="count">@b.CountOf(group)</span>
+                </button>
+            }
+
+        </div>
+
+    </section>
 
     <section class="pm-orders-main-grid">
 
-            <article class="pm-orders-table-card pm-panel">
+        <article class="pm-orders-table-card pm-panel">
 
-                <div class="pm-orders-table-head pm-panel-heading">
+            <div class="pm-orders-table-head pm-panel-heading">
 
-                    <div>
-
-                        <div class="pm-orders-table-title">
-                            Lista transportnih naloga
-                        </div>
-
-                        <div class="pm-orders-table-subtitle">
-                            Operativni pregled pickup / delivery zahteva
-                        </div>
-
+                <div>
+                    <div class="pm-orders-table-title">
+                        Lista transportnih naloga
                     </div>
-
-                    <div class="pm-orders-result-count">
-                        Prikazano:
-                        <strong id="visibleOrderCount">
-                            5
-                        </strong>
-                        naloga
+                    <div class="pm-orders-table-subtitle">
+                        Operativni pregled pickup / delivery zahteva
                     </div>
-
                 </div>
 
-                <div class="pm-orders-table-scroll pm-panel-body">
+                <div class="pm-orders-result-count">
+                    Prikazano:
+                    <strong id="visibleOrderCount">@total</strong>
+                    naloga
+                </div>
 
-                    <table class="pm-orders-table">
+            </div>
 
-                        <thead>
+            <div class="pm-orders-table-scroll pm-panel-body">
 
-                            <tr>
+                <table class="pm-orders-table">
 
-                                <th style="width:125px;">
-                                    Order
-                                </th>
+                    <thead>
+                        <tr>
+                            <th class="pm-orders-col-order">Order</th>
+                            <th class="pm-orders-col-customer">Kupac</th>
+                            <th class="pm-orders-col-route">Pickup / Delivery</th>
+                            <th class="pm-orders-col-cargo">Cargo</th>
+                            <th class="pm-orders-col-date">Termin</th>
+                            <th class="pm-orders-col-price">Cena</th>
+                            <th class="pm-orders-col-status">Status</th>
+                            <th class="pm-orders-col-actions">Akcije</th>
+                        </tr>
+                    </thead>
 
-                                <th style="width:125px;">
-                                    Kupac
-                                </th>
-
-                                <th style="width:185px;">
-                                    Pickup / Delivery
-                                </th>
-
-                                <th style="width:105px;">
-                                    Cargo
-                                </th>
-
-                                <th style="width:70px;">
-                                    Težina
-                                </th>
-
-                                <th style="width:90px;">
-                                    Termin
-                                </th>
-
-                                <th style="width:90px;">
-                                    Status
-                                </th>
-
-                                <th style="width:75px;">
-                                    Prioritet
-                                </th>
-
-                                <th style="width:80px;">
-                                    Akcije
-                                </th>
-
+                    <tbody id="ordersTableBody">
+                        @foreach (var o in b.Rows)
+                        {
+                            var pickupAt = o.Pickup?.PlannedAt is { } p ? DisplayFormat.Local(p) : (DateTimeOffset?)null;
+                            var deliveryAt = o.Delivery?.PlannedAt is { } d ? DisplayFormat.Local(d) : (DateTimeOffset?)null;
+                            <tr class="pm-order-row @(o.Id == Model.Selected?.Id ? "selected" : "")" tabindex="0"
+                                data-order-id="@o.Id" data-status="@o.Status" data-group="@o.Group" data-customer="@o.Customer"
+                                data-pickup="@o.Pickup?.Place" data-when="@o.When" data-search="@o.Search">
+                                <td data-label="Nalog">
+                                    <div class="pm-orders-order-id">@o.Number</div>
+                                    <div class="pm-orders-order-ref">@(o.TripNumber is null ? "bez ture" : $"tura {o.TripNumber}")</div>
+                                </td>
+                                <td data-label="Kupac">
+                                    <div class="pm-orders-customer">@o.Customer</div>
+                                </td>
+                                <td data-label="Relacija">
+                                    <div class="pm-orders-location">
+                                        <span class="pm-orders-location-point"></span>
+                                        <div class="pm-orders-location-copy">
+                                            <strong>@(o.Pickup?.Place ?? "—")</strong>
+                                            <small>@(o.Pickup?.TypeLabel ?? "Utovar") · @(pickupAt?.ToString("HH:mm", DisplayFormat.Culture) ?? "—")</small>
+                                        </div>
+                                    </div>
+                                    <div class="pm-orders-route-arrow">↓</div>
+                                    <div class="pm-orders-location">
+                                        <span class="pm-orders-location-point delivery"></span>
+                                        <div class="pm-orders-location-copy">
+                                            <strong>@(o.Delivery?.Place ?? "—")</strong>
+                                            <small>@(o.Delivery?.TypeLabel ?? "Istovar") · @(deliveryAt?.ToString("dd.MM.yyyy.", DisplayFormat.Culture) ?? "—")</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td data-label="Teret">
+                                    <div class="pm-orders-cargo">@(o.Cargo ?? "—")</div>
+                                    <small>@string.Join(" · ", new[] { o.Weight, o.Pallets, o.Hazmat ? "ADR" : null }.Where(x => x is not null))</small>
+                                </td>
+                                <td data-label="Termin">
+                                    <div class="pm-orders-date">@(pickupAt?.ToString("dd.MM.yyyy.", DisplayFormat.Culture) ?? "—")</div>
+                                    <small>@pickupAt?.ToString("HH:mm", DisplayFormat.Culture)</small>
+                                </td>
+                                <td data-label="Cena">
+                                    <div class="pm-orders-price">@(o.Price?.Text ?? "—")</div>
+                                </td>
+                                <td data-label="Status">
+                                    <span class="pm-orders-badge @o.GroupCss" title="@o.StatusLabel">@o.GroupLabel</span>
+                                    <div class="pm-orders-priority @o.PriorityCss" title="Prioritet"><i></i>@o.PriorityLabel</div>
+                                </td>
+                                <td data-label="Akcije">
+                                    <div class="pm-orders-actions">
+                                        <button type="button" class="pm-orders-action" title="Detalji" aria-label="Detalji naloga @o.Number">→</button>
+                                        <a class="pm-orders-action" href="/orders/new?id=@o.Id" title="Izmeni" aria-label="Izmeni nalog @o.Number">⋮</a>
+                                    </div>
+                                </td>
                             </tr>
+                        }
+                    </tbody>
 
-                        </thead>
+                </table>
 
-                        <tbody id="ordersTableBody">
-
-                        </tbody>
-
-                    </table>
-
-                    <div class="pm-orders-empty" id="ordersEmpty">
-                        Nema naloga koji odgovaraju izabranim filterima.
-                    </div>
-
+                <div class="pm-orders-empty" id="ordersEmpty" style="@(total == 0 ? "display:block" : null)">
+                    @(total == 0 ? "Nema naloga. Prvi nalog se unosi dugmetom „Novi nalog“." : "Nema naloga koji odgovaraju izabranim filterima.")
                 </div>
 
-                <div class="pm-orders-pagination pm-toolbar">
+            </div>
 
-                    <div class="pm-orders-pagination-info" id="ordersPaginationInfo">
-                        —
-                    </div>
+            <div class="pm-orders-pagination pm-toolbar">
+                <div class="pm-orders-pagination-info" id="ordersPaginationInfo"></div>
+                <div class="pm-orders-pagination-actions pm-filter-group" id="ordersPagination"></div>
+            </div>
 
-                    <div class="pm-orders-pagination-actions pm-filter-group" id="ordersPagination">
-                    </div>
+        </article>
 
-                </div>
-
-            </article>
-
-            <aside class="pm-orders-detail-card pm-panel pm-card">
-
+        <aside class="pm-orders-detail-card pm-panel pm-card" id="orderDetails" aria-live="polite">
+            @if (Model.Selected is { } selected)
+            {
+                <partial name="_OrderPanel" model="selected" />
+            }
+            else
+            {
                 <div class="pm-orders-detail-head pm-panel-heading">
-
-                    <div class="pm-orders-detail-kicker">
-                        Selected order
-                    </div>
-
-                    <div class="pm-orders-detail-title" id="detailOrderId">
-                        ORD-2026-00128
-                    </div>
-
-                    <div class="pm-orders-detail-customer" id="detailCustomer">
-                        ACME Logistics · REF-ACM-8841
-                    </div>
-
-                    <div class="pm-orders-detail-status">
-
-                        <span class="pm-orders-badge green" id="detailStatus">—</span>
-
-                    </div>
-
+                    <div class="pm-orders-detail-kicker">Selected order</div>
+                    <div class="pm-orders-detail-title">Nema naloga</div>
+                    <div class="pm-orders-detail-customer">Prvi nalog se unosi dugmetom „Novi nalog“.</div>
                 </div>
+            }
+        </aside>
 
-                <div class="pm-orders-detail-body pm-panel-body">
-
-                    <section class="pm-orders-detail-section">
-
-                        <div class="pm-orders-detail-section-title pm-panel-title">
-                            Transport route
-                        </div>
-
-                        <div class="pm-orders-detail-route">
-
-                            <div class="pm-orders-route-line"></div>
-
-                            <div class="pm-orders-detail-point">
-
-                                <span class="pm-orders-detail-point-dot"></span>
-
-                                <div class="pm-orders-detail-point-label" id="detailPickupLabel">
-                                    Pickup
-                                </div>
-
-                                <div class="pm-orders-detail-point-place" id="detailPickupPlace">
-                                    Beograd, Srbija
-                                </div>
-
-                                <div class="pm-orders-detail-point-time" id="detailPickupTime">
-                                    18.09.2026 · 08:00–10:00
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-point">
-
-                                <span class="pm-orders-detail-point-dot delivery"></span>
-
-                                <div class="pm-orders-detail-point-label" id="detailDeliveryLabel">
-                                    Delivery
-                                </div>
-
-                                <div class="pm-orders-detail-point-place" id="detailDeliveryPlace">
-                                    München, Germany
-                                </div>
-
-                                <div class="pm-orders-detail-point-time" id="detailDeliveryTime">
-                                    18.09.2026 · ETA 18:40
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </section>
-
-                    <section class="pm-orders-detail-section">
-
-                        <div class="pm-orders-detail-section-title pm-panel-title">
-                            Cargo
-                        </div>
-
-                        <div class="pm-orders-detail-grid">
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Tip
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailCargo">
-                                    Industrijska roba
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Operacija
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailOperation">
-                                    FTL
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Težina
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailWeight">
-                                    18 t
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Palete
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailPallets">
-                                    14
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </section>
-
-                    <section class="pm-orders-detail-section">
-
-                        <div class="pm-orders-detail-section-title pm-panel-title">
-                            Execution
-                        </div>
-
-                        <div class="pm-orders-detail-grid">
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Tura
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailTrip">
-                                    TRP-8841
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Vozilo
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailVehicle">
-                                    BG-241-AA
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Vozač
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailDriver">
-                                    M. Petrović
-                                </div>
-
-                            </div>
-
-                            <div class="pm-orders-detail-stat">
-
-                                <div class="pm-orders-detail-stat-label">
-                                    Napredak
-                                </div>
-
-                                <div class="pm-orders-detail-stat-value" id="detailProgress">
-                                    68%
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </section>
-
-                    <section class="pm-orders-detail-section">
-
-                        <div class="pm-orders-detail-section-title pm-panel-title">
-                            Actions
-                        </div>
-
-                        <div class="pm-orders-detail-actions pm-card-actions pm-filter-group">
-
-                            <a href="/trips" class="pm-orders-btn primary pm-btn" id="detailTripLink">
-                                Otvori turu
-                            </a>
-
-                            <button type="button" class="pm-orders-btn pm-btn" id="editOrderButton">
-                                Izmeni
-                            </button>
-
-                            <button type="button" class="pm-orders-btn pm-btn" id="orderMoreButton">
-                                Više
-                            </button>
-
-                        </div>
-
-                    </section>
-
-                </div>
-
-            </aside>
-
-        </section>
+    </section>
 
 </div>
-
