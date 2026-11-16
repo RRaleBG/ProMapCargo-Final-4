@@ -98,42 +98,12 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
         return OperatingSystem.IsAndroidVersionAtLeast(28) ? info.LongVersionCode : info.VersionCode;
     }
 
-    private void Notify(string version, string? notes)
-    {
-        var context = ApplicationContext!;
-        if (context.GetSystemService(Context.NotificationService) is not NotificationManager manager)
-        {
-            return;
-        }
-
-        if (OperatingSystem.IsAndroidVersionAtLeast(26) && manager.GetNotificationChannel(Channel) is null)
-        {
-            manager.CreateNotificationChannel(new NotificationChannel(Channel, "Ažuriranja aplikacije", NotificationImportance.High));
-        }
-
-        var open = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName ?? string.Empty);
-        var flags = OperatingSystem.IsAndroidVersionAtLeast(23)
-            ? PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent
-            : PendingIntentFlags.UpdateCurrent;
-        var pending = open is null ? null : PendingIntent.GetActivity(context, NotificationId, open, flags);
-        var text = string.IsNullOrWhiteSpace(notes) ? "Dodirnite za ažuriranje aplikacije." : notes;
-
-        var builder = new NotificationCompat.Builder(context, Channel)
-            .SetSmallIcon(Resource.Drawable.ic_stat_tracking)!
-            .SetContentTitle($"ProMap Cargo: nova verzija {version}")!
-            .SetContentText(text)!
-            .SetStyle(new NotificationCompat.BigTextStyle().BigText(text))!
-            .SetColor(unchecked((int)0xFF10B981))!
-            .SetPriority(NotificationCompat.PriorityHigh)!
-            .SetAutoCancel(true)!
-            .SetContentIntent(pending)!;
-
-        // The app icon next to the text (the small icon in the status bar must be one colour).
-        if (BitmapFactory.DecodeResource(context.Resources, Resource.Mipmap.appicon) is { } icon)
-        {
-            builder.SetLargeIcon(icon);
-        }
-
-        manager.Notify(NotificationId, builder.Build()!);
-    }
+    // Through the app's one notification helper: the same channel (pop-up, sound, vibration)
+    // as an update found while the app is open.
+    private static void Notify(string version, string? notes)
+        => Services.LocalNotifications.Show(
+            NotificationId,
+            $"ProMap Cargo: nova verzija {version}",
+            string.IsNullOrWhiteSpace(notes) ? "Dodirnite za ažuriranje aplikacije." : notes,
+            Channel);
 }

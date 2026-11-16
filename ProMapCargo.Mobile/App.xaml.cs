@@ -29,8 +29,12 @@ public partial class App : Application
         {
             if (session.IsSignedIn)
             {
+                // Signed in (the app is in front): messages stay live in the background.
+                LiveMessages.Start();
                 return;
             }
+
+            LiveMessages.Stop();
 
             // Nothing keeps running for an account that is gone (GPS service, chat retries).
             // The GPS queue stays: it is sent when the driver signs in again.
@@ -76,6 +80,10 @@ public partial class App : Application
 
         window.Page = appShell;
         AppSettings.ApplyKeepScreenOn();
+        if (signedIn)
+        {
+            LiveMessages.Start();
+        }
         SafeUi.Run(async () =>
         {
             await AppNavigation.GoToAsync(StartRoute(signedIn));
@@ -100,6 +108,12 @@ public partial class App : Application
         if (!initialNavigationApplied)
         {
             return;
+        }
+
+        if (session.IsSignedIn)
+        {
+            // Again after the system stopped it (memory) or the app was updated.
+            LiveMessages.Start();
         }
 
         // Messages that came while the app was in the background, and a newer version.

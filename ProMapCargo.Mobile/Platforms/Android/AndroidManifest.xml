@@ -13,6 +13,8 @@
 	<!-- GPS with the screen off during navigation and a running trip (LocationTrackingService). -->
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+	<!-- Messages and notifications live while the app is in the background (LiveMessagesService). -->
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 	<!-- Android 13+: the notification of the tracking service. -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<!-- Short vibration when the arrival at a stop is recorded automatically. -->
