@@ -169,8 +169,6 @@ public sealed class MessagesViewModel : ViewModelBase
 
     public bool CanGoBack => ShowBackBar;
 
-    public string BackText => View == MessagesView.HistoryThread ? "← Vozači" : "← Poruke";
-
     /// <summary>The list: "Poruke" as the page title; elsewhere the bar with "Nazad" and whose it is.</summary>
     public bool ShowListHeader => View == MessagesView.Contacts;
 
@@ -184,7 +182,8 @@ public sealed class MessagesViewModel : ViewModelBase
 
     public string HeaderDetail => View switch
     {
-        MessagesView.Conversation => openContact?.Role ?? string.Empty,
+        // A private conversation: only the name and the photo.
+        MessagesView.Conversation => string.Empty,
         _ => "dispečing · samo čitanje",
     };
 
@@ -826,7 +825,6 @@ public sealed class MessagesViewModel : ViewModelBase
         RaisePropertyChanged(nameof(ShowThreads));
         RaisePropertyChanged(nameof(ShowBackBar));
         RaisePropertyChanged(nameof(CanGoBack));
-        RaisePropertyChanged(nameof(BackText));
         RaisePropertyChanged(nameof(ConversationTitle));
         RaisePropertyChanged(nameof(ShowListHeader));
         RaiseHeader();

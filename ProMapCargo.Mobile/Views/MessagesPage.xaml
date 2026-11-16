@@ -33,15 +33,17 @@
 
         <!--  Header of a conversation: back to the list on the left, the person on the right  -->
         <Grid
-            Padding="8,10,16,8"
+            Padding="16,14,16,8"
             ColumnDefinitions="Auto,*,Auto"
-            ColumnSpacing="10"
+            ColumnSpacing="12"
             IsVisible="{Binding ShowBackBar}">
-            <Button
+            <!--  The app's usual back button (same icon and style as the other pages)  -->
+            <ImageButton
+                BackgroundColor="{StaticResource SurfaceOverlay}"
                 Command="{Binding BackCommand}"
-                SemanticProperties.Description="Nazad na listu"
-                Style="{StaticResource PmGhostButton}"
-                Text="{Binding BackText}"
+                SemanticProperties.Description="Nazad"
+                Source="ic_back.svg"
+                Style="{StaticResource PmMapFloatingButton}"
                 VerticalOptions="Center" />
             <VerticalStackLayout
                 Grid.Column="1"
@@ -58,6 +60,7 @@
                     TextColor="{StaticResource TextPrimary}" />
                 <Label
                     HorizontalOptions="End"
+                    IsVisible="{Binding HeaderDetail, Converter={StaticResource StringNotEmptyConverter}}"
                     Style="{StaticResource PmRowDetailLabel}"
                     Text="{Binding HeaderDetail}" />
             </VerticalStackLayout>
