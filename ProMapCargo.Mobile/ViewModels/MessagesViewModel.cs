@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Net;
 using System.Windows.Input;
 using ProMapCargo.Mobile.Models;
@@ -7,7 +8,7 @@ using ProMapCargo.Mobile.Services;
 namespace ProMapCargo.Mobile.ViewModels;
 
 /// <summary>
-/// One row of "Poruke": a chat message (bubble, mine on the right) or an alert/route
+/// One row of a conversation: a chat message (bubble, mine on the right) or an alert/route
 /// card from the system; sorted by time, newest at the bottom like a chat.
 /// </summary>
 public sealed record MessageItem(
@@ -23,38 +24,72 @@ public sealed record MessageItem(
     bool IsWarning,
     bool IsOpen);
 
-/// <summary>A driver in the dispatch chat list (administrator / dispatcher on the phone).</summary>
+/// <summary>Someone in the list of "Poruke": everyone in the company with a role.</summary>
+public sealed record ContactItem(Guid UserId, string Name, string Role, string LastText, string Meta, int Unread, DateTimeOffset? LastAt)
+{
+    public bool HasUnread => Unread > 0;
+
+    public string UnreadText => Unread > 99 ? "99+" : Unread.ToString(CultureInfo.InvariantCulture);
+
+    public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+}
+
+/// <summary>A driver in the older dispatch chat (history, administrator / dispatcher).</summary>
 public sealed record ChatThreadItem(Guid DriverId, string DriverName, string LastText, string Meta, int Unread)
 {
     public bool HasUnread => Unread > 0;
-    public string UnreadText => Unread > 99 ? "99+" : Unread.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string UnreadText => Unread > 99 ? "99+" : Unread.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>What "Poruke" shows.</summary>
+public enum MessagesView
+{
+    /// <summary>Everyone to write to (the start of the tab).</summary>
+    Contacts,
+
+    /// <summary>A private conversation with one person; the only place to write.</summary>
+    Conversation,
+
+    /// <summary>Driver: the older chat with dispatch and the alerts of his trips (read only).</summary>
+    History,
+
+    /// <summary>Dispatch: the drivers of the older chat (read only).</summary>
+    HistoryThreads,
+
+    /// <summary>Dispatch: one driver's older chat (read only).</summary>
+    HistoryThread,
 }
 
 /// <summary>
-/// "Poruke": live chat with dispatch (SignalR) together with the alerts on the driver's
-/// trips and the routes sent by dispatch. The last list stays on the phone for no signal.
+/// "Poruke": the list of everyone in the company; a tap opens a private conversation with that
+/// person (live over SignalR, kept on the phone for no signal). The older chat with dispatch
+/// stays readable under "Ranije poruke".
 /// </summary>
 public sealed class MessagesViewModel : ViewModelBase
 {
-    private const string CacheKey = "messages";
+    private const string AlertsCacheKey = "messages";
     private const string ChatCacheKey = "chat";
+    private const string ContactsCacheKey = "contacts";
     private readonly ApiClient apiClient;
     private readonly MobileSessionService session;
     private readonly DriverDataCache cache;
     private readonly ChatClient chat;
     private readonly IMobileNotifier notifier;
+    private List<ContactItem> allContacts = [];
+    private List<DirectMessage> conversation = [];
     private List<DriverMessage> alerts = [];
-    private List<ChatMessage> chatMessages = [];
+    private List<ChatMessage> historyMessages = [];
+    private MessagesView view = MessagesView.Contacts;
+    private ContactItem? openContact;
+    private ChatThreadItem? openThread;
     private string statusText = string.Empty;
     private string draft = string.Empty;
+    private string search = string.Empty;
+    private string historyNote = string.Empty;
     private bool isBusy;
     private bool isSending;
     private bool isPullRefreshing;
     private bool showSignIn;
-    private bool showNotDriver;
-    // Administrator / dispatcher: list of drivers, then the conversation with one of them.
-    private bool isDispatchMode;
-    private ChatThreadItem? selectedThread;
 
     public MessagesViewModel(ApiClient apiClient, MobileSessionService session, DriverDataCache cache, ChatClient chat, IMobileNotifier notifier)
     {
@@ -70,40 +105,20 @@ public sealed class MessagesViewModel : ViewModelBase
         });
         SignInCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Login));
         SendCommand = new Command(async () => await SendAsync(), () => CanSend);
+        OpenContactCommand = new Command<ContactItem>(contact => SafeUi.Run(() => OpenContactAsync(contact)));
+        OpenHistoryCommand = new Command(() => SafeUi.Run(OpenHistoryAsync));
         OpenThreadCommand = new Command<ChatThreadItem>(thread => SafeUi.Run(() => OpenThreadAsync(thread)));
-        BackToThreadsCommand = new Command(() => SafeUi.Run(BackToThreadsAsync));
-        chat.MessageReceived += (_, message) => MainThread.BeginInvokeOnMainThread(() => AddChat(message));
+        BackCommand = new Command(() => SafeUi.Run(BackAsync));
+        chat.DirectMessageReceived += (_, message) => MainThread.BeginInvokeOnMainThread(() => OnDirectMessage(message));
+        chat.DirectMessagesRead += (_, read) => MainThread.BeginInvokeOnMainThread(() => OnDirectMessagesRead(read));
+        chat.MessageReceived += (_, message) => MainThread.BeginInvokeOnMainThread(() => OnHistoryMessage(message));
     }
 
     public ObservableCollection<MessageItem> Messages { get; } = new();
 
+    public ObservableCollection<ContactItem> Contacts { get; } = new();
+
     public ObservableCollection<ChatThreadItem> Threads { get; } = new();
-
-    public ICommand OpenThreadCommand { get; }
-
-    public ICommand BackToThreadsCommand { get; }
-
-    public bool IsDispatchMode
-    {
-        get => isDispatchMode;
-        private set
-        {
-            if (SetProperty(ref isDispatchMode, value))
-            {
-                RaiseDispatchState();
-            }
-        }
-    }
-
-    /// <summary>Dispatch with no conversation open: the list of drivers is shown.</summary>
-    public bool ShowThreads => IsDispatchMode && selectedThread is null;
-
-    public bool ShowConversationHeader => IsDispatchMode && selectedThread is not null;
-
-    public string ConversationTitle => selectedThread?.DriverName ?? string.Empty;
-
-    /// <summary>The conversation is open (dispatch) and the driver is the one it belongs to.</summary>
-    public Guid? OpenDriverId => selectedThread?.DriverId;
 
     public ICommand RefreshCommand { get; }
 
@@ -111,14 +126,76 @@ public sealed class MessagesViewModel : ViewModelBase
 
     public ICommand SendCommand { get; }
 
+    public ICommand OpenContactCommand { get; }
+
+    public ICommand OpenHistoryCommand { get; }
+
+    public ICommand OpenThreadCommand { get; }
+
+    public ICommand BackCommand { get; }
+
     /// <summary>Raised after new rows, so the page scrolls to the newest.</summary>
     public event EventHandler? Updated;
 
-    public bool IsEmpty => Messages.Count == 0 && !ShowSignIn && !ShowNotDriver && !ShowThreads;
+    public MessagesView View
+    {
+        get => view;
+        private set
+        {
+            if (SetProperty(ref view, value))
+            {
+                // The chat client must know what is on screen: no notification for what is read here.
+                chat.OpenConversationUserId = value == MessagesView.Conversation ? openContact?.UserId : null;
+                chat.IsDispatchHistoryOpen = value is MessagesView.History or MessagesView.HistoryThread;
+                RaiseViewState();
+            }
+        }
+    }
 
-    public bool CanWrite => session.IsSignedIn && !ShowNotDriver && (!IsDispatchMode || selectedThread is not null);
+    public bool ShowContacts => View == MessagesView.Contacts && !ShowSignIn;
+
+    public bool ShowThreads => View == MessagesView.HistoryThreads;
+
+    /// <summary>A conversation or the history is open: the bar with "Nazad" and the name.</summary>
+    public bool ShowBackBar => View != MessagesView.Contacts;
+
+    public bool CanGoBack => ShowBackBar;
+
+    public string BackText => View == MessagesView.HistoryThread ? "← Vozači" : "← Poruke";
+
+    public string ConversationTitle => View switch
+    {
+        MessagesView.Conversation => openContact is { } c ? $"{c.Name} · {c.Role}" : string.Empty,
+        MessagesView.HistoryThread => $"{openThread?.DriverName} · ranije poruke",
+        _ => "Ranije poruke (dispečing)",
+    };
+
+    /// <summary>The history is read only: new messages go to a person from the list.</summary>
+    public bool ShowHistoryNote => View is MessagesView.History or MessagesView.HistoryThreads or MessagesView.HistoryThread;
+
+    public string HistoryNote
+    {
+        get => historyNote;
+        private set => SetProperty(ref historyNote, value);
+    }
+
+    public bool CanWrite => session.IsSignedIn && View == MessagesView.Conversation;
 
     public bool CanSend => CanWrite && !isSending && !string.IsNullOrWhiteSpace(Draft);
+
+    public bool IsEmpty => !ShowSignIn && View switch
+    {
+        MessagesView.Contacts => Contacts.Count == 0,
+        MessagesView.HistoryThreads => Threads.Count == 0,
+        _ => Messages.Count == 0,
+    };
+
+    public string EmptyText => View switch
+    {
+        MessagesView.Contacts => string.IsNullOrWhiteSpace(Search) ? "Nema drugih korisnika u sistemu." : "Nema korisnika za ovu pretragu.",
+        MessagesView.Conversation => "Još nema poruka. Napišite prvu ispod.",
+        _ => "Nema ranijih poruka.",
+    };
 
     public string Draft
     {
@@ -132,11 +209,22 @@ public sealed class MessagesViewModel : ViewModelBase
         }
     }
 
-    public string Subtitle => ShowSignIn || ShowNotDriver
+    /// <summary>Filters the list by name or role.</summary>
+    public string Search
+    {
+        get => search;
+        set
+        {
+            if (SetProperty(ref search, value))
+            {
+                ApplyContacts();
+            }
+        }
+    }
+
+    public string Subtitle => ShowSignIn
         ? string.Empty
-        : IsDispatchMode
-            ? selectedThread is null ? "Vozači firme · nepročitane poruke na vrhu" : $"Razgovor sa vozačem {selectedThread.DriverName}"
-            : "Razgovor sa dispečerom i obaveštenja o turi";
+        : View == MessagesView.Contacts ? "Izaberite kome šaljete poruku" : string.Empty;
 
     public string StatusText
     {
@@ -159,15 +247,16 @@ public sealed class MessagesViewModel : ViewModelBase
     public bool ShowSignIn
     {
         get => showSignIn;
-        private set => SetProperty(ref showSignIn, value);
+        private set
+        {
+            if (SetProperty(ref showSignIn, value))
+            {
+                RaiseViewState();
+            }
+        }
     }
 
-    public bool ShowNotDriver
-    {
-        get => showNotDriver;
-        private set => SetProperty(ref showNotDriver, value);
-    }
-
+    /// <summary>Called when the tab appears, the app comes back and on pull-to-refresh: reloads what is on screen.</summary>
     public async Task LoadAsync()
     {
         if (IsBusy)
@@ -179,59 +268,38 @@ public sealed class MessagesViewModel : ViewModelBase
         {
             IsBusy = true;
             await session.RestoreAsync(CancellationToken.None).ConfigureAwait(false);
-            if (session.CurrentSession?.User.Id is not { } userId)
-            {
-                await MainThread.InvokeOnMainThreadAsync(() => Apply(signIn: true, notDriver: false, string.Empty));
-                return;
-            }
-
-            // Administrator / dispatcher without a driver profile: chat with every driver.
-            if (!session.IsDriver && session.IsDispatch)
-            {
-                await LoadDispatchAsync().ConfigureAwait(false);
-                return;
-            }
-
-            if (Messages.Count == 0)
-            {
-                alerts = cache.Load<List<DriverMessage>>(CacheKey, userId)?.Value ?? [];
-                chatMessages = cache.Load<List<ChatMessage>>(ChatCacheKey, userId)?.Value ?? [];
-                await MainThread.InvokeOnMainThreadAsync(() => Apply(false, false, alerts.Count + chatMessages.Count > 0 ? "Sačuvane poruke" : string.Empty));
-            }
-
-            try
-            {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
-                var conversation = await apiClient.GetChatAsync(timeout.Token).ConfigureAwait(false);
-                alerts = (await apiClient.GetDriverMessagesAsync(timeout.Token).ConfigureAwait(false)).ToList();
-                chatMessages = conversation?.Messages.ToList() ?? [];
-                cache.Save(CacheKey, alerts, userId);
-                cache.Save(ChatCacheKey, chatMessages, userId);
-                if (conversation is not null)
-                {
-                    _ = chat.StartAsync(conversation.DriverId);
-                }
-
-                await MainThread.InvokeOnMainThreadAsync(() => Apply(false, false, $"Osveženo {DateTime.Now:HH:mm}"));
-                await chat.MarkReadAsync().ConfigureAwait(false);
-            }
-            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
-            {
-                alerts = [];
-                chatMessages = [];
-                if (session.IsDispatch)
-                {
-                    // Driver role without a profile, but also dispatch: the drivers' chat instead.
-                    await LoadDispatchAsync().ConfigureAwait(false);
-                    return;
-                }
-
-                await MainThread.InvokeOnMainThreadAsync(() => Apply(false, notDriver: true, string.Empty));
-            }
-            catch (Exception)
+            if (session.CurrentSession?.User.Id is null)
             {
                 await MainThread.InvokeOnMainThreadAsync(() =>
-                    StatusText = Messages.Count > 0 ? "Bez veze · prikazane su sačuvane poruke" : "Bez veze sa serverom. Poruke stižu kad se veza vrati.");
+                {
+                    ShowSignIn = true;
+                    View = MessagesView.Contacts;
+                    Contacts.Clear();
+                    Messages.Clear();
+                    RaiseViewState();
+                });
+                return;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() => ShowSignIn = false);
+            EnsureLive();
+            switch (View)
+            {
+                case MessagesView.Conversation when openContact is { } contact:
+                    await LoadConversationAsync(contact).ConfigureAwait(false);
+                    break;
+                case MessagesView.History:
+                    await LoadHistoryAsync().ConfigureAwait(false);
+                    break;
+                case MessagesView.HistoryThreads:
+                    await LoadThreadsAsync().ConfigureAwait(false);
+                    break;
+                case MessagesView.HistoryThread when openThread is { } thread:
+                    await LoadThreadAsync(thread).ConfigureAwait(false);
+                    break;
+                default:
+                    await LoadContactsAsync().ConfigureAwait(false);
+                    break;
             }
         }
         finally
@@ -240,10 +308,174 @@ public sealed class MessagesViewModel : ViewModelBase
         }
     }
 
+    // The live connection: a driver's or dispatch's (they also carry the older chat), else a plain one.
+    private void EnsureLive()
+    {
+        if (session.IsDispatch && !session.IsDriver)
+        {
+            _ = chat.StartDispatchAsync();
+        }
+        else
+        {
+            _ = chat.StartPlainAsync();
+        }
+    }
+
+    // ---- Everyone to write to ----
+
+    private async Task LoadContactsAsync()
+    {
+        var userId = session.CurrentSession!.User.Id;
+        if (allContacts.Count == 0 && cache.Load<List<ContactItem>>(ContactsCacheKey, userId)?.Value is { Count: > 0 } saved)
+        {
+            allContacts = saved;
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ApplyContacts();
+                StatusText = "Sačuvana lista";
+            });
+        }
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            var contacts = await apiClient.GetMessageContactsAsync(timeout.Token).ConfigureAwait(false);
+            allContacts = contacts.Select(ToContactItem).ToList();
+            cache.Save(ContactsCacheKey, allContacts, userId);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ApplyContacts();
+                StatusText = $"Osveženo {DateTime.Now:HH:mm}";
+            });
+            await chat.RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = allContacts.Count > 0
+                ? "Bez veze · prikazana je sačuvana lista"
+                : $"Lista nije učitana: {ApiClient.DescribeError(ex)}");
+        }
+    }
+
+    private void ApplyContacts()
+    {
+        var term = Search.Trim();
+        var shown = allContacts
+            .Where(c => term.Length == 0 ||
+                        c.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+                        c.Role.Contains(term, StringComparison.CurrentCultureIgnoreCase))
+            .OrderByDescending(c => c.HasUnread)
+            .ThenByDescending(c => c.LastAt ?? DateTimeOffset.MinValue)
+            .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        Contacts.Clear();
+        foreach (var contact in shown)
+        {
+            Contacts.Add(contact);
+        }
+
+        RaisePropertyChanged(nameof(IsEmpty));
+        RaisePropertyChanged(nameof(EmptyText));
+    }
+
+    private void ChangeContact(Guid userId, Func<ContactItem, ContactItem> change)
+    {
+        var index = allContacts.FindIndex(c => c.UserId == userId);
+        if (index < 0)
+        {
+            // Someone new in the company: the next load brings the whole row.
+            _ = LoadContactsAsync();
+            return;
+        }
+
+        allContacts[index] = change(allContacts[index]);
+        if (openContact?.UserId == userId)
+        {
+            openContact = allContacts[index];
+        }
+
+        if (session.CurrentSession?.User.Id is { } me)
+        {
+            cache.Save(ContactsCacheKey, allContacts, me);
+        }
+
+        if (View == MessagesView.Contacts)
+        {
+            ApplyContacts();
+        }
+    }
+
+    // ---- A private conversation ----
+
+    private async Task OpenContactAsync(ContactItem? contact)
+    {
+        if (contact is null)
+        {
+            return;
+        }
+
+        openContact = contact;
+        var userId = session.CurrentSession?.User.Id ?? Guid.Empty;
+        conversation = cache.Load<List<DirectMessage>>(ConversationKey(contact.UserId), userId)?.Value ?? [];
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            View = MessagesView.Conversation;
+            ShowConversation();
+        });
+        await LoadConversationAsync(contact).ConfigureAwait(false);
+    }
+
+    private async Task LoadConversationAsync(ContactItem contact)
+    {
+        var userId = session.CurrentSession!.User.Id;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            var messages = await apiClient.GetDirectConversationAsync(contact.UserId, timeout.Token).ConfigureAwait(false);
+            if (openContact?.UserId != contact.UserId)
+            {
+                return;
+            }
+
+            conversation = messages.OrderBy(m => m.CreatedAt).ToList();
+            cache.Save(ConversationKey(contact.UserId), conversation, userId);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ShowConversation();
+                StatusText = $"Osveženo {DateTime.Now:HH:mm}";
+            });
+
+            if (contact.Unread > 0 || conversation.Any(m => m.SenderUserId == contact.UserId && m.ReadAt is null))
+            {
+                await chat.MarkDirectReadAsync(contact.UserId).ConfigureAwait(false);
+                await MainThread.InvokeOnMainThreadAsync(() => ChangeContact(contact.UserId, c => c with { Unread = 0 }));
+            }
+        }
+        catch (Exception ex)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = conversation.Count > 0
+                ? "Bez veze · prikazane su sačuvane poruke"
+                : $"Razgovor nije učitan: {ApiClient.DescribeError(ex)}");
+        }
+    }
+
+    private void ShowConversation()
+    {
+        Messages.Clear();
+        var me = session.CurrentSession?.User.Id;
+        foreach (var message in conversation)
+        {
+            Messages.Add(ToItem(message, me, openContact?.Name));
+        }
+
+        RaisePropertyChanged(nameof(IsEmpty));
+        Updated?.Invoke(this, EventArgs.Empty);
+    }
+
     private async Task SendAsync()
     {
         var text = Draft.Trim();
-        if (text.Length == 0)
+        if (text.Length == 0 || openContact is not { } contact)
         {
             return;
         }
@@ -253,15 +485,13 @@ public sealed class MessagesViewModel : ViewModelBase
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var sent = IsDispatchMode && selectedThread is { } thread
-                ? await apiClient.SendToDriverAsync(thread.DriverId, text, timeout.Token).ConfigureAwait(false)
-                : await chat.SendAsync(text, timeout.Token).ConfigureAwait(false);
+            var sent = await apiClient.SendDirectAsync(contact.UserId, text, timeout.Token).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 Draft = string.Empty;
                 if (sent is not null)
                 {
-                    AddChat(sent);
+                    OnDirectMessage(sent);
                 }
             });
         }
@@ -276,47 +506,152 @@ public sealed class MessagesViewModel : ViewModelBase
         }
     }
 
-    // A live message (or the echo of the driver's own one): once, at the bottom.
-    private void AddChat(ChatMessage message)
+    // A live private message (also the echo of my own): into the open conversation and onto the person's row.
+    private void OnDirectMessage(DirectMessage message)
     {
-        if (IsDispatchMode)
-        {
-            AddDispatchChat(message);
-            return;
-        }
-
-        if (chatMessages.Any(item => item.Id == message.Id))
+        if (session.CurrentSession?.User.Id is not { } me)
         {
             return;
         }
 
-        chatMessages.Add(message);
-        if (session.CurrentSession?.User.Id is { } userId)
+        var fromMe = message.SenderUserId == me;
+        var other = fromMe ? message.RecipientUserId : message.SenderUserId;
+        var isOpen = View == MessagesView.Conversation && openContact?.UserId == other;
+        if (isOpen && conversation.All(m => m.Id != message.Id))
         {
-            cache.Save(ChatCacheKey, chatMessages, userId);
+            conversation.Add(message);
+            cache.Save(ConversationKey(other), conversation, me);
+            Messages.Add(ToItem(message, me, openContact?.Name));
+            RaisePropertyChanged(nameof(IsEmpty));
+            Updated?.Invoke(this, EventArgs.Empty);
+            if (!fromMe && SeenNow)
+            {
+                _ = chat.MarkDirectReadAsync(other);
+            }
         }
 
-        Messages.Add(ToItem(message));
-        RaisePropertyChanged(nameof(IsEmpty));
-        Updated?.Invoke(this, EventArgs.Empty);
-        if (chat.IsChatVisible && !message.FromDriver)
+        ChangeContact(other, c => c with
         {
-            _ = chat.MarkReadAsync();
+            LastText = fromMe ? $"Vi: {message.Text}" : message.Text,
+            Meta = Short(message.CreatedAt),
+            LastAt = message.CreatedAt,
+            Unread = !fromMe && !(isOpen && SeenNow) ? c.Unread + 1 : c.Unread,
+        });
+    }
+
+    // The other side read my messages: "pročitano" under them.
+    private void OnDirectMessagesRead(DirectMessagesRead read)
+    {
+        if (View != MessagesView.Conversation || openContact?.UserId != read.ReaderUserId || session.CurrentSession?.User.Id is not { } me)
+        {
+            return;
+        }
+
+        conversation = conversation
+            .Select(m => m.SenderUserId == me && m.ReadAt is null ? m with { ReadAt = read.ReadAt } : m)
+            .ToList();
+        cache.Save(ConversationKey(read.ReaderUserId), conversation, me);
+        ShowConversation();
+    }
+
+    // ---- The older chat with dispatch (read only) ----
+
+    private async Task OpenHistoryAsync()
+    {
+        var dispatchOnly = session.IsDispatch && !session.IsDriver;
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            Messages.Clear();
+            Threads.Clear();
+            HistoryNote = "Samo za čitanje. Novu poruku pošaljite osobi iz liste Poruke.";
+            View = dispatchOnly ? MessagesView.HistoryThreads : MessagesView.History;
+        });
+
+        if (dispatchOnly)
+        {
+            await LoadThreadsAsync().ConfigureAwait(false);
+        }
+        else
+        {
+            await LoadHistoryAsync().ConfigureAwait(false);
         }
     }
 
-    // ---- Dispatch (administrator / dispatcher) ----
-
-    private async Task LoadDispatchAsync()
+    // Driver: his older chat with dispatch and the alerts / routes of his trips.
+    private async Task LoadHistoryAsync()
     {
-        await MainThread.InvokeOnMainThreadAsync(() =>
+        var userId = session.CurrentSession!.User.Id;
+        if (Messages.Count == 0)
         {
-            ShowSignIn = false;
-            ShowNotDriver = false;
-            IsDispatchMode = true;
-        });
-        _ = chat.StartDispatchAsync();
+            alerts = cache.Load<List<DriverMessage>>(AlertsCacheKey, userId)?.Value ?? [];
+            historyMessages = cache.Load<List<ChatMessage>>(ChatCacheKey, userId)?.Value ?? [];
+            await MainThread.InvokeOnMainThreadAsync(ShowHistory);
+        }
 
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+            var older = await apiClient.GetChatAsync(timeout.Token).ConfigureAwait(false);
+            alerts = (await apiClient.GetDriverMessagesAsync(timeout.Token).ConfigureAwait(false)).ToList();
+            historyMessages = older?.Messages.ToList() ?? [];
+            cache.Save(AlertsCacheKey, alerts, userId);
+            cache.Save(ChatCacheKey, historyMessages, userId);
+            if (older is not null)
+            {
+                // The driver's group carries what dispatch still writes from the web.
+                _ = chat.StartAsync(older.DriverId);
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ShowHistory();
+                StatusText = $"Osveženo {DateTime.Now:HH:mm}";
+            });
+            if (historyMessages.Any(m => !m.FromDriver && m.ReadAt is null))
+            {
+                await chat.MarkReadAsync().ConfigureAwait(false);
+            }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
+        {
+            if (session.IsDispatch)
+            {
+                // Driver role without a profile, but dispatch: the drivers' older chat instead.
+                await MainThread.InvokeOnMainThreadAsync(() => View = MessagesView.HistoryThreads);
+                await LoadThreadsAsync().ConfigureAwait(false);
+                return;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                alerts = [];
+                historyMessages = [];
+                ShowHistory();
+                HistoryNote = "Nalog nije povezan sa vozačem: nema ranijih poruka dispečingu.";
+            });
+        }
+        catch (Exception)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                StatusText = Messages.Count > 0 ? "Bez veze · prikazane su sačuvane poruke" : "Bez veze sa serverom.");
+        }
+    }
+
+    private void ShowHistory()
+    {
+        Messages.Clear();
+        foreach (var item in alerts.Select(ToItem).Concat(historyMessages.Select(ToDriverHistoryItem)).OrderBy(item => item.At))
+        {
+            Messages.Add(item);
+        }
+
+        RaisePropertyChanged(nameof(IsEmpty));
+        Updated?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Dispatch: drivers of the older chat, unread on top.
+    private async Task LoadThreadsAsync()
+    {
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
@@ -324,27 +659,18 @@ public sealed class MessagesViewModel : ViewModelBase
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 Threads.Clear();
-                foreach (var thread in threads)
+                foreach (var thread in threads.Where(t => t.LastAt is not null))
                 {
                     Threads.Add(ToThreadItem(thread));
                 }
 
                 StatusText = $"Osveženo {DateTime.Now:HH:mm}";
-                RaiseDispatchState();
+                RaisePropertyChanged(nameof(IsEmpty));
             });
-
-            if (selectedThread is { } open)
-            {
-                await LoadConversationAsync(open).ConfigureAwait(false);
-            }
-            else
-            {
-                await chat.RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
-            }
         }
         catch (Exception ex)
         {
-            await MainThread.InvokeOnMainThreadAsync(() => StatusText = $"Lista vozača nije učitana: {ApiClient.DescribeError(ex)}");
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = $"Ranije poruke nisu učitane: {ApiClient.DescribeError(ex)}");
         }
     }
 
@@ -355,16 +681,16 @@ public sealed class MessagesViewModel : ViewModelBase
             return;
         }
 
-        selectedThread = thread;
+        openThread = thread;
         await MainThread.InvokeOnMainThreadAsync(() =>
         {
             Messages.Clear();
-            RaiseDispatchState();
+            View = MessagesView.HistoryThread;
         });
-        await LoadConversationAsync(thread).ConfigureAwait(false);
+        await LoadThreadAsync(thread).ConfigureAwait(false);
     }
 
-    private async Task LoadConversationAsync(ChatThreadItem thread)
+    private async Task LoadThreadAsync(ChatThreadItem thread)
     {
         try
         {
@@ -375,100 +701,141 @@ public sealed class MessagesViewModel : ViewModelBase
                 Messages.Clear();
                 foreach (var message in messages.OrderBy(x => x.CreatedAt))
                 {
-                    Messages.Add(ToDispatchItem(message, thread.DriverName));
+                    Messages.Add(ToDispatchHistoryItem(message, thread.DriverName));
                 }
 
                 RaisePropertyChanged(nameof(IsEmpty));
                 Updated?.Invoke(this, EventArgs.Empty);
             });
-            await apiClient.MarkDriverChatReadAsync(thread.DriverId, timeout.Token).ConfigureAwait(false);
-            await MainThread.InvokeOnMainThreadAsync(() => ReplaceThread(thread.DriverId, item => item with { Unread = 0 }));
-            await chat.RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+            if (thread.Unread > 0)
+            {
+                await apiClient.MarkDriverChatReadAsync(thread.DriverId, timeout.Token).ConfigureAwait(false);
+                await chat.RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+            }
         }
         catch (Exception ex)
         {
-            await notifier.ShowErrorAsync($"Razgovor nije učitan: {ApiClient.DescribeError(ex)}").ConfigureAwait(false);
+            await notifier.ShowErrorAsync($"Ranije poruke nisu učitane: {ApiClient.DescribeError(ex)}").ConfigureAwait(false);
         }
     }
 
-    private Task BackToThreadsAsync()
+    // What dispatch still writes in the older chat (web): shown in the open history.
+    private void OnHistoryMessage(ChatMessage message)
     {
-        selectedThread = null;
-        Messages.Clear();
-        RaiseDispatchState();
-        return LoadDispatchAsync();
-    }
-
-    // A live message of any driver: into the open conversation, or onto that driver's row.
-    private void AddDispatchChat(ChatMessage message)
-    {
-        if (selectedThread is { } open && open.DriverId == message.DriverId)
+        if (View == MessagesView.History && historyMessages.All(m => m.Id != message.Id))
         {
-            if (Messages.Any(item => item.Id == message.Id))
-            {
-                return;
-            }
-
-            Messages.Add(ToDispatchItem(message, open.DriverName));
+            historyMessages.Add(message);
+            Messages.Add(ToDriverHistoryItem(message));
             RaisePropertyChanged(nameof(IsEmpty));
             Updated?.Invoke(this, EventArgs.Empty);
-            if (message.FromDriver && chat.IsChatVisible)
+            if (!message.FromDriver && SeenNow)
             {
-                _ = apiClient.MarkDriverChatReadAsync(open.DriverId, CancellationToken.None);
+                _ = chat.MarkReadAsync();
             }
+        }
+        else if (View == MessagesView.HistoryThread && openThread?.DriverId == message.DriverId && Messages.All(m => m.Id != message.Id))
+        {
+            Messages.Add(ToDispatchHistoryItem(message, openThread.DriverName));
+            RaisePropertyChanged(nameof(IsEmpty));
+            Updated?.Invoke(this, EventArgs.Empty);
+            if (message.FromDriver && SeenNow)
+            {
+                _ = apiClient.MarkDriverChatReadAsync(message.DriverId, CancellationToken.None);
+            }
+        }
+    }
 
+    // A message counts as read only while its screen is really in front of the user: the app
+    // sent to the background keeps the page "open" behind, and the message must stay unread.
+    private bool SeenNow => chat.IsChatVisible && AppLifecycle.InForeground;
+
+    // ---- Back ----
+
+    private async Task BackAsync()
+    {
+        if (View == MessagesView.HistoryThread)
+        {
+            openThread = null;
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                Messages.Clear();
+                View = MessagesView.HistoryThreads;
+            });
+            await LoadThreadsAsync().ConfigureAwait(false);
             return;
         }
 
-        var unreadAdd = message.FromDriver ? 1 : 0;
-        if (!ReplaceThread(message.DriverId, item => item with
-            {
-                LastText = message.Text,
-                Meta = message.CreatedAt.ToLocalTime().ToString("dd.MM. HH:mm"),
-                Unread = item.Unread + unreadAdd,
-            }))
+        openContact = null;
+        openThread = null;
+        await MainThread.InvokeOnMainThreadAsync(() =>
         {
-            _ = LoadDispatchAsync();
-        }
+            Messages.Clear();
+            Draft = string.Empty;
+            View = MessagesView.Contacts;
+            ApplyContacts();
+        });
+        await LoadContactsAsync().ConfigureAwait(false);
     }
 
-    private bool ReplaceThread(Guid driverId, Func<ChatThreadItem, ChatThreadItem> change)
+    private void RaiseViewState()
     {
-        var index = Threads.ToList().FindIndex(item => item.DriverId == driverId);
-        if (index < 0)
-        {
-            return false;
-        }
-
-        var updated = change(Threads[index]);
-        Threads.RemoveAt(index);
-        // Unread conversations stay on top.
-        Threads.Insert(updated.HasUnread ? 0 : Math.Min(index, Threads.Count), updated);
-        return true;
-    }
-
-    private void RaiseDispatchState()
-    {
+        RaisePropertyChanged(nameof(ShowContacts));
         RaisePropertyChanged(nameof(ShowThreads));
-        RaisePropertyChanged(nameof(ShowConversationHeader));
+        RaisePropertyChanged(nameof(ShowBackBar));
+        RaisePropertyChanged(nameof(CanGoBack));
+        RaisePropertyChanged(nameof(BackText));
         RaisePropertyChanged(nameof(ConversationTitle));
-        RaisePropertyChanged(nameof(OpenDriverId));
+        RaisePropertyChanged(nameof(ShowHistoryNote));
         RaisePropertyChanged(nameof(Subtitle));
         RaisePropertyChanged(nameof(CanWrite));
         RaisePropertyChanged(nameof(IsEmpty));
+        RaisePropertyChanged(nameof(EmptyText));
         (SendCommand as Command)?.ChangeCanExecute();
+    }
+
+    // ---- Rows ----
+
+    private static string ConversationKey(Guid otherUserId) => $"dm-{otherUserId:N}";
+
+    private static string Short(DateTimeOffset at) => at.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture);
+
+    private static ContactItem ToContactItem(MessageContact contact)
+        => new(
+            contact.UserId,
+            contact.Name,
+            contact.Role,
+            contact.LastText is { Length: > 0 } text ? (contact.LastFromMe ? $"Vi: {text}" : text) : "Još nema poruka",
+            contact.LastAt is { } at ? Short(at) : string.Empty,
+            contact.Unread,
+            contact.LastAt);
+
+    private static MessageItem ToItem(DirectMessage message, Guid? me, string? otherName)
+    {
+        var fromMe = message.SenderUserId == me;
+        return new MessageItem(
+            message.Id,
+            message.CreatedAt,
+            IsChat: true,
+            FromMe: fromMe,
+            Title: fromMe ? "Vi" : message.SenderName is { Length: > 0 } name ? name : otherName ?? string.Empty,
+            Text: message.Text,
+            Meta: Short(message.CreatedAt) + (fromMe && message.ReadAt is not null ? " · pročitano" : string.Empty),
+            Icon: string.Empty,
+            IsCritical: false,
+            IsWarning: false,
+            IsOpen: false);
     }
 
     private static ChatThreadItem ToThreadItem(ChatThread thread)
         => new(
             thread.DriverId,
             thread.DriverName,
-            thread.LastText is { Length: > 0 } text ? (thread.LastFromDriver ? text : $"Vi: {text}") : "Još nema poruka",
-            thread.LastAt?.ToLocalTime().ToString("dd.MM. HH:mm") ?? string.Empty,
+            thread.LastText is { Length: > 0 } text ? (thread.LastFromDriver ? text : $"Dispečing: {text}") : string.Empty,
+            thread.LastAt is { } at ? Short(at) : string.Empty,
             thread.Unread);
 
-    // Dispatch's view: own messages (from dispatch) on the right, the driver's on the left.
-    private static MessageItem ToDispatchItem(ChatMessage message, string driverName)
+    // Dispatch's view of the older chat: dispatch's messages on the right, the driver's on the left.
+    private static MessageItem ToDispatchHistoryItem(ChatMessage message, string driverName)
         => new(
             message.Id,
             message.CreatedAt,
@@ -476,32 +843,14 @@ public sealed class MessagesViewModel : ViewModelBase
             FromMe: !message.FromDriver,
             Title: message.FromDriver ? driverName : message.SenderName is { Length: > 0 } name ? name : "Dispečer",
             Text: message.Text,
-            Meta: message.CreatedAt.ToLocalTime().ToString("dd.MM. HH:mm") + (!message.FromDriver && message.ReadAt is not null ? " · pročitano" : string.Empty),
+            Meta: Short(message.CreatedAt) + (!message.FromDriver && message.ReadAt is not null ? " · pročitano" : string.Empty),
             Icon: string.Empty,
             IsCritical: false,
             IsWarning: false,
             IsOpen: false);
 
-    private void Apply(bool signIn, bool notDriver, string status)
-    {
-        IsDispatchMode = false;
-        ShowSignIn = signIn;
-        ShowNotDriver = notDriver;
-        Messages.Clear();
-        foreach (var item in alerts.Select(ToItem).Concat(chatMessages.Select(ToItem)).OrderBy(item => item.At))
-        {
-            Messages.Add(item);
-        }
-
-        StatusText = status;
-        RaisePropertyChanged(nameof(IsEmpty));
-        RaisePropertyChanged(nameof(CanWrite));
-        RaisePropertyChanged(nameof(Subtitle));
-        (SendCommand as Command)?.ChangeCanExecute();
-        Updated?.Invoke(this, EventArgs.Empty);
-    }
-
-    private static MessageItem ToItem(ChatMessage message)
+    // The driver's view of the older chat: his messages on the right.
+    private static MessageItem ToDriverHistoryItem(ChatMessage message)
         => new(
             message.Id,
             message.CreatedAt,
@@ -509,12 +858,11 @@ public sealed class MessagesViewModel : ViewModelBase
             FromMe: message.FromDriver,
             Title: message.FromDriver ? "Vi" : message.SenderName is { Length: > 0 } name ? name : "Dispečer",
             Text: message.Text,
-            Meta: message.CreatedAt.ToLocalTime().ToString("dd.MM. HH:mm") + (message.FromDriver && message.ReadAt is not null ? " · pročitano" : string.Empty),
+            Meta: Short(message.CreatedAt) + (message.FromDriver && message.ReadAt is not null ? " · pročitano" : string.Empty),
             Icon: string.Empty,
             IsCritical: false,
             IsWarning: false,
             IsOpen: false);
-
 
     private static MessageItem ToItem(DriverMessage message)
     {
@@ -548,7 +896,7 @@ public sealed class MessagesViewModel : ViewModelBase
 
         var meta = string.Join(" · ", new[]
         {
-            message.CreatedAt.ToLocalTime().ToString("dd.MM. HH:mm"),
+            Short(message.CreatedAt),
             message.TripNumber is { Length: > 0 } trip ? $"tura {trip}" : null,
             status,
         }.Where(part => !string.IsNullOrEmpty(part)));

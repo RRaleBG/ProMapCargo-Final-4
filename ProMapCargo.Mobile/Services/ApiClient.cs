@@ -274,6 +274,23 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public Task MarkDriverChatReadAsync(Guid driverId, CancellationToken cancellationToken)
         => SendDriverActionAsync($"api/chat/drivers/{driverId:D}/read", null, cancellationToken);
 
+    // ---- Private messages between any two accounts (UserMessagesController) ----
+
+    public async Task<IReadOnlyList<MessageContact>> GetMessageContactsAsync(CancellationToken cancellationToken)
+        => await GetAsync<List<MessageContact>>("api/messages/contacts", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<IReadOnlyList<DirectMessage>> GetDirectConversationAsync(Guid userId, CancellationToken cancellationToken)
+        => await GetAsync<List<DirectMessage>>($"api/messages/{userId:D}", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<DirectMessage?> SendDirectAsync(Guid userId, string text, CancellationToken cancellationToken)
+        => await PostAsync<object, DirectMessage>($"api/messages/{userId:D}", new { text }, cancellationToken, requireBody: false, maxAttempts: 1).ConfigureAwait(false);
+
+    public Task MarkDirectReadAsync(Guid userId, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/messages/{userId:D}/read", null, cancellationToken);
+
+    public async Task<int> GetUnreadDirectCountAsync(CancellationToken cancellationToken)
+        => (await GetAsync<ChatUnread>("api/messages/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
+
     // ---- EES / Schengen 90-180 ----
 
     public async Task<EesDriverReport?> GetMyEesAsync(CancellationToken cancellationToken)

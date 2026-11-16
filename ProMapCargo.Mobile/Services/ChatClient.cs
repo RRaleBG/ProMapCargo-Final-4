@@ -30,10 +30,36 @@ public sealed record ChatUnread(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("dispatch")] bool Dispatch);
 
+/// <summary>A private message between two accounts (server DirectMessageDto).</summary>
+public sealed record DirectMessage(
+    [property: JsonPropertyName("id")] Guid Id,
+    [property: JsonPropertyName("senderUserId")] Guid SenderUserId,
+    [property: JsonPropertyName("recipientUserId")] Guid RecipientUserId,
+    [property: JsonPropertyName("senderName")] string? SenderName,
+    [property: JsonPropertyName("text")] string Text,
+    [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
+    [property: JsonPropertyName("readAt")] DateTimeOffset? ReadAt);
+
+/// <summary>The other side read my messages (server DirectMessagesReadDto).</summary>
+public sealed record DirectMessagesRead(
+    [property: JsonPropertyName("readerUserId")] Guid ReaderUserId,
+    [property: JsonPropertyName("readAt")] DateTimeOffset ReadAt);
+
+/// <summary>Someone to write to, with the last message (server MessageContact).</summary>
+public sealed record MessageContact(
+    [property: JsonPropertyName("userId")] Guid UserId,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("lastText")] string? LastText,
+    [property: JsonPropertyName("lastAt")] DateTimeOffset? LastAt,
+    [property: JsonPropertyName("lastFromMe")] bool LastFromMe,
+    [property: JsonPropertyName("unread")] int Unread);
+
 /// <summary>
-/// Live chat with dispatch over SignalR (NavigationHub, group of the driver). A message
-/// from dispatch raises <see cref="MessageReceived"/> and, when the Poruke screen is not
-/// open, a phone notification. Reconnects by itself after a dead zone.
+/// Live messages over SignalR (NavigationHub). Private messages come to the account's own
+/// group on every connection; the older dispatch chat to the driver's group (driver) or the
+/// company's chat group (dispatch). A message raises an event and, unless its conversation is
+/// open on the screen, a phone notification. Reconnects by itself after a dead zone.
 /// </summary>
 public sealed class ChatClient
 {
@@ -58,8 +84,18 @@ public sealed class ChatClient
 
     public event EventHandler<ChatMessage>? MessageReceived;
 
-    /// <summary>True while the Poruke screen is showing (no notification then).</summary>
+    public event EventHandler<DirectMessage>? DirectMessageReceived;
+
+    public event EventHandler<DirectMessagesRead>? DirectMessagesRead;
+
+    /// <summary>True while the Poruke screen is showing.</summary>
     public bool IsChatVisible { get; set; }
+
+    /// <summary>The private conversation open on the screen (its messages need no notification).</summary>
+    public Guid? OpenConversationUserId { get; set; }
+
+    /// <summary>The older dispatch conversation is open on the screen (read-only history).</summary>
+    public bool IsDispatchHistoryOpen { get; set; }
 
     public int UnreadCount { get; private set; }
 
@@ -78,6 +114,31 @@ public sealed class ChatClient
 
             await StopCoreAsync().ConfigureAwait(false);
             driverId = forDriverId;
+            dispatchMode = false;
+            CreateConnection();
+            await TryConnectAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Any account (also without a driver profile or dispatch rights): only the private
+    /// messages, which every connection receives. Keeps a connection that is already there.
+    /// </summary>
+    public async Task StartPlainAsync()
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (connection is not null)
+            {
+                return;
+            }
+
+            driverId = null;
             dispatchMode = false;
             CreateConnection();
             await TryConnectAsync().ConfigureAwait(false);
@@ -119,6 +180,8 @@ public sealed class ChatClient
             .Build();
 
         hub.On<ChatMessage>("chatMessage", OnMessage);
+        hub.On<DirectMessage>("userMessage", OnDirectMessage);
+        hub.On<DirectMessagesRead>("userMessagesRead", read => DirectMessagesRead?.Invoke(this, read));
         hub.Reconnected += async _ => await JoinAsync().ConfigureAwait(false);
         hub.Closed += _ =>
         {
@@ -175,24 +238,38 @@ public sealed class ChatClient
         => apiClient.SendChatAsync(text, cancellationToken);
 
     /// <summary>
-    /// Unread messages from dispatch as the server has them (also those that came while the
-    /// app was closed); shown on the Poruke tab.
+    /// Unread messages as the server has them (also those that came while the app was closed):
+    /// private ones plus the older dispatch chat; shown on the Poruke tab.
     /// </summary>
     public async Task RefreshUnreadAsync(CancellationToken cancellationToken)
     {
-        if (!session.IsSignedIn || (IsChatVisible && AppLifecycle.InForeground))
+        if (!session.IsSignedIn)
         {
             return;
         }
 
+        int direct;
         try
         {
-            SetUnread(await apiClient.GetUnreadChatCountAsync(cancellationToken).ConfigureAwait(false));
+            direct = await apiClient.GetUnreadDirectCountAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            // No signal or no driver profile: keep the last count.
+            // No signal: keep the last count.
+            return;
         }
+
+        var dispatchChat = 0;
+        try
+        {
+            dispatchChat = await apiClient.GetUnreadChatCountAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // No driver profile and no dispatch rights: only private messages.
+        }
+
+        SetUnread(direct + dispatchChat);
     }
 
     private void SetUnread(int count)
@@ -206,11 +283,9 @@ public sealed class ChatClient
         UnreadChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The driver read the conversation (dispatch sees "pročitano").</summary>
+    /// <summary>The driver read the older dispatch conversation (dispatch sees "pročitano").</summary>
     public async Task MarkReadAsync()
     {
-        UnreadCount = 0;
-        UnreadChanged?.Invoke(this, EventArgs.Empty);
         try
         {
             await apiClient.MarkChatReadAsync(CancellationToken.None).ConfigureAwait(false);
@@ -219,6 +294,46 @@ public sealed class ChatClient
         {
             // Marked next time.
         }
+
+        await RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>Read a private conversation (the other side sees "pročitano").</summary>
+    public async Task MarkDirectReadAsync(Guid otherUserId)
+    {
+        try
+        {
+            await apiClient.MarkDirectReadAsync(otherUserId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Marked next time the conversation opens.
+        }
+
+        await RefreshUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private void OnDirectMessage(DirectMessage message)
+    {
+        DirectMessageReceived?.Invoke(this, message);
+        // My own message (sent from this or another device of the account): nothing to tell.
+        if (message.SenderUserId == session.CurrentSession?.User.Id)
+        {
+            return;
+        }
+
+        if (IsChatVisible && AppLifecycle.InForeground && OpenConversationUserId == message.SenderUserId)
+        {
+            return;
+        }
+
+        UnreadCount++;
+        UnreadChanged?.Invoke(this, EventArgs.Empty);
+        LocalNotifications.Show(
+            message.Id.GetHashCode() & 0x7FFF,
+            message.SenderName is { Length: > 0 } name ? $"Poruka · {name}" : "Nova poruka",
+            message.Text,
+            "promap-messages");
     }
 
     private void OnMessage(ChatMessage message)
@@ -227,7 +342,7 @@ public sealed class ChatClient
         // Only the other side's messages count: dispatch's for a driver, drivers' for dispatch.
         // The Poruke screen left open in the background is not "seen": count and notify.
         var fromOtherSide = dispatchMode ? message.FromDriver : !message.FromDriver;
-        if (!fromOtherSide || (IsChatVisible && AppLifecycle.InForeground))
+        if (!fromOtherSide || (IsChatVisible && IsDispatchHistoryOpen && AppLifecycle.InForeground))
         {
             return;
         }

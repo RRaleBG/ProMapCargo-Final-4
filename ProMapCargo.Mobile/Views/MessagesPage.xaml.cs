@@ -26,7 +26,7 @@ public partial class MessagesPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        // While the screen is open a message from dispatch shows here, not as a notification.
+        // While the screen is open the open conversation needs no notification (ChatClient).
         chat.IsChatVisible = true;
         AppLifecycle.Resumed += OnAppResumed;
         SafeUi.Run(() => viewModel.LoadAsync());
@@ -39,12 +39,12 @@ public partial class MessagesPage : ContentPage
         base.OnDisappearing();
     }
 
-    // Dispatch: "Nazad" from a conversation goes back to the list of drivers.
+    // "Nazad" from a conversation or the history goes back to the list of people.
     protected override bool OnBackButtonPressed()
     {
-        if (viewModel.ShowConversationHeader)
+        if (viewModel.CanGoBack)
         {
-            viewModel.BackToThreadsCommand.Execute(null);
+            viewModel.BackCommand.Execute(null);
             return true;
         }
 

@@ -21,7 +21,8 @@ public interface INotificationFeed
 
 /// <summary>
 /// What is new for the signed-in user, by what he is in charge of:
-/// - a driver: a trip given to him, a route sent by dispatch, a message from dispatch;
+/// - anyone: a private message to him (api/messages);
+/// - a driver: a trip given to him, a route sent by dispatch, a message from dispatch, an alert on his trips;
 /// - whoever may read alerts or runs dispatch: new operational alerts, messages from drivers;
 /// - whoever manages finance: costs waiting for approval;
 /// - an Administrator or Master: registrations waiting for a role.
@@ -60,14 +61,33 @@ public sealed class NotificationFeed(ProMapCargoDbContext db, ICurrentUserContex
                 .Where(x => x.CompanyId == company && x.DriverId == driver.Id && !x.FromDriver && x.ReadAt == null && x.CreatedAt > since)
                 .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind).ToListAsync(ct);
             items.AddRange(fromDispatch.Select(x => new UserNotification($"message:{x.Id}", "message", $"Poruka: {x.SenderName ?? "dispečer"}", Short(x.Text), x.CreatedAt)));
+
+            // Alerts on his own trips (delay, border, restriction, ban...): dispatch gets them below.
+            var ownTrips = db.Trips.Where(t => t.CompanyId == company && t.DriverId == driver.Id).Select(t => t.Id);
+            var ownAlerts = await db.OperationalAlerts.AsNoTracking()
+                .Where(x => x.CompanyId == company && x.Status == "Open" && x.CreatedAt > since &&
+                            (x.DriverId == driver.Id || (x.TripId != null && ownTrips.Contains(x.TripId.Value))))
+                .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind).ToListAsync(ct);
+            items.AddRange(ownAlerts.Select(x => new UserNotification($"alert:{x.Id}", "alert", $"{SeverityLabel(x.Severity)}: {x.Type}", Short(x.Message), x.CreatedAt)));
         }
+
+        // Private messages to me from anyone in the company.
+        var direct = await db.UserMessages.AsNoTracking()
+            .Where(x => x.CompanyId == company && x.RecipientUserId == userId && x.ReadAt == null && x.CreatedAt > since)
+            .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind)
+            .Join(db.Users, x => x.SenderUserId, u => u.Id, (x, u) => new { x.Id, x.Text, x.CreatedAt, u.DisplayName })
+            .ToListAsync(ct);
+        items.AddRange(direct.Select(x => new UserNotification($"dm:{x.Id}", "message", $"Poruka: {(string.IsNullOrWhiteSpace(x.DisplayName) ? "korisnik" : x.DisplayName)}", Short(x.Text), x.CreatedAt)));
 
         var dispatch = current.Can("dispatch.manage") || current.Can("trips.manage");
         if (dispatch || current.Can("alerts.manage"))
         {
-            var alerts = await db.OperationalAlerts.AsNoTracking()
+            var alreadyIn = items.Select(x => x.Id).ToHashSet();
+            var alerts = (await db.OperationalAlerts.AsNoTracking()
                 .Where(x => x.CompanyId == company && x.Status == "Open" && x.CreatedAt > since)
-                .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind).ToListAsync(ct);
+                .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind).ToListAsync(ct))
+                .Where(x => !alreadyIn.Contains($"alert:{x.Id}"))
+                .ToList();
             var vehicleIds = alerts.Where(x => x.VehicleId != null).Select(x => x.VehicleId!.Value).Distinct().ToList();
             var registrations = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == company && vehicleIds.Contains(x.Id))
                 .ToDictionaryAsync(x => x.Id, x => x.Registration, ct);

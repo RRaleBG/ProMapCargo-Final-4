@@ -19,6 +19,8 @@ public sealed class NavigationHub(
         if (current.UserId is Guid userId)
         {
             presenceTracker.SetOnline(userId, Context.ConnectionId);
+            // Private messages reach every device of the account, whatever screen it joined from.
+            await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId)).ConfigureAwait(false);
             await WritePresenceAuditAsync(userId, "Presence.Connected").ConfigureAwait(false);
         }
 
@@ -63,6 +65,8 @@ public sealed class NavigationHub(
     public static string FleetGroup(Guid companyId) => $"company:{companyId}:fleet";
 
     public static string ChatGroup(Guid companyId) => $"company:{companyId}:chat";
+
+    public static string UserGroup(Guid userId) => $"user:{userId}";
 
     public async Task JoinTrip(Guid tripId)
     {

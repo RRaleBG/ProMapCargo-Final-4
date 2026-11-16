@@ -103,6 +103,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDriverAppService, DriverAppService>();
         services.AddScoped<DriverChatService>();
         services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IUserMessageService, UserMessageService>();
         services.AddScoped<IOperationsService, OperationsService>();
         services.AddScoped<IModerationService, ModerationService>();
         services.AddScoped<IMobileErrorService, MobileErrorService>();

@@ -33,6 +33,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<ModerationRequest> ModerationRequests => Set<ModerationRequest>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
     public DbSet<DriverChatMessage> DriverChatMessages => Set<DriverChatMessage>();
+    public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<TelematicsLink> TelematicsLinks => Set<TelematicsLink>();
     public DbSet<VehicleTelematics> VehicleTelematics => Set<VehicleTelematics>();
 
@@ -80,6 +81,13 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         b.Entity<TrailerAssignment>().HasIndex(x => x.VehicleId);
         b.Entity<ModerationRequest>().HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
         b.Entity<TransportCost>().HasIndex(x => new { x.CompanyId, x.ClientId }).IsUnique().HasFilter("client_id IS NOT NULL");
+
+        b.Entity<UserMessage>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(2000);
+            e.HasIndex(x => new { x.CompanyId, x.SenderUserId, x.RecipientUserId, x.CreatedAt });
+            e.HasIndex(x => new { x.RecipientUserId, x.ReadAt });
+        });
 
         b.Entity<TelematicsLink>(e =>
         {

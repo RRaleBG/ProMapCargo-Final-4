@@ -1874,6 +1874,51 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("trip_routes", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.UserMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_user_id");
+
+                    b.Property<Guid>("SenderUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_user_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_user_messages");
+
+                    b.HasIndex("RecipientUserId", "ReadAt")
+                        .HasDatabaseName("ix_user_messages_recipient_user_id_read_at");
+
+                    b.HasIndex("CompanyId", "SenderUserId", "RecipientUserId", "CreatedAt")
+                        .HasDatabaseName("ix_user_messages_company_id_sender_user_id_recipient_user_id_c");
+
+                    b.ToTable("user_messages", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.Vehicle", b =>
                 {
                     b.Property<Guid>("Id")

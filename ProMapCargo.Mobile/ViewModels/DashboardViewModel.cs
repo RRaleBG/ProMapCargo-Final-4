@@ -521,6 +521,12 @@ public sealed class DashboardViewModel : ViewModelBase
                 _ = chat.StartDispatchAsync();
                 _ = chat.RefreshUnreadAsync(CancellationToken.None);
             }
+            else
+            {
+                // Any other account: its private messages live (badge on Poruke, notifications).
+                _ = chat.StartPlainAsync();
+                _ = chat.RefreshUnreadAsync(CancellationToken.None);
+            }
 
             await LoadFleetSummaryAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -570,7 +576,7 @@ public sealed class DashboardViewModel : ViewModelBase
             }
 
             actions.Add(new("fleet-map", "Flota uživo", "Vozila na mapi", "ic_map.svg"));
-            actions.Add(new("messages", "Poruke", "Svi vozači", "ic_tab_messages.svg"));
+            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
             actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));
             if (sessionService.CanManageFleet)
             {
@@ -600,7 +606,7 @@ public sealed class DashboardViewModel : ViewModelBase
             actions.Add(new("driving", "Vožnja", drivingTime.Summary, "ic_tab_navigation.svg"));
             actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
             actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
-            actions.Add(new("messages", "Poruke", "Dispečer", "ic_tab_messages.svg"));
+            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
             actions.Add(new("history", "Istorija", "Ture i zarada", "ic_tab_trip.svg"));
             actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
             actions.Add(new("call", "Pozovi", "Dispečera", "ic_phone.svg"));

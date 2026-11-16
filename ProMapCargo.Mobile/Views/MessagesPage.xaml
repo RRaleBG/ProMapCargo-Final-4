@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  Poruke (tab): live chat with dispatch (mine on the right, dispatch on the left) and the
-  alerts on the driver's trips as cards, newest at the bottom; the reply box stays above
-  the tab bar.
+  Poruke (tab): the list of everyone in the company (search, unread on top); a tap opens a
+  private conversation (mine on the right) with the reply box above the tab bar. The older
+  chat with dispatch stays readable under "Ranije poruke".
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.MessagesPage"
@@ -28,7 +28,7 @@
             </Label>
         </VerticalStackLayout>
 
-        <!--  Conversation and alerts  -->
+        <!--  List of people, or the open conversation  -->
         <RefreshView
             Grid.Row="1"
             Command="{Binding RefreshCommand}"
@@ -44,22 +44,132 @@
                     <VerticalStackLayout Padding="0,0,0,8" Spacing="10">
                         <Border IsVisible="{Binding ShowSignIn}" Style="{StaticResource PmHeroBorder}">
                             <VerticalStackLayout Spacing="12">
-                                <Label Style="{StaticResource PmSectionTitleLabel}" Text="Prijavite se kao vozač" />
-                                <Label Style="{StaticResource PmMutedLabel}" Text="Ovde razgovarate sa dispečerom i stižu upozorenja za vaše ture." />
+                                <Label Style="{StaticResource PmSectionTitleLabel}" Text="Prijavite se" />
+                                <Label Style="{StaticResource PmMutedLabel}" Text="Ovde šaljete poruke svima u firmi i dobijate njihove." />
                                 <Button
                                     Command="{Binding SignInCommand}"
                                     Style="{StaticResource PmPrimaryButton}"
                                     Text="Prijavi se" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border IsVisible="{Binding ShowNotDriver}" Style="{StaticResource PmCardBorder}">
-                            <Label Style="{StaticResource PmMutedLabel}" Text="Nalog nije povezan sa vozačem. Razgovor sa vozačima je na web portalu (Poruke)." />
-                        </Border>
-                        <Border IsVisible="{Binding IsEmpty}" Style="{StaticResource PmCardBorder}">
-                            <Label Style="{StaticResource PmMutedLabel}" Text="Još nema poruka. Napišite poruku ispod." />
-                        </Border>
 
-                        <!--  Administrator / dispatcher: drivers of the company, unread on top  -->
+                        <!--  Conversation / history: back and whose it is  -->
+                        <Grid
+                            ColumnDefinitions="Auto,*"
+                            ColumnSpacing="10"
+                            IsVisible="{Binding ShowBackBar}">
+                            <Button
+                                Command="{Binding BackCommand}"
+                                Style="{StaticResource PmGhostButton}"
+                                Text="{Binding BackText}" />
+                            <Label
+                                Grid.Column="1"
+                                LineBreakMode="TailTruncation"
+                                Style="{StaticResource PmSectionTitleLabel}"
+                                Text="{Binding ConversationTitle}"
+                                VerticalOptions="Center" />
+                        </Grid>
+                        <Label
+                            IsVisible="{Binding ShowHistoryNote}"
+                            Style="{StaticResource PmMutedLabel}"
+                            Text="{Binding HistoryNote}" />
+
+                        <!--  Everyone to write to  -->
+                        <VerticalStackLayout IsVisible="{Binding ShowContacts}" Spacing="8">
+                            <Border Padding="14,0" Style="{StaticResource PmFieldBorder}">
+                                <Entry
+                                    ClearButtonVisibility="WhileEditing"
+                                    IsSpellCheckEnabled="False"
+                                    IsTextPredictionEnabled="False"
+                                    Placeholder="Pretraži po imenu ili ulozi…"
+                                    SemanticProperties.Description="Pretraga korisnika"
+                                    Style="{StaticResource PmEntry}"
+                                    Text="{Binding Search}" />
+                            </Border>
+
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Contacts}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ContactItem">
+                                        <Border Padding="12,10" Style="{StaticResource PmCardBorder}">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MessagesViewModel}}, Path=OpenContactCommand}" CommandParameter="{Binding .}" />
+                                            </Border.GestureRecognizers>
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                                <Border
+                                                    BackgroundColor="{StaticResource BrandSoft}"
+                                                    HeightRequest="40"
+                                                    StrokeShape="RoundRectangle 20"
+                                                    StrokeThickness="0"
+                                                    VerticalOptions="Center"
+                                                    WidthRequest="40">
+                                                    <Label
+                                                        FontAttributes="Bold"
+                                                        FontSize="14"
+                                                        HorizontalOptions="Center"
+                                                        Text="{Binding Initials}"
+                                                        TextColor="White"
+                                                        VerticalOptions="Center" />
+                                                </Border>
+                                                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                    <Label Style="{StaticResource PmRowTitleLabel}">
+                                                        <Label.FormattedText>
+                                                            <FormattedString>
+                                                                <Span Text="{Binding Name}" />
+                                                                <Span
+                                                                    FontFamily="OpenSansRegular"
+                                                                    FontSize="12"
+                                                                    Text="{Binding Role, StringFormat='  · {0}'}"
+                                                                    TextColor="{StaticResource TextTertiary}" />
+                                                            </FormattedString>
+                                                        </Label.FormattedText>
+                                                    </Label>
+                                                    <Label
+                                                        LineBreakMode="TailTruncation"
+                                                        MaxLines="1"
+                                                        Style="{StaticResource PmRowDetailLabel}"
+                                                        Text="{Binding LastText}" />
+                                                </VerticalStackLayout>
+                                                <VerticalStackLayout Grid.Column="2" HorizontalOptions="End" Spacing="4" VerticalOptions="Center">
+                                                    <Label
+                                                        HorizontalOptions="End"
+                                                        Style="{StaticResource PmRowDetailLabel}"
+                                                        Text="{Binding Meta}" />
+                                                    <Border
+                                                        Padding="8,1"
+                                                        BackgroundColor="#F43F5E"
+                                                        HorizontalOptions="End"
+                                                        IsVisible="{Binding HasUnread}"
+                                                        StrokeShape="RoundRectangle 10"
+                                                        StrokeThickness="0">
+                                                        <Label
+                                                            FontAttributes="Bold"
+                                                            FontSize="12"
+                                                            Text="{Binding UnreadText}"
+                                                            TextColor="White" />
+                                                    </Border>
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                            <!--  The older chat with dispatch, read only  -->
+                            <Border Padding="12,10" Style="{StaticResource PmCardBorder}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding OpenHistoryCommand}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Ranije poruke (dispečing)" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Istorija razgovora sa dispečingom i obaveštenja o turi" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Style="{StaticResource PmChevronLabel}" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!--  History (dispatch): drivers of the older chat  -->
                         <VerticalStackLayout
                             BindableLayout.ItemsSource="{Binding Threads}"
                             IsVisible="{Binding ShowThreads}"
@@ -104,27 +214,15 @@
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
 
-                        <!--  Dispatch: open conversation with one driver  -->
-                        <Grid
-                            ColumnDefinitions="Auto,*"
-                            ColumnSpacing="10"
-                            IsVisible="{Binding ShowConversationHeader}">
-                            <Button
-                                Command="{Binding BackToThreadsCommand}"
-                                Style="{StaticResource PmGhostButton}"
-                                Text="← Vozači" />
-                            <Label
-                                Grid.Column="1"
-                                Style="{StaticResource PmSectionTitleLabel}"
-                                Text="{Binding ConversationTitle}"
-                                VerticalOptions="Center" />
-                        </Grid>
+                        <Border IsVisible="{Binding IsEmpty}" Style="{StaticResource PmCardBorder}">
+                            <Label Style="{StaticResource PmMutedLabel}" Text="{Binding EmptyText}" />
+                        </Border>
                     </VerticalStackLayout>
                 </CollectionView.Header>
             </CollectionView>
         </RefreshView>
 
-        <!--  Reply box  -->
+        <!--  Reply box (private conversation only)  -->
         <Border
             Grid.Row="2"
             Padding="12,8"
