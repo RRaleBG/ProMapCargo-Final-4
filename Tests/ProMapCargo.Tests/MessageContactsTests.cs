@@ -39,6 +39,16 @@ public class MessageContactsTests
         Assert.True(list[2].LastFromMe);
     }
 
+    [Fact]
+    public void The_photo_goes_with_the_person()
+    {
+        var a = new MessagePerson(Guid.NewGuid(), "Ana", ["Driver"], "/api/files/1/inline");
+
+        var list = MessageContacts.Build([a], [new ConversationSummary(a.UserId, "x", Now, false, 1)]);
+
+        Assert.Equal("/api/files/1/inline", list[0].PhotoUrl);
+    }
+
     [Theory]
     [InlineData(new[] { "Driver", "Administrator" }, "Administrator")]
     [InlineData(new[] { "Master", "Administrator" }, "Master")]

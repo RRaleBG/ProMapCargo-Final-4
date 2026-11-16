@@ -126,6 +126,19 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             return (bytes, contentType, fileName);
         }, cancellationToken, TimeSpan.FromSeconds(60)).ConfigureAwait(false);
 
+    /// <summary>A small file the server gives as a path (profile photo "/api/files/{id}/inline"), with the token.</summary>
+    public async Task<byte[]> DownloadPathAsync(string path, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            using var response = await httpClient.GetAsync(serverEndpointService.CreateUri(path.TrimStart('/')), token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, string.Empty);
+            }
+
+            return await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false);
+        }, cancellationToken, TimeSpan.FromSeconds(30)).ConfigureAwait(false);
+
     /// <summary>
     /// Downloads a stored file (receipt, delivery photo) and opens it in the phone's viewer.
     /// Errors are shown to the driver, not thrown.

@@ -14,8 +14,11 @@
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="Auto,*,Auto">
-        <!--  Header  -->
-        <VerticalStackLayout Padding="16,14,16,8" Spacing="0">
+        <!--  Header of the list: the page title  -->
+        <VerticalStackLayout
+            Padding="16,14,16,8"
+            IsVisible="{Binding ShowListHeader}"
+            Spacing="0">
             <Label Style="{StaticResource PmPageTitleLabel}" Text="Poruke" />
             <Label Style="{StaticResource PmRowDetailLabel}">
                 <Label.FormattedText>
@@ -27,6 +30,63 @@
                 </Label.FormattedText>
             </Label>
         </VerticalStackLayout>
+
+        <!--  Header of a conversation: back to the list on the left, the person on the right  -->
+        <Grid
+            Padding="8,10,16,8"
+            ColumnDefinitions="Auto,*,Auto"
+            ColumnSpacing="10"
+            IsVisible="{Binding ShowBackBar}">
+            <Button
+                Command="{Binding BackCommand}"
+                SemanticProperties.Description="Nazad na listu"
+                Style="{StaticResource PmGhostButton}"
+                Text="{Binding BackText}"
+                VerticalOptions="Center" />
+            <VerticalStackLayout
+                Grid.Column="1"
+                HorizontalOptions="End"
+                Spacing="0"
+                VerticalOptions="Center">
+                <Label
+                    FontFamily="OpenSansSemibold"
+                    FontSize="20"
+                    HorizontalOptions="End"
+                    LineBreakMode="TailTruncation"
+                    MaxLines="1"
+                    Text="{Binding HeaderName}"
+                    TextColor="{StaticResource TextPrimary}" />
+                <Label
+                    HorizontalOptions="End"
+                    Style="{StaticResource PmRowDetailLabel}"
+                    Text="{Binding HeaderDetail}" />
+            </VerticalStackLayout>
+            <Border
+                Grid.Column="2"
+                BackgroundColor="{StaticResource BrandSoft}"
+                HeightRequest="44"
+                IsVisible="{Binding ShowHeaderAvatar}"
+                StrokeShape="RoundRectangle 22"
+                StrokeThickness="0"
+                VerticalOptions="Center"
+                WidthRequest="44">
+                <Grid>
+                    <Label
+                        FontAttributes="Bold"
+                        FontSize="15"
+                        HorizontalOptions="Center"
+                        IsVisible="{Binding HeaderShowInitials}"
+                        Text="{Binding HeaderInitials}"
+                        TextColor="White"
+                        VerticalOptions="Center" />
+                    <Image
+                        Aspect="AspectFill"
+                        IsVisible="{Binding HeaderHasPhoto}"
+                        SemanticProperties.Description="Fotografija"
+                        Source="{Binding HeaderPhotoPath}" />
+                </Grid>
+            </Border>
+        </Grid>
 
         <!--  List of people, or the open conversation  -->
         <RefreshView
@@ -53,22 +113,6 @@
                             </VerticalStackLayout>
                         </Border>
 
-                        <!--  Conversation / history: back and whose it is  -->
-                        <Grid
-                            ColumnDefinitions="Auto,*"
-                            ColumnSpacing="10"
-                            IsVisible="{Binding ShowBackBar}">
-                            <Button
-                                Command="{Binding BackCommand}"
-                                Style="{StaticResource PmGhostButton}"
-                                Text="{Binding BackText}" />
-                            <Label
-                                Grid.Column="1"
-                                LineBreakMode="TailTruncation"
-                                Style="{StaticResource PmSectionTitleLabel}"
-                                Text="{Binding ConversationTitle}"
-                                VerticalOptions="Center" />
-                        </Grid>
                         <Label
                             IsVisible="{Binding ShowHistoryNote}"
                             Style="{StaticResource PmMutedLabel}"
@@ -102,13 +146,20 @@
                                                     StrokeThickness="0"
                                                     VerticalOptions="Center"
                                                     WidthRequest="40">
-                                                    <Label
-                                                        FontAttributes="Bold"
-                                                        FontSize="14"
-                                                        HorizontalOptions="Center"
-                                                        Text="{Binding Initials}"
-                                                        TextColor="White"
-                                                        VerticalOptions="Center" />
+                                                    <Grid>
+                                                        <Label
+                                                            FontAttributes="Bold"
+                                                            FontSize="14"
+                                                            HorizontalOptions="Center"
+                                                            IsVisible="{Binding ShowInitials}"
+                                                            Text="{Binding Initials}"
+                                                            TextColor="White"
+                                                            VerticalOptions="Center" />
+                                                        <Image
+                                                            Aspect="AspectFill"
+                                                            IsVisible="{Binding HasPhoto}"
+                                                            Source="{Binding PhotoPath}" />
+                                                    </Grid>
                                                 </Border>
                                                 <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                                     <Label Style="{StaticResource PmRowTitleLabel}">

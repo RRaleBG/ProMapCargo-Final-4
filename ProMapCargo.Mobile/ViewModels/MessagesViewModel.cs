@@ -25,13 +25,19 @@ public sealed record MessageItem(
     bool IsOpen);
 
 /// <summary>Someone in the list of "Poruke": everyone in the company with a role.</summary>
-public sealed record ContactItem(Guid UserId, string Name, string Role, string LastText, string Meta, int Unread, DateTimeOffset? LastAt)
+/// <param name="PhotoUrl">The profile photo on the server (needs the token).</param>
+/// <param name="PhotoPath">The same photo on the phone (ProfilePhotoCache), null until downloaded.</param>
+public sealed record ContactItem(Guid UserId, string Name, string Role, string LastText, string Meta, int Unread, DateTimeOffset? LastAt, string? PhotoUrl = null, string? PhotoPath = null)
 {
     public bool HasUnread => Unread > 0;
 
     public string UnreadText => Unread > 99 ? "99+" : Unread.ToString(CultureInfo.InvariantCulture);
 
     public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+
+    public bool HasPhoto => PhotoPath is not null && File.Exists(PhotoPath);
+
+    public bool ShowInitials => !HasPhoto;
 }
 
 /// <summary>A driver in the older dispatch chat (history, administrator / dispatcher).</summary>
@@ -75,6 +81,7 @@ public sealed class MessagesViewModel : ViewModelBase
     private readonly DriverDataCache cache;
     private readonly ChatClient chat;
     private readonly IMobileNotifier notifier;
+    private readonly ProfilePhotoCache photos;
     private List<ContactItem> allContacts = [];
     private List<DirectMessage> conversation = [];
     private List<DriverMessage> alerts = [];
@@ -91,13 +98,14 @@ public sealed class MessagesViewModel : ViewModelBase
     private bool isPullRefreshing;
     private bool showSignIn;
 
-    public MessagesViewModel(ApiClient apiClient, MobileSessionService session, DriverDataCache cache, ChatClient chat, IMobileNotifier notifier)
+    public MessagesViewModel(ApiClient apiClient, MobileSessionService session, DriverDataCache cache, ChatClient chat, IMobileNotifier notifier, ProfilePhotoCache photos)
     {
         this.apiClient = apiClient;
         this.session = session;
         this.cache = cache;
         this.chat = chat;
         this.notifier = notifier;
+        this.photos = photos;
         RefreshCommand = new Command(async () =>
         {
             await LoadAsync();
@@ -162,6 +170,34 @@ public sealed class MessagesViewModel : ViewModelBase
     public bool CanGoBack => ShowBackBar;
 
     public string BackText => View == MessagesView.HistoryThread ? "← Vozači" : "← Poruke";
+
+    /// <summary>The list: "Poruke" as the page title; elsewhere the bar with "Nazad" and whose it is.</summary>
+    public bool ShowListHeader => View == MessagesView.Contacts;
+
+    /// <summary>Right side of the bar: the person (or driver) of the open conversation.</summary>
+    public string HeaderName => View switch
+    {
+        MessagesView.Conversation => openContact?.Name ?? string.Empty,
+        MessagesView.HistoryThread => openThread?.DriverName ?? string.Empty,
+        _ => "Ranije poruke",
+    };
+
+    public string HeaderDetail => View switch
+    {
+        MessagesView.Conversation => openContact?.Role ?? string.Empty,
+        _ => "dispečing · samo čitanje",
+    };
+
+    /// <summary>The photo (or initials) next to the name: private conversations only.</summary>
+    public bool ShowHeaderAvatar => View == MessagesView.Conversation && openContact is not null;
+
+    public string? HeaderPhotoPath => openContact?.HasPhoto == true ? openContact.PhotoPath : null;
+
+    public bool HeaderHasPhoto => HeaderPhotoPath is not null;
+
+    public bool HeaderShowInitials => !HeaderHasPhoto;
+
+    public string HeaderInitials => openContact?.Initials ?? string.Empty;
 
     public string ConversationTitle => View switch
     {
@@ -340,7 +376,13 @@ public sealed class MessagesViewModel : ViewModelBase
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             var contacts = await apiClient.GetMessageContactsAsync(timeout.Token).ConfigureAwait(false);
-            allContacts = contacts.Select(ToContactItem).ToList();
+            // A photo already on the phone stays (same address); new ones come after the list.
+            var known = allContacts.ToDictionary(c => c.UserId);
+            allContacts = contacts
+                .Select(ToContactItem)
+                .Select(c => known.TryGetValue(c.UserId, out var old) && old.PhotoUrl == c.PhotoUrl ? c with { PhotoPath = old.PhotoPath } : c)
+                .ToList();
+            _ = LoadPhotosAsync();
             cache.Save(ContactsCacheKey, allContacts, userId);
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
@@ -392,6 +434,7 @@ public sealed class MessagesViewModel : ViewModelBase
         if (openContact?.UserId == userId)
         {
             openContact = allContacts[index];
+            RaiseHeader();
         }
 
         if (session.CurrentSession?.User.Id is { } me)
@@ -785,6 +828,8 @@ public sealed class MessagesViewModel : ViewModelBase
         RaisePropertyChanged(nameof(CanGoBack));
         RaisePropertyChanged(nameof(BackText));
         RaisePropertyChanged(nameof(ConversationTitle));
+        RaisePropertyChanged(nameof(ShowListHeader));
+        RaiseHeader();
         RaisePropertyChanged(nameof(ShowHistoryNote));
         RaisePropertyChanged(nameof(Subtitle));
         RaisePropertyChanged(nameof(CanWrite));
@@ -799,6 +844,31 @@ public sealed class MessagesViewModel : ViewModelBase
 
     private static string Short(DateTimeOffset at) => at.ToLocalTime().ToString("dd.MM. HH:mm", CultureInfo.InvariantCulture);
 
+    private void RaiseHeader()
+    {
+        RaisePropertyChanged(nameof(HeaderName));
+        RaisePropertyChanged(nameof(HeaderDetail));
+        RaisePropertyChanged(nameof(ShowHeaderAvatar));
+        RaisePropertyChanged(nameof(HeaderPhotoPath));
+        RaisePropertyChanged(nameof(HeaderHasPhoto));
+        RaisePropertyChanged(nameof(HeaderShowInitials));
+        RaisePropertyChanged(nameof(HeaderInitials));
+    }
+
+    // Profile photos of the list, downloaded once and kept on the phone; initials until then.
+    private async Task LoadPhotosAsync()
+    {
+        foreach (var contact in allContacts.Where(c => c.PhotoUrl is not null && !c.HasPhoto).ToList())
+        {
+            if (await photos.GetAsync(contact.PhotoUrl, CancellationToken.None).ConfigureAwait(false) is not { } path)
+            {
+                continue;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() => ChangeContact(contact.UserId, c => c with { PhotoPath = path }));
+        }
+    }
+
     private static ContactItem ToContactItem(MessageContact contact)
         => new(
             contact.UserId,
@@ -807,7 +877,8 @@ public sealed class MessagesViewModel : ViewModelBase
             contact.LastText is { Length: > 0 } text ? (contact.LastFromMe ? $"Vi: {text}" : text) : "Još nema poruka",
             contact.LastAt is { } at ? Short(at) : string.Empty,
             contact.Unread,
-            contact.LastAt);
+            contact.LastAt,
+            contact.PhotoUrl);
 
     private static MessageItem ToItem(DirectMessage message, Guid? me, string? otherName)
     {

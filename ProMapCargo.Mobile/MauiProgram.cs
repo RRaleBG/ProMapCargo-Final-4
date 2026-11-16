@@ -96,6 +96,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ErrorReporter>();
         builder.Services.AddSingleton<DocumentReminders>();
         builder.Services.AddSingleton<ChatClient>();
+        builder.Services.AddSingleton<ProfilePhotoCache>();
         builder.Services.AddSingleton<AppUpdateService>();
         builder.Services.AddSingleton<GpsSetup>();
 

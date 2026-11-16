@@ -53,7 +53,8 @@ public sealed record MessageContact(
     [property: JsonPropertyName("lastText")] string? LastText,
     [property: JsonPropertyName("lastAt")] DateTimeOffset? LastAt,
     [property: JsonPropertyName("lastFromMe")] bool LastFromMe,
-    [property: JsonPropertyName("unread")] int Unread);
+    [property: JsonPropertyName("unread")] int Unread,
+    [property: JsonPropertyName("photoUrl")] string? PhotoUrl = null);
 
 /// <summary>
 /// Live messages over SignalR (NavigationHub). Private messages come to the account's own

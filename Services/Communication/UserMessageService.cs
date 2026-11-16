@@ -39,7 +39,7 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
         var (company, me) = Me();
         var people = await ActivePeople(company)
             .Where(x => x.Id != me)
-            .Select(x => new { x.Id, x.DisplayName, x.Email })
+            .Select(x => new { x.Id, x.DisplayName, x.Email, x.ProfileImageUrl })
             .ToListAsync(ct);
         var ids = people.Select(x => x.Id).ToList();
         var roles = await (from userRole in db.UserRoles
@@ -62,7 +62,8 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
             people.Select(x => new MessagePerson(
                 x.Id,
                 string.IsNullOrWhiteSpace(x.DisplayName) ? x.Email ?? "Korisnik" : x.DisplayName,
-                roles.Where(r => r.UserId == x.Id && r.Name != null).Select(r => r.Name!).ToList())),
+                roles.Where(r => r.UserId == x.Id && r.Name != null).Select(r => r.Name!).ToList(),
+                x.ProfileImageUrl)),
             summaries);
     }
 
