@@ -26,9 +26,41 @@ public sealed class GpsTelemetryService(ProMapCargoDbContext db, ICurrentUserCon
                       ?? throw new NotFoundException("NotFound", "Vozilo nije pronađeno.");
 
         // The phone's own driver profile, else whoever is on the vehicle: the EES day count needs a person.
-        var driverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct)
-                       ?? vehicle.CurrentDriverId;
-        await StoreAsync(c, vehicle, driverId, r, PositionSource.Gps, ct);
+        var ownDriverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        if (!IsFleetUser())
+        {
+            await RequireOwnVehicleAndTripAsync(c, ownDriverId, vehicle, r.TripId, ct);
+        }
+
+        await StoreAsync(c, vehicle, ownDriverId ?? vehicle.CurrentDriverId, r, PositionSource.Gps, ct);
+    }
+
+    private bool IsFleetUser()
+        => current.Can("dispatch.manage") || current.Can("vehicles.manage") || current.Can("trips.manage");
+
+    /// <summary>
+    /// A driver moves only his own truck: the vehicle he is on or one of his trips used, and only his own trip.
+    /// Refused as 404, which the phone's queue drops (a fix queued before a reassignment would else block it).
+    /// </summary>
+    private async Task RequireOwnVehicleAndTripAsync(Guid c, Guid? driverId, Vehicle vehicle, Guid? tripId, CancellationToken ct)
+    {
+        if (driverId is not Guid d)
+        {
+            throw new NotFoundException("NotFound", "Vozilo nije pronađeno.");
+        }
+
+        var ownVehicle = vehicle.CurrentDriverId == d
+                         || await db.Drivers.AnyAsync(x => x.Id == d && x.CurrentVehicleId == vehicle.Id, ct)
+                         || await db.Trips.AnyAsync(x => x.CompanyId == c && x.DriverId == d && x.VehicleId == vehicle.Id, ct);
+        if (!ownVehicle)
+        {
+            throw new NotFoundException("NotFound", "Vozilo nije pronađeno.");
+        }
+
+        if (tripId is Guid t && !await db.Trips.AnyAsync(x => x.CompanyId == c && x.Id == t && x.DriverId == d, ct))
+        {
+            throw new NotFoundException("NotFound", "Tura nije pronađena.");
+        }
     }
 
     public async Task RecordTelematicsAsync(Guid companyId, GpsPositionRequest r, CancellationToken ct)

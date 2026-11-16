@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services.Communication;
 
 namespace ProMapCargo.Api.Hubs;
 
@@ -51,21 +52,36 @@ public sealed class NavigationHub(
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, FleetGroup(current.CompanyId.Value));
         }
+
+        // Drivers' chat messages go only to dispatch, never to the other drivers' phones.
+        if (ChatService.IsDispatchUser(current))
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, ChatGroup(current.CompanyId.Value));
+        }
     }
 
     public static string FleetGroup(Guid companyId) => $"company:{companyId}:fleet";
+
+    public static string ChatGroup(Guid companyId) => $"company:{companyId}:chat";
 
     public async Task JoinTrip(Guid tripId)
     {
         var companyId = current.CompanyId
             ?? throw new HubException("Company context missing.");
 
-        var exists = await db.Trips.AnyAsync(
-            x => x.CompanyId == companyId && x.Id == tripId);
+        var trip = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Id == tripId)
+            .Select(x => new { x.DriverId })
+            .SingleOrDefaultAsync()
+            ?? throw new HubException("Trip not found.");
 
-        if (!exists)
+        // Live GPS of a trip: dispatch, or the trip's own driver (a driver does not follow the others).
+        var isFleet = current.Can("dispatch.manage") || current.Can("trips.manage") || current.Can("vehicles.manage");
+        var isOwnTrip = trip.DriverId is Guid driverId
+                        && await db.Drivers.AnyAsync(x => x.Id == driverId && x.UserId == current.UserId);
+        if (!isFleet && !isOwnTrip)
         {
-            throw new HubException("Trip not found.");
+            throw new HubException("Forbidden");
         }
 
         await Groups.AddToGroupAsync(

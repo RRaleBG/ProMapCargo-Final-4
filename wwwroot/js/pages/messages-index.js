@@ -1,5 +1,5 @@
 // Poruke (dispatch): drivers on the left with unread counts, the conversation on the right.
-// Data: api/chat; live: NavigationHub "chatMessage" for the company group.
+// Data: api/chat; live: NavigationHub "chatMessage" for the company's chat group (dispatch only).
 (function () {
     "use strict";
 

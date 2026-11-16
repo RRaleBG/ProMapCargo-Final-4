@@ -14,7 +14,7 @@ public sealed record ChatThreadDto(Guid DriverId, string DriverName, string? Las
 /// <summary>
 /// Chat between drivers and dispatch. Stored in driver_chat_messages and pushed live over
 /// SignalR (NavigationHub): "chatMessage" to the driver's group (the phone) and to the
-/// company group (dispatchers on the web).
+/// company's chat group (dispatch on the web and the phone; other drivers are not in it).
 /// </summary>
 public sealed class DriverChatService(ProMapCargoDbContext db, ICurrentUserContext current, IHubContext<NavigationHub> hub)
 {
@@ -55,7 +55,7 @@ public sealed class DriverChatService(ProMapCargoDbContext db, ICurrentUserConte
         await db.SaveChangesAsync(ct);
 
         var dto = ToDto(message);
-        await hub.Clients.Groups($"driver:{driverId}", $"company:{companyId}").SendAsync("chatMessage", dto, ct);
+        await hub.Clients.Groups($"driver:{driverId}", NavigationHub.ChatGroup(companyId)).SendAsync("chatMessage", dto, ct);
         return dto;
     }
 

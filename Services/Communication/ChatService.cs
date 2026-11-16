@@ -90,8 +90,11 @@ public sealed class ChatService(ProMapCargoDbContext db, ICurrentUserContext cur
     public Task ReadDriverAsync(Guid driverId, CancellationToken ct) =>
         chat.MarkReadAsync(RequireDispatch(), driverId, readerIsDriver: false, ct);
 
-    private bool IsDispatch()
-        => current.IsAdministrator || current.IsInRole("Dispatcher") || current.IsInRole("Moderator") || current.HasPermission("dispatch.manage");
+    private bool IsDispatch() => IsDispatchUser(current);
+
+    /// <summary>Who talks to drivers for the company; NavigationHub puts the same users in the chat group.</summary>
+    public static bool IsDispatchUser(ICurrentUserContext user)
+        => user.IsAdministrator || user.IsInRole("Dispatcher") || user.IsInRole("Moderator") || user.HasPermission("dispatch.manage");
 
     private Guid RequireDispatch() =>
         IsDispatch() && current.CompanyId is Guid c ? c : throw new PermissionDeniedException();
