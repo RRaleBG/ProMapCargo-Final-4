@@ -61,7 +61,6 @@
     <None Remove="wwwroot\maps\**\*.pmtiles" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="session-state\files\" />
     <Folder Include="wwwroot\icons\" />
     <Folder Include="wwwroot\uploads\profiles\" />
   </ItemGroup>
