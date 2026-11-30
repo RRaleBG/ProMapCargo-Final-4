@@ -26,38 +26,52 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
                 Lat = match.Entry.Lat,
                 Lon = match.Entry.Lon,
                 // Serbian places are named in Cyrillic in the map data; the apps show Latin.
-                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.Entry.Context)
+                // "Zagreb, grad, Hrvatska": the country comes from the coordinates.
+                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.DisplayContext)
                     ? match.Entry.Name
-                    : $"{match.Entry.Name}, {match.Entry.Context}"),
+                    : $"{match.Entry.Name}, {match.DisplayContext}"),
                 Type = match.Entry.Kind == PlaceKind.Street ? "street" : match.Entry.Kind.ToString().ToLowerInvariant(),
                 Class = match.Entry.Kind switch
                 {
                     PlaceKind.Street => "highway",
+                    PlaceKind.Country => "boundary",
                     >= PlaceKind.Fuel => "poi",
                     _ => "place",
                 },
+                CountryCode = match.CountryCode,
+                ContextIgnored = match.ContextIgnored,
             })
             .ToList();
     }
 
     public async Task<(string? Street, string? Place)> ReverseAsync(double lat, double lon, CancellationToken ct)
     {
-        var places = await GetIndexAsync(ct);
+        await GetIndexAsync(ct);
+        var cells = grid;
         var cosLat = Math.Cos(lat * Math.PI / 180);
         PlaceEntry? street = null, place = null;
         double streetDistance = double.MaxValue, placeDistance = double.MaxValue;
-        foreach (var entry in places.Entries)
+
+        // Only the cells around the point (0.1 degree, ~10 km): iTrack asks this for every
+        // vehicle every 15 s, and a scan over every place took the whole index each time.
+        var (row, col) = Cell(lat, lon);
+        for (var dr = -1; dr <= 1; dr++)
+        for (var dc = -1; dc <= 1; dc++)
         {
-            var dx = (entry.Lon - lon) * cosLat;
-            var dy = entry.Lat - lat;
-            var distance = dx * dx + dy * dy;
-            if (entry.Kind == PlaceKind.Street)
+            if (!cells.TryGetValue((row + dr, col + dc), out var entries)) continue;
+            foreach (var entry in entries)
             {
-                if (distance < streetDistance) (street, streetDistance) = (entry, distance);
-            }
-            else if (entry.Kind <= PlaceKind.Hamlet && distance < placeDistance)
-            {
-                (place, placeDistance) = (entry, distance);
+                var dx = (entry.Lon - lon) * cosLat;
+                var dy = entry.Lat - lat;
+                var distance = dx * dx + dy * dy;
+                if (entry.Kind == PlaceKind.Street)
+                {
+                    if (distance < streetDistance) (street, streetDistance) = (entry, distance);
+                }
+                else if (entry.Kind <= PlaceKind.Hamlet && distance < placeDistance)
+                {
+                    (place, placeDistance) = (entry, distance);
+                }
             }
         }
 
@@ -65,6 +79,27 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
         return (
             street is not null && streetDistance < 0.0045 * 0.0045 ? TextNormalizer.ToSerbianLatin(street.Name) : null,
             place is not null && placeDistance < 0.09 * 0.09 ? TextNormalizer.ToSerbianLatin(place.Name) : null);
+    }
+
+    private const double CellDegrees = 0.1;
+
+    private static (int Row, int Col) Cell(double lat, double lon)
+        => ((int)Math.Floor(lat / CellDegrees), (int)Math.Floor(lon / CellDegrees));
+
+    private Dictionary<(int Row, int Col), List<PlaceEntry>> grid = [];
+
+    private static Dictionary<(int Row, int Col), List<PlaceEntry>> BuildGrid(PlaceIndex places)
+    {
+        var cells = new Dictionary<(int Row, int Col), List<PlaceEntry>>();
+        foreach (var entry in places.Entries)
+        {
+            if (entry.Kind is not (PlaceKind.Street or <= PlaceKind.Hamlet)) continue;
+            var key = Cell(entry.Lat, entry.Lon);
+            if (!cells.TryGetValue(key, out var list)) cells[key] = list = [];
+            list.Add(entry);
+        }
+
+        return cells;
     }
 
     private async Task<PlaceIndex> GetIndexAsync(CancellationToken ct)
@@ -81,7 +116,9 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
         {
             if (index is null || current != signature)
             {
-                index = await Task.Run(() => Load(files), ct);
+                var loaded = await Task.Run(() => Load(files), ct);
+                grid = await Task.Run(() => BuildGrid(loaded), ct);
+                index = loaded;
                 signature = current;
             }
 
@@ -144,5 +181,13 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
 
         [JsonPropertyName("class")]
         public string Class { get; init; } = "";
+
+        // Added 2026-11-29 (new fields only): country of the place, and whether the part
+        // after the comma ("..., Beograd") was left out because it matched nothing.
+        [JsonPropertyName("countryCode")]
+        public string? CountryCode { get; init; }
+
+        [JsonPropertyName("contextIgnored")]
+        public bool ContextIgnored { get; init; }
     }
 }

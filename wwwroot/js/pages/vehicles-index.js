@@ -15,20 +15,6 @@
     let selected = root.dataset.selected || "";
     let loading = null;
 
-    function applyFilter() {
-        const text = ($("vehicleSearch")?.value || "").trim().toLowerCase();
-        const status = $("vehicleStatusFilter")?.value || "";
-        const gps = $("vehicleGpsFilter")?.value || "";
-        let shown = 0;
-        rows().forEach(row => {
-            const visible = (!status || row.dataset.status === status) && (!gps || row.dataset.gps === gps) && (!text || (row.dataset.search || "").includes(text));
-            row.hidden = !visible;
-            if (visible) shown++;
-        });
-        const results = $("vehicleResults");
-        if (results) results.textContent = `${shown} od ${rows().length} vozila`;
-    }
-
     function remember(id) {
         selected = id;
         const url = new URL(window.location.href);
@@ -103,9 +89,7 @@
         event.preventDefault();
         saveAssignment(form);
     });
-    $("vehicleSearch")?.addEventListener("input", applyFilter);
-    $("vehicleStatusFilter")?.addEventListener("change", applyFilter);
-    $("vehicleGpsFilter")?.addEventListener("change", applyFilter);
+    // Search and filters: js/core/live-search.js (data-live-* on the page).
 
     if (selected) $("refreshVehicles")?.setAttribute("href", `/vehicles?vehicle=${encodeURIComponent(selected)}`);
 })();

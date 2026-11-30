@@ -19,7 +19,11 @@
 
 @* Rendered by the server (OrderService.OrderBoardAsync), money per currency; orders-index.js only
    filters and pages the rows and loads another order's panel (?handler=Panel). *@
-<div class="pm-page pm-page--orders" data-module="orders" data-selected="@Model.Selected?.Id">
+<div class="pm-page pm-page--orders" data-module="orders" data-selected="@Model.Selected?.Id"
+     data-live-list data-live-rows="tr[data-order-id]" data-live-active-class="active"
+     data-live-count="#visibleOrderCount" data-live-count-text="{shown}"
+     data-live-page-size="10" data-live-pager="#ordersPagination" data-live-page-info="#ordersPaginationInfo"
+     data-live-page-info-text="Prikaz {from}–{to} od {shown} naloga">
 
     <!-- Page Header -->
     <header class="pm-header pm-page-header">
@@ -73,7 +77,7 @@
                 </div>
             </div>
 
-            <button type="button" class="pm-orders-filter-reset pm-btn pm-btn-ghost" id="resetFilters">
+            <button type="button" class="pm-orders-filter-reset pm-btn pm-btn-ghost" id="resetFilters" data-live-reset>
                 Resetuj filtere
             </button>
 
@@ -85,7 +89,7 @@
                 <label class="pm-orders-label pm-label" for="orderSearch">
                     Pretraga
                 </label>
-                <input id="orderSearch" class="pm-orders-input pm-input" type="search"
+                <input id="orderSearch" data-live-search class="pm-orders-input pm-input" type="search"
                        placeholder="ID naloga, kupac, referenca..." autocomplete="off" />
             </div>
 
@@ -93,7 +97,7 @@
                 <label class="pm-orders-label pm-label" for="orderCustomer">
                     Kupac
                 </label>
-                <select id="orderCustomer" class="pm-orders-select pm-select">
+                <select id="orderCustomer" data-live-field="customer" class="pm-orders-select pm-select">
                     <option value="">Svi kupci</option>
                     @foreach (var customer in b.Customers)
                     {
@@ -106,7 +110,7 @@
                 <label class="pm-orders-label pm-label" for="orderPickup">
                     Utovar
                 </label>
-                <select id="orderPickup" class="pm-orders-select pm-select">
+                <select id="orderPickup" data-live-field="pickup" class="pm-orders-select pm-select">
                     <option value="">Sve lokacije</option>
                     @foreach (var pickup in b.Pickups)
                     {
@@ -119,7 +123,7 @@
                 <label class="pm-orders-label pm-label" for="orderStatus">
                     Status
                 </label>
-                <select id="orderStatus" class="pm-orders-select pm-select">
+                <select id="orderStatus" data-live-field="group" class="pm-orders-select pm-select">
                     <option value="">Svi statusi</option>
                     @foreach (var group in groups.Append("cancelled"))
                     {
@@ -133,7 +137,7 @@
                     Datum
                 </label>
                 @* By the planned pickup; the server marks each row (data-when), in Europe/Belgrade. *@
-                <select id="orderDate" class="pm-orders-select pm-select">
+                <select id="orderDate" data-live-field="when" class="pm-orders-select pm-select">
                     <option value="">Svi datumi</option>
                     <option value="today">Danas</option>
                     <option value="tomorrow">Sutra</option>
@@ -141,22 +145,20 @@
                 </select>
             </div>
 
-            <button type="button" class="pm-orders-filter-action pm-btn pm-btn-primary" id="applyFilters">
-                Primeni
-            </button>
+            @* No "Primeni": the list follows every change at once (js/core/live-search.js). *@
 
         </div>
 
         <div class="pm-orders-status-row pm-filter-group">
 
-            <button type="button" class="pm-orders-status-chip pm-filter-btn active pm-btn" data-status="all">
+            <button type="button" class="pm-orders-status-chip pm-filter-btn active pm-btn" data-status="all" data-live-chip="group" data-value="">
                 Svi
                 <span class="count">@total</span>
             </button>
 
             @foreach (var group in groups)
             {
-                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="@group">
+                <button type="button" class="pm-orders-status-chip pm-filter-btn pm-btn" data-status="@group" data-live-chip="group" data-value="@group">
                     @OrderLabels.GroupBadge(group).Label
                     <span class="count">@b.CountOf(group)</span>
                 </button>
@@ -265,7 +267,7 @@
 
                 </table>
 
-                <div class="pm-orders-empty" id="ordersEmpty" style="@(total == 0 ? "display:block" : null)">
+                <div class="pm-orders-empty" id="ordersEmpty" data-live-empty style="@(total == 0 ? "display:block" : null)">
                     @(total == 0 ? "Nema naloga. Prvi nalog se unosi dugmetom „Novi nalog“." : "Nema naloga koji odgovaraju izabranim filterima.")
                 </div>
 

@@ -142,7 +142,12 @@ public partial class MobileNavigationPage : ContentPage
         pageActive = false;
         webViewReady = false;
 
-        viewModel.StopGpsTracking();
+        // A route being driven keeps its GPS (and with it rerouting and arrival) while the
+        // driver looks at Poruke or the trip; only an idle navigation screen lets it go.
+        if (!viewModel.IsGuiding)
+        {
+            viewModel.StopGpsTracking();
+        }
 
         base.OnDisappearing();
     }
@@ -155,6 +160,16 @@ public partial class MobileNavigationPage : ContentPage
 
         if (webViewReady)
         {
+            // A route restored while the page was loading: its map may be another file.
+            var end = viewModel.HasRoute ? viewModel.RouteDestinationPoint : null;
+            var start = viewModel.CurrentLocation ?? viewModel.RouteStartPoint;
+            if (end is not null &&
+                offlineWebCache.SelectMapForRoute(start is null ? null : (start.Lat, start.Lon), (end.Lat, end.Lon)))
+            {
+                OnRetryMapClicked(null, EventArgs.Empty);
+                return;
+            }
+
             LoadingOverlay.IsVisible = false;
             // While online, store the label fonts so names show offline too.
             _ = offlineWebCache.PrefetchGlyphsAsync();
@@ -267,6 +282,20 @@ public partial class MobileNavigationPage : ContentPage
         }
     }
 
+    // Arrived: "Završi" closes the route without asking (the trip is done).
+    private void OnFinishRouteClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
+    {
+        viewModel.ResetRoute();
+        await PushStateToWebAsync(force: true);
+    });
+
+    // Route overview: "Kreni" hides the summary and follows the truck.
+    private void OnStartGuidanceClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
+    {
+        viewModel.DismissRouteOverview();
+        await RecenterAsync();
+    });
+
     // Confirmed first: a tap by mistake while driving must not drop the guidance.
     private void OnResetRouteClicked(object? sender, EventArgs e) => SafeUi.Run(ResetRouteAsync);
 
@@ -284,6 +313,17 @@ public partial class MobileNavigationPage : ContentPage
 
     private void OnRouteVisualizationChanged(object? sender, EventArgs e)
     {
+        // A new route (or none): serve the installed map that covers the whole route, and
+        // reload the map when that is another file than the one shown.
+        var end = viewModel.HasRoute ? viewModel.RouteDestinationPoint : null;
+        var start = viewModel.CurrentLocation ?? viewModel.RouteStartPoint;
+        if (webViewReady &&
+            offlineWebCache.SelectMapForRoute(start is null ? null : (start.Lat, start.Lon), end is null ? null : (end.Lat, end.Lon)))
+        {
+            OnRetryMapClicked(null, EventArgs.Empty);
+            return;
+        }
+
         SafeUi.Run(async () =>
         {
             await PushStateToWebAsync(force: true);
@@ -401,6 +441,18 @@ public partial class MobileNavigationPage : ContentPage
         if (e.PropertyName == nameof(NavigationViewModel.IsRouteInputVisible))
         {
             _ = ToggleRoutePopupAsync(viewModel.IsRouteInputVisible);
+        }
+
+        // Route overview: the whole route from above; closing it follows the truck again.
+        if (e.PropertyName == nameof(NavigationViewModel.IsRouteOverviewVisible) && webViewReady)
+        {
+            SafeUi.Run(async () =>
+            {
+                await PushStateToWebAsync(force: true);
+                await NavigationWebView.EvaluateJavaScriptAsync(viewModel.IsRouteOverviewVisible
+                    ? "window.proMapMobile?.overview?.() ?? false;"
+                    : "window.proMapMobile?.recenter?.() ?? false;");
+            });
         }
     }
 

@@ -27,7 +27,9 @@
 
 @* Rendered by the server (ComplianceQueries.BoardAsync); compliance-index.js only filters the
    cards, loads another vehicle's panel (?handler=Panel), opens the modals and sends their forms. *@
-<div class="pm-page pm-page--compliance" data-module="compliance" data-now="@board.NowInput">
+<div class="pm-page pm-page--compliance" data-module="compliance" data-now="@board.NowInput"
+     data-live-list data-live-rows=".vehicle-card[data-vehicle-id]" data-live-active-class="active"
+     data-live-count="#visibleVehicleCount" data-live-count-text="{shown} od {total}">
 
     <header class="pm-header pm-page-header">
 
@@ -97,6 +99,7 @@
                 class="pm-search-input"
                 type="search"
                 id="vehicleSearch"
+                data-live-search
                 placeholder="Pretraži registraciju, VIN, model ili prikolicu..."
                 autocomplete="off" />
         </div>
@@ -105,15 +108,15 @@
             @foreach (var filter in filters)
             {
                 <button type="button" class="compliance-filter pm-filter-btn pm-btn @(filter.Value == "all" ? "active" : "")"
-                        data-status-filter="@filter.Value" aria-pressed="@(filter.Value == "all" ? "true" : "false")">
+                        data-status-filter="@filter.Value" data-live-chip="status" data-value="@(filter.Value == "all" ? "" : filter.Value)" aria-pressed="@(filter.Value == "all" ? "true" : "false")">
                     @filter.Label
                     <span>@filter.Count</span>
                 </button>
             }
         </div>
 
-        <select class="compliance-select pm-select" id="vehicleTypeFilter" aria-label="Vrsta vozila">
-            <option value="all">Vozila i prikolice</option>
+        <select class="compliance-select pm-select" id="vehicleTypeFilter" data-live-field="type" aria-label="Vrsta vozila">
+            <option value="">Vozila i prikolice</option>
             <option value="truck">Vozila</option>
             <option value="trailer">Prikolice</option>
         </select>
@@ -165,7 +168,7 @@
                         }
                     </article>
                 }
-                <div class="compliance-empty-state" id="vehicleListEmpty" hidden="@(total > 0)">
+                <div class="compliance-empty-state" id="vehicleListEmpty" data-live-empty hidden="@(total > 0)">
                     <strong>Nema vozila</strong>
                     <span>@(total == 0 ? "Vozila se unose na strani Vozila." : "Promenite filter ili pretragu.")</span>
                 </div>

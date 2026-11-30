@@ -75,9 +75,9 @@ public sealed class NotificationFeed(ProMapCargoDbContext db, ICurrentUserContex
         var direct = await db.UserMessages.AsNoTracking()
             .Where(x => x.CompanyId == company && x.RecipientUserId == userId && x.ReadAt == null && x.CreatedAt > since)
             .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind)
-            .Join(db.Users, x => x.SenderUserId, u => u.Id, (x, u) => new { x.Id, x.Text, x.CreatedAt, u.DisplayName })
+            .Join(db.Users, x => x.SenderUserId, u => u.Id, (x, u) => new { x.Id, x.Text, x.AttachmentContentType, x.AttachmentName, x.CreatedAt, u.DisplayName })
             .ToListAsync(ct);
-        items.AddRange(direct.Select(x => new UserNotification($"dm:{x.Id}", "message", $"Poruka: {(string.IsNullOrWhiteSpace(x.DisplayName) ? "korisnik" : x.DisplayName)}", Short(x.Text), x.CreatedAt)));
+        items.AddRange(direct.Select(x => new UserNotification($"dm:{x.Id}", "message", $"Poruka: {(string.IsNullOrWhiteSpace(x.DisplayName) ? "korisnik" : x.DisplayName)}", Short(MessagePreview.Of(x.Text, x.AttachmentContentType, x.AttachmentName)), x.CreatedAt)));
 
         var dispatch = current.Can("dispatch.manage") || current.Can("trips.manage");
         if (dispatch || current.Can("alerts.manage"))

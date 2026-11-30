@@ -19,7 +19,12 @@ public sealed class RouteResponse
     public RouteDiagnostics Diagnostics { get; init; } = new();
 
     public IReadOnlyList<RouteManeuverDto> Maneuvers { get; init; } = [];
+
+    /// <summary>Posted truck speed limit from a distance along the route on (km/h, 0 = unknown). Added 2026-11-30.</summary>
+    public IReadOnlyList<SpeedLimitSpanDto> SpeedLimits { get; init; } = [];
 }
+
+public sealed record SpeedLimitSpanDto(double FromMeters, int Kmh);
 
 public sealed class RouteCandidate
 {
@@ -105,4 +110,13 @@ public sealed record RouteManeuverDto(
     double Longitude,
     string? RoadName,
     string? RoadRef,
-    int? RoundaboutExit);
+    int? RoundaboutExit)
+{
+    // Added 2026-11-29 (new fields only): turn lanes before the maneuver and the signposted
+    // destination, from the OSM tags of the ways (the app draws the lane bar from them).
+    [System.Text.Json.Serialization.JsonPropertyName("lanes")]
+    public string? Lanes { get; init; }
+
+    [System.Text.Json.Serialization.JsonPropertyName("destination")]
+    public string? Destination { get; init; }
+}

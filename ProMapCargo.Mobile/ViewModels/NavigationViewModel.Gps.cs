@@ -69,7 +69,7 @@ public partial class NavigationViewModel
             var lastKnown = await Geolocation.Default.GetLastKnownLocationAsync().ConfigureAwait(false);
             if (lastKnown is not null && DateTimeOffset.UtcNow - lastKnown.Timestamp < MaxLastKnownAge)
             {
-                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(lastKnown.Latitude, lastKnown.Longitude, lastKnown.Speed));
+                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(lastKnown.Latitude, lastKnown.Longitude, lastKnown.Speed, lastKnown.Accuracy, lastKnown.Course));
                 return true;
             }
 
@@ -78,7 +78,7 @@ public partial class NavigationViewModel
 
             if (location is not null)
             {
-                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(location.Latitude, location.Longitude, location.Speed));
+                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(location.Latitude, location.Longitude, location.Speed, location.Accuracy, location.Course));
                 return true;
             }
         }
@@ -139,7 +139,7 @@ public partial class NavigationViewModel
 
         if (gpsTracker.LastLocation is { } last && CurrentLocation is null)
         {
-            MainThread.BeginInvokeOnMainThread(() => UpdateCurrentLocation(last.Latitude, last.Longitude, last.Speed));
+            MainThread.BeginInvokeOnMainThread(() => UpdateCurrentLocation(last.Latitude, last.Longitude, last.Speed, last.Accuracy, last.Course));
         }
     }
 
@@ -150,7 +150,8 @@ public partial class NavigationViewModel
             return;
         }
 
-        MainThread.BeginInvokeOnMainThread(() => UpdateCurrentLocation(location.Latitude, location.Longitude, location.Speed));
+        MainThread.BeginInvokeOnMainThread(() =>
+            UpdateCurrentLocation(location.Latitude, location.Longitude, location.Speed, location.Accuracy, location.Course));
     }
 
     /// <summary>
@@ -166,7 +167,9 @@ public partial class NavigationViewModel
         speedSamplePoint = new GeoPoint(latitude, longitude);
         speedSampleAt = now;
 
-        if (speedMps is > 0)
+        // The receiver's own speed, 0 included: standing at a red light is 0, not a speed
+        // made up from the position wandering by a few metres.
+        if (speedMps is >= 0)
         {
             return speedMps.Value * 3.6;
         }
@@ -187,7 +190,53 @@ public partial class NavigationViewModel
         return kph is > 1 and <= 160 ? kph : 0;
     }
 
-    private void UpdateCurrentLocation(double latitude, double longitude, double? speedMps = null)
+    // A fix less precise than this (urban canyon, tunnel, cold start) moves the arrow but is
+    // not used to decide "off route" or "arrived".
+    private const double MaxDecisionAccuracyMeters = 40;
+
+    // Heading for the map: the receiver's course while moving, else from positions far enough
+    // apart; kept while standing (GPS wander made the map spin at a red light).
+    private const double CourseMinimumKph = 5;
+    private const double HeadingMinimumMoveMeters = 8;
+    private GeoPoint? headingAnchor;
+    private double? currentHeading;
+
+    /// <summary>Direction of travel in degrees (0 = north), null until the truck has moved.</summary>
+    public double? CurrentHeading => currentHeading;
+
+    private void UpdateHeading(GeoPoint position, double? courseDegrees, double speedKph)
+    {
+        if (courseDegrees is { } course && double.IsFinite(course) && course >= 0 && speedKph >= CourseMinimumKph)
+        {
+            currentHeading = course % 360;
+            headingAnchor = position;
+            return;
+        }
+
+        if (headingAnchor is null)
+        {
+            headingAnchor = position;
+            return;
+        }
+
+        if (DistanceMeters(headingAnchor, position) >= HeadingMinimumMoveMeters)
+        {
+            currentHeading = Bearing(headingAnchor, position);
+            headingAnchor = position;
+        }
+    }
+
+    private static double Bearing(GeoPoint a, GeoPoint b)
+    {
+        var p1 = a.Lat * Math.PI / 180;
+        var p2 = b.Lat * Math.PI / 180;
+        var dl = (b.Lon - a.Lon) * Math.PI / 180;
+        var y = Math.Sin(dl) * Math.Cos(p2);
+        var x = Math.Cos(p1) * Math.Sin(p2) - Math.Sin(p1) * Math.Cos(p2) * Math.Cos(dl);
+        return (Math.Atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    private void UpdateCurrentLocation(double latitude, double longitude, double? speedMps = null, double? accuracyMeters = null, double? courseDegrees = null)
     {
         // Exponential smoothing: fixes arriving close together (or late) made the
         // derived speed jump, e.g. 54 -> 122 km/h.
@@ -202,12 +251,22 @@ public partial class NavigationViewModel
         if (smoothedSpeedKph < 1) smoothedSpeedKph = 0;
         CurrentSpeedText = smoothedSpeedKph.ToString("0", CultureInfo.InvariantCulture);
         // Above the truck's maximum speed (fleet record) the speed bubble turns red.
-        IsOverSpeedLimit = smoothedSpeedKph > maxSpeedKmh + 2;
+        IsOverSpeedLimit = smoothedSpeedKph > EffectiveSpeedLimitKmh + 2;
         var latest = new GeoPoint(latitude, longitude);
+        UpdateHeading(latest, courseDegrees, smoothedSpeedKph);
+        lastFixPrecise = accuracyMeters is null or <= MaxDecisionAccuracyMeters;
         CurrentLocation = latest;
         CurrentLocationText = $"GPS: {latitude:0.00000}, {longitude:0.00000}";
 
+        // Driving off closes the route overview (the camera follows the truck again).
+        if (IsRouteOverviewVisible && smoothedSpeedKph >= 15)
+        {
+            IsRouteOverviewVisible = false;
+        }
+
+        DecideTripLegOnFirstFix(latest);
         UpdateTurnByTurnCard();
+        UpdateArrival(latest);
         UpdateOffRouteState();
         ContinueTripLegIfLoadingReached(latest);
         // No RouteVisualizationChanged here: the CurrentLocation change already pushes

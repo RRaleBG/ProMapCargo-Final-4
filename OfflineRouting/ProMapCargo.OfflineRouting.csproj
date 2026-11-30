@@ -12,6 +12,10 @@
     <RootNamespace>ProMapCargo.OfflineRouting</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Country borders for Countries.CodeAt (the truck-ban map uses the same file). -->
+    <EmbeddedResource Include="..\wwwroot\data\truck-ban-countries.geojson" LogicalName="countries.geojson" Link="Data\countries.geojson" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Common" Version="10.0.13" />
   </ItemGroup>
 

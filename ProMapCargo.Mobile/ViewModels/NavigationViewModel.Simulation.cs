@@ -55,7 +55,8 @@ public partial class NavigationViewModel
                 var lat = from.Lat + (to.Lat - from.Lat) * t;
                 var lon = from.Lon + (to.Lon - from.Lon) * t;
 
-                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(lat, lon, SimulationSpeedMps));
+                var course = Bearing(from, to);
+                await MainThread.InvokeOnMainThreadAsync(() => UpdateCurrentLocation(lat, lon, SimulationSpeedMps, 5, course));
                 await Task.Delay(1000, cts.Token);
 
                 // Advance one second of driving, across as many route points as needed.

@@ -30,7 +30,15 @@ public sealed record ChatUnread(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("dispatch")] bool Dispatch);
 
-/// <summary>A private message between two accounts (server DirectMessageDto).</summary>
+/// <summary>A photo or document of a private message (server DirectAttachmentDto).</summary>
+public sealed record DirectAttachment(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("contentType")] string ContentType,
+    [property: JsonPropertyName("sizeBytes")] long SizeBytes,
+    [property: JsonPropertyName("isImage")] bool IsImage,
+    [property: JsonPropertyName("url")] string Url);
+
+/// <summary>A private message between two accounts (server DirectMessageDto); Text is empty for a file alone.</summary>
 public sealed record DirectMessage(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("senderUserId")] Guid SenderUserId,
@@ -38,7 +46,14 @@ public sealed record DirectMessage(
     [property: JsonPropertyName("senderName")] string? SenderName,
     [property: JsonPropertyName("text")] string Text,
     [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
-    [property: JsonPropertyName("readAt")] DateTimeOffset? ReadAt);
+    [property: JsonPropertyName("readAt")] DateTimeOffset? ReadAt,
+    [property: JsonPropertyName("attachment")] DirectAttachment? Attachment = null)
+{
+    /// <summary>One line for a notification or the list: the text, else what was sent.</summary>
+    public string Preview => !string.IsNullOrWhiteSpace(Text)
+        ? Text
+        : Attachment is null ? string.Empty : Attachment.IsImage ? "Fotografija" : $"Fajl: {Attachment.Name}";
+}
 
 /// <summary>The other side read my messages (server DirectMessagesReadDto).</summary>
 public sealed record DirectMessagesRead(

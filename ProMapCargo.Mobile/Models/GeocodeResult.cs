@@ -12,6 +12,9 @@ public sealed class GeocodeResult
     /// <summary>"12 km" from the truck, set by the search; empty without a GPS fix.</summary>
     public string DistanceText { get; set; } = string.Empty;
 
+    /// <summary>The part after the comma ("..., Beograd") matched nothing: the result is from elsewhere.</summary>
+    public bool ContextIgnored { get; set; }
+
     public string Title => DisplayName.Split(',')[0].Trim();
     public string Subtitle
     {
@@ -37,6 +40,7 @@ public sealed class GeocodeResult
         "warehouse" => "📦",
         "street" => "🛣️",
         "city" or "town" => "🏙️",
+        "country" => "🌍",
         _ => "📌",
     };
 
@@ -57,6 +61,7 @@ public sealed class GeocodeResult
         "village" => "Selo",
         "suburb" => "Naselje",
         "hamlet" => "Zaselak",
+        "country" => "Država",
         _ => string.Empty,
     };
 }

@@ -14,7 +14,6 @@
     const http = window.ProMapCargo.http;
     const toast = window.ProMapCargo?.toast;
     const cards = [...root.querySelectorAll(".vehicle-card[data-vehicle-id]")];
-    let status = "all";
     let loading = null;
 
     // The vehicle in the panel: data-panel-vehicle, data-registration, data-odometer, data-trailer.
@@ -32,21 +31,6 @@
     }
 
     // ---- Vehicle list ----
-
-    function filter() {
-        const text = ($("vehicleSearch").value || "").trim().toLowerCase();
-        const type = $("vehicleTypeFilter").value;
-        let shown = 0;
-        cards.forEach(card => {
-            const visible = (status === "all" || card.dataset.status === status)
-                && (type === "all" || card.dataset.type === type)
-                && (!text || card.dataset.search.includes(text));
-            card.hidden = !visible;
-            if (visible) shown++;
-        });
-        $("visibleVehicleCount").textContent = `${shown} od ${cards.length}`;
-        $("vehicleListEmpty").hidden = shown > 0;
-    }
 
     async function choose(id) {
         if (!id || id === vehicle()?.panelVehicle) return;
@@ -251,14 +235,7 @@
         const on = selector => event.target.closest(selector);
         let target;
         if (on("[data-close-modal]")) closeModals();
-        else if ((target = on("[data-status-filter]"))) {
-            root.querySelectorAll("[data-status-filter]").forEach(item => {
-                item.classList.toggle("active", item === target);
-                item.setAttribute("aria-pressed", String(item === target));
-            });
-            status = target.dataset.statusFilter;
-            filter();
-        }
+        else if (on("[data-status-filter]")) { /* status chips: js/core/live-search.js */ }
         else if (on("#showBlockedVehicles")) root.querySelector('[data-status-filter="blocked"]')?.click();
         else if ((target = on(".detail-tab"))) showTab(target);
         else if (on("[data-new-document]")) openDocument();
@@ -281,8 +258,7 @@
         }
     });
 
-    $("vehicleSearch").addEventListener("input", filter);
-    $("vehicleTypeFilter").addEventListener("change", filter);
+    // Search, status chips and type: js/core/live-search.js (data-live-* on the page).
     $("documentFile").addEventListener("change", event => {
         const file = event.target.files[0];
         if (file) fileNote(file.name, "spremno za slanje");

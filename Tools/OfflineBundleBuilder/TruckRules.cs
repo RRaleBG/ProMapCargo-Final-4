@@ -34,7 +34,23 @@ public static class TruckRules
         double? MaxWeight,
         double SpeedKmh,
         double LengthM,
-        double[] Coordinates);
+        double[] Coordinates)
+    {
+        /// <summary>Guidance tags (PBF builds only; null from the imported graph).</summary>
+        public RoadGuidance? Guidance { get; init; }
+    }
+
+    /// <summary>
+    /// What a truck navigator shows besides the route: roundabout, posted truck speed limit,
+    /// turn lanes per direction, signposted destination and the exit number at the road's start.
+    /// </summary>
+    public sealed record RoadGuidance(
+        bool Roundabout,
+        int MaxSpeedKmh,
+        string? LanesForward,
+        string? LanesBackward,
+        string? Destination,
+        string? ExitRef);
 
     public static bool Allowed(RoadRow road)
     {

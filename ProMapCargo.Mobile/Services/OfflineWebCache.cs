@@ -117,6 +117,31 @@ public sealed class OfflineWebCache
         return selected is not null && !string.Equals(before, selected, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Destination of the route being driven (null without a route). With several regional
+    /// maps installed, the map must cover the whole route, not only where the truck is: a
+    /// Beograd - Budimpešta route on the Srbija map was black beyond the border.
+    /// </summary>
+    public (double Lat, double Lon)? RouteEnd { get; private set; }
+
+    /// <summary>
+    /// Points the map at a route (start and destination); true when another installed map
+    /// covers it better, so the page must reload the map. Null clears the route.
+    /// </summary>
+    public bool SelectMapForRoute((double Lat, double Lon)? start, (double Lat, double Lon)? end)
+    {
+        RouteEnd = end;
+        if (start is { } point)
+        {
+            return SelectMapFor(point.Lat, point.Lon);
+        }
+
+        var before = localMapPath;
+        localMapPath = FindInstalledMap();
+        localMapCheckedAt = DateTimeOffset.UtcNow;
+        return localMapPath is not null && !string.Equals(before, localMapPath, StringComparison.Ordinal);
+    }
+
     private const string LastLatKey = "map.last_lat";
     private const string LastLonKey = "map.last_lon";
     private (double Lat, double Lon)? preferredPoint;
@@ -463,6 +488,17 @@ public sealed class OfflineWebCache
             if (maps.Count == 0)
             {
                 return null;
+            }
+
+            static bool Covers((double MinLat, double MinLon, double MaxLat, double MaxLon)? bounds, (double Lat, double Lon) p)
+                => bounds is { } b && p.Lat >= b.MinLat && p.Lat <= b.MaxLat && p.Lon >= b.MinLon && p.Lon <= b.MaxLon;
+
+            // With a route: the smallest map covering both the truck and the destination
+            // (Koridor 10 for Beograd - Budimpešta, not Srbija).
+            if (PreferredPoint is { } here && RouteEnd is { } there &&
+                maps.Where(m => Covers(m.Bounds, here) && Covers(m.Bounds, there)).MinBy(m => Area(m.Bounds)) is { Path: { } whole })
+            {
+                return whole;
             }
 
             // The smallest map covering the truck (Srbija before Koridor 10), else the largest.

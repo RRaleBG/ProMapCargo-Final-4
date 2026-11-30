@@ -25,7 +25,6 @@
         track: null,
         trackFor: null,
         selectedId: root.dataset.selected || null,
-        filter: "all",
         fitted: false,
         loading: null,
         kept: new Map(),
@@ -59,7 +58,8 @@
         });
         state.positions = readPositions(doc);
         window.lucide?.createIcons?.();
-        setFilter(state.filter);
+        // New rows and chips: the search and the chosen state are applied again (js/core/live-search.js).
+        window.jQuery?.(root).trigger("live:refresh");
         renderMarkers();
         if (state.reveal) {
             state.reveal = false;
@@ -205,34 +205,6 @@
         loadLive();
     }
 
-    function applyFilter() {
-        const text = ($("dispatchSearch")?.value || "").trim().toLowerCase();
-        let shown = 0;
-        root.querySelectorAll(".pm-dispatch-item").forEach(item => {
-            const visible = (state.filter === "all" || item.dataset.motion === state.filter) && (!text || (item.dataset.search || "").includes(text));
-            item.hidden = !visible;
-            if (visible) shown++;
-        });
-        const list = root.querySelector('[data-slot="list"]');
-        let empty = list?.querySelector(".pm-dispatch-filter-empty");
-        if (list && shown === 0 && list.querySelector(".pm-dispatch-item")) {
-            if (!empty) {
-                empty = document.createElement("div");
-                empty.className = "pm-dispatch-empty pm-dispatch-filter-empty";
-                empty.textContent = "Nijedno vozilo ne odgovara filteru.";
-                list.appendChild(empty);
-            }
-        } else {
-            empty?.remove();
-        }
-    }
-
-    function setFilter(filter) {
-        state.filter = filter;
-        root.querySelectorAll(".pm-dispatch-chip").forEach(chip => chip.classList.toggle("is-active", chip.dataset.filter === filter));
-        applyFilter();
-    }
-
     // ---- Panel: hidden, the map takes the whole page ----
 
     function setPanelHidden(hidden) {
@@ -286,11 +258,9 @@
                 return;
             }
             if (event.target.closest("[data-track]")) toggleTrack();
-            const chip = event.target.closest(".pm-dispatch-chip");
-            if (chip) setFilter(chip.dataset.filter);
+            // State chips and search: js/core/live-search.js.
         });
         $("dispatchPanelToggle")?.addEventListener("click", () => setPanelHidden(!root.classList.contains("is-panel-hidden")));
-        $("dispatchSearch")?.addEventListener("input", applyFilter);
         $("dispatchFitMap")?.addEventListener("click", fitMap);
         $("dispatchRefresh")?.addEventListener("click", loadLive);
         document.addEventListener("keydown", event => {
@@ -308,7 +278,6 @@
             hidden = localStorage.getItem(PANEL_KEY) === "1";
         } catch { /* ignore */ }
         setPanelHidden(hidden && !state.selectedId);
-        setFilter(state.filter);
         initMap();
         bindEvents();
         renderMarkers();

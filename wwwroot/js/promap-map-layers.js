@@ -11,7 +11,7 @@
     const LOCAL_MAPLIBRE_CSS = "/lib/maplibre-gl/dist/maplibre-gl.css";
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
     const LOCAL_LEAFLET_BRIDGE_JS = "/lib/maplibre-gl-leaflet/leaflet-maplibre-gl.js";
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261114-promap-dark-v19";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261130-promap-dark-v20";
     const DEFAULT_ARCHIVE_URL = "/maps/europe.pmtiles";
     const LOCAL_MAPLIBRE_CSS_ID = "promap-shared-maplibre-css";
 

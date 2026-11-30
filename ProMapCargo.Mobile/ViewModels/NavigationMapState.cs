@@ -56,7 +56,9 @@ public sealed class NavigationMapState
             start = ToWebPoint(viewModel.RouteStartPoint),
             destination = ToWebPoint(viewModel.RouteDestinationPoint),
             current,
-            heading = motion.Heading,
+            // The receiver's course while moving, kept while standing (NavigationViewModel.CurrentHeading);
+            // the heading between two pushes jumped with GPS wander at low speed.
+            heading = viewModel.CurrentHeading ?? motion.Heading,
             // Same filtered speed the bubble shows; drives the speed-dependent zoom.
             speedKph = double.TryParse(viewModel.CurrentSpeedText, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var shownSpeed)

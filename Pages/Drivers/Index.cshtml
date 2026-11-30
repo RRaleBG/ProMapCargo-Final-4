@@ -15,7 +15,8 @@
 
 @* Rendered by the server (DriverService.DriverBoardAsync); drivers-index.js only filters the
    table and loads another driver's panel (?handler=Panel). *@
-<div class="pm-page pm-page--drivers" data-module="drivers" data-selected="@Model.Panel?.Row.Id">
+<div class="pm-page pm-page--drivers" data-module="drivers" data-selected="@Model.Panel?.Row.Id"
+     data-live-list data-live-rows="tr[data-driver-id]" data-live-count="#driverResults" data-live-count-text="{shown} od {total} vozača">
 
     <div class="pm-page-content">
 
@@ -50,17 +51,17 @@
 
         <section class="pm-toolbar" aria-label="Filteri vozača">
             <div class="pm-search-wrap pm-driver-search">
-                <input id="driverSearch" class="pm-search-input pm-driver-input" type="search" autocomplete="off"
+                <input id="driverSearch" data-live-search class="pm-search-input pm-driver-input" type="search" autocomplete="off"
                        placeholder="Pretraži ime, telefon, licencu, vozilo..." />
             </div>
-            <select id="driverStatusFilter" class="pm-select pm-driver-select" aria-label="Radni status">
+            <select id="driverStatusFilter" data-live-field="status" class="pm-select pm-driver-select" aria-label="Radni status">
                 <option value="">Svi radni statusi</option>
                 <option value="Active">Aktivan</option>
                 <option value="Inactive">Neaktivan</option>
                 <option value="OnLeave">Na odmoru</option>
                 <option value="Suspended">Suspendovan</option>
             </select>
-            <select id="driverGpsFilter" class="pm-select pm-driver-select" aria-label="Telefon">
+            <select id="driverGpsFilter" data-live-field="gps" class="pm-select pm-driver-select" aria-label="Telefon">
                 <option value="">Telefon: svi</option>
                 <option value="online">Telefon online</option>
                 <option value="stale">Javio se do 15 min</option>

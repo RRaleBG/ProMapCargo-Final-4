@@ -3,7 +3,69 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-11-16, security S1/S3/S4 fixed; before that 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+Last review: 2026-11-29, navigation and search: audit, then everything recommended done on the developer's go-ahead ("uradi sve po svim preporukama"), not committed; before that 2026-11-16, security S1/S3/S4 fixed; before that 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+
+## Navigacija i pretraga: done 2026-11-29 (go-ahead "uradi sve po svim preporukama"; not committed, not yet tried on a phone)
+
+Built: API 0/0, app (net10.0-android) 0/0, 73 tests (25 new: `ManeuverPlannerTests`, `PlaceSearchTests`, `LaneGuidanceTests`).
+Checked with the probe on real packages: Beograd -> Inđija 45 -> 28 maneuvers, A1 exit announced at the ramp start ("Izađite desno ka 126"); Beograd -> Novi Sad exit at km 78.9. Test package Crna Gora built from PBF into %TEMP% only (wwwroot untouched): 2,019 lane tags, 9 exit numbers, 187 destinations, 13,318 speed limits, 725 roundabout pieces; Podgorica -> Danilovgrad roundabouts "izađite na 2. izlazu na M-3".
+
+- [x] N1 `OfflineRouting/ManeuverPlanner.cs` shared by phone and server (`Routing/ManeuverBuilder.cs`). API maneuver `type` values are now lower case and more detailed (slight-/sharp-, uturn, roundabout): the app and the web already lower-case them; announced as a contract change in values.
+- [x] N2 arrival (`HasArrived`, card "Stigli ste" + "Završi", no reroute). N3 speed 0. N4 fixes > 40 m not used for decisions. N5 off route against the next 2 km. N6 camera `routeBearingAlong`, maneuver marker computed once per maneuver. N7 heading from the receiver's course. N9 invented lanes removed (real lanes below). N10 GPS kept on another tab while guiding. N11 trip leg decided on the first fix. N12 Serbian texts. N13 Auto = phone first, server when no region covers the route.
+- [x] Search P-S1..P-S5, P-S7, P-S8 (see the `promap-search` skill); API adds `countryCode`, `contextIgnored` (new fields only).
+- [x] Phase 2: route overview card (+ map overview), arrival card, maneuver progress bar, exit number chip, destination in the banner, restriction warning ahead, road speed limit on the sign.
+- [x] Phase 3 code: package format extension "PMX1" (older apps still read new packages, new apps read old ones), builder writes lanes/exits/destinations/speed limits/roundabouts and every named street.
+- [ ] Phase 3 data: the real packages in `wwwroot/offline-bundles` are NOT rebuilt (hours per region, road data): start with `pwsh Tools/OfflineBundleBuilder/build-region.ps1 -Region <name>` when the developer says so, then `scripts/write-checksums.ps1`. Until then lanes, exit numbers, destinations, speed limits and roundabout exits stay empty on the phones.
+- [ ] Not seen on a device: everything above is compiled and unit/probe tested only. Drive test needed (exit announcements, arrival, overview, lanes after a rebuild).
+- [ ] Day map style (Phase 2) not done.
+- [ ] Voice (N8) postponed by the developer.
+- [ ] `npm run assets:min` not run: outside Development the original navigation.js is served (the old .min.js is older and ignored by `MinifiedAssetsMiddleware`).
+- [ ] The router can U-turn at a junction right after the start (seen in central Belgrade and Podgorica): a truck penalty for U-turns in `OfflineRouter` (and the server router) is road-routing behaviour: decide.
+
+- [x] (2026-11-30, app build 23 on the SM-S928B over Wi-Fi adb) Beograd -> Budimpešta showed "Nema veze sa serverom (HTTP 422 OutOfCoverage)": the server's coverage answer was treated as no connection. Now: the phone tries an installed region, else says which region to download (only Koridor 10 routes it: 371.8 km). The phone had no region covering both ends.
+
+- [x] (2026-11-30, app build 24) Map black beyond a region / "only squares": the phone served one map file, the one covering the truck (Srbija for a Beograd - Budimpešta route). `OfflineWebCache.SelectMapForRoute`: with a route, the smallest installed map covering truck AND destination; checked again when the page has loaded. Seen on the SM-S928B: map drawn around the truck.
+- [x] (2026-11-30) Street names drawn twice from zoom 13 (`road-name-label` and `road-name-label-detail` both labelled every road): first layer ends at z13, spacing 300-500, padding 4; style cache key `v20` (`promap-dark3.json?v=20261130-promap-dark-v20`).
+- [x] (2026-11-30, server) PostGIS maneuvers get roundabouts, turn lanes and destinations from `osm_ways.tags` (read only, no schema change; `PostGisRoutingRepository.GetWayGuidanceAsync`); route answer adds `speedLimits` (maxspeed:hgv / maxspeed) and maneuver `lanes`, `destination` (new fields only). Exit numbers need node tags, which the server graph does not store. Server roundabout exit counts every junction of the ring (no node adjacency there).
+- [ ] (2026-11-30) Docker build of `promap-api` cannot reach archive.ubuntu.com from this network (other mirrors work): built from a temporary Dockerfile copy using de.archive.ubuntu.com (repo Dockerfile unchanged). If it keeps happening, decide: mirror in the Dockerfile, or drop the apt step (curl only for the healthcheck).
+- [ ] (2026-11-30) Full update started on the developer's go-ahead ("uradi sve i pokreni kompletan update"): `scripts/update-all.ps1` (fresh Geofabrik extracts, every package with guidance data, every map from Protomaps, server graph + OSRM, checks, publish). Log `logs/update-all-20261130-1416.log`.
+- [ ] A second app id `rs.promapcargo.mobile.debug` is installed on the SM-S928B and holds the GPS in the background (seen in the location log): uninstall it if not needed.
+
+### The audit (before the fixes)
+
+Server: API build 0 errors / 0 warnings, 48/48 tests. Probe = throwaway console in `%TEMP%\promap-probe` over `wwwroot/offline-bundles` (read only).
+
+Guidance (phone)
+- [ ] N1 Motorway exits are not announced. `OfflineRouter.BuildManeuvers`/`Collapse`: an unnamed `Continue` leg (motorway_link) is merged into the previous step (`SameRoad` treats an empty name as the same road). Probe Beograd -> Inđija (serbia): nothing at the A1 exit, then "Skrenite levo na 126" at the end of the ramp (exit is on the right). Fix in code only: angle over ~25 m instead of the first/last two points, slight/sharp/U-turn types, `RoadClass` 2/4 = exit/entry ("Izađite desno ka ...", "Uključite se na A1"), never merge a change of road class. Server `Routing/ManeuverBuilder.cs` to be checked the same way.
+- [ ] N2 No arrival: after the destination guidance goes on and the off-route check reroutes back to it every 10 s. Fix: within ~30 m of the end (or the last maneuver passed) -> "Stigli ste", stop reroute/voice, keep the route until the driver closes it.
+- [ ] N3 Speed while standing: `ResolveSpeedKph` treats a GPS speed of 0 as missing and derives one from position jitter (bubble shows a few km/h at a red light). Fix: `speedMps is >= 0`.
+- [ ] N4 GPS accuracy is ignored: fixes of 50-200 m (city canyons, tunnels) count towards "van rute" and trigger reroutes. Fix: pass `Location.Accuracy`, skip fixes worse than ~40 m for off-route and progress.
+- [ ] N5 Off-route distance is to the whole route line, not the part ahead: on a route that comes back near itself (out and back, opposite carriageway) a wrong turn is not seen. Fix: measure from the matched segment onward.
+- [ ] N6 Map camera: `routeBearingAt` (navigation.js) loops over every route point with haversine on every animation frame (60/s; 20-30k points on a long route: stutter, battery, heat) and picks the nearest vertex of the whole route (can turn the camera to a parallel/opposite pass). Fix: bearing from `mobileRoutePointAt(s)` -> `(s + 25 m)` (binary search, right pass).
+- [ ] N7 Heading sent to the map comes from consecutive pushes (`NavigationMapState`), jittery when slow; `Location.Course` is ignored. Fix: send the receiver's course when moving > ~5 km/h, keep the last heading when standing.
+- [ ] N8 (postponed 2026-11-29: developer does not need voice for now) Voice says the threshold, not the distance: a new maneuver 700 m ahead is announced "Za 1 kilometar". Fix: first prompt of a maneuver with the rounded real distance.
+- [ ] N9 Lane ribbon (`UpdateLaneRibbon`) shows three invented lanes: there is no lane data. Hide it until turn:lanes exist.
+- [ ] N10 Leaving the navigation tab (`OnDisappearing` -> `StopGpsTracking`) stops guidance, voice and reroute while e.g. Poruke is open. Keep the navigation GPS holder while a route is active.
+- [ ] N11 Trip opened before the first GPS fix: `ApplyRequestAsync` skips the approach leg (truck -> loading) and routes from the loading place; no reroute until the truck touches that line. Fix: wait for a fix (a few s) before deciding, or decide again on the first fix.
+- [ ] N12 English leftovers on the navigation screen: "Step x/y", "GPS: waiting for fix", diagnostics "states/traversals/graph/fallback active".
+- [ ] N13 To decide: mode "Auto" asks the server first whenever it answers in 4 s, while the rule is "routing on the phone stays on the phone". Offline first (server only when no package covers the route)?
+
+Search (phone and server share `PlaceIndex`)
+- [ ] P-S1 No countries: "Nemačka", "Srbija", "Hrvatska" find no country (companies/streets instead); results do not show the country ("Zagreb, grad" / "Zagreb, mesto"). Code fix: static country table (Serbian/English/local names) as a filter word + country shown per result (from the coordinates; borders file exists in `wwwroot/data`). Country per entry in the index needs a places rebuild.
+- [ ] P-S2 A house number or "ulica" kills the search: "Knez Mihailova 5" 0, "Nemanjina 4, Beograd" 0, "ulica Nemanjina" 0. Fix: drop number and filler tokens ("ulica", "ul", "br", "bb") when the full query finds nothing; result = the street.
+- [ ] P-S3 Country/town without a comma: "Novi Sad Srbija" 0, "Sarajevo Bosna" 0. Fix: retry with the last word(s) as context / country.
+- [ ] P-S4 A context that matches nothing is dropped silently: "Knez Mihailova, Beograd" lists the street in other towns. Fix: say "nije pronađeno u Beogradu" and show the others below it.
+- [ ] P-S5 Same-named places merged: de-duplication by (name, context) keeps one village of each name ("selo"): 2,448 name groups in zapadni-balkan. Fix: de-duplicate by name + rounded position.
+- [ ] P-S6 Streets only from roads the default truck may use: pedestrian streets and truck-restricted centres are missing (Knez Mihailova and Kralja Petra in Belgrade not found). Fix in the builder (all named streets, route to the nearest truck road): places rebuild = package data, go-ahead first.
+- [ ] P-S7 `OfflinePlaceGeocodingService.ReverseAsync` scans every entry (hundreds of thousands) per call; iTrack calls it per vehicle every 15 s. Fix: grid index.
+- [ ] P-S8 "Bez veze sa serverom" is shown when the server answered but found nothing.
+
+Packages
+- [ ] `rusija-zapad` and `skandinavija` have no `.sha256`: the phone downloads them without a checksum check. Run `scripts/write-checksums.ps1` (sidecar files only).
+
+Skills (done)
+- [x] `.claude/skills/promap-project`, `promap-dotnet`, `promap-maui`, `promap-navigation`, `promap-search`, `promap-routing`, `promap-web-maps`, `promap-review`, written from the current code.
+- [ ] To decide: the 91 `syncfusion-*` skills and the `syncfusion-maui-ui-builder` agent in `.claude/` (Syncfusion is used nowhere in the solution) and `implementing-interactive-viewer`; the `.github/*/SKILL.md` Copilot skills are stale (Blazor, Web/Core/Contracts projects, "never Leaflet"). Remove or keep?
 
 ## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
 

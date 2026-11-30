@@ -12,5 +12,5 @@
 @* The fleet counters are the filter: one chip per state with its number (the page script marks the chosen one). *@
 @foreach (var chip in chips)
 {
-    <button type="button" class="pm-dispatch-chip" data-filter="@chip.Filter">@chip.Label <b>@chip.Count</b></button>
+    <button type="button" class="pm-dispatch-chip" data-filter="@chip.Filter" data-live-chip="motion" data-value="@(chip.Filter == "all" ? "" : chip.Filter)">@chip.Label <b>@chip.Count</b></button>
 }

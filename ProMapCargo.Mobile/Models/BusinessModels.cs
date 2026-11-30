@@ -63,7 +63,12 @@ public sealed record RouteResponse(
     [property: JsonPropertyName("violations")] IReadOnlyList<RestrictionViolation> Violations,
     [property: JsonPropertyName("summary")] RouteSummary? Summary,
     [property: JsonPropertyName("diagnostics")] RouteDiagnostics? Diagnostics,
-    [property: JsonPropertyName("maneuvers")] IReadOnlyList<RouteManeuver> Maneuvers);
+    [property: JsonPropertyName("maneuvers")] IReadOnlyList<RouteManeuver> Maneuvers)
+{
+    /// <summary>Speed limits along the route (offline packages with guidance data; empty otherwise).</summary>
+    [JsonPropertyName("speedLimits")]
+    public IReadOnlyList<SpeedLimitSpan>? SpeedLimits { get; init; }
+}
 
 public sealed record RouteCandidate(
     [property: JsonPropertyName("distance")] double Distance,
@@ -88,7 +93,15 @@ public sealed record RestrictionViolation(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("reason")] string Reason);
+    [property: JsonPropertyName("reason")] string Reason)
+{
+    /// <summary>Where the restricted road starts (offline routes), for "ograničenje za X km".</summary>
+    [JsonPropertyName("latitude")]
+    public double? Latitude { get; init; }
+
+    [JsonPropertyName("longitude")]
+    public double? Longitude { get; init; }
+}
 
 public sealed record RouteSummary(
     [property: JsonPropertyName("distanceMeters")] double DistanceMeters,
@@ -116,4 +129,22 @@ public sealed record RouteManeuver(
     [property: JsonPropertyName("longitude")] double Longitude,
     [property: JsonPropertyName("roadName")] string? RoadName,
     [property: JsonPropertyName("roadRef")] string? RoadRef,
-    [property: JsonPropertyName("roundaboutExit")] int? RoundaboutExit);
+    [property: JsonPropertyName("roundaboutExit")] int? RoundaboutExit)
+{
+    /// <summary>OSM turn:lanes before the maneuver (offline packages with guidance data), null otherwise.</summary>
+    [JsonPropertyName("lanes")]
+    public string? Lanes { get; init; }
+
+    /// <summary>Signposted destination of an exit or fork.</summary>
+    [JsonPropertyName("destination")]
+    public string? Destination { get; init; }
+
+    /// <summary>Motorway exit number.</summary>
+    [JsonPropertyName("exitRef")]
+    public string? ExitRef { get; init; }
+}
+
+/// <summary>Posted truck speed limit from a distance along the route on (0 = unknown).</summary>
+public sealed record SpeedLimitSpan(
+    [property: JsonPropertyName("fromMeters")] double FromMeters,
+    [property: JsonPropertyName("kmh")] int Kmh);

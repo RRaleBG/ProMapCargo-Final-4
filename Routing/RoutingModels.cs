@@ -42,6 +42,9 @@ double EdgeLengthM,
 double Fraction,
 bool CanTravelForward,
 bool CanTravelReverse);
+/// <summary>Guidance tags of one OSM way (see PostGisRoutingRepository.GetWayGuidanceAsync); lanes in the way's direction.</summary>
+public sealed record WayGuidance(bool Roundabout, int MaxSpeedKmh, string? LanesForward, string? LanesBackward, string? Destination);
+
 public sealed record RoutedTraversal(
 long EdgeId,
 long SourceNode,

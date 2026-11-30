@@ -87,6 +87,7 @@
                 StrokeShape="Rectangle"
                 StrokeThickness="0"
                 Style="{StaticResource PmMapGlassCard}">
+                <VerticalStackLayout Spacing="0">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border
                         BackgroundColor="{StaticResource Brand}"
@@ -109,6 +110,20 @@
                         Padding="16,12,8,12"
                         Spacing="2"
                         VerticalOptions="Center">
+                        <!--  Motorway exit number, like the yellow exit sign  -->
+                        <Border
+                            Padding="8,2"
+                            BackgroundColor="#FACC15"
+                            HorizontalOptions="Start"
+                            IsVisible="{Binding HasNextExit}"
+                            StrokeShape="RoundRectangle 6"
+                            StrokeThickness="0">
+                            <Label
+                                FontFamily="OpenSansSemibold"
+                                FontSize="13"
+                                Text="{Binding NextExitText}"
+                                TextColor="#111827" />
+                        </Border>
                         <Label
                             FontFamily="OpenSansSemibold"
                             FontSize="36"
@@ -119,7 +134,7 @@
                             FontFamily="OpenSansSemibold"
                             FontSize="16"
                             LineBreakMode="TailTruncation"
-                            MaxLines="1"
+                            MaxLines="2"
                             Text="{Binding NextManeuverRoad}"
                             TextColor="{StaticResource TextSecondary}" />
                     </VerticalStackLayout>
@@ -160,6 +175,59 @@
                         </Border>
                     </VerticalStackLayout>
                 </Grid>
+
+                <!--  How far to the maneuver: fills up as the truck gets there  -->
+                <ProgressBar
+                    HeightRequest="4"
+                    IsVisible="{Binding IsGuiding}"
+                    Progress="{Binding NextManeuverProgress}"
+                    ProgressColor="{StaticResource Brand}" />
+
+                <!--  Lanes before the maneuver (only from the map data's turn lanes; nothing is guessed)  -->
+                <HorizontalStackLayout
+                    Padding="12,8"
+                    BindableLayout.ItemsSource="{Binding LaneRibbon}"
+                    HorizontalOptions="Center"
+                    IsVisible="{Binding HasLanes}"
+                    Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Border
+                                x:DataType="vm:LaneCue"
+                                BackgroundColor="{Binding FillColor}"
+                                HeightRequest="44"
+                                Stroke="{Binding StrokeColor}"
+                                StrokeShape="RoundRectangle 8"
+                                StrokeThickness="1"
+                                WidthRequest="40">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="22"
+                                    HorizontalTextAlignment="Center"
+                                    Text="{Binding Symbol}"
+                                    TextColor="{Binding TextColor}"
+                                    VerticalTextAlignment="Center" />
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+
+                <!--  The next restriction on the route for this truck  -->
+                <Border
+                    Padding="14,8"
+                    BackgroundColor="{StaticResource StatusWarningBg}"
+                    IsVisible="{Binding HasWarningAhead}"
+                    StrokeShape="Rectangle"
+                    StrokeThickness="0">
+                    <Label
+                        FontFamily="OpenSansSemibold"
+                        FontSize="14"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="1"
+                        Text="{Binding WarningAheadText}"
+                        TextColor="{StaticResource StatusWarning}" />
+                </Border>
+                </VerticalStackLayout>
             </Border>
 
             <!--  Floating controls  -->
@@ -318,11 +386,77 @@
                 </Border>
 
                 <!--  Full width down to the bottom edge: cancels the overlay padding  -->
+                <!--  Route overview before driving off: summary, truck check, "Kreni"  -->
+                <Border
+                    Margin="-16,0,-16,0"
+                    Padding="16,14"
+                    HorizontalOptions="Fill"
+                    InputTransparent="False"
+                    IsVisible="{Binding IsRouteOverviewVisible}"
+                    StrokeShape="RoundRectangle 18,18,0,0"
+                    StrokeThickness="0"
+                    Style="{StaticResource PmMapGlassCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto">
+                        <Label
+                            FontFamily="OpenSansSemibold"
+                            FontSize="22"
+                            Text="{Binding RouteSummary}"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Label
+                            Grid.Row="1"
+                            Style="{StaticResource PmMutedLabel}"
+                            Text="{Binding ArrivalTimeText, StringFormat='Dolazak u {0}'}" />
+                        <Label
+                            Grid.Row="2"
+                            Style="{StaticResource PmMutedLabel}"
+                            Text="{Binding RouteSafety}" />
+                        <Button
+                            Grid.RowSpan="3"
+                            Grid.Column="1"
+                            Clicked="OnStartGuidanceClicked"
+                            Style="{StaticResource PmPrimaryButton}"
+                            Text="Kreni"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <!--  Arrived: the route stays on the map until "Završi"  -->
+                <Border
+                    Margin="-16,0,-16,0"
+                    Padding="16,14"
+                    HorizontalOptions="Fill"
+                    InputTransparent="False"
+                    IsVisible="{Binding HasArrived}"
+                    StrokeShape="RoundRectangle 18,18,0,0"
+                    StrokeThickness="0"
+                    Style="{StaticResource PmMapGlassCard}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto">
+                        <Label
+                            Style="{StaticResource PmCaptionLabel}"
+                            Text="STIGLI STE NA ODREDIŠTE" />
+                        <Label
+                            Grid.Row="1"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="20"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="2"
+                            Text="{Binding ArrivalTitle}"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Button
+                            Grid.RowSpan="2"
+                            Grid.Column="1"
+                            Clicked="OnFinishRouteClicked"
+                            Style="{StaticResource PmPrimaryButton}"
+                            Text="Završi"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
                 <Border
                     Margin="-16,0,-16,-20"
                     HorizontalOptions="Fill"
                     InputTransparent="False"
-                    IsVisible="{Binding HasRoute}"
+                    IsVisible="{Binding IsGuiding}"
                     StrokeShape="Rectangle"
                     StrokeThickness="0"
                     Style="{StaticResource PmMapGlassCard}"

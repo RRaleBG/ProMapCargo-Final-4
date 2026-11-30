@@ -202,6 +202,63 @@ public sealed class PostGisRoutingRepository(
         }
 
 
+    /// <summary>
+    /// Guidance tags of the OSM ways on a route, read from the tags the importer stores per way
+    /// (osm_ways.tags, maxspeed, maxspeed_hgv): roundabout, truck speed limit, turn lanes,
+    /// signposted destination. Read only; nothing in the graph changes. Empty on failure:
+    /// guidance without them is still complete.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<long, WayGuidance>> GetWayGuidanceAsync(IReadOnlyCollection<long> wayIds, long version, CancellationToken ct)
+    {
+        if (wayIds.Count == 0)
+        {
+            return new Dictionary<long, WayGuidance>();
+        }
+
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync(ct);
+            const string sql = """
+                SELECT way_id,
+                       tags->>'junction' AS junction,
+                       tags->>'oneway' AS oneway,
+                       tags->>'turn:lanes' AS lanes,
+                       tags->>'turn:lanes:forward' AS lanes_forward,
+                       tags->>'turn:lanes:backward' AS lanes_backward,
+                       tags->>'destination' AS destination,
+                       tags->>'destination:ref' AS destination_ref,
+                       COALESCE(maxspeed_hgv, maxspeed) AS speed
+                FROM osm_ways
+                WHERE graph_version = @version
+                  AND way_id = ANY(@ids);
+                """;
+            var rows = await connection.QueryAsync<dynamic>(new CommandDefinition(sql, new { ids = wayIds.ToArray(), version }, cancellationToken: ct));
+            var result = new Dictionary<long, WayGuidance>();
+            foreach (var row in rows)
+            {
+                string? junction = row.junction;
+                string? oneway = row.oneway;
+                var isOneway = oneway is "yes" or "1" or "true" || junction is "roundabout" or "circular";
+                string? destination = string.Join(" · ", new[] { (string?)row.destination_ref, ((string?)row.destination)?.Replace(";", ", ") }
+                    .Where(x => !string.IsNullOrWhiteSpace(x)));
+                double? speed = row.speed;
+                result[(long)row.way_id] = new WayGuidance(
+                    junction is "roundabout" or "circular",
+                    speed is { } kmh && kmh is > 0 and < 255 ? (int)Math.Round(kmh) : 0,
+                    (string?)row.lanes_forward ?? (isOneway ? (string?)row.lanes : null),
+                    (string?)row.lanes_backward,
+                    string.IsNullOrEmpty(destination) ? null : destination);
+            }
+
+            return result;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Way guidance tags could not be read. GraphVersion={GraphVersion}", version);
+            return new Dictionary<long, WayGuidance>();
+        }
+    }
+
     public async Task<IReadOnlyList<RoadEdge>> GetEdgesByIdsAsync(IReadOnlyCollection<long> ids, long version, CancellationToken ct)
     {
         if (ids.Count == 0)

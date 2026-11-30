@@ -345,7 +345,39 @@ public sealed class PostGisRoutingService(
 
         logger.LogInformation("PostGIS routing completed successfully. DistanceMeters={DistanceMeters}", r.DistanceM);
 
-        var maneuverDtos = maneuvers.Build(r.Traversals, edges);
+        var wayGuidance = await repo.GetWayGuidanceAsync(edges.Select(edge => edge.WayId).Distinct().ToList(), version.Value, ct).ConfigureAwait(false);
+        var edgeById = edges.ToDictionary(edge => edge.Id);
+
+        // Roundabout exits: a junction of the ring counts when a road that is not part of the
+        // ring leaves it (not where a road only joins). Only the ring's junctions are asked.
+        var ringNodes = r.Traversals
+            .Where(t => edgeById.TryGetValue(t.EdgeId, out var ring) && wayGuidance.TryGetValue(ring.WayId, out var g) && g.Roundabout)
+            .Select(t => t.Forward ? t.SourceNode : t.TargetNode)
+            .Distinct()
+            .ToList();
+        var exitNodes = new HashSet<long>();
+        if (ringNodes.Count > 0)
+        {
+            var outgoing = await repo.GetOutgoingBatchAsync(ringNodes, version.Value, ct).ConfigureAwait(false);
+            var leaving = outgoing.Values.SelectMany(list => list).Select(item => item.Edge.WayId).Distinct().ToList();
+            var leavingGuidance = await repo.GetWayGuidanceAsync(leaving, version.Value, ct).ConfigureAwait(false);
+            foreach (var (node, list) in outgoing)
+            {
+                if (list.Any(item => !(leavingGuidance.TryGetValue(item.Edge.WayId, out var g) && g.Roundabout)))
+                {
+                    exitNodes.Add(node);
+                }
+            }
+        }
+
+        var maneuverDtos = maneuvers.Build(r.Traversals, edges, wayGuidance,
+            node => ringNodes.Count == 0 || exitNodes.Contains(node));
+
+        // Speed limits along the route from the ways' maxspeed:hgv / maxspeed (as the phone's packages).
+        var speedLimits = ProMapCargo.OfflineRouting.SpeedLimits.Spans(r.Traversals.Select(t =>
+                (t.DistanceM, edgeById.TryGetValue(t.EdgeId, out var edge) && wayGuidance.TryGetValue(edge.WayId, out var tags) ? tags.MaxSpeedKmh : 0)))
+            .Select(span => new SpeedLimitSpanDto(span.FromMeters, span.Kmh))
+            .ToList();
 
         return new RouteResponse
         {
@@ -368,7 +400,8 @@ public sealed class PostGisRoutingService(
                 TraversalCount = r.Traversals.Count,
                 Highlights = routeHighlights
             },
-            Maneuvers = maneuverDtos.ToList()
+            Maneuvers = maneuverDtos,
+            SpeedLimits = speedLimits.ToList()
         };
     }
 }

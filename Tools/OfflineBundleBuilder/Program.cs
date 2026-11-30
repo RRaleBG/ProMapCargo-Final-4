@@ -295,6 +295,13 @@ var roadRef = new int[roadCount];
 var roadClass = new byte[roadCount];
 var roadOffset = new long[roadCount];
 var roadPoints = new int[roadCount];
+// Guidance extension (lanes, exits, destinations, speed limits, roundabouts): PBF builds only.
+var roadFlags = new byte[roadCount];
+var roadMaxSpeed = new byte[roadCount];
+var roadLanesForward = new int[roadCount];
+var roadLanesBackward = new int[roadCount];
+var roadDestination = new int[roadCount];
+var roadExitRef = new int[roadCount];
 var geometry = new List<byte>(40_000_000);
 
 for (var r = 0; r < roadCount; r++)
@@ -310,6 +317,14 @@ for (var r = 0; r < roadCount; r++)
     roadName[r] = Str(road.Name);
     roadRef[r] = Str(road.Ref);
     roadClass[r] = TruckRules.ClassCode(road.Highway);
+    var guidance = road.Guidance;
+    roadFlags[r] = (byte)(guidance?.Roundabout == true ? 1 : 0);
+    roadMaxSpeed[r] = (byte)Math.Clamp(guidance?.MaxSpeedKmh ?? 0, 0, 255);
+    // Lanes are stored in the road's stored direction (from -> to).
+    roadLanesForward[r] = Str(guidance?.LanesForward);
+    roadLanesBackward[r] = Str(guidance?.LanesBackward);
+    roadDestination[r] = Str(guidance?.Destination);
+    roadExitRef[r] = Str(guidance?.ExitRef);
     roadOffset[r] = geometry.Count;
     roadPoints[r] = c.Length / 2;
 
@@ -484,6 +499,18 @@ bundle.RoadRef = roadRef;
 bundle.RoadClass = roadClass;
 bundle.RoadGeometryOffset = roadOffset;
 bundle.RoadPointCount = roadPoints;
+if (kept.Any(road => road.Guidance is not null))
+{
+    bundle.RoadFlags = roadFlags;
+    bundle.RoadMaxSpeed = roadMaxSpeed;
+    bundle.RoadLanesForward = roadLanesForward;
+    bundle.RoadLanesBackward = roadLanesBackward;
+    bundle.RoadDestination = roadDestination;
+    bundle.RoadExitRef = roadExitRef;
+    Console.WriteLine($"  guidance: {roadLanesForward.Count(i => i >= 0) + roadLanesBackward.Count(i => i >= 0):N0} lane tags, " +
+                      $"{roadExitRef.Count(i => i >= 0):N0} exit numbers, {roadDestination.Count(i => i >= 0):N0} destinations, " +
+                      $"{roadMaxSpeed.Count(v => v > 0):N0} speed limits, {roadFlags.Count(f => f != 0):N0} roundabout pieces");
+}
 bundle.Strings = [.. strings];
 bundle.Geometry = [.. geometry];
 Console.WriteLine($"  {bundle.NodeCount:N0} nodes, geometry {geometry.Count / 1e6:0.0} MB, {limitRoads.Count:N0} roads with posted limits");
@@ -689,7 +716,9 @@ string ContextOf(double lat, double lon)
 }
 
 var streets = new Dictionary<(string Key, string Context), (string Name, double Lat, double Lon, double Length)>();
-foreach (var road in kept)
+// Every named street (also those closed to the default truck: a delivery address in a
+// restricted centre must still be found; the route then ends at the nearest truck road).
+foreach (var road in roads)
 {
     if (string.IsNullOrWhiteSpace(road.Name)) continue;
     var c = road.Coordinates;

@@ -10,7 +10,8 @@
    with every tracking value), the running trips and the open alerts. The server renders the
    HTML (partials, refreshed by ?handler=Live every 15 s); dispatch-index.js draws the map, moves
    phones' positions live (SignalR), filters the list and opens/closes the panel. *@
-<div class="pm-page pm-page--dispatch" data-module="dispatch" data-selected="@view.SelectedId">
+<div class="pm-page pm-page--dispatch" data-module="dispatch" data-selected="@view.SelectedId"
+     data-live-list data-live-rows=".pm-dispatch-item">
 
     <section class="pm-dispatch-map-wrap" aria-label="Mapa flote">
         <div id="dispatchMap" class="pm-map" data-map-archive="/maps/europe.pmtiles" data-map-max-zoom="19"></div>
@@ -37,7 +38,7 @@
         </header>
 
         <div class="pm-dispatch-filters">
-            <input type="search" id="dispatchSearch" class="pm-input" placeholder="Registracija, vozač, mesto, tura…" aria-label="Pretraga vozila" autocomplete="off" />
+            <input type="search" id="dispatchSearch" data-live-search class="pm-input" placeholder="Registracija, vozač, mesto, tura…" aria-label="Pretraga vozila" autocomplete="off" />
             <div class="pm-dispatch-chips" role="group" aria-label="Filter po stanju" data-slot="kpi">
                 <partial name="_DispatchKpi" model="view" />
             </div>

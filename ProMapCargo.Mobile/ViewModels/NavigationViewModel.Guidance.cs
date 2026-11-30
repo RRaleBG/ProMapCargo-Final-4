@@ -28,9 +28,17 @@ public partial class NavigationViewModel
         var next = RouteManeuvers[nextIndex];
         NextManeuverKind = (next.Type ?? "").Trim().ToLowerInvariant();
         // Street names come from the map data in Cyrillic; the app (banner, voice) is in Latin.
-        NextManeuverRoad = Latin(!string.IsNullOrWhiteSpace(next.RoadName)
-            ? next.RoadName!
-            : !string.IsNullOrWhiteSpace(next.RoadRef) ? next.RoadRef! : next.Instruction);
+        // Exits and forks: the sign the driver looks for ("Izađite desno (izlaz 12) ka Beograd"),
+        // other maneuvers the road they lead onto.
+        NextManeuverRoad = Latin(!string.IsNullOrWhiteSpace(next.Destination) || !string.IsNullOrWhiteSpace(next.ExitRef) ||
+                                 next.Instruction.StartsWith("Izađite", StringComparison.Ordinal) ||
+                                 next.Instruction.StartsWith("Držite se", StringComparison.Ordinal) ||
+                                 next.Instruction.StartsWith("Na kružnom", StringComparison.Ordinal)
+            ? next.Instruction
+            : !string.IsNullOrWhiteSpace(next.RoadName)
+                ? next.RoadName!
+                : !string.IsNullOrWhiteSpace(next.RoadRef) ? next.RoadRef! : next.Instruction);
+        NextExitText = string.IsNullOrWhiteSpace(next.ExitRef) ? string.Empty : $"IZLAZ {next.ExitRef}";
         // The road being driven now: the one the previous maneuver turned onto.
         var current = nextIndex > 0 ? RouteManeuvers[nextIndex - 1] : null;
         CurrentRoadName = Latin(current is null ? ""
@@ -196,7 +204,7 @@ public partial class NavigationViewModel
             HasThenManeuver = false;
             NextManeuverIndex = 0;
             NextManeuverProgress = 0;
-            UpdateLaneRibbon(NextManeuverSymbol);
+            UpdateLanes(-1, double.NaN);
             RaisePropertyChanged(nameof(NextManeuverStepText));
             return;
         }
@@ -214,13 +222,19 @@ public partial class NavigationViewModel
             NextManeuverIndex = 1;
             NextManeuverProgress = 0;
             maneuverInitialDistanceMeters = 1;
-            UpdateLaneRibbon(NextManeuverSymbol);
+            UpdateLanes(-1, double.NaN);
             RaisePropertyChanged(nameof(NextManeuverStepText));
             return;
         }
 
-        // TomTom-style: the next maneuver is the first one AHEAD of the truck along
-        // the route, not the nearest one (the nearest is often the turn just passed).
+        // Arrived: the banner keeps saying so (UpdateArrival set it).
+        if (HasArrived)
+        {
+            return;
+        }
+
+        // The next maneuver is the first one AHEAD of the truck along the route, not the
+        // nearest one (the nearest is often the turn just passed).
         int nextIndex;
         double nextDistance;
         var progress = RouteProgressMeters(CurrentLocation);
@@ -290,44 +304,12 @@ public partial class NavigationViewModel
         NextManeuverType = ToManeuverLabel(nextManeuver.Type);
         NextManeuverSymbol = ToManeuverSymbol(nextManeuver.Type);
         UpdateGuidanceBanner(nextIndex, nextDistance, progress);
+        UpdateRoadAhead(progress);
         NextManeuverIndex = nextIndex + 1;
         NextManeuverProgress = Math.Clamp(1d - (nextDistance / Math.Max(maneuverInitialDistanceMeters, 1)), 0d, 1d);
-        UpdateLaneRibbon(NextManeuverSymbol);
+        UpdateLanes(nextIndex, nextDistance);
         RaisePropertyChanged(nameof(NextManeuverStepText));
         _ = SpeakNextPromptAsync();
-    }
-
-    private void UpdateLaneRibbon(string primarySymbol)
-    {
-        var lanes = primarySymbol switch
-        {
-            "←" or "↖" => new List<LaneCue>
-            {
-                new("←", "#10B981", "#1C5448", "#031712"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8")
-            },
-            "→" or "↗" => new List<LaneCue>
-            {
-                new("↑", "#10382F", "#1C5448", "#94A3B8"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8"),
-                new("→", "#10B981", "#1C5448", "#031712")
-            },
-            "⤵" => new List<LaneCue>
-            {
-                new("⤵", "#10B981", "#1C5448", "#031712"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8")
-            },
-            _ => new List<LaneCue>
-            {
-                new("↑", "#10382F", "#1C5448", "#94A3B8"),
-                new("↑", "#10B981", "#1C5448", "#031712"),
-                new("↑", "#10382F", "#1C5448", "#94A3B8")
-            }
-        };
-
-        ReplaceItems(LaneRibbon, lanes);
     }
 
     /// <summary>
@@ -394,6 +376,131 @@ public partial class NavigationViewModel
         {
             IsSpeakingPrompt = false;
         }
+    }
+
+    // ---- Lanes, speed limit and warnings ahead ----
+
+    // Lanes are shown from this distance before the maneuver (like a truck navigator's lane bar).
+    private const double LanesFromMeters = 1500;
+    // Restrictions on the route are announced from this far ahead.
+    private const double WarningFromMeters = 20_000;
+
+    private IReadOnlyList<SpeedLimitSpan> routeSpeedLimits = [];
+    private List<(double AlongMeters, string Text)> routeWarnings = [];
+    private int roadSpeedLimitKmh;
+    private string nextExitText = string.Empty;
+    private string warningAheadText = string.Empty;
+
+    /// <summary>"IZLAZ 12" next to the banner when the next maneuver is a numbered exit.</summary>
+    public string NextExitText
+    {
+        get => nextExitText;
+        private set
+        {
+            if (SetProperty(ref nextExitText, value))
+            {
+                RaisePropertyChanged(nameof(HasNextExit));
+            }
+        }
+    }
+
+    public bool HasNextExit => NextExitText.Length > 0;
+
+    public bool HasLanes => LaneRibbon.Count > 0;
+
+    /// <summary>The next restriction on the route for this truck, "⚠ Ograničenje visina 3,8 · za 2,4 km".</summary>
+    public string WarningAheadText
+    {
+        get => warningAheadText;
+        private set
+        {
+            if (SetProperty(ref warningAheadText, value))
+            {
+                RaisePropertyChanged(nameof(HasWarningAhead));
+            }
+        }
+    }
+
+    public bool HasWarningAhead => WarningAheadText.Length > 0;
+
+    /// <summary>Real lanes from the package's turn:lanes, recommended ones highlighted; none without data.</summary>
+    private void UpdateLanes(int nextIndex, double nextDistance)
+    {
+        var lanes = nextIndex >= 0 && nextIndex < RouteManeuvers.Count && double.IsFinite(nextDistance) && nextDistance <= LanesFromMeters
+            ? ProMapCargo.OfflineRouting.LaneGuidance.For(RouteManeuvers[nextIndex].Lanes, RouteManeuvers[nextIndex].Type ?? "")
+            : [];
+        var cues = lanes
+            .Select(lane => lane.Recommended
+                ? new LaneCue(lane.Arrow, "#10B981", "#1C5448", "#031712")
+                : new LaneCue(lane.Arrow, "#10382F", "#1C5448", "#94A3B8"))
+            .ToList();
+
+        if (!cues.SequenceEqual(LaneRibbon))
+        {
+            ReplaceItems(LaneRibbon, cues);
+            RaisePropertyChanged(nameof(HasLanes));
+        }
+    }
+
+    /// <summary>Speed limit of the road being driven and the next restriction ahead.</summary>
+    private void UpdateRoadAhead(double? travelledOnLine)
+    {
+        if (travelledOnLine is not { } travelled || routeCumulativeMeters.Length < 2 || routeCumulativeMeters[^1] <= 0)
+        {
+            return;
+        }
+
+        // Spans are in route metres (road lengths), progress in metres along the drawn line.
+        var scale = routeTotalDistanceMeters > 0 ? routeTotalDistanceMeters / routeCumulativeMeters[^1] : 1;
+        var along = travelled * scale;
+
+        var limit = 0;
+        foreach (var span in routeSpeedLimits)
+        {
+            if (span.FromMeters > along) break;
+            limit = span.Kmh;
+        }
+
+        if (limit != roadSpeedLimitKmh)
+        {
+            roadSpeedLimitKmh = limit;
+            RaisePropertyChanged(nameof(MaxSpeedText));
+            RaisePropertyChanged(nameof(HasRoadSpeedLimit));
+        }
+
+        var next = routeWarnings.FirstOrDefault(w => w.AlongMeters >= travelled - 50);
+        WarningAheadText = next.Text is { } text && next.AlongMeters - travelled <= WarningFromMeters
+            ? $"{text} · za {FormatDistance(Math.Max(0, next.AlongMeters - travelled))}"
+            : string.Empty;
+    }
+
+    /// <summary>Speed limits and restriction warnings of a newly applied route.</summary>
+    private void PrepareRoadAhead(RouteResponse? route)
+    {
+        routeSpeedLimits = route?.SpeedLimits ?? [];
+        roadSpeedLimitKmh = 0;
+        RaisePropertyChanged(nameof(MaxSpeedText));
+        RaisePropertyChanged(nameof(HasRoadSpeedLimit));
+
+        var points = RoutePolylinePoints;
+        routeWarnings = [];
+        if (points.Count >= 2)
+        {
+            EnsureCumulativeMeters(points);
+            foreach (var violation in RouteViolations)
+            {
+                if (violation.Latitude is not { } lat || violation.Longitude is not { } lon) continue;
+                if (MatchSegment(new GeoPoint(lat, lon), points, 0) is { } match)
+                {
+                    var length = routeCumulativeMeters[match.Segment + 1] - routeCumulativeMeters[match.Segment];
+                    routeWarnings.Add((routeCumulativeMeters[match.Segment] + match.Fraction * length, $"⚠ {Latin(violation.Reason)}"));
+                }
+            }
+
+            routeWarnings.Sort((a, b) => a.AlongMeters.CompareTo(b.AlongMeters));
+        }
+
+        WarningAheadText = string.Empty;
     }
 
     private static string ToManeuverLabel(string? maneuverType)

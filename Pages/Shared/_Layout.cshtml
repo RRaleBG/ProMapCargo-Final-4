@@ -320,6 +320,9 @@
 <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
 <script src="~/js/core/modal.js" asp-append-version="true" defer></script>
 <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
+@* Live search and filters of every list page (data-live-list / data-live-server). *@
+<script src="~/lib/jquery/jquery.min.js" asp-append-version="true" defer></script>
+<script src="~/js/core/live-search.js" asp-append-version="true" defer></script>
 @* The bell asks for the alert count: only for accounts that may read alerts (a driver got 403 on every page). *@
 @if (canDispatch || Can("alerts.manage") || Can("compliance.manage"))
 {

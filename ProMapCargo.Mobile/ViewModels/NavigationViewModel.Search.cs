@@ -80,36 +80,35 @@ public partial class NavigationViewModel
             var offlineTask = offlineEngine.SearchAsync(text, CurrentLocation, 8, cts.Token);
             var onlineTask = GeocodeOnlineAsync(text, cts.Token);
 
-            var shownOffline = false;
-            if (await Task.WhenAny(offlineTask, onlineTask) == offlineTask && !onlineTask.IsCompleted)
+            if (await Task.WhenAny(offlineTask, (Task)onlineTask) == offlineTask && !onlineTask.IsCompleted)
             {
                 var quick = await SafeResultAsync(offlineTask);
                 if (cts.IsCancellationRequested) return;
                 if (quick.Count > 0)
                 {
                     ShowSuggestions(field, Merge(recent, quick), "Tražim i na serveru…");
-                    shownOffline = true;
                 }
             }
 
-            var online = await SafeResultAsync(onlineTask);
+            var answer = await onlineTask;
             if (cts.IsCancellationRequested) return;
+            var online = answer ?? [];
             if (online.Count > 0)
             {
-                ShowSuggestions(field, Merge(recent, online), string.Empty);
+                ShowSuggestions(field, Merge(recent, online), ContextNote(text, online));
                 return;
             }
 
             var offline = await SafeResultAsync(offlineTask);
             if (cts.IsCancellationRequested) return;
             var merged = Merge(recent, offline);
+            // null = the server could not be asked; an empty list = it found nothing.
             var status = merged.Count == 0
                 ? $"Nema rezultata za „{text}“. Probajte samo naziv mesta ili ulice."
-                : offline.Count > 0 ? "Bez veze sa serverom: rezultati sa telefona (offline region)." : string.Empty;
-            if (!shownOffline || merged.Count == 0 || status.Length > 0)
-            {
-                ShowSuggestions(field, merged, status);
-            }
+                : ContextNote(text, offline) is { Length: > 0 } note ? note
+                : offline.Count > 0 && answer is null ? "Bez veze sa serverom: rezultati sa telefona (offline region)." : string.Empty;
+            // Also when the phone's results were already shown: "Tražim i na serveru…" must go.
+            ShowSuggestions(field, merged, status);
         }
         catch (OperationCanceledException)
         {
@@ -118,6 +117,19 @@ public partial class NavigationViewModel
         {
             ShowSuggestions(field, [], "Pretraga trenutno ne radi. Proverite vezu ili instalirajte offline region.");
         }
+    }
+
+    /// <summary>"Nije pronađeno u Beogradu…" when the part after the comma matched nothing.</summary>
+    private static string ContextNote(string text, IReadOnlyList<GeocodeResult> results)
+    {
+        var comma = text.IndexOf(',');
+        if (comma < 0 || results.Count == 0 || !results.All(r => r.ContextIgnored))
+        {
+            return string.Empty;
+        }
+
+        var place = text[(comma + 1)..].Trim();
+        return $"„{text[..comma].Trim()}“ nije pronađeno u mestu „{place}“. Prikazana su druga mesta istog naziva.";
     }
 
     // Recent places that match go first: the driver usually drives to the same ones.
@@ -139,8 +151,8 @@ public partial class NavigationViewModel
         }
     }
 
-    /// <summary>The server geocoder (nearer place first); empty without a connection or after 6 s.</summary>
-    private async Task<IReadOnlyList<GeocodeResult>> GeocodeOnlineAsync(string query, CancellationToken cancellationToken)
+    /// <summary>The server geocoder (nearer place first); null without a connection or after 6 s, empty when it found nothing.</summary>
+    private async Task<IReadOnlyList<GeocodeResult>?> GeocodeOnlineAsync(string query, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(6));
@@ -153,7 +165,7 @@ public partial class NavigationViewModel
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
-            return [];
+            return null;
         }
     }
     private void ShowSuggestions(string field, IReadOnlyList<GeocodeResult> results, string status)
@@ -353,7 +365,7 @@ public partial class NavigationViewModel
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             // Server first for the best match; the phone's index when there is no answer.
-            var online = await GeocodeOnlineAsync(query, cts.Token);
+            var online = await GeocodeOnlineAsync(query, cts.Token) ?? [];
             return online.Count > 0
                 ? online[0]
                 : (await offlineEngine.SearchAsync(query, CurrentLocation, 1, cts.Token)).FirstOrDefault();

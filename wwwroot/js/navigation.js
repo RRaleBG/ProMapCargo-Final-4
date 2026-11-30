@@ -151,7 +151,7 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261114-promap-dark-v19";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261130-promap-dark-v20";
 
     const LOCAL_MAPLIBRE_CSS_ID = "promap-local-maplibre-css";
 
@@ -2619,7 +2619,15 @@ window.ProMap = window.ProMap || {};
 
         const type = item.type || item.maneuver?.type || "continue";
 
-        const modifier = item.modifier || item.maneuver?.modifier || null;
+        // ProMap routers send the direction in the type ("slight-right", "uturn");
+        // OSRM sends it as a modifier.
+        const directionFromType = {
+            "left": "left", "right": "right",
+            "slight-left": "slight left", "slight-right": "slight right",
+            "sharp-left": "sharp left", "sharp-right": "sharp right",
+            "uturn": "uturn", "u-turn": "uturn",
+        }[String(type).toLowerCase()] ?? null;
+        const modifier = item.modifier || item.maneuver?.modifier || directionFromType;
 
         const roadName = item.roadName || item.name || null;
 
@@ -4021,10 +4029,35 @@ window.ProMap = window.ProMap || {};
         return (Math.atan2(y, x) / toRad + 360) % 360;
     }
 
-    // Heading for the driving view: the road's direction while on route,
-    // the GPS/derived heading otherwise.
+    // Direction of the route at distance s along it: from the point at s to the point
+    // aheadMeters further. Two binary searches instead of a pass over every route point
+    // (this runs on every animation frame), and always on the pass the truck is on.
+    function routeBearingAlong(s, aheadMeters = 25) {
+        const cum = mobileRouteCumulative();
+        if (!Number.isFinite(s) || !cum.length) {
+            return null;
+        }
+
+        const total = cum[cum.length - 1];
+        const from = mobileRoutePointAt(Math.min(s, total));
+        const to = mobileRoutePointAt(Math.min(s + aheadMeters, total));
+        if (haversineMeters(from.latitude, from.longitude, to.latitude, to.longitude) < 1) {
+            return null;
+        }
+
+        const toRad = Math.PI / 180;
+        const dLon = (to.longitude - from.longitude) * toRad;
+        const y = Math.sin(dLon) * Math.cos(to.latitude * toRad);
+        const x = Math.cos(from.latitude * toRad) * Math.sin(to.latitude * toRad) -
+            Math.sin(from.latitude * toRad) * Math.cos(to.latitude * toRad) * Math.cos(dLon);
+        return (Math.atan2(y, x) / toRad + 360) % 360;
+    }
+
+    // Heading for the driving view: the road's direction while on route (located near the
+    // last known place on it), the GPS/derived heading otherwise.
     function mobileHeading(latitude, longitude, position) {
-        const onRoute = routeBearingAt(latitude, longitude);
+        const located = mobileLocateOnRoute(latitude, longitude);
+        const onRoute = located && located.offsetMeters <= 60 ? routeBearingAlong(located.s, 40) : null;
         if (onRoute != null) {
             state.lastHeading = onRoute;
             return onRoute;
@@ -4131,6 +4164,34 @@ window.ProMap = window.ProMap || {};
         };
 
         window.proMapMobile.recenter = () => resumeMobileFollow();
+
+        // Whole route from above (the app's route overview); following resumes on recenter.
+        window.proMapMobile.overview = () => {
+            const route = state.routeCoordinates;
+            if (!state.map || !Array.isArray(route) || route.length < 2) {
+                return false;
+            }
+
+            state.liveFollow = false;
+            clearTimeout(state.mobileFollowResumeTimer);
+            let minLat = Infinity, minLon = Infinity, maxLat = -Infinity, maxLon = -Infinity;
+            for (const [lat, lon] of route) {
+                if (lat < minLat) minLat = lat;
+                if (lat > maxLat) maxLat = lat;
+                if (lon < minLon) minLon = lon;
+                if (lon > maxLon) maxLon = lon;
+            }
+
+            const height = state.map.getContainer()?.clientHeight || 700;
+            state.map.fitBounds([[minLon, minLat], [maxLon, maxLat]], {
+                padding: { top: Math.round(height * 0.2), bottom: Math.round(height * 0.35), left: 40, right: 40 },
+                pitch: 0,
+                bearing: 0,
+                duration: 800,
+                essential: true,
+            });
+            return true;
+        };
     }
 
     const MOBILE_FOLLOW_RESUME_MS = 8000;
@@ -4363,7 +4424,7 @@ window.ProMap = window.ProMap || {};
         // Heading: the road's direction just ahead (or GPS when off route), eased
         // so the truck and camera turn through a corner instead of snapping.
         const targetBearing = s != null
-            ? routeBearingAt(latitude, longitude, 25)
+            ? routeBearingAlong(s, 25)
             : anim.gpsHeading;
         if (targetBearing != null) {
             const turn = ((targetBearing - state.mobileBearing + 540) % 360) - 180;
@@ -4450,6 +4511,11 @@ window.ProMap = window.ProMap || {};
         }
 
         const element = state.mobileManeuverMarker.getElement();
+        const markerKey = `${latitude},${longitude},${type}`;
+        if (state.mobileManeuverMarkerKey === markerKey) {
+            return;
+        }
+        state.mobileManeuverMarkerKey = markerKey;
         element.classList.toggle("is-arrive", arrive);
         // The marker lies on the map (north-relative), so the arrow is the arrival
         // direction of the route plus the turn angle.

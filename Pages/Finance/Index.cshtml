@@ -28,7 +28,8 @@
 
 @* Rendered by the server (FinanceQueries.BoardAsync), totals per currency; finance-index.js only
    filters the ledger, runs the "Novi trošak" form and sends approve/reject, then reloads. *@
-<div class="pm-page pm-page--finance @(b.DispatchMode ? "finance-dispatch-mode" : "")" data-module="finance" data-self="@self">
+<div class="pm-page pm-page--finance @(b.DispatchMode ? "finance-dispatch-mode" : "")" data-module="finance" data-self="@self"
+     data-live-list data-live-rows="tr[data-cost-id]">
 
     <div class="finance-bg-orb finance-bg-orb-one"></div>
     <div class="finance-bg-orb finance-bg-orb-two"></div>
@@ -394,14 +395,14 @@
 
                     <label class="pm-search-wrap finance-search">
                         <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-                        <input id="financeSearch"
+                        <input id="financeSearch" data-live-search
                                class="pm-search-input"
                                type="search"
                                autocomplete="off"
                                placeholder="Pretraži transakcije..." />
                     </label>
 
-                    <select id="financeCategoryFilter" class="pm-select finance-select" aria-label="Kategorija">
+                    <select id="financeCategoryFilter" data-live-field="category" class="pm-select finance-select" aria-label="Kategorija">
                         <option value="">Sve kategorije</option>
                         <option value="fuel">Gorivo</option>
                         <option value="toll">Putarina</option>
@@ -411,7 +412,7 @@
                         <option value="other">Ostalo</option>
                     </select>
 
-                    <select id="financeStatusFilter" class="pm-select finance-select" aria-label="Status">
+                    <select id="financeStatusFilter" data-live-field="status" class="pm-select finance-select" aria-label="Status">
                         <option value="">Svi statusi</option>
                         @foreach (var status in new[] { "Pending", "Approved", "Paid", "Rejected" })
                         {
@@ -506,7 +507,7 @@
                 </div>
 
                 <div class="finance-table-empty"
-                     id="financeTableEmpty"
+                     id="financeTableEmpty" data-live-empty
                      style="@(b.Rows.Count == 0 ? "display:block" : null)">
                     <div>⌕</div>
                     <strong>@(b.Rows.Count == 0 ? "Nema evidentiranih transakcija" : "Nema pronađenih transakcija")</strong>

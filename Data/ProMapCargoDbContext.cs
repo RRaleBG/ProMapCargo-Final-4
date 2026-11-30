@@ -85,6 +85,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         b.Entity<UserMessage>(e =>
         {
             e.Property(x => x.Text).HasMaxLength(2000);
+            e.Property(x => x.AttachmentName).HasMaxLength(255);
+            e.Property(x => x.AttachmentContentType).HasMaxLength(100);
             e.HasIndex(x => new { x.CompanyId, x.SenderUserId, x.RecipientUserId, x.CreatedAt });
             e.HasIndex(x => new { x.RecipientUserId, x.ReadAt });
         });

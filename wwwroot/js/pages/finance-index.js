@@ -21,19 +21,6 @@
 
     // ---- Ledger ----
 
-    function applyFilter() {
-        const text = ($("financeSearch").value || "").trim().toLowerCase();
-        const category = $("financeCategoryFilter").value;
-        const status = $("financeStatusFilter").value;
-        let shown = 0;
-        rows().forEach(row => {
-            const visible = (!category || row.dataset.category === category) && (!status || row.dataset.status === status) && (!text || (row.dataset.search || "").includes(text));
-            row.hidden = !visible;
-            if (visible) shown++;
-        });
-        $("financeTableEmpty").style.display = shown === 0 ? "block" : "";
-    }
-
     async function review(button) {
         const pair = [...button.parentElement.querySelectorAll("[data-review]")];
         pair.forEach(item => { item.disabled = true; });
@@ -115,9 +102,7 @@
 
     // ---- Events ----
 
-    $("financeSearch").addEventListener("input", applyFilter);
-    $("financeCategoryFilter").addEventListener("change", applyFilter);
-    $("financeStatusFilter").addEventListener("change", applyFilter);
+    // Search and filters: js/core/live-search.js (data-live-* on the page).
 
     root.addEventListener("click", event => {
         const reviewButton = event.target.closest("[data-review]");
@@ -129,10 +114,9 @@
         // A pending cost of the side list: found in the ledger.
         const pending = event.target.closest("[data-search-for]");
         if (pending) {
-            $("financeSearch").value = pending.dataset.searchFor;
-            $("financeCategoryFilter").value = "";
-            $("financeStatusFilter").value = "Pending";
-            applyFilter();
+            window.jQuery("#financeCategoryFilter").val("").trigger("change");
+            window.jQuery("#financeStatusFilter").val("Pending").trigger("change");
+            window.jQuery("#financeSearch").val(pending.dataset.searchFor).trigger("input");
             $("financeTransactionTable").scrollIntoView({ behavior: "smooth", block: "start" });
             return;
         }

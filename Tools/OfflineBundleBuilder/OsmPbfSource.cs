@@ -119,6 +119,8 @@ public static class OsmPbfSource
         var found = new bool[nodeIds.Length];
         var places = new List<PlaceEntry>();
         var seenPlaces = new HashSet<long>();
+        // Exit numbers: highway=motorway_junction nodes with ref (junction:ref).
+        var exitRefs = new Dictionary<long, string>();
 
         // Pass 2: coordinates of those nodes, and place nodes for the search index.
         foreach (var file in pbfFiles)
@@ -140,6 +142,14 @@ public static class OsmPbfSource
                     nodeLat[index] = (int)Math.Round(lat * 1e6);
                     nodeLon[index] = (int)Math.Round(lon * 1e6);
                     found[index] = true;
+
+                    if (node.Tags is { Count: > 0 } nodeTags &&
+                        nodeTags.TryGetValue("highway", out var nodeHighway) && nodeHighway == "motorway_junction" &&
+                        (nodeTags.TryGetValue("junction:ref", out var exitRef) || nodeTags.TryGetValue("ref", out exitRef)) &&
+                        !string.IsNullOrWhiteSpace(exitRef))
+                    {
+                        exitRefs[id] = exitRef.Trim();
+                    }
                 }
 
                 if (node.Tags is { Count: > 0 } && seenPlaces.Add(id) && PlaceFrom(node, lat, lon) is { } place)
@@ -192,7 +202,10 @@ public static class OsmPbfSource
                         isFerry ? null : V(t, "access"), isFerry ? null : V(t, "vehicle"), isFerry ? null : V(t, "motor_vehicle"),
                         isFerry ? null : V(t, "hgv"), V(t, "goods"), V(t, "hazmat"),
                         Num(t, "maxheight"), Num(t, "maxwidth"), Num(t, "maxlength"), Weight(t, "maxweight"),
-                        isFerry ? FerrySpeed(t, length) : EffectiveSpeed(t), length, coords));
+                        isFerry ? FerrySpeed(t, length) : EffectiveSpeed(t), length, coords)
+                    {
+                        Guidance = isFerry ? null : Guidance(t, exitRefs.TryGetValue(sourceNode, out var exit) ? exit : null),
+                    });
                 }
             }
 
@@ -354,6 +367,27 @@ public static class OsmPbfSource
         if (x is null) return null;
         if (raw!.Contains("mph", StringComparison.OrdinalIgnoreCase)) x *= 1.609344;
         return x is >= 5 and <= 140 ? x : null;
+    }
+
+    /// <summary>Guidance tags of a way (see <see cref="TruckRules.RoadGuidance"/>).</summary>
+    private static TruckRules.RoadGuidance Guidance(Dictionary<string, string> t, string? exitRef)
+    {
+        var junction = V(t, "junction");
+        var oneway = Direction(t) != 0;
+        // On a one-way road the plain tags describe the driving direction.
+        var forward = V(t, "turn:lanes:forward") ?? (oneway ? V(t, "turn:lanes") : null);
+        var backward = V(t, "turn:lanes:backward");
+        var reference = V(t, "destination:ref");
+        var places = V(t, "destination");
+        var destination = string.Join(" · ", new[] { reference, places?.Replace(";", ", ") }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var limit = Speed(t, "maxspeed:hgv") ?? Speed(t, "maxspeed");
+        return new TruckRules.RoadGuidance(
+            junction is "roundabout" or "circular",
+            limit is { } kmh ? (int)Math.Round(kmh) : 0,
+            forward,
+            backward,
+            destination.Length == 0 ? null : destination,
+            exitRef);
     }
 
     private static double EffectiveSpeed(Dictionary<string, string> t) =>

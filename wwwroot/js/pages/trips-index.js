@@ -10,29 +10,7 @@
     const $ = id => document.getElementById(id);
     const modal = $("tripDetailsModal");
     const body = $("tripDetailsBody");
-    const state = { filter: "all", loading: null };
-
-    function applyFilter() {
-        const text = ($("tripsSearch")?.value || "").trim().toLowerCase();
-        let shown = 0;
-        root.querySelectorAll("tr[data-trip-id]").forEach(row => {
-            const visible = (state.filter === "all" || row.dataset.tripStatus === state.filter) && (!text || (row.dataset.tripSearch || "").includes(text));
-            row.hidden = !visible;
-            if (visible) shown++;
-        });
-        const count = $("tripsResultCount");
-        if (count) count.textContent = `${shown} tura`;
-    }
-
-    function setFilter(filter) {
-        state.filter = filter;
-        root.querySelectorAll("[data-trip-filter]").forEach(button => {
-            const active = button.dataset.tripFilter === filter;
-            button.classList.toggle("pm-trip-filter--active", active);
-            button.setAttribute("aria-pressed", String(active));
-        });
-        applyFilter();
-    }
+    const state = { loading: null };
 
     function closeModal() {
         if (!modal) return;
@@ -72,11 +50,8 @@
     }
 
     root.addEventListener("click", event => {
-        const filter = event.target.closest("[data-trip-filter]");
-        if (filter) {
-            setFilter(filter.dataset.tripFilter);
-            return;
-        }
+        // Status chips are handled by js/core/live-search.js.
+        if (event.target.closest("[data-trip-filter]")) return;
         if (event.target.closest("[data-modal-close]")) {
             closeModal();
             return;
@@ -94,7 +69,7 @@
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && modal && !modal.hidden) closeModal();
     });
-    $("tripsSearch")?.addEventListener("input", applyFilter);
+    // Search and status chips: js/core/live-search.js (data-live-* on the page).
 
     if (root.dataset.openTrip) openTrip(root.dataset.openTrip);
 })();

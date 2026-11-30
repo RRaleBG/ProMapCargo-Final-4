@@ -20,6 +20,12 @@ public partial class NavigationViewModel : ViewModelBase
     // A maneuver counts as passed once the truck is this far beyond it along the route.
     private const double ManeuverPassedToleranceMeters = 10;
     private const string GpsHolder = "navigation";
+    // Off route is judged against the part of the route from the truck to this far ahead.
+    private const double RouteAheadWindowMeters = 2000;
+    // Arrived: this close to the end of the route (along it, or in a straight line).
+    private const double ArrivalMeters = 30;
+    private bool lastFixPrecise = true;
+    private bool hasArrived;
     private static readonly TimeSpan AutoRerouteCooldown = TimeSpan.FromSeconds(10);
     private readonly ApiClient apiClient;
     private readonly OfflineRoutingBundleService offlineRoutingBundleService;
@@ -75,7 +81,7 @@ public partial class NavigationViewModel : ViewModelBase
     private string routeEndSnap = "—";
     private string routeFailureReason = "—";
     private string routeEstimatedArrival = "—";
-    private string currentLocationText = "GPS: waiting for fix";
+    private string currentLocationText = "GPS: čeka se signal";
     private string selectedRoutingMode = "Auto";
     private string activeRoutingModeText = "Režim rutiranja: online";
     private bool offlineRoutingAvailable;
@@ -154,7 +160,13 @@ public partial class NavigationViewModel : ViewModelBase
     public bool HasRoute
     {
         get => hasRoute;
-        private set => SetProperty(ref hasRoute, value);
+        private set
+        {
+            if (SetProperty(ref hasRoute, value))
+            {
+                RaisePropertyChanged(nameof(IsGuiding));
+            }
+        }
     }
 
     private bool isOverSpeedLimit;
@@ -178,8 +190,16 @@ public partial class NavigationViewModel : ViewModelBase
 
     public bool HasCurrentRoadName => !string.IsNullOrWhiteSpace(CurrentRoadName);
 
-    /// <summary>The truck's maximum speed from its profile, shown as a speed sign by the speedometer.</summary>
-    public string MaxSpeedText => $"{maxSpeedKmh:0}";
+    /// <summary>
+    /// The speed sign by the speedometer: the posted truck limit of the road being driven when the
+    /// package has it (never above the truck's own maximum), else the truck's maximum from its profile.
+    /// </summary>
+    public string MaxSpeedText => $"{EffectiveSpeedLimitKmh:0}";
+
+    /// <summary>The sign shows the road's posted limit (not only the truck's maximum).</summary>
+    public bool HasRoadSpeedLimit => roadSpeedLimitKmh > 0;
+
+    private double EffectiveSpeedLimitKmh => roadSpeedLimitKmh > 0 ? Math.Min(roadSpeedLimitKmh, maxSpeedKmh) : maxSpeedKmh;
 
     public bool IsOverSpeedLimit
     {
@@ -284,8 +304,11 @@ public partial class NavigationViewModel : ViewModelBase
         ReplaceItems(RouteViolations, []);
         RouteDestinationPoint = null;
         HasRoute = false;
+        HasArrived = false;
+        IsRouteOverviewVisible = false;
         IsOffRoute = false;
         pendingTripLeg = null;
+        firstFixTripLeg = null;
         savedRouteStore.Clear();
         UpdateTurnByTurnCard();
         RaisePropertyChanged(nameof(NextManeuverStepText));
@@ -371,6 +394,8 @@ public partial class NavigationViewModel : ViewModelBase
     private const double ApproachMinimumMeters = 300;
     private const double LoadingReachedMeters = 150;
     private TripLeg? pendingTripLeg;
+    // A trip opened before the first GPS fix: decided on that fix (approach leg or not).
+    private TripLeg? firstFixTripLeg;
 
     /// <summary>
     /// Runs a request from the home screen: open the planner, or route from the
@@ -393,6 +418,7 @@ public partial class NavigationViewModel : ViewModelBase
             DestinationLatitude = hasCoords ? destination.Latitude.ToString("0.000000", CultureInfo.InvariantCulture) : string.Empty;
             DestinationLongitude = hasCoords ? destination.Longitude.ToString("0.000000", CultureInfo.InvariantCulture) : string.Empty;
             pendingTripLeg = null;
+            firstFixTripLeg = null;
             if (request.Start is { } start)
             {
                 // Trip from dispatch: the route starts at the loading address of the order.
@@ -402,6 +428,24 @@ public partial class NavigationViewModel : ViewModelBase
                 StartQuery = startLabel;
                 StartLatitude = startHasCoords ? start.Latitude.ToString("0.000000", CultureInfo.InvariantCulture) : string.Empty;
                 StartLongitude = startHasCoords ? start.Longitude.ToString("0.000000", CultureInfo.InvariantCulture) : string.Empty;
+
+                // Where the truck is decides the first leg: wait a few seconds for a fix
+                // (the trip is often opened right after the app starts).
+                if (CurrentLocation is null && startHasCoords && hasCoords)
+                {
+                    suppressSearch = false;
+                    // Plain await: the fields below are bound and must be set on the UI thread.
+                    await EnsureCurrentLocationAsync(showWarnings: false);
+                    suppressSearch = true;
+                    if (CurrentLocation is null)
+                    {
+                        // Still no fix: the trip route goes ahead, and the first fix decides
+                        // whether the truck must be guided to the loading place first.
+                        firstFixTripLeg = new TripLeg(
+                            new GeoPoint(start.Latitude, start.Longitude), startLabel,
+                            new GeoPoint(destination.Latitude, destination.Longitude), destinationAddress);
+                    }
+                }
 
                 // The truck is not at the loading place yet: guide it there first (from the GPS
                 // position, with rerouting), then continue loading → unloading by itself.
@@ -670,8 +714,41 @@ public partial class NavigationViewModel : ViewModelBase
     }
 
     public string NextManeuverStepText => RouteManeuvers.Count == 0
-        ? "Step 0/0"
-        : $"Step {Math.Min(NextManeuverIndex, RouteManeuvers.Count)}/{RouteManeuvers.Count}";
+        ? "Korak 0/0"
+        : $"Korak {Math.Min(NextManeuverIndex, RouteManeuvers.Count)}/{RouteManeuvers.Count}";
+
+    /// <summary>The truck reached the end of the route: guidance and rerouting stop, the arrival card shows.</summary>
+    public bool HasArrived
+    {
+        get => hasArrived;
+        private set
+        {
+            if (SetProperty(ref hasArrived, value))
+            {
+                RaisePropertyChanged(nameof(ArrivalTitle));
+                RaisePropertyChanged(nameof(IsGuiding));
+            }
+        }
+    }
+
+    private bool isRouteOverviewVisible;
+
+    /// <summary>
+    /// Route overview after a new route is planned (distance, time, arrival, truck check, then
+    /// "Kreni"), like a truck navigator before departure. Closes by itself once the truck drives.
+    /// </summary>
+    public bool IsRouteOverviewVisible
+    {
+        get => isRouteOverviewVisible;
+        private set => SetProperty(ref isRouteOverviewVisible, value);
+    }
+
+    public void DismissRouteOverview() => IsRouteOverviewVisible = false;
+
+    /// <summary>A route is being driven (not yet arrived): the guidance banner shows.</summary>
+    public bool IsGuiding => HasRoute && !HasArrived;
+
+    public string ArrivalTitle => string.IsNullOrWhiteSpace(destinationLabel) ? "Stigli ste na odredište" : destinationLabel!;
 
     public string StatusText
     {
@@ -810,6 +887,13 @@ public partial class NavigationViewModel : ViewModelBase
             target.Add(item);
         }
     }
+}
 
-    public sealed record LaneCue(string Symbol, string FillColor, string StrokeColor, string TextColor);
+/// <summary>One lane in the lane bar: arrow and colours (recommended lanes in the brand colour).</summary>
+public sealed record LaneCue(string Symbol, Color FillColor, Color StrokeColor, Color TextColor)
+{
+    public LaneCue(string symbol, string fill, string stroke, string text)
+        : this(symbol, Color.FromArgb(fill), Color.FromArgb(stroke), Color.FromArgb(text))
+    {
+    }
 }

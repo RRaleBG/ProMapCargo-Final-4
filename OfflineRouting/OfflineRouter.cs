@@ -9,7 +9,21 @@ public sealed record OfflineManeuver(
     double Latitude,
     double Longitude,
     string? RoadName,
-    string? RoadRef);
+    string? RoadRef,
+    int? RoundaboutExit = null)
+{
+    /// <summary>OSM turn:lanes before the maneuver in driving direction, null when the package has none.</summary>
+    public string? Lanes { get; init; }
+
+    /// <summary>Signposted destination of an exit or fork ("Beograd, Niš").</summary>
+    public string? Destination { get; init; }
+
+    /// <summary>Motorway exit number.</summary>
+    public string? ExitRef { get; init; }
+}
+
+/// <summary>Posted truck speed limit from a distance along the route on (km/h).</summary>
+public sealed record SpeedLimitSpan(double FromMeters, int Kmh);
 
 public sealed record OfflineRoute(
     double DistanceMeters,
@@ -19,7 +33,11 @@ public sealed record OfflineRoute(
     string StartSnap,
     string EndSnap,
     int SettledNodes,
-    IReadOnlyList<OfflineLimitViolation> Violations);
+    IReadOnlyList<OfflineLimitViolation> Violations)
+{
+    /// <summary>Speed limits along the route (packages with guidance data only; empty otherwise).</summary>
+    public IReadOnlyList<SpeedLimitSpan> SpeedLimits { get; init; } = [];
+}
 
 /// <summary>Truck size and weight to check a route against (metres, tonnes).</summary>
 public sealed record TruckDimensions(double HeightMeters, double WidthMeters, double LengthMeters, double WeightTons);
@@ -478,6 +496,16 @@ public sealed class OfflineRouter
         }
 
         var maneuvers = BuildManeuvers(legs, legPoints, end);
+
+        // Speed limit changes along the route (guidance data only). A short piece without a
+        // posted limit (a junction, a bridge mapped apart) keeps the limit before it, so the
+        // sign does not flick to the truck's maximum in town.
+        var speedLimits = new List<SpeedLimitSpan>();
+        if (graph.RoadMaxSpeed.Length > 0)
+        {
+            speedLimits = SpeedLimits.Spans(legs.Select(leg => (Math.Abs(leg.ToAlong - leg.FromAlong), graph.MaxSpeedAt(leg.Road))));
+        }
+
         return new OfflineRoute(
             distance,
             duration,
@@ -486,7 +514,10 @@ public sealed class OfflineRouter
             $"{start.DistanceMeters:0} m od puta",
             $"{end.DistanceMeters:0} m od puta",
             settled,
-            CheckLimits(legs.Select(leg => leg.Road).ToList(), legPoints));
+            CheckLimits(legs.Select(leg => leg.Road).ToList(), legPoints))
+        {
+            SpeedLimits = speedLimits,
+        };
     }
 
     /// <summary>
@@ -595,101 +626,31 @@ public sealed class OfflineRouter
         return (pointBuffer[0].Lat / 1e6, pointBuffer[0].Lon / 1e6);
     }
 
+    /// <summary>Maneuvers for the route (shared rules with the server: <see cref="ManeuverPlanner"/>).</summary>
     private List<OfflineManeuver> BuildManeuvers(
         List<(int Road, double FromAlong, double ToAlong)> legs,
         List<List<(double Lat, double Lon)>> legPoints,
         SnapPoint end)
     {
-        var raw = new List<OfflineManeuver>();
-        var cumulative = 0.0;
-
+        var routeLegs = new List<RouteLeg>(legs.Count);
         for (var i = 0; i < legs.Count; i++)
         {
             var (road, fromAlong, toAlong) = legs[i];
-            var length = Math.Abs(toAlong - fromAlong);
-            var slice = legPoints[i];
-            // Zero-length legs (snapped exactly onto a junction) carry no direction.
-            if (slice.Count < 2 || length < 0.5)
-            {
-                cumulative += length;
-                continue;
-            }
-
-            var type = raw.Count == 0 ? "Depart" : "Continue";
-            if (raw.Count > 0 && FindPreviousSlice(legPoints, i) is { } previous)
-            {
-                var delta = ((Heading(slice[0], slice[1]) - Heading(previous[^2], previous[^1]) + 540) % 360) - 180;
-                type = delta > 25 ? "Right" : delta < -25 ? "Left" : "Continue";
-            }
-
-            var name = graph.StringAt(graph.RoadName[road]);
-            var reference = graph.StringAt(graph.RoadRef[road]);
-            raw.Add(new OfflineManeuver(raw.Count, type, Instruction(type, name, reference), length, cumulative, slice[0].Lat, slice[0].Lon, name, reference));
-            cumulative += length;
+            routeLegs.Add(new RouteLeg(
+                legPoints[i],
+                Math.Abs(toAlong - fromAlong),
+                graph.StringAt(graph.RoadName[road]),
+                graph.StringAt(graph.RoadRef[road]),
+                road < graph.RoadClass.Length ? graph.RoadClass[road] : (byte)0,
+                graph.IsRoundabout(road),
+                // Driven against the stored direction when the leg runs from high to low.
+                graph.LanesAt(road, backward: toAlong < fromAlong),
+                graph.DestinationAt(road),
+                graph.ExitRefAt(road),
+                graph.NodeHasExit(toAlong < fromAlong ? graph.RoadTo[road] : graph.RoadFrom[road])));
         }
 
-        raw.Add(new OfflineManeuver(raw.Count, "Arrive", "Stigli ste", 0, cumulative, end.Lat, end.Lon, null, null));
-        return Collapse(raw);
-    }
-
-    private static List<(double Lat, double Lon)>? FindPreviousSlice(List<List<(double Lat, double Lon)>> legPoints, int index)
-    {
-        for (var j = index - 1; j >= 0; j--)
-        {
-            if (legPoints[j].Count >= 2 && legPoints[j][0] != legPoints[j][^1])
-            {
-                return legPoints[j];
-            }
-        }
-
-        return null;
-    }
-
-    private static string Instruction(string type, string? name, string? reference)
-    {
-        var road = string.IsNullOrWhiteSpace(name) ? reference : name;
-        var on = string.IsNullOrWhiteSpace(road) ? string.Empty : $" na {road}";
-        return type switch
-        {
-            "Depart" => $"Krenite{on}",
-            "Left" => $"Skrenite levo{on}",
-            "Right" => $"Skrenite desno{on}",
-            _ => string.IsNullOrWhiteSpace(road) ? "Nastavite pravo" : $"Nastavite na {road}",
-        };
-    }
-
-    /// <summary>Same as the server: straight segments on the same road fold into the step before.</summary>
-    private static List<OfflineManeuver> Collapse(List<OfflineManeuver> raw)
-    {
-        var collapsed = new List<OfflineManeuver>(raw.Count);
-        foreach (var maneuver in raw)
-        {
-            if (collapsed.Count > 0 && maneuver.Type == "Continue" && SameRoad(collapsed[^1], maneuver))
-            {
-                var previous = collapsed[^1];
-                collapsed[^1] = previous with { DistanceFromPreviousMeters = previous.DistanceFromPreviousMeters + maneuver.DistanceFromPreviousMeters };
-                continue;
-            }
-
-            collapsed.Add(maneuver with { Index = collapsed.Count });
-        }
-
-        return collapsed;
-    }
-
-    private static bool SameRoad(OfflineManeuver a, OfflineManeuver b)
-    {
-        var nameA = string.IsNullOrWhiteSpace(a.RoadName) ? a.RoadRef : a.RoadName;
-        var nameB = string.IsNullOrWhiteSpace(b.RoadName) ? b.RoadRef : b.RoadName;
-        return string.IsNullOrWhiteSpace(nameB) || string.Equals(nameA, nameB, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static double Heading((double Lat, double Lon) a, (double Lat, double Lon) b)
-    {
-        var d = (b.Lon - a.Lon) * Math.PI / 180;
-        var p1 = a.Lat * Math.PI / 180;
-        var p2 = b.Lat * Math.PI / 180;
-        return (Math.Atan2(Math.Sin(d) * Math.Cos(p2), Math.Cos(p1) * Math.Sin(p2) - Math.Sin(p1) * Math.Cos(p2) * Math.Cos(d)) * 180 / Math.PI + 360) % 360;
+        return ManeuverPlanner.Plan(routeLegs, (end.Lat, end.Lon));
     }
 
     private static double Meters((int Lat, int Lon) a, (int Lat, int Lon) b)

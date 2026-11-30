@@ -12,20 +12,6 @@
     const rows = () => [...root.querySelectorAll("tr[data-driver-id]")];
     let loading = null;
 
-    function applyFilter() {
-        const text = ($("driverSearch")?.value || "").trim().toLowerCase();
-        const status = $("driverStatusFilter")?.value || "";
-        const gps = $("driverGpsFilter")?.value || "";
-        let shown = 0;
-        rows().forEach(row => {
-            const visible = (!status || row.dataset.status === status) && (!gps || row.dataset.gps === gps) && (!text || (row.dataset.search || "").includes(text));
-            row.hidden = !visible;
-            if (visible) shown++;
-        });
-        const results = $("driverResults");
-        if (results) results.textContent = `${shown} od ${rows().length} vozača`;
-    }
-
     async function choose(id) {
         if (!id) return;
         rows().forEach(row => row.classList.toggle("selected", row.dataset.driverId === id));
@@ -65,7 +51,5 @@
             choose(row.dataset.driverId);
         }
     });
-    $("driverSearch")?.addEventListener("input", applyFilter);
-    $("driverStatusFilter")?.addEventListener("change", applyFilter);
-    $("driverGpsFilter")?.addEventListener("change", applyFilter);
+    // Search and filters: js/core/live-search.js (data-live-* on the page).
 })();

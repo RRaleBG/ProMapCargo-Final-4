@@ -220,6 +220,9 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// No installed package covers both ends (e.g. Beograd - Budimpešta with only Zapadni Balkan):
     /// name the smallest region on the server that does, so the driver knows what to download.
     /// </summary>
+    public Task<string> DescribeMissingRegionAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default)
+        => MissingRegionTextAsync(start, destination, cancellationToken);
+
     private async Task<string> MissingRegionTextAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken)
     {
         const string generic = "Nijedan instalirani offline paket ne pokriva i polazak i odredište. " +
@@ -415,11 +418,13 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                 Lat = match.Entry.Lat,
                 Lon = match.Entry.Lon,
                 // Same as the server: Serbian Cyrillic place names shown in Latin.
-                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.Entry.Context)
+                // "Zagreb, grad, Hrvatska": the country comes from the coordinates.
+                DisplayName = TextNormalizer.ToSerbianLatin(string.IsNullOrWhiteSpace(match.DisplayContext)
                     ? match.Entry.Name
-                    : $"{match.Entry.Name}, {match.Entry.Context}"),
+                    : $"{match.Entry.Name}, {match.DisplayContext}"),
                 // Same as the server: the kind decides the icon in the suggestions (pumpa, parking...).
                 Type = match.Entry.Kind.ToString().ToLowerInvariant(),
+                ContextIgnored = match.ContextIgnored,
             })
             .ToList();
     }
@@ -433,13 +438,22 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         });
 
         var maneuvers = route.Maneuvers
-            .Select(m => new RouteManeuver(m.Index, m.Type, m.Instruction, m.DistanceFromPreviousMeters, m.DistanceFromStartMeters, m.Latitude, m.Longitude, m.RoadName, m.RoadRef, null))
+            .Select(m => new RouteManeuver(m.Index, m.Type, m.Instruction, m.DistanceFromPreviousMeters, m.DistanceFromStartMeters, m.Latitude, m.Longitude, m.RoadName, m.RoadRef, m.RoundaboutExit)
+            {
+                Lanes = m.Lanes,
+                Destination = m.Destination,
+                ExitRef = m.ExitRef,
+            })
             .ToList();
 
         // Posted limits the truck exceeds on the route (none for the default truck: the
         // package already leaves those roads out; shown for a larger profile).
         var violations = route.Violations
-            .Select((v, i) => new RestrictionViolation($"offline-{i}", v.Road, v.Type, $"Ograničenje {v.Type}: {v.Limit:0.##} na putu {v.Road}"))
+            .Select((v, i) => new RestrictionViolation($"offline-{i}", v.Road, v.Type, $"Ograničenje {v.Type}: {v.Limit:0.##} na putu {v.Road}")
+            {
+                Latitude = v.Latitude,
+                Longitude = v.Longitude,
+            })
             .ToList();
         var safe = violations.Count == 0;
 
@@ -451,6 +465,9 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             violations,
             new RouteSummary(route.DistanceMeters, route.DurationSeconds, DateTimeOffset.Now.AddSeconds(route.DurationSeconds)),
             new RouteDiagnostics($"Telefon (offline · {region})", false, route.SettledNodes, graphVersion, null, route.StartSnap, route.EndSnap, 0, []),
-            maneuvers);
+            maneuvers)
+        {
+            SpeedLimits = route.SpeedLimits.Select(span => new ProMapCargo.Mobile.Models.SpeedLimitSpan(span.FromMeters, span.Kmh)).ToList(),
+        };
     }
 }

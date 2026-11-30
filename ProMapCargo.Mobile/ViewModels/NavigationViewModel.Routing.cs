@@ -10,6 +10,69 @@ namespace ProMapCargo.Mobile.ViewModels;
 // Route: server or offline package, rerouting off the route, trip legs, saved route.
 public partial class NavigationViewModel
 {
+    // The trip was opened before the first GPS fix: now that the truck's position is known,
+    // guide it to the loading place first when it is not there (as if it had been known).
+    private void DecideTripLegOnFirstFix(GeoPoint truck)
+    {
+        if (firstFixTripLeg is not { } leg)
+        {
+            return;
+        }
+
+        firstFixTripLeg = null;
+        if (DistanceMeters(truck, leg.Loading) <= ApproachMinimumMeters)
+        {
+            return;
+        }
+
+        pendingTripLeg = leg;
+        suppressSearch = true;
+        StartQuery = MyLocationLabel;
+        StartLatitude = truck.Lat.ToString("0.000000", CultureInfo.InvariantCulture);
+        StartLongitude = truck.Lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        DestinationQuery = leg.LoadingLabel;
+        destinationLabel = leg.LoadingLabel;
+        DestinationLatitude = leg.Loading.Lat.ToString("0.000000", CultureInfo.InvariantCulture);
+        DestinationLongitude = leg.Loading.Lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        suppressSearch = false;
+        StatusText = "Ruta do utovara";
+        SafeUi.Run(() => CalculateRouteAsync(truck));
+    }
+
+    /// <summary>
+    /// Arrival: within <see cref="ArrivalMeters"/> of the end of the route, along it or in a
+    /// straight line, on a precise fix. Guidance stops (no more rerouting back to the place the
+    /// truck is at); the route stays on the map until the driver closes it.
+    /// A trip's approach leg ends at the loading place, which <see cref="ContinueTripLegIfLoadingReached"/> handles.
+    /// </summary>
+    private void UpdateArrival(GeoPoint truck)
+    {
+        if (HasArrived || !HasRoute || pendingTripLeg is not null || !lastFixPrecise || RoutePolylinePoints.Count < 2)
+        {
+            return;
+        }
+
+        var end = RoutePolylinePoints[^1];
+        var leftAlong = RouteProgressMeters(truck) is { } travelled
+            ? routeCumulativeMeters[^1] - travelled
+            : double.MaxValue;
+        if (leftAlong > ArrivalMeters && DistanceMeters(truck, end) > ArrivalMeters)
+        {
+            return;
+        }
+
+        HasArrived = true;
+        IsOffRoute = false;
+        NextManeuverDistanceShort = "0 m";
+        NextManeuverKind = "arrive";
+        NextManeuverRoad = ArrivalTitle;
+        RemainingDistanceText = "0 m";
+        RemainingTimeText = "0 min";
+        StatusText = "Stigli ste na odredište";
+        savedRouteStore.Clear();
+        RouteVisualizationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     // At the loading place: the approach is done, the trip route loading → unloading takes over.
     private void ContinueTripLegIfLoadingReached(GeoPoint truck)
     {
@@ -39,7 +102,20 @@ public partial class NavigationViewModel
     /// </summary>
     private async Task<RouteResponse?> GetRouteWithFallbackAsync(RouteRequest request)
     {
-        var offlineOnly = string.Equals(SelectedRoutingMode?.Trim(), "offline", StringComparison.OrdinalIgnoreCase);
+        var mode = SelectedRoutingMode?.Trim();
+        var offlineOnly = string.Equals(mode, "offline", StringComparison.OrdinalIgnoreCase);
+        var onlineOnly = string.Equals(mode, "online", StringComparison.OrdinalIgnoreCase);
+
+        // Auto: the route is calculated on the phone whenever an installed region covers it
+        // (like a truck navigator: no network needed, no waiting for a weak signal); the
+        // server only when no region does.
+        if (!onlineOnly && !offlineOnly &&
+            await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false) &&
+            await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } onPhone)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline)");
+            return onPhone;
+        }
 
         // With a package installed, do not wait for a server that does not answer.
         if (!offlineOnly &&
@@ -73,9 +149,23 @@ public partial class NavigationViewModel
 
                 return online;
             }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity)
+            {
+                // The server answered: the route leaves its region (Serbia and the Western Balkans),
+                // e.g. Beograd - Budimpešta. That is not "no connection": only an installed region
+                // covering both ends can route it, so say which one to download.
+                if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } covering)
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline region)");
+                    return covering;
+                }
+
+                var problem = offlineEngine.LoadProblem
+                    ?? await offlineEngine.DescribeMissingRegionAsync(request.Start, request.Destination).ConfigureAwait(false);
+                throw new InvalidOperationException("Server računa rute samo za Srbiju i Zapadni Balkan. " + problem);
+            }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
             {
-                // Includes the server's "OutOfCoverage" answer for points outside its region.
                 if (!await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false))
                 {
                     throw;
@@ -209,8 +299,10 @@ public partial class NavigationViewModel
                 {
                     hasBeenOnRoute = true;
                 }
-                // Like TomTom: once the route is ready the planner gets out of the way.
+                // Once the route is ready the planner gets out of the way; a route the driver
+                // asked for is shown whole first (not a reroute or the next leg of a trip).
                 IsRouteInputVisible = false;
+                IsRouteOverviewVisible = !autoReroute && overrideStart is null && HasRoute;
             });
 
             if (response?.Routes.Count > 0)
@@ -322,8 +414,34 @@ public partial class NavigationViewModel
         await CalculateRouteAsync(CurrentLocation);
     }
 
+    /// <summary>
+    /// Distance from the truck to the part of the route it is on and the next ~2 km: a route
+    /// that comes back near itself (out and back, the other carriageway) no longer hides a
+    /// wrong turn. Before the truck has been on the route, the whole line counts.
+    /// </summary>
+    private double DistanceToRouteAheadMeters(GeoPoint position)
+    {
+        var points = RoutePolylinePoints;
+        if (!hasBeenOnRoute || points.Count < 2)
+        {
+            return CalculateDistanceToPolylineMeters(position, points);
+        }
+
+        EnsureCumulativeMeters(points);
+        var from = Math.Clamp(lastProgressSegment - 2, 0, points.Count - 2);
+        var until = routeCumulativeMeters[from] + RouteAheadWindowMeters;
+        var minimum = double.MaxValue;
+        for (var i = from; i < points.Count - 1 && routeCumulativeMeters[i] <= until; i++)
+        {
+            minimum = Math.Min(minimum, DistancePointToSegmentMeters(position, points[i], points[i + 1]));
+        }
+
+        return minimum;
+    }
+
     private void ApplyRoute(RouteResponse? route, double startLat, double startLon, double destinationLat, double destinationLon)
     {
+        HasArrived = false;
         hasBeenOnRoute = false;
         offRouteFixCount = 0;
         // New geometry: rebuild the cumulative distances (they were cached by point count
@@ -378,23 +496,23 @@ public partial class NavigationViewModel
         var diagnosticsParts = new List<string>();
         if (diagnostics is not null && diagnostics.ExpandedStates > 0)
         {
-            diagnosticsParts.Add($"{diagnostics.ExpandedStates} states");
+            diagnosticsParts.Add($"{diagnostics.ExpandedStates} stanja pretrage");
         }
 
         var traversalCount = debug?.TraversalCount > 0 ? debug.TraversalCount : diagnostics?.TraversalCount ?? 0;
         if (traversalCount > 0)
         {
-            diagnosticsParts.Add($"{traversalCount} traversals");
+            diagnosticsParts.Add($"{traversalCount} deonica");
         }
 
         if (diagnostics?.GraphVersion is not null)
         {
-            diagnosticsParts.Add($"graph {diagnostics.GraphVersion}");
+            diagnosticsParts.Add($"graf {diagnostics.GraphVersion}");
         }
 
         if (diagnostics?.UsedFallback == true)
         {
-            diagnosticsParts.Add("fallback active");
+            diagnosticsParts.Add("rezervni ruter");
         }
 
         RouteDiagnosticsSummary = diagnosticsParts.Count > 0
@@ -419,6 +537,7 @@ public partial class NavigationViewModel
             route?.Maneuvers ?? []);
         ReplaceItems(RoutePolylinePoints, routePoints);
         ComputeManeuverPositions();
+        PrepareRoadAhead(route);
 
         RouteStartPoint = routePoints.Count > 0 ? routePoints[0] : new GeoPoint(startLat, startLon);
         RouteDestinationPoint = routePoints.Count > 0 ? routePoints[^1] : new GeoPoint(destinationLat, destinationLon);
@@ -469,22 +588,32 @@ public partial class NavigationViewModel
             return "online";
         }
 
-        // Auto: server first, the phone when the server cannot be reached.
-        return OfflineRoutingAvailable ? "online + offline rezerva" : "online";
+        // Auto: the phone first (installed regions), the server when no region covers the route.
+        return OfflineRoutingAvailable ? "telefon, server kao rezerva" : "server";
     }
 
     private void UpdateOffRouteState()
     {
-        if (CurrentLocation is null || RoutePolylinePoints.Count < 2)
+        if (CurrentLocation is null || RoutePolylinePoints.Count < 2 || HasArrived)
         {
+            // At the destination nothing is "off route": driving on (into the yard, back out)
+            // must not send the driver back to where he already is.
             OffRouteDistanceMeters = 0;
             IsOffRoute = false;
-            OffRouteStatusText = "Praćenje skretanja sa rute je aktivno";
+            offRouteFixCount = 0;
+            OffRouteStatusText = HasArrived ? "Stigli ste na odredište" : "Praćenje skretanja sa rute je aktivno";
             return;
         }
 
-        var distanceMeters = CalculateDistanceToPolylineMeters(CurrentLocation, RoutePolylinePoints);
+        var distanceMeters = DistanceToRouteAheadMeters(CurrentLocation);
         OffRouteDistanceMeters = distanceMeters;
+
+        // An imprecise fix (tunnel, city canyon) neither counts towards nor resets "off route".
+        if (!lastFixPrecise)
+        {
+            return;
+        }
+
         // A single bad fix (multipath between buildings) must not reroute; a few in a row do.
         offRouteFixCount = distanceMeters > OffRouteThresholdMeters ? offRouteFixCount + 1 : 0;
         IsOffRoute = offRouteFixCount >= OffRouteFixesRequired;

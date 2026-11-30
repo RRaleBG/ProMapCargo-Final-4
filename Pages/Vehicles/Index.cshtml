@@ -17,7 +17,8 @@
 
 @* Rendered by the server (VehicleService.VehicleBoardAsync); vehicles-index.js only filters the
    table, loads another vehicle's panel (?handler=Panel) and saves the assignment. *@
-<div class="pm-page pm-page--vehicles" data-module="vehicles" data-selected="@Model.Panel?.Row.Id">
+<div class="pm-page pm-page--vehicles" data-module="vehicles" data-selected="@Model.Panel?.Row.Id"
+     data-live-list data-live-rows="tr[data-vehicle-id]" data-live-count="#vehicleResults" data-live-count-text="{shown} od {total} vozila">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
@@ -60,10 +61,10 @@
     <section class="pm-toolbar moderation-toolbar pm-card" aria-label="Filteri vozila">
         <div class="pm-search-wrap moderation-search">
             <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-            <input id="vehicleSearch" class="pm-search-input" type="search" placeholder="Pretraži registraciju, marku, model, VIN ili vozača..." autocomplete="off" />
+            <input id="vehicleSearch" data-live-search class="pm-search-input" type="search" placeholder="Pretraži registraciju, marku, model, VIN ili vozača..." autocomplete="off" />
         </div>
 
-        <select id="vehicleStatusFilter" class="pm-select moderation-select" aria-label="Status vozila">
+        <select id="vehicleStatusFilter" data-live-field="status" class="pm-select moderation-select" aria-label="Status vozila">
             <option value="">Svi statusi</option>
             <option value="Active">Aktivno</option>
             <option value="OutOfService">Blokirano</option>
@@ -71,7 +72,7 @@
             <option value="Inactive">Neaktivno</option>
         </select>
 
-        <select id="vehicleGpsFilter" class="pm-select moderation-select" aria-label="GPS status">
+        <select id="vehicleGpsFilter" data-live-field="gps" class="pm-select moderation-select" aria-label="GPS status">
             <option value="">Svi GPS statusi</option>
             <option value="online">GPS online</option>
             <option value="stale">Javio se do 15 min</option>

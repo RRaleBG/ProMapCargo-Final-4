@@ -5,16 +5,21 @@ using ProMapCargo.Api.Models;
 
 namespace ProMapCargo.Api.Services.Communication;
 
-/// <summary>A private message as the phone shows it.</summary>
-public sealed record DirectMessageDto(Guid Id, Guid SenderUserId, Guid RecipientUserId, string? SenderName, string Text, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt);
+/// <summary>A photo or document sent with a private message.</summary>
+/// <param name="Url">Where the two people of the conversation get it (api/messages/attachments/{messageId}).</param>
+public sealed record DirectAttachmentDto(string Name, string ContentType, long SizeBytes, bool IsImage, string Url);
+
+/// <summary>A private message as the phone and the web show it; Text is empty when only a file was sent.</summary>
+public sealed record DirectMessageDto(Guid Id, Guid SenderUserId, Guid RecipientUserId, string? SenderName, string Text, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt, DirectAttachmentDto? Attachment = null);
 
 /// <summary>Live answer: the other side read my messages up to now.</summary>
 public sealed record DirectMessagesReadDto(Guid ReaderUserId, DateTimeOffset ReadAt);
 
 /// <summary>
 /// Private messages between any two accounts of the company: the list of everyone to write to,
-/// one conversation, send, read. Live over SignalR: "userMessage" to both accounts' groups
-/// (every device of each), "userMessagesRead" to the writer when the other side reads.
+/// one conversation, send (text, photo, document), read. Live over SignalR: "userMessage" to
+/// both accounts' groups (every device of each), "userMessagesRead" to the writer when the
+/// other side reads. A file is given only to the two people of its conversation.
 /// </summary>
 public interface IUserMessageService
 {
@@ -24,12 +29,18 @@ public interface IUserMessageService
 
     Task<DirectMessageDto> SendAsync(Guid recipientUserId, string? text, CancellationToken ct);
 
+    /// <summary>A photo or document (PDF), with an optional text under it.</summary>
+    Task<DirectMessageDto> SendFileAsync(Guid recipientUserId, IFormFile? file, string? text, CancellationToken ct);
+
+    /// <summary>The file of a message, for its sender or recipient only.</summary>
+    Task<(string Path, string ContentType, string FileName)> AttachmentAsync(Guid messageId, CancellationToken ct);
+
     Task ReadAsync(Guid otherUserId, CancellationToken ct);
 
     Task<int> UnreadAsync(CancellationToken ct);
 }
 
-public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserContext current, IHubContext<NavigationHub> hub) : IUserMessageService
+public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserContext current, IHubContext<NavigationHub> hub, FileStorageService files) : IUserMessageService
 {
     private const int MaxLength = 2000;
     private const int ConversationTake = 300;
@@ -47,16 +58,24 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
                            where ids.Contains(userRole.UserId)
                            select new { userRole.UserId, role.Name })
             .ToListAsync(ct);
-        var summaries = await db.UserMessages.AsNoTracking()
+        var lastMessages = await db.UserMessages.AsNoTracking()
             .Where(x => x.CompanyId == company && (x.SenderUserId == me || x.RecipientUserId == me))
             .GroupBy(x => x.SenderUserId == me ? x.RecipientUserId : x.SenderUserId)
-            .Select(g => new ConversationSummary(
-                g.Key,
-                g.OrderByDescending(x => x.CreatedAt).Select(x => x.Text).First(),
-                g.Max(x => x.CreatedAt),
-                g.OrderByDescending(x => x.CreatedAt).Select(x => x.SenderUserId == me).First(),
-                g.Count(x => x.RecipientUserId == me && x.ReadAt == null)))
+            .Select(g => new
+            {
+                Other = g.Key,
+                Last = g.OrderByDescending(x => x.CreatedAt)
+                    .Select(x => new { x.Text, x.AttachmentContentType, x.AttachmentName, x.CreatedAt, FromMe = x.SenderUserId == me })
+                    .First(),
+                Unread = g.Count(x => x.RecipientUserId == me && x.ReadAt == null),
+            })
             .ToListAsync(ct);
+        var summaries = lastMessages.Select(x => new ConversationSummary(
+            x.Other,
+            MessagePreview.Of(x.Last.Text, x.Last.AttachmentContentType, x.Last.AttachmentName),
+            x.Last.CreatedAt,
+            x.Last.FromMe,
+            x.Unread));
 
         return MessageContacts.Build(
             people.Select(x => new MessagePerson(
@@ -83,44 +102,55 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
 
     public async Task<DirectMessageDto> SendAsync(Guid recipientUserId, string? text, CancellationToken ct)
     {
-        var (company, me) = Me();
-        var clean = text?.Trim() ?? string.Empty;
+        var clean = CleanText(text);
         if (clean.Length == 0)
         {
             throw new ValidationException("Poruka je prazna.");
         }
 
-        if (clean.Length > MaxLength)
+        var message = await NewMessageAsync(recipientUserId, clean, ct);
+        return await SaveAndSendAsync(message, ct);
+    }
+
+    public async Task<DirectMessageDto> SendFileAsync(Guid recipientUserId, IFormFile? file, string? text, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
         {
-            clean = clean[..MaxLength];
+            throw new ValidationException("Izaberite fotografiju ili fajl.");
         }
 
-        if (recipientUserId == me)
+        var message = await NewMessageAsync(recipientUserId, CleanText(text), ct);
+        StoredFile stored;
+        try
         {
-            throw new ValidationException("Poruka se ne šalje samom sebi.");
+            stored = await files.SaveAsync(file, message.CompanyId, ct)
+                     ?? throw new ValidationException("Izaberite fotografiju ili fajl.");
+        }
+        catch (ArgumentException ex) when (ex is not ValidationException)
+        {
+            // Too large, or not a photo / PDF (FileStorageService checks the content).
+            throw new ValidationException(ex.Message);
         }
 
-        if (!await ActivePeople(company).AnyAsync(x => x.Id == recipientUserId, ct))
-        {
-            throw new NotFoundException("NotFound", "Primalac nije pronađen.");
-        }
+        message.AttachmentFileId = stored.Id;
+        message.AttachmentName = string.IsNullOrWhiteSpace(stored.FileName) ? "fajl" : stored.FileName[..Math.Min(stored.FileName.Length, 255)];
+        message.AttachmentContentType = stored.ContentType;
+        message.AttachmentSizeBytes = stored.SizeBytes;
+        return await SaveAndSendAsync(message, ct);
+    }
 
-        var message = new UserMessage
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = company,
-            SenderUserId = me,
-            RecipientUserId = recipientUserId,
-            Text = clean,
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
-        db.UserMessages.Add(message);
-        await db.SaveChangesAsync(ct);
-
-        var senderName = await db.Users.AsNoTracking().Where(x => x.Id == me).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
-        var dto = ToDto(message, senderName);
-        await hub.Clients.Groups(NavigationHub.UserGroup(me), NavigationHub.UserGroup(recipientUserId)).SendAsync("userMessage", dto, ct);
-        return dto;
+    public async Task<(string Path, string ContentType, string FileName)> AttachmentAsync(Guid messageId, CancellationToken ct)
+    {
+        var (company, me) = Me();
+        var message = await db.UserMessages.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == messageId && x.CompanyId == company && (x.SenderUserId == me || x.RecipientUserId == me), ct);
+        var stored = message?.AttachmentFileId is Guid fileId
+            ? await db.StoredFiles.AsNoTracking().SingleOrDefaultAsync(x => x.Id == fileId && x.CompanyId == company, ct)
+            : null;
+        var path = stored is null ? null : files.FullPath(stored);
+        return stored is not null && File.Exists(path)
+            ? (path, stored.ContentType, message!.AttachmentName ?? stored.FileName)
+            : throw new NotFoundException("NotFound", "Fajl nije pronađen.");
     }
 
     public async Task ReadAsync(Guid otherUserId, CancellationToken ct)
@@ -142,6 +172,47 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
         return db.UserMessages.CountAsync(x => x.CompanyId == company && x.RecipientUserId == me && x.ReadAt == null, ct);
     }
 
+    private static string CleanText(string? text)
+    {
+        var clean = text?.Trim() ?? string.Empty;
+        return clean.Length > MaxLength ? clean[..MaxLength] : clean;
+    }
+
+    private async Task<UserMessage> NewMessageAsync(Guid recipientUserId, string text, CancellationToken ct)
+    {
+        var (company, me) = Me();
+        if (recipientUserId == me)
+        {
+            throw new ValidationException("Poruka se ne šalje samom sebi.");
+        }
+
+        if (!await ActivePeople(company).AnyAsync(x => x.Id == recipientUserId, ct))
+        {
+            throw new NotFoundException("NotFound", "Primalac nije pronađen.");
+        }
+
+        return new UserMessage
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = company,
+            SenderUserId = me,
+            RecipientUserId = recipientUserId,
+            Text = text,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private async Task<DirectMessageDto> SaveAndSendAsync(UserMessage message, CancellationToken ct)
+    {
+        db.UserMessages.Add(message);
+        await db.SaveChangesAsync(ct);
+
+        var senderName = await db.Users.AsNoTracking().Where(x => x.Id == message.SenderUserId).Select(x => x.DisplayName).FirstOrDefaultAsync(ct);
+        var dto = ToDto(message, senderName);
+        await hub.Clients.Groups(NavigationHub.UserGroup(message.SenderUserId), NavigationHub.UserGroup(message.RecipientUserId)).SendAsync("userMessage", dto, ct);
+        return dto;
+    }
+
     // Everyone who can be written to: an active account of the company that was given a role.
     private IQueryable<ApplicationUser> ActivePeople(Guid company)
         => db.Users.AsNoTracking().Where(x => x.CompanyId == company && x.IsActive && db.UserRoles.Any(r => r.UserId == x.Id));
@@ -156,5 +227,20 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
             : throw new PermissionDeniedException();
 
     private static DirectMessageDto ToDto(UserMessage x, string? senderName)
-        => new(x.Id, x.SenderUserId, x.RecipientUserId, senderName, x.Text, x.CreatedAt, x.ReadAt);
+        => new(
+            x.Id,
+            x.SenderUserId,
+            x.RecipientUserId,
+            senderName,
+            x.Text,
+            x.CreatedAt,
+            x.ReadAt,
+            x.AttachmentFileId is null
+                ? null
+                : new DirectAttachmentDto(
+                    x.AttachmentName ?? "fajl",
+                    x.AttachmentContentType ?? "application/octet-stream",
+                    x.AttachmentSizeBytes ?? 0,
+                    MessagePreview.IsImage(x.AttachmentContentType),
+                    $"/api/messages/attachments/{x.Id}"));
 }

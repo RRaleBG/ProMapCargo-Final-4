@@ -2,7 +2,7 @@
   "version": 8,
   "name": "ProMap Cargo Orbis-Inspired Dark Navigation",
   "metadata": {
-    "promap:style-version": "2026-10-31-v23-water",
+    "promap:style-version": "2026-11-30-v24-labels",
     "promap:cartography": "orbis-inspired-local-pmtiles",
     "promap:road-group": "roads",
     "promap:coverage": "Europe PMTiles",
@@ -2328,9 +2328,9 @@
         ],
         "text-max-angle": 30,
         "text-max-width": 12,
-        "symbol-spacing": 220,
+        "symbol-spacing": 300,
         "text-optional": false,
-        "text-padding": 1,
+        "text-padding": 4,
         "text-letter-spacing": 0.02,
         "text-pitch-alignment": "viewport",
         "text-rotation-alignment": "map"
@@ -2339,7 +2339,8 @@
         "text-color": "#eef7f5",
         "text-halo-color": "#06100e",
         "text-halo-width": 2
-      }
+      },
+      "maxzoom": 13
     },
     {
       "id": "road-name-label-detail",
@@ -2360,7 +2361,21 @@
       ],
       "layout": {
         "symbol-placement": "line",
-        "symbol-spacing": 180,
+        "symbol-spacing": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          13,
+          360,
+          16,
+          420,
+          18,
+          500
+        ],
         "text-field": [
           "coalesce",
           [
@@ -2396,7 +2411,7 @@
         "text-max-angle": 35,
         "text-max-width": 14,
         "text-optional": false,
-        "text-padding": 1,
+        "text-padding": 4,
         "text-letter-spacing": 0.02,
         "text-pitch-alignment": "viewport",
         "text-rotation-alignment": "map"

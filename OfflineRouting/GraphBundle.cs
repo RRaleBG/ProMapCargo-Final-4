@@ -121,6 +121,73 @@ public sealed class GraphBundle
     public int[] GridOffsets { get; set; } = [];
     public int[] GridRoads { get; set; } = [];
 
+    // ---- Guidance extension (optional, after the grid) ----
+    // Written after everything an older app reads, so an older app still loads a new package
+    // (it stops reading after the grid) and a new app loads an older package (all empty).
+
+    /// <summary>Per road: bit 0 = part of a roundabout. Empty in older packages.</summary>
+    public byte[] RoadFlags { get; set; } = [];
+    /// <summary>Per road: posted speed limit for trucks (maxspeed:hgv, else maxspeed), km/h; 0 = unknown.</summary>
+    public byte[] RoadMaxSpeed { get; set; } = [];
+    /// <summary>Per road: OSM turn:lanes in the stored direction (string index, -1 = none), e.g. "left|through|through;right".</summary>
+    public int[] RoadLanesForward { get; set; } = [];
+    /// <summary>Per road: turn:lanes against the stored direction (string index, -1 = none).</summary>
+    public int[] RoadLanesBackward { get; set; } = [];
+    /// <summary>Per road: signposted destination ("A1 · Beograd, Niš"), string index, -1 = none.</summary>
+    public int[] RoadDestination { get; set; } = [];
+    /// <summary>Per road: exit number of the motorway junction the road starts at (string index, -1 = none).</summary>
+    public int[] RoadExitRef { get; set; } = [];
+
+    private static readonly byte[] GuidanceMagic = "PMX1"u8.ToArray();
+
+    public bool HasGuidanceData => RoadFlags.Length == RoadCount && RoadCount > 0;
+
+    public bool IsRoundabout(int road) => road < RoadFlags.Length && (RoadFlags[road] & 1) != 0;
+
+    public int MaxSpeedAt(int road) => road < RoadMaxSpeed.Length ? RoadMaxSpeed[road] : 0;
+
+    /// <summary>turn:lanes for the road in the given driving direction, null when unknown.</summary>
+    public string? LanesAt(int road, bool backward)
+    {
+        var lanes = backward ? RoadLanesBackward : RoadLanesForward;
+        return road < lanes.Length ? StringAt(lanes[road]) : null;
+    }
+
+    public string? DestinationAt(int road) => road < RoadDestination.Length ? StringAt(RoadDestination[road]) : null;
+
+    public string? ExitRefAt(int road) => road < RoadExitRef.Length ? StringAt(RoadExitRef[road]) : null;
+
+    private System.Collections.BitArray? exitNodes;
+
+    /// <summary>
+    /// A road that is not part of a roundabout can be driven away from the node: an exit of the
+    /// roundabout when the node is on its ring. Built once, on the first question (one pass over the roads).
+    /// </summary>
+    public bool NodeHasExit(int node)
+    {
+        if (!HasGuidanceData || node < 0 || node >= NodeCount)
+        {
+            return true;
+        }
+
+        exitNodes ??= BuildExitNodes();
+        return exitNodes[node];
+    }
+
+    private System.Collections.BitArray BuildExitNodes()
+    {
+        var bits = new System.Collections.BitArray(NodeCount);
+        for (var road = 0; road < RoadCount; road++)
+        {
+            if (IsRoundabout(road)) continue;
+            // 1 = only from -> to, -1 = only to -> from, 0 = both.
+            if (RoadDirection[road] >= 0 && RoadFrom[road] < NodeCount) bits[RoadFrom[road]] = true;
+            if (RoadDirection[road] <= 0 && RoadTo[road] < NodeCount) bits[RoadTo[road]] = true;
+        }
+
+        return bits;
+    }
+
     public int NodeCount => NodeLat.Length;
     public int RoadCount => RoadFrom.Length;
 
@@ -204,6 +271,17 @@ public sealed class GraphBundle
         writer.Write(GridRows);
         WriteArray(writer, GridOffsets);
         WriteArray(writer, GridRoads);
+
+        if (RoadFlags.Length == RoadCount && RoadCount > 0)
+        {
+            writer.Write(GuidanceMagic);
+            WriteArray(writer, RoadFlags);
+            WriteArray(writer, RoadMaxSpeed);
+            WriteArray(writer, RoadLanesForward);
+            WriteArray(writer, RoadLanesBackward);
+            WriteArray(writer, RoadDestination);
+            WriteArray(writer, RoadExitRef);
+        }
     }
 
     public static GraphBundle Read(Stream stream)
@@ -278,6 +356,19 @@ public sealed class GraphBundle
         bundle.GridRows = reader.ReadInt32();
         bundle.GridOffsets = ReadArray<int>(reader);
         bundle.GridRoads = ReadArray<int>(reader);
+
+        // Optional guidance extension (packages built since 2026-11-29).
+        var magic2 = new byte[4];
+        if (ReadFully(reader.BaseStream, magic2) && magic2.AsSpan().SequenceEqual(GuidanceMagic))
+        {
+            bundle.RoadFlags = ReadArray<byte>(reader);
+            bundle.RoadMaxSpeed = ReadArray<byte>(reader);
+            bundle.RoadLanesForward = ReadArray<int>(reader);
+            bundle.RoadLanesBackward = ReadArray<int>(reader);
+            bundle.RoadDestination = ReadArray<int>(reader);
+            bundle.RoadExitRef = ReadArray<int>(reader);
+        }
+
         return bundle;
     }
 
@@ -310,6 +401,20 @@ public sealed class GraphBundle
         }
 
         return (int)(result >> 1) ^ -(int)(result & 1);
+    }
+
+    /// <summary>Fills the buffer; false at the end of the stream (nothing more written).</summary>
+    private static bool ReadFully(Stream stream, byte[] buffer)
+    {
+        var read = 0;
+        while (read < buffer.Length)
+        {
+            var n = stream.Read(buffer, read, buffer.Length - read);
+            if (n == 0) return false;
+            read += n;
+        }
+
+        return true;
     }
 
     private static void WriteArray<T>(BinaryWriter writer, T[] values) where T : unmanaged

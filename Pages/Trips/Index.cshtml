@@ -15,7 +15,9 @@
 
 @* Rendered by the server (TripService.TripBoardAsync); trips-index.js filters the table and
    opens a trip in the modal (?handler=Details, the same _TripDetails as /trips/details/{id}). *@
-<div id="tripsPage" data-module="trips" class="pm-page pm-page--trips" data-open-trip="@Model.OpenTripId">
+<div id="tripsPage" data-module="trips" class="pm-page pm-page--trips" data-open-trip="@Model.OpenTripId"
+     data-live-list data-live-rows="tr[data-trip-id]" data-live-search-attr="data-trip-search" data-live-active-class="pm-trip-filter--active"
+     data-live-count="#tripsResultCount" data-live-count-text="{shown} tura">
     <header class="pm-page-header pm-header pm-trip-header">
         <div class="pm-trip-heading">
             <div class="pm-page-kicker pm-trip-kicker">Operacije flote</div>
@@ -48,7 +50,7 @@
             <nav class="pm-trip-filter-nav pm-filter-group" aria-label="Filtriraj po statusu">
                 @foreach (var (key, label) in filters)
                 {
-                    <button type="button" data-trip-filter="@key" aria-pressed="@(key == "all" ? "true" : "false")" class="pm-trip-filter pm-filter-btn pm-btn @(key == "all" ? "pm-trip-filter--active" : "")">
+                    <button type="button" data-live-chip="trip-status" data-value="@(key == "all" ? "" : key)" data-trip-filter="@key" aria-pressed="@(key == "all" ? "true" : "false")" class="pm-trip-filter pm-filter-btn pm-btn @(key == "all" ? "pm-trip-filter--active" : "")">
                         @label <span class="pm-trip-filter-count">@Model.Count(key)</span>
                     </button>
                 }
@@ -63,7 +65,7 @@
                 </div>
                 <label class="pm-search-wrap pm-trip-search">
                     <span class="pm-sr-only">Pretraži ture</span>
-                    <input id="tripsSearch" class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, kupac, vozač ili vozilo…" />
+                    <input id="tripsSearch" data-live-search class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, kupac, vozač ili vozilo…" />
                 </label>
             </header>
 
