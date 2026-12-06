@@ -11,8 +11,16 @@ namespace ProMapCargo.Api.Pages.Account;
 
 [AllowAnonymous]
 [EnableRateLimiting(RateLimits.SignIn)]
-public sealed class RegisterModel(UserManager<ApplicationUser> userManager) : PageModel
+public sealed class RegisterModel(UserManager<ApplicationUser> userManager, IConfiguration configuration) : PageModel
 {
+    /// <summary>
+    /// Self-registration (an account without a role, waiting for an administrator's approval).
+    /// Off in production (docker-compose.prod.yml): accounts are made on Korisnici i pristup.
+    /// </summary>
+    public bool Enabled => IsEnabled(configuration);
+
+    public static bool IsEnabled(IConfiguration configuration) => configuration.GetValue("Accounts:AllowSelfRegistration", true);
+
     [BindProperty]
     public RegisterInput Input { get; set; } = new();
 
@@ -21,6 +29,11 @@ public sealed class RegisterModel(UserManager<ApplicationUser> userManager) : Pa
 
     public async Task<IActionResult> OnPostAsync()
     {
+        if (!Enabled)
+        {
+            return NotFound();
+        }
+
         if (!ModelState.IsValid)
         {
             return Page();

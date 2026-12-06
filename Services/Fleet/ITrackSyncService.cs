@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -28,6 +29,7 @@ public sealed class ITrackSyncService(
     IServiceScopeFactory scopes,
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,
+    TelematicsTokenProtector tokens,
     ILogger<ITrackSyncService> logger) : BackgroundService
 {
     public const string HttpClientName = "itrack";
@@ -36,7 +38,8 @@ public sealed class ITrackSyncService(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly Dictionary<string, string> sessions = new(StringComparer.Ordinal);
+    // Shared by the 15-s sync loop and "Proveri" on /vehicles/itrack (requests): thread-safe.
+    private readonly ConcurrentDictionary<string, string> sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<long, long> lastFixMicros = [];
     private readonly Dictionary<long, (string Key, string? Address)> addresses = [];
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -47,9 +50,9 @@ public sealed class ITrackSyncService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!configuration.GetValue("Telematics:ITrack:Enabled", true))
+        if (!Enabled)
         {
-            logger.LogInformation("iTrack sync off (Telematics:ITrack:Enabled=false).");
+            logger.LogInformation("iTrack sync off here (Telematics:ITrack:Enabled=false, or not running in the Docker container).");
             return;
         }
 
@@ -62,9 +65,22 @@ public sealed class ITrackSyncService(
         }
     }
 
-    /// <summary>Reads every active link once (also right after a link is added).</summary>
+    /// <summary>
+    /// One API reads the links: the one in Docker. A Visual Studio / dotnet run next to it would
+    /// read every link twice and encrypt the old plain tokens with its own keys, which the Docker
+    /// API cannot read. Telematics:ITrack:Enabled=true turns it on elsewhere.
+    /// </summary>
+    public bool Enabled => configuration.GetValue("Telematics:ITrack:Enabled",
+        string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Reads every active link once (also right after a link is added); nothing where the sync is off.</summary>
     public async Task SyncAllAsync(CancellationToken ct)
     {
+        if (!Enabled)
+        {
+            return;
+        }
+
         await gate.WaitAsync(ct);
         try
         {
@@ -77,11 +93,18 @@ public sealed class ITrackSyncService(
 
             foreach (var link in links)
             {
+                if (tokens.Reveal(link.Token) is not { } token)
+                {
+                    // Encrypted by another API's keys (a development run next to Docker): that one reads it.
+                    logger.LogWarning("iTrack link {LinkId}: the token was encrypted by another server's keys; skipped here.", link.Id);
+                    continue;
+                }
+
                 string? error = null;
                 var count = 0;
                 try
                 {
-                    count = await SyncLinkAsync(link, ct);
+                    count = await SyncLinkAsync(link, token, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -95,6 +118,14 @@ public sealed class ITrackSyncService(
                 if (stored is null) continue;
                 stored.LastSyncAt = DateTimeOffset.UtcNow;
                 stored.LastError = error;
+                if (!TelematicsTokenProtector.IsProtected(stored.Token))
+                {
+                    // A link saved before 2026-12-06: encrypted now.
+                    stored.Token = tokens.Protect(token);
+                    stored.TokenHash = TelematicsTokenProtector.Hash(token);
+                    stored.TokenTail = TelematicsTokenProtector.Tail(token);
+                }
+
                 if (error is null) stored.VehicleCount = count;
                 await db.SaveChangesAsync(ct);
             }
@@ -141,10 +172,10 @@ public sealed class ITrackSyncService(
         return value is { Length: >= 20 and <= 512 } && value.All(char.IsLetterOrDigit) ? value : null;
     }
 
-    private async Task<int> SyncLinkAsync(TelematicsLink link, CancellationToken ct)
+    private async Task<int> SyncLinkAsync(TelematicsLink link, string token, CancellationToken ct)
     {
         // Ask for the path driven since the last stored fix, so no point between two polls is lost.
-        var positions = await SendAsync<List<ITrackPosition>>(link.Token, async (client, cookie) =>
+        var positions = await SendAsync<List<ITrackPosition>>(token, async (client, cookie) =>
         {
             using var targetsRequest = new HttpRequestMessage(HttpMethod.Get, "targets?offset=0&limit=500&order=asc");
             targetsRequest.Headers.Add("Cookie", cookie);
@@ -421,7 +452,7 @@ public sealed class ITrackSyncService(
                 throw new HttpRequestException($"iTrack odgovor {(int)status}.");
             }
 
-            sessions.Remove(token);
+            sessions.TryRemove(token, out _);
         }
 
         throw new HttpRequestException("iTrack link nije važeći ili je istekao.");

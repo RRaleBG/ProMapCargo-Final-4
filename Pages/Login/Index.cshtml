@@ -1,5 +1,6 @@
 @page "/login"
 @model ProMapCargo.Api.Pages.Login.IndexModel
+@inject IConfiguration Configuration
 @{
     Layout = null;
     ViewData["Title"] = "Prijava · ProMap Cargo";
@@ -83,7 +84,14 @@
             <footer class="pm-card-footer">
                 <div class="pm-signup-row">
                     <span>Nemate nalog?</span>
-                    <a href="/Account/Register">Kreirajte nalog</a>
+                    @if (ProMapCargo.Api.Pages.Account.RegisterModel.IsEnabled(Configuration))
+                    {
+                        <a href="/Account/Register">Kreirajte nalog</a>
+                    }
+                    else
+                    {
+                        <span>Javite se administratoru firme.</span>
+                    }
                 </div>
             </footer>
         </section>

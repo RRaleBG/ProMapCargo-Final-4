@@ -9,6 +9,7 @@ public static class WebApplicationExtensions
     public static WebApplication UseProMapPipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.UseProMapSecurityHeaders();
 
         if (app.Environment.IsDevelopment())
         {

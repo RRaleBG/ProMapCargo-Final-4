@@ -23,6 +23,10 @@
     <section class="pm-card pm-itrack-card">
         <h2>Dodaj link</h2>
         <p class="pm-itrack-hint">U iTrack-u otvorite vozilo → Podeli → kopirajte link (share.m.itrack.hu/tracking?t=…) i nalepite ga ovde. Jedan link može deliti više vozila.</p>
+        @if (!Model.SyncEnabled)
+        {
+            <p class="pm-itrack-hint pm-text-warning" role="status">Na ovom serveru iTrack čitanje nije uključeno (radi samo u Docker-u). Linkove dodajte na glavnom serveru.</p>
+        }
         <form method="post" asp-page-handler="Add" class="pm-itrack-form" novalidate>
             <div asp-validation-summary="ModelOnly" class="pm-validation-summary" role="alert"></div>
             <div class="pm-itrack-field pm-itrack-field-wide">

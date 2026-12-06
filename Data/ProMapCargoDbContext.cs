@@ -95,9 +95,12 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         {
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.CompanyId);
-            e.HasIndex(x => new { x.CompanyId, x.Token }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.TokenHash }).IsUnique();
             e.Property(x => x.Provider).HasMaxLength(40);
-            e.Property(x => x.Token).HasMaxLength(512);
+            // Encrypted with Data Protection: longer than the token itself.
+            e.Property(x => x.Token).HasMaxLength(2048);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.TokenTail).HasMaxLength(16);
             e.Property(x => x.Label).HasMaxLength(200);
         });
 

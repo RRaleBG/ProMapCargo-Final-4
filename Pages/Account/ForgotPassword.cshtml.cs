@@ -23,6 +23,9 @@ public sealed class ForgotPasswordModel(
 
     public bool Submitted { get; private set; }
 
+    /// <summary>False while no e-mail provider is configured: the page sends people to their administrator.</summary>
+    public bool CanSend => emailSender.CanSend;
+
     // Nothing to load: the page is static (every handler is async, as on every other page).
     public Task OnGetAsync() => Task.CompletedTask;
 
@@ -38,7 +41,7 @@ public sealed class ForgotPasswordModel(
 
         // The response is intentionally identical whether or not the account exists,
         // so this form cannot be used to enumerate registered email addresses.
-        if (user is not null && user.IsActive)
+        if (user is not null && user.IsActive && emailSender.CanSend)
         {
             var token = await userManager.GeneratePasswordResetTokenAsync(user).ConfigureAwait(false);
             var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));

@@ -1373,9 +1373,21 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.Property<string>("Token")
                         .IsRequired()
-                        .HasMaxLength(512)
-                        .HasColumnType("character varying(512)")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
                         .HasColumnName("token");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<string>("TokenTail")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("token_tail");
 
                     b.Property<int>("VehicleCount")
                         .HasColumnType("integer")
@@ -1387,9 +1399,9 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_telematics_links_company_id");
 
-                    b.HasIndex("CompanyId", "Token")
+                    b.HasIndex("CompanyId", "TokenHash")
                         .IsUnique()
-                        .HasDatabaseName("ix_telematics_links_company_id_token");
+                        .HasDatabaseName("ix_telematics_links_company_id_token_hash");
 
                     b.ToTable("telematics_links", (string)null);
                 });

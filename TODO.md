@@ -3,7 +3,63 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-12-05 evening, everything found that day done on the developer's go-ahead ("uradi sve"), not committed; earlier the same day the whole-web review and Vehicles/Details; before that 2026-11-29, navigation and search: audit, then everything recommended done on the developer's go-ahead ("uradi sve po svim preporukama"), not committed; before that 2026-11-16, security S1/S3/S4 fixed; before that 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+Last review: 2026-12-06. The list below is the only open list: on 2026-12-06 every open item of the
+older sections was checked and either found done or moved here (the sections under "Archive" are
+history; their unchecked lines are no longer tracked there). Developer's go-ahead 2026-12-06:
+"ok. prihvatam sve" for the whole plan below.
+
+## Open work (2026-12-06), in this order
+
+### 1. Now
+- [x] Commit the Poruke work (f57ea03) and bring `main` up to date (fast-forward).
+- [ ] iTrack share link expires 2026-12-31: make a new link in iTrack, add it on /vehicles/itrack, remove the old one (developer: needs the iTrack account).
+- [x] (2026-12-06) Debug app `rs.promapcargo.mobile.debug`: not in the phone's main profile any more; adb cannot see the Secure Folder (user 150): if it is there, remove it by hand.
+- [ ] Try build 26 on the phone: Poruke photo / video / PDF / location, preview, Maps link.
+
+### 2. Before production (security)
+- [ ] HTTPS: reverse proxy with a certificate, then `usesCleartextTraffic=false` and `Cookie.SecurePolicy = Always` (needs the developer's decision where the server runs and under which name).
+- [ ] Base `docker-compose.yml`: Postgres 5432 published with the password in git, Development mode, seed of admin@admin.com / Admin123!. Production only with `docker-compose.prod.yml`; base compose binds Postgres/OSRM to 127.0.0.1.
+- [x] (2026-12-06) S6 `Accounts:AllowSelfRegistration` (default on, with approval as before; off in `docker-compose.prod.yml`): page, menu link and login link follow it.
+- [x] (2026-12-06) S8 The reset link/token is never logged; without an e-mail provider "Zaboravljena lozinka" sends people to their administrator (new password on Korisnici i pristup). Real e-mail: still open (needs SMTP).
+- [ ] S13 Two-step sign-in (TOTP authenticator app) for Administrator and Master.
+- [x] (2026-12-06) S11 Truck-ban popup: truckban.eu text as text only.
+- [x] (2026-12-06) S14 `api/mobile/errors`: at most 100 reports a day per device/IP (the phone keeps refused ones).
+- [x] (2026-12-06) S15 iTrack tokens encrypted (Data Protection, keys in the Docker volume), hash for duplicates, last 6 characters shown; migration `TelematicsTokenProtection`. The sync runs only in the container (`Telematics:ITrack:Enabled`), so a local run never encrypts with other keys; seen on Docker: both links encrypted and syncing.
+- [x] (2026-12-06) S10 Security headers (`Infrastructure/SecurityHeaders.cs`); CSP still allows inline scripts (pages have inline handlers): 29 pages checked, nothing blocked. Strict CSP needs the inline handlers moved to files.
+- [x] (2026-12-06) C1 iTrack sessions: ConcurrentDictionary.
+- [ ] Postgres backups (daily dump, kept 14 days) and the restore steps.
+- [x] (2026-12-06) C4 `DataRetentionService`: GPS positions older than 180 days and sign-in records older than 90 days, daily, in batches.
+
+### 3. Navigation and phone
+- [ ] Drive test of the 2026-11-29 navigation work (exits, arrival, camera, lanes) after "Ažuriraj" of the offline packages of 2026-11-30.
+- [ ] U-turn right after the start: a U-turn penalty for trucks in `OfflineRouter` and the server router (road-routing behaviour; go-ahead 2026-12-06).
+- [ ] Messages with the app closed arrive within ~15 min only; instant needs push (FCM, an external Google service): developer to decide and give a Firebase project.
+- [ ] Offline graph read whole into memory: memory-map it for 2 GB devices.
+- [ ] Day map style. Voice postponed by the developer.
+
+### 4. Missing features
+- [ ] Proof of delivery screen on the phone (photos of CMR / delivery note, signature, recipient's name): API exists (`api/driver/stops/{id}/proof`), the app has no screen.
+- [ ] Pre-trip check of the vehicle (tyres, lights, damage photos): API + DB + phone + web.
+- [ ] Truck ban on the route: warn when the arrival in a country falls inside a ban.
+- [ ] Duplicate expenses when the answer was lost: client id on `POST api/finance/costs` (new optional field).
+- [ ] `costsAmount` of `api/business/orders/overview` adds currencies together: add totals per currency (new field, old one kept for older apps).
+- [ ] Phone "Flota uživo": vehicle list under the map with details in place, like the web Dispečing.
+
+### 5. Data (go-ahead 2026-12-06)
+- [ ] Three driver profiles for one person ("RALE", "Rados Rajcic", "Rados Rale Rajcic"): merge into the one linked to the account (backup first).
+- [ ] Account vozac@vozac.com was linked to "Stefan Ilić" and overwrote his e-mail: unlink and restore (backup first).
+- [ ] Order "4" has 0/0 coordinates on both stops: the developer picks the real places (cannot be guessed).
+- [ ] Test accounts proba.odobrenje@… and vozac@vozac.com: kept (no delete in the UI; deleting is irreversible).
+
+### 6. Engineering
+- [ ] CI (GitHub Actions): build, tests, vulnerable packages, Android build.
+- [ ] `global.json` (SDK) and `Directory.Build.props` (nullable, analyzers, warnings) for all projects.
+- [ ] Tests for authorization (who may call what) and integration tests with a database.
+- [ ] Structured logs with request id, user and company.
+- [ ] Large files: `promap.css` (~20k lines), `navigation.js` (~5k), `NavigationViewModel` (~2.1k): split by area.
+- [ ] Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile; Claude builds the app into `obj/cli`, `bin/cli` with `-nodeReuse:false`.
+
+## Archive (history before 2026-12-06)
 
 ## Done 2026-12-05 evening (go-ahead "uradi sve što si pronašao"; not committed, API 0/0, 87 tests)
 
@@ -22,7 +78,7 @@ Seen running: working tree on localhost:8090 (run from a separate folder, not bi
 - [x] (2026-12-06) Novi nalog: `Pages/Orders/New.cshtml.cs` renders the drivers (with the vehicle each one drives) and the edit title "Izmena naloga N" from the database; `orders-new.js` no longer calls api/business/drivers|vehicles and no longer rewrites titles. Stops, place search and saving stay in JS on the JSON API (shared with the phone). The other script pages are server-rendered with JS only for maps, SignalR, modals and filters (R3 rule).
 - [x] (2026-12-06) Docker `api` rebuilt and restarted: 29 pages checked on :8080 (production assets, Inter loaded, no errors, no failed requests), routes and place search OK.
 - [x] (2026-12-06 morning) Containers were found removed (not by Claude); recreated with `docker compose up -d`, volumes and data intact. `api` rebuilt again from the committed tree (94d4352) + the font fixes below; 29 pages on :8080 with weights 400/500/600/700 only. Fixed: `<strong>` on the public start page (Tailwind preflight loaded after tokens.css won), three new 650 weights on Finansije.
-- [ ] Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile (shared obj: "file in use", missing assets); Claude builds with `-nodeReuse:false` and only when VS is idle.
+- Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile (shared obj: "file in use", missing assets); Claude builds with `-nodeReuse:false` and only when VS is idle.
 - [x] (2026-12-06) "Odloži 1 h / 4 h / 24 h": column `operational_alerts.snoozed_until` (migration `AlertSnoozedUntil`, applied), the alert opens again by itself when its time is up (checked whenever alerts are read or counted), the list says "Odloženo do 21:30"; API `POST api/alerts/{id}/status` takes an optional `hours` (new field only). Upozorenja shows every unresolved alert plus the newest 500, so it matches the bell. 88 tests.
 
 ## Navigacija i pretraga: done 2026-11-29 (go-ahead "uradi sve po svim preporukama"; not committed, not yet tried on a phone)
@@ -35,57 +91,57 @@ Checked with the probe on real packages: Beograd -> Inđija 45 -> 28 maneuvers, 
 - [x] Search P-S1..P-S5, P-S7, P-S8 (see the `promap-search` skill); API adds `countryCode`, `contextIgnored` (new fields only).
 - [x] Phase 2: route overview card (+ map overview), arrival card, maneuver progress bar, exit number chip, destination in the banner, restriction warning ahead, road speed limit on the sign.
 - [x] Phase 3 code: package format extension "PMX1" (older apps still read new packages, new apps read old ones), builder writes lanes/exits/destinations/speed limits/roundabouts and every named street.
-- [ ] Phase 3 data: the real packages in `wwwroot/offline-bundles` are NOT rebuilt (hours per region, road data): start with `pwsh Tools/OfflineBundleBuilder/build-region.ps1 -Region <name>` when the developer says so, then `scripts/write-checksums.ps1`. Until then lanes, exit numbers, destinations, speed limits and roundabout exits stay empty on the phones.
-- [ ] Not seen on a device: everything above is compiled and unit/probe tested only. Drive test needed (exit announcements, arrival, overview, lanes after a rebuild).
-- [ ] Day map style (Phase 2) not done.
-- [ ] Voice (N8) postponed by the developer.
-- [ ] `npm run assets:min` not run: outside Development the original navigation.js is served (the old .min.js is older and ignored by `MinifiedAssetsMiddleware`).
-- [ ] The router can U-turn at a junction right after the start (seen in central Belgrade and Podgorica): a truck penalty for U-turns in `OfflineRouter` (and the server router) is road-routing behaviour: decide.
+- Phase 3 data: the real packages in `wwwroot/offline-bundles` are NOT rebuilt (hours per region, road data): start with `pwsh Tools/OfflineBundleBuilder/build-region.ps1 -Region <name>` when the developer says so, then `scripts/write-checksums.ps1`. Until then lanes, exit numbers, destinations, speed limits and roundabout exits stay empty on the phones.
+- Not seen on a device: everything above is compiled and unit/probe tested only. Drive test needed (exit announcements, arrival, overview, lanes after a rebuild).
+- Day map style (Phase 2) not done.
+- Voice (N8) postponed by the developer.
+- `npm run assets:min` not run: outside Development the original navigation.js is served (the old .min.js is older and ignored by `MinifiedAssetsMiddleware`).
+- The router can U-turn at a junction right after the start (seen in central Belgrade and Podgorica): a truck penalty for U-turns in `OfflineRouter` (and the server router) is road-routing behaviour: decide.
 
 - [x] (2026-11-30, app build 23 on the SM-S928B over Wi-Fi adb) Beograd -> Budimpešta showed "Nema veze sa serverom (HTTP 422 OutOfCoverage)": the server's coverage answer was treated as no connection. Now: the phone tries an installed region, else says which region to download (only Koridor 10 routes it: 371.8 km). The phone had no region covering both ends.
 
 - [x] (2026-11-30, app build 24) Map black beyond a region / "only squares": the phone served one map file, the one covering the truck (Srbija for a Beograd - Budimpešta route). `OfflineWebCache.SelectMapForRoute`: with a route, the smallest installed map covering truck AND destination; checked again when the page has loaded. Seen on the SM-S928B: map drawn around the truck.
 - [x] (2026-11-30) Street names drawn twice from zoom 13 (`road-name-label` and `road-name-label-detail` both labelled every road): first layer ends at z13, spacing 300-500, padding 4; style cache key `v20` (`promap-dark3.json?v=20261130-promap-dark-v20`).
 - [x] (2026-11-30, server) PostGIS maneuvers get roundabouts, turn lanes and destinations from `osm_ways.tags` (read only, no schema change; `PostGisRoutingRepository.GetWayGuidanceAsync`); route answer adds `speedLimits` (maxspeed:hgv / maxspeed) and maneuver `lanes`, `destination` (new fields only). Exit numbers need node tags, which the server graph does not store. Server roundabout exit counts every junction of the ring (no node adjacency there).
-- [ ] (2026-11-30) Docker build of `promap-api` cannot reach archive.ubuntu.com from this network (other mirrors work): built from a temporary Dockerfile copy using de.archive.ubuntu.com (repo Dockerfile unchanged). If it keeps happening, decide: mirror in the Dockerfile, or drop the apt step (curl only for the healthcheck).
-- [ ] (2026-11-30) Full update started on the developer's go-ahead ("uradi sve i pokreni kompletan update"): `scripts/update-all.ps1` (fresh Geofabrik extracts, every package with guidance data, every map from Protomaps, server graph + OSRM, checks, publish). Log `logs/update-all-20261130-1416.log`.
-- [ ] A second app id `rs.promapcargo.mobile.debug` is installed on the SM-S928B and holds the GPS in the background (seen in the location log): uninstall it if not needed.
+- (2026-11-30) Docker build of `promap-api` cannot reach archive.ubuntu.com from this network (other mirrors work): built from a temporary Dockerfile copy using de.archive.ubuntu.com (repo Dockerfile unchanged). If it keeps happening, decide: mirror in the Dockerfile, or drop the apt step (curl only for the healthcheck).
+- (2026-11-30) Full update started on the developer's go-ahead ("uradi sve i pokreni kompletan update"): `scripts/update-all.ps1` (fresh Geofabrik extracts, every package with guidance data, every map from Protomaps, server graph + OSRM, checks, publish). Log `logs/update-all-20261130-1416.log`.
+- A second app id `rs.promapcargo.mobile.debug` is installed on the SM-S928B and holds the GPS in the background (seen in the location log): uninstall it if not needed.
 
 ### The audit (before the fixes)
 
 Server: API build 0 errors / 0 warnings, 48/48 tests. Probe = throwaway console in `%TEMP%\promap-probe` over `wwwroot/offline-bundles` (read only).
 
 Guidance (phone)
-- [ ] N1 Motorway exits are not announced. `OfflineRouter.BuildManeuvers`/`Collapse`: an unnamed `Continue` leg (motorway_link) is merged into the previous step (`SameRoad` treats an empty name as the same road). Probe Beograd -> Inđija (serbia): nothing at the A1 exit, then "Skrenite levo na 126" at the end of the ramp (exit is on the right). Fix in code only: angle over ~25 m instead of the first/last two points, slight/sharp/U-turn types, `RoadClass` 2/4 = exit/entry ("Izađite desno ka ...", "Uključite se na A1"), never merge a change of road class. Server `Routing/ManeuverBuilder.cs` to be checked the same way.
-- [ ] N2 No arrival: after the destination guidance goes on and the off-route check reroutes back to it every 10 s. Fix: within ~30 m of the end (or the last maneuver passed) -> "Stigli ste", stop reroute/voice, keep the route until the driver closes it.
-- [ ] N3 Speed while standing: `ResolveSpeedKph` treats a GPS speed of 0 as missing and derives one from position jitter (bubble shows a few km/h at a red light). Fix: `speedMps is >= 0`.
-- [ ] N4 GPS accuracy is ignored: fixes of 50-200 m (city canyons, tunnels) count towards "van rute" and trigger reroutes. Fix: pass `Location.Accuracy`, skip fixes worse than ~40 m for off-route and progress.
-- [ ] N5 Off-route distance is to the whole route line, not the part ahead: on a route that comes back near itself (out and back, opposite carriageway) a wrong turn is not seen. Fix: measure from the matched segment onward.
-- [ ] N6 Map camera: `routeBearingAt` (navigation.js) loops over every route point with haversine on every animation frame (60/s; 20-30k points on a long route: stutter, battery, heat) and picks the nearest vertex of the whole route (can turn the camera to a parallel/opposite pass). Fix: bearing from `mobileRoutePointAt(s)` -> `(s + 25 m)` (binary search, right pass).
-- [ ] N7 Heading sent to the map comes from consecutive pushes (`NavigationMapState`), jittery when slow; `Location.Course` is ignored. Fix: send the receiver's course when moving > ~5 km/h, keep the last heading when standing.
-- [ ] N8 (postponed 2026-11-29: developer does not need voice for now) Voice says the threshold, not the distance: a new maneuver 700 m ahead is announced "Za 1 kilometar". Fix: first prompt of a maneuver with the rounded real distance.
-- [ ] N9 Lane ribbon (`UpdateLaneRibbon`) shows three invented lanes: there is no lane data. Hide it until turn:lanes exist.
-- [ ] N10 Leaving the navigation tab (`OnDisappearing` -> `StopGpsTracking`) stops guidance, voice and reroute while e.g. Poruke is open. Keep the navigation GPS holder while a route is active.
-- [ ] N11 Trip opened before the first GPS fix: `ApplyRequestAsync` skips the approach leg (truck -> loading) and routes from the loading place; no reroute until the truck touches that line. Fix: wait for a fix (a few s) before deciding, or decide again on the first fix.
-- [ ] N12 English leftovers on the navigation screen: "Step x/y", "GPS: waiting for fix", diagnostics "states/traversals/graph/fallback active".
-- [ ] N13 To decide: mode "Auto" asks the server first whenever it answers in 4 s, while the rule is "routing on the phone stays on the phone". Offline first (server only when no package covers the route)?
+- N1 Motorway exits are not announced. `OfflineRouter.BuildManeuvers`/`Collapse`: an unnamed `Continue` leg (motorway_link) is merged into the previous step (`SameRoad` treats an empty name as the same road). Probe Beograd -> Inđija (serbia): nothing at the A1 exit, then "Skrenite levo na 126" at the end of the ramp (exit is on the right). Fix in code only: angle over ~25 m instead of the first/last two points, slight/sharp/U-turn types, `RoadClass` 2/4 = exit/entry ("Izađite desno ka ...", "Uključite se na A1"), never merge a change of road class. Server `Routing/ManeuverBuilder.cs` to be checked the same way.
+- N2 No arrival: after the destination guidance goes on and the off-route check reroutes back to it every 10 s. Fix: within ~30 m of the end (or the last maneuver passed) -> "Stigli ste", stop reroute/voice, keep the route until the driver closes it.
+- N3 Speed while standing: `ResolveSpeedKph` treats a GPS speed of 0 as missing and derives one from position jitter (bubble shows a few km/h at a red light). Fix: `speedMps is >= 0`.
+- N4 GPS accuracy is ignored: fixes of 50-200 m (city canyons, tunnels) count towards "van rute" and trigger reroutes. Fix: pass `Location.Accuracy`, skip fixes worse than ~40 m for off-route and progress.
+- N5 Off-route distance is to the whole route line, not the part ahead: on a route that comes back near itself (out and back, opposite carriageway) a wrong turn is not seen. Fix: measure from the matched segment onward.
+- N6 Map camera: `routeBearingAt` (navigation.js) loops over every route point with haversine on every animation frame (60/s; 20-30k points on a long route: stutter, battery, heat) and picks the nearest vertex of the whole route (can turn the camera to a parallel/opposite pass). Fix: bearing from `mobileRoutePointAt(s)` -> `(s + 25 m)` (binary search, right pass).
+- N7 Heading sent to the map comes from consecutive pushes (`NavigationMapState`), jittery when slow; `Location.Course` is ignored. Fix: send the receiver's course when moving > ~5 km/h, keep the last heading when standing.
+- N8 (postponed 2026-11-29: developer does not need voice for now) Voice says the threshold, not the distance: a new maneuver 700 m ahead is announced "Za 1 kilometar". Fix: first prompt of a maneuver with the rounded real distance.
+- N9 Lane ribbon (`UpdateLaneRibbon`) shows three invented lanes: there is no lane data. Hide it until turn:lanes exist.
+- N10 Leaving the navigation tab (`OnDisappearing` -> `StopGpsTracking`) stops guidance, voice and reroute while e.g. Poruke is open. Keep the navigation GPS holder while a route is active.
+- N11 Trip opened before the first GPS fix: `ApplyRequestAsync` skips the approach leg (truck -> loading) and routes from the loading place; no reroute until the truck touches that line. Fix: wait for a fix (a few s) before deciding, or decide again on the first fix.
+- N12 English leftovers on the navigation screen: "Step x/y", "GPS: waiting for fix", diagnostics "states/traversals/graph/fallback active".
+- N13 To decide: mode "Auto" asks the server first whenever it answers in 4 s, while the rule is "routing on the phone stays on the phone". Offline first (server only when no package covers the route)?
 
 Search (phone and server share `PlaceIndex`)
-- [ ] P-S1 No countries: "Nemačka", "Srbija", "Hrvatska" find no country (companies/streets instead); results do not show the country ("Zagreb, grad" / "Zagreb, mesto"). Code fix: static country table (Serbian/English/local names) as a filter word + country shown per result (from the coordinates; borders file exists in `wwwroot/data`). Country per entry in the index needs a places rebuild.
-- [ ] P-S2 A house number or "ulica" kills the search: "Knez Mihailova 5" 0, "Nemanjina 4, Beograd" 0, "ulica Nemanjina" 0. Fix: drop number and filler tokens ("ulica", "ul", "br", "bb") when the full query finds nothing; result = the street.
-- [ ] P-S3 Country/town without a comma: "Novi Sad Srbija" 0, "Sarajevo Bosna" 0. Fix: retry with the last word(s) as context / country.
-- [ ] P-S4 A context that matches nothing is dropped silently: "Knez Mihailova, Beograd" lists the street in other towns. Fix: say "nije pronađeno u Beogradu" and show the others below it.
-- [ ] P-S5 Same-named places merged: de-duplication by (name, context) keeps one village of each name ("selo"): 2,448 name groups in zapadni-balkan. Fix: de-duplicate by name + rounded position.
-- [ ] P-S6 Streets only from roads the default truck may use: pedestrian streets and truck-restricted centres are missing (Knez Mihailova and Kralja Petra in Belgrade not found). Fix in the builder (all named streets, route to the nearest truck road): places rebuild = package data, go-ahead first.
-- [ ] P-S7 `OfflinePlaceGeocodingService.ReverseAsync` scans every entry (hundreds of thousands) per call; iTrack calls it per vehicle every 15 s. Fix: grid index.
-- [ ] P-S8 "Bez veze sa serverom" is shown when the server answered but found nothing.
+- P-S1 No countries: "Nemačka", "Srbija", "Hrvatska" find no country (companies/streets instead); results do not show the country ("Zagreb, grad" / "Zagreb, mesto"). Code fix: static country table (Serbian/English/local names) as a filter word + country shown per result (from the coordinates; borders file exists in `wwwroot/data`). Country per entry in the index needs a places rebuild.
+- P-S2 A house number or "ulica" kills the search: "Knez Mihailova 5" 0, "Nemanjina 4, Beograd" 0, "ulica Nemanjina" 0. Fix: drop number and filler tokens ("ulica", "ul", "br", "bb") when the full query finds nothing; result = the street.
+- P-S3 Country/town without a comma: "Novi Sad Srbija" 0, "Sarajevo Bosna" 0. Fix: retry with the last word(s) as context / country.
+- P-S4 A context that matches nothing is dropped silently: "Knez Mihailova, Beograd" lists the street in other towns. Fix: say "nije pronađeno u Beogradu" and show the others below it.
+- P-S5 Same-named places merged: de-duplication by (name, context) keeps one village of each name ("selo"): 2,448 name groups in zapadni-balkan. Fix: de-duplicate by name + rounded position.
+- P-S6 Streets only from roads the default truck may use: pedestrian streets and truck-restricted centres are missing (Knez Mihailova and Kralja Petra in Belgrade not found). Fix in the builder (all named streets, route to the nearest truck road): places rebuild = package data, go-ahead first.
+- P-S7 `OfflinePlaceGeocodingService.ReverseAsync` scans every entry (hundreds of thousands) per call; iTrack calls it per vehicle every 15 s. Fix: grid index.
+- P-S8 "Bez veze sa serverom" is shown when the server answered but found nothing.
 
 Packages
-- [ ] `rusija-zapad` and `skandinavija` have no `.sha256`: the phone downloads them without a checksum check. Run `scripts/write-checksums.ps1` (sidecar files only).
+- `rusija-zapad` and `skandinavija` have no `.sha256`: the phone downloads them without a checksum check. Run `scripts/write-checksums.ps1` (sidecar files only).
 
 Skills (done)
 - [x] `.claude/skills/promap-project`, `promap-dotnet`, `promap-maui`, `promap-navigation`, `promap-search`, `promap-routing`, `promap-web-maps`, `promap-review`, written from the current code.
-- [ ] To decide: the 91 `syncfusion-*` skills and the `syncfusion-maui-ui-builder` agent in `.claude/` (Syncfusion is used nowhere in the solution) and `implementing-interactive-viewer`; the `.github/*/SKILL.md` Copilot skills are stale (Blazor, Web/Core/Contracts projects, "never Leaflet"). Remove or keep?
+- To decide: the 91 `syncfusion-*` skills and the `syncfusion-maui-ui-builder` agent in `.claude/` (Syncfusion is used nowhere in the solution) and `implementing-interactive-viewer`; the `.github/*/SKILL.md` Copilot skills are stale (Blazor, Web/Core/Contracts projects, "never Leaflet"). Remove or keep?
 
 ## MAUI review 2026-11-13 (not committed; built 0 errors / 0 warnings, not yet tried on a phone)
 
@@ -114,26 +170,26 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] EES: the 13 stays from the paper list (109 days) are in `ees_manual_stays` for RALE; one was entered as 27.04 instead of 23.04, corrected. Today: 65 used, 25 left.
 - [x] (2026-11-14 night) Driver details (/drivers/details/{id}) rendered by .NET and compact: header with status, phone and actions; three columns (Sada + Kontakt, Dozvole, EES) as label/value rows; one list of Schengen stays (manual with delete, GPS-only without); trips one row each, costs on opening. One screen at 1500 px (was about four). Script only adds/deletes stays.
 - [x] (2026-11-14 night) R3 Vozila rendered by .NET (`VehicleService.VehicleBoardAsync`, `Pages/Vehicles/_VehiclePanel.cshtml`): counters, table, panel with document states and the assignment form; script 980 -> 110 lines (filter, panel, save assignment). Fixed on the way: GPS was always "Offline" (the script read a `lastGpsAt` the vehicle list never had; now the newest position of the vehicle) and the trip came from the stale `current_trip_id` (now the open trip). Table fits beside the panel (was 980 px wide, GPS column hidden).
-- [ ] Vozila counter "Dokumenta" leaves trailers out (as before); a trailer with an expired registration shows only in its row. Decide whether to count trailers.
-- [ ] Vozači table still has `min-width: 940px` (same sideways scroll beside the panel as Vozila had).
+- Vozila counter "Dokumenta" leaves trailers out (as before); a trailer with an expired registration shows only in its row. Decide whether to count trailers.
+- Vozači table still has `min-width: 940px` (same sideways scroll beside the panel as Vozila had).
 - [x] (2026-11-14 night) Dispečing map-first: the map fills the page under the top bar (no page margins), one panel on the right (search, state chips with counts, vehicle list, running trips, alerts). A chosen vehicle opens downwards in the list; sensors/trips/alerts are sections that keep their open state across the 15-s refresh; the panel can be hidden (remembered), a marker click brings it back. Map share at 1500 px: 17 % -> 51 % (74 % with the panel hidden). The six KPI cards became the filter chips; dispatchers/border counts moved to the panel foot.
 - [x] (2026-11-14 21:30) App 1.1 build 9 signed and published (`app-releases/`), installed on the SM-S928B (over build 8, data kept) and the SM-T290 tablet (clean install after the Debug build was removed). Updates did not arrive because builds 3-8 were installed over adb and never published: the server still offered build 2. Publish every release (`-Publish`).
-- [ ] A Debug build from Visual Studio (1.0 build 1, debug key) cannot be updated from the server (other signing key) and blocks the release install: uninstall it first. Consider a separate application id for Debug so both can live on one device.
-- [ ] NullReferenceException in Visual Studio on tapping the Profil tab on the tablet (Debug, administrator): not reproduced outside the debugger (server up or down), nothing reported to the server. Needs the Call Stack; suspect `Platforms/Android/BadgeShellRenderer.cs` (runs on every tab change, catches its own exceptions).
-- [ ] Phone: "Flota uživo" with the vehicle list under the map and details that open in place, like the web Dispečing (Finansije on the web postponed by the developer).
+- A Debug build from Visual Studio (1.0 build 1, debug key) cannot be updated from the server (other signing key) and blocks the release install: uninstall it first. Consider a separate application id for Debug so both can live on one device.
+- NullReferenceException in Visual Studio on tapping the Profil tab on the tablet (Debug, administrator): not reproduced outside the debugger (server up or down), nothing reported to the server. Needs the Call Stack; suspect `Platforms/Android/BadgeShellRenderer.cs` (runs on every tab change, catches its own exceptions).
+- Phone: "Flota uživo" with the vehicle list under the map and details that open in place, like the web Dispečing (Finansije on the web postponed by the developer).
 - [x] (2026-11-14 21:50) App 1.1 build 10 published and installed on both devices: screen stays on in the whole app (tablet: system timeout 1 min, phone 10 min), full AOT (APK 49 -> 71 MB; start on the tablet 4.0 s), one account on up to five devices (a sign-in revoked every other session of the account). Still to be judged by hand: button response on the tablet.
 - [x] (2026-11-15) App 1.1 build 13 published (not installed over adb): "Nova tura" on the phone (`NewTripPage`, sends the web order request, nothing changed on the server) and "Flota uživo" with the vehicle list under the map (`FleetVehicleItem`). Compiled only: not tried on a device yet.
 - [x] (2026-11-14/15) App builds 11-12: a toast no longer blanks the screen it is shown on (`MobileNotifier.EnsureToastHost` left the page content without a parent: blank bindings, "Prijavi se" for a signed-in user, dead buttons; the likely cause of the NullReferenceException on Profil too); an offline region too large for the device's memory is refused instead of crashing the app (Istočna Evropa 257 MB on the 2 GB tablet). Not confirmed on a device.
 - [x] (2026-11-15) App 1.1 build 14: "Istorija" for the driver (home tile instead of the second "Zabrane"; the card "Zabrane vožnje" stays): list of trips, a tap opens country, loading - unloading place, earning and average earning; summary on top. New endpoint `GET api/driver/history` (`DriverTripHistoryBuilder`, 4 tests): finished trips plus the running one (marked, in no total), earnings and average per currency. Checked against the database for RALE (trip 2, Srbija -> Švedska, 1,056 EUR, in progress); the screen itself only compiled. The dispatcher's and signed-out home still have the tile "Zabrane".
 - [x] (2026-11-15) Debug builds are `rs.promapcargo.mobile.debug` ("ProMap Cargo (debug)"): a Visual Studio run replaced the release on the phone and the server update could not be installed over it. The version lives in `ProMapCargo.Mobile.csproj` (ApplicationDisplayVersion / ApplicationVersion); raise ApplicationVersion and run `build-release.ps1 -Publish`.
-- [ ] Offline graph is read whole into memory (`GraphBundle.Read`): memory-map it so large regions work on 2 GB devices.
-- [ ] Phone: "Nova tura" needs a connection (not queued); all sensors and the 12-h track exist only on the web.
-- [ ] Phone: "Ekran uvek uključen" was not seen as set on the SM-S928B right after the install of build 10 (screen may have been locked); check by hand.
+- Offline graph is read whole into memory (`GraphBundle.Read`): memory-map it so large regions work on 2 GB devices.
+- Phone: "Nova tura" needs a connection (not queued); all sensors and the 12-h track exist only on the web.
+- Phone: "Ekran uvek uključen" was not seen as set on the SM-S928B right after the install of build 10 (screen may have been locked); check by hand.
 - [x] (2026-11-15) R3 Finansije rendered by .NET (`FinanceQueries.BoardAsync`, `Services/Finance/FinanceBoard.cs`, 5 tests): totals per currency (were all added up as EUR), script 600 -> 163 lines, `/api/finance/overview` unchanged byte for byte. The database has 0 costs: rows and totals are covered by tests and injected rows only; a real save/approve was not run.
-- [ ] Finansije, to decide: a dispatcher who has sent no dispatch yet sees every driver's costs (filter applies only when his driver list is non-empty; API too); only the newest 1000 costs are loaded; no driver picker for an administrator in "Moj pregled"; English kickers (LEDGER, FUEL CONTROL) and the label "Dispatch".
+- Finansije, to decide: a dispatcher who has sent no dispatch yet sees every driver's costs (filter applies only when his driver list is non-empty; API too); only the newest 1000 costs are loaded; no driver picker for an administrator in "Moj pregled"; English kickers (LEDGER, FUEL CONTROL) and the label "Dispatch".
 - [x] (2026-11-15) R3 Transportni nalozi (`/orders` list) rendered by .NET (`OrderService.OrderBoardAsync`, `Services/Transport/OrderBoard.cs`, `OrderLabels`, `_OrderPanel.cshtml`, 4 tests): money per currency, a Cena column, Serbian statuses and priorities, Belgrade times, script 400 -> 113 lines; the table no longer overflows its card at 1500 px (Status and Akcije were off-screen). `/api/business/orders*` unchanged byte for byte. One order in the database: several currencies, delayed, cancelled and delivered orders are covered by tests only. The order form (`New.cshtml`) stays on the JSON API.
-- [ ] Transportni nalozi, to decide: English headings (Selected order, Transport route, Cargo, Order, Pickup / Delivery); `costsAmount` in `/api/business/orders/overview` still adds costs of different currencies (changing it changes the contract); the order of a running trip still reads "Planirano" (order status Assigned).
-- [ ] Phone SM-S928B could not be reached on 2026-11-15 (USB enumeration error VID_0000, wireless debugging refused): still on build 13, build 14 waits on the server.
+- Transportni nalozi, to decide: English headings (Selected order, Transport route, Cargo, Order, Pickup / Delivery); `costsAmount` in `/api/business/orders/overview` still adds costs of different currencies (changing it changes the contract); the order of a running trip still reads "Planirano" (order status Assigned).
+- Phone SM-S928B could not be reached on 2026-11-15 (USB enumeration error VID_0000, wireless debugging refused): still on build 13, build 14 waits on the server.
 - [x] (2026-11-15) Identity (`e2d1f08`): an account without a role sees nothing (default + fallback policy ask for a role; pages go to `/Account/Pending`, APIs answer 403, phone sign-in 403 `PendingApproval`); administration lists such accounts with "Odobri kao ..." and the first role takes the account into the administrator's company. Role **Master** above Administrator (`Identity/AppRoles.cs`; a Master also carries the Administrator claim; only a Master gives or takes Master or changes a Master). Seeded in development: master@master.com, admin@admin.com, dispatch@dispatch.com, vozac@vozac.com. Checked in the browser end to end: register -> pending on 12 pages and 8 APIs -> approve as driver -> role removed -> shut out again -> Master rule -> deactivate.
 - [x] (2026-11-15) Moj nalog: photo upload no longer crashes (the storage refused WEBP and the page did not catch it; WEBP accepted, refusals are messages), photo can be removed; cards by role (driver profile with documents and vehicle; company numbers and pending approvals for Administrator/Master); phones signed in + "Odjavi sve", sign-out of other web sessions.
 - [x] (2026-11-15) Administration, two old bugs: every action ended on an error page after it was done (route value `Page` in the redirect; the page number is now `?p=`), and "Dodaj" for a role or permission never added anything (bool in `value="..."` rendered as `value="value"`).
@@ -141,35 +197,35 @@ Fixed on request ("proveri i unapredi Maui"):
 - [x] (2026-11-15) Moj nalog photo, second fix (`1382bad`): PNG, JPG, WEBP and GIF are recognised by content, not by name; the browser shrinks the picture to 640 px before sending (a large photo was over the 5 MB limit).
 - [x] (2026-11-15) Administration (`94fe962`): tab "Dozvole" picks one user and gives or takes each permission from the full list (`AspNetUserClaims`, type `permission`); tab "Audit" filters by user.
 - [x] (2026-11-16) Notifications with the app closed (`151474f`, app build 16): `GET api/mobile/notifications?after=` (`Services/Communication/NotificationFeed.cs`) gives what is new by role (driver: trip, route, message from dispatch; dispatch: open alerts, drivers' messages, costs to approve; administrator: accounts waiting for a role); the app asks every 15 min from WorkManager (`NotificationSyncWorker`) and on resume, and shows pop-up notifications (new "-hi" channels). Update check every hour instead of three.
-- [ ] Notifications, not seen: the feed answered 200 with an empty list for all four roles (nothing new in the database in the last 24 h), so no item was seen end to end and no notification was seen on a device. No push service (FCM): up to about 15 min late, more in battery saving; instant delivery needs FCM (external service: developer decides). Web users get nothing while the browser is closed.
+- Notifications, not seen: the feed answered 200 with an empty list for all four roles (nothing new in the database in the last 24 h), so no item was seen end to end and no notification was seen on a device. No push service (FCM): up to about 15 min late, more in battery saving; instant delivery needs FCM (external service: developer decides). Web users get nothing while the browser is closed.
 - [x] (2026-11-16) Visual Studio Debug build: the whole solution builds with Visual Studio's MSBuild (0 errors). Causes were stale generated output, not code: the API's `obj/Debug` file list still named a removed `artifacts/...` folder (path too long, then the tests could not find the API), and the app's `obj/Debug` was half-cleaned. Two builds at once in the same `obj` (Visual Studio and the command line) give the same kind of error.
 - [x] (2026-11-16) Security S1, S3, S4. S1: a chat message goes to the driver's group and to `company:{id}:chat`, which only dispatch joins (`ChatService.IsDispatchUser`: Administrator, Dispatcher, Moderator or `dispatch.manage`); other drivers' phones no longer receive it. S3: a user without dispatch/vehicles/trips rights posts GPS only for a vehicle he is on (or one of his trips used) and only for his own trip; refused as 404 so the phone's queue drops it (no app change). S4: `JoinTrip` only for dispatch or the trip's own driver (no client calls it today). Checked on the Docker API as vozac@vozac.com: foreign vehicle 404, own vehicle with a foreign trip 404, nothing written. Not seen: live chat on the web after the change (needs a real message).
-- [ ] A driver signed in on the web no longer gets a live chat badge (he was in the company group); the badge still refreshes when a page loads. The phone is unaffected (driver group).
+- A driver signed in on the web no longer gets a live chat badge (he was in the company group); the badge still refreshes when a page loads. The phone is unaffected (driver group).
 - [x] (2026-11-16) Private messages (app 1.1 build 18, published and installed on both devices): "Poruke" opens the list of everyone in the company with a role (search, role, last message, unread on top); a tap opens a private conversation. New table `user_messages` (migration `UserMessages`, nothing else changed), `api/messages` (contacts, conversation, send, read, unread), SignalR group `user:{id}` joined on connect ("userMessage", "userMessagesRead" for "pročitano"). The older driver-dispatch chat is read only on the phone under "Ranije poruke (dispečing)" (with the trip alerts); its data and the web Poruke page are unchanged. Notifications: private messages live and in the background feed; a driver now also gets alerts on his own trips. Checked on the devices: tablet (Rados) -> phone (Administrator) and back, notification shown, "pročitano" live, a message that arrives with the app in the background stays unread and is in the feed. 3 tests (contact order, role label).
-- [ ] Web Poruke page still shows only the older driver-dispatch chat: a driver can no longer answer there from the phone (read only). Decide: web on private messages too.
+- Web Poruke page still shows only the older driver-dispatch chat: a driver can no longer answer there from the phone (read only). Decide: web on private messages too.
 - [x] (2026-11-16, build 19) Notifications did not show: Android froze the app ~10 s after it left the screen ("freezing ... rs.promapcargo.mobile"), the SignalR connection stopped and messages waited for the 15-min poll. Developer chose a foreground service over FCM: `LiveMessagesService` (type specialUse, silent minimal notification "Poruke i obaveštenja stižu odmah"), started while signed in and the app is in front, stopped on sign-out; the log now shows "stop trying to freeze". Alerting channels renamed `-v2` with vibration and pattern (old `promap-x`/`-hi` deleted, Android never changes an existing channel); the update notice uses the same helper. Not yet seen by me: a message arriving with the app in the background on build 19 (the phone was in use, conversation open).
 - [x] (2026-11-16, build 20-21) Poruke conversation header: the app's usual back button (ic_back, as on the other pages) on the left, the person's name and profile photo on the right (instead of the page title "Poruke"); photos also in the list. `api/messages/contacts` gained `photoUrl` (added field only); the app downloads photos with the token (`ProfilePhotoCache`, kept on the phone, initials until then). Seen on the tablet.
-- [ ] Tablet SM-T290 (LineageOS): pop-up notifications are off system-wide (`heads_up_notifications_enabled=0`) and the notification volume is 0 (silent): turn both on in the tablet's settings, the app cannot.
-- [ ] `LiveMessagesService` has no `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` in the manifest: needed only for a Play Store review (the app is distributed from the company server).
-- [ ] With the app swiped away / after a reboot the service is not running until the app is opened; then only the 15-min poll delivers.
-- [ ] Test account `proba.odobrenje@promapcargo.rs` (password Proba12345!) was registered to test the approval path; it is left deactivated and without a role. There is no delete in the UI: remove it or keep it for trying the approval.
-- [ ] Identity, not done: two-factor sign-in (TOTP) for Administrator and Master (S13), real e-mail for password reset (S8), last sign-in time and a list of web sessions per device (only phones are listed; a phone signed out this way keeps working until its access token ends, up to 8 h), deleting an account, self-registration choosing a company (a registration now joins the company of the administrator who approves it).
+- Tablet SM-T290 (LineageOS): pop-up notifications are off system-wide (`heads_up_notifications_enabled=0`) and the notification volume is 0 (silent): turn both on in the tablet's settings, the app cannot.
+- `LiveMessagesService` has no `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` in the manifest: needed only for a Play Store review (the app is distributed from the company server).
+- With the app swiped away / after a reboot the service is not running until the app is opened; then only the 15-min poll delivers.
+- Test account `proba.odobrenje@promapcargo.rs` (password Proba12345!) was registered to test the approval path; it is left deactivated and without a role. There is no delete in the UI: remove it or keep it for trying the approval.
+- Identity, not done: two-factor sign-in (TOTP) for Administrator and Master (S13), real e-mail for password reset (S8), last sign-in time and a list of web sessions per device (only phones are listed; a phone signed out this way keeps working until its access token ends, up to 8 h), deleting an account, self-registration choosing a company (a registration now joins the company of the administrator who approves it).
 - [x] (2026-11-15) R3 finished: Usklađenost (`ComplianceQueries.BoardAsync`, `Services/Fleet/ComplianceBoard.cs`, 5 tests; every modal sends the same request as before, checked by interception) and Upozorenja (`AlertQueries.BoardAsync`, `Services/Dispatch/AlertBoard.cs`, 5 tests; page 1188 -> 226 lines, no inline script). Dispečing, Nalozi, Ture, Vozila, Vozači, Usklađenost, Upozorenja and Finansije are all rendered by .NET. All 11 main pages load at 1500 and 390 px with no console error and no sideways overflow; 40 tests.
 - [x] (2026-11-15) Nalozi and Finansije: English headings translated; an order whose trip is running shows "Utovar" / "U transportu" instead of "Planirano" (the order's own status stays Assigned).
-- [ ] Not seen with real data (database has none; unit tests and injected rows only): cost rows on Finansije, alert rows and panel on Upozorenja, service/repair/fault/note rows on Usklađenost, several currencies on Nalozi. Check each page when the first real record appears. No real save was let through on any converted page.
-- [ ] To decide: counters "Blokirano" (Usklađenost) and "Dokumenta" (Vozila) leave trailers out while the filters count them (AB-490-PŽ is blocked, the counter says 0); an older document of the same type stays listed with its own state (mark as "zamenjen"?); "Odloži" on an alert has no end (needs a column); Upozorenja and its feed read the newest 500 alerts while the bell counts all open ones; the compliance API computes "today" in UTC, the page in Belgrade time.
-- [ ] Not converted (plain forms and admin): Vozila/Novo, Vozači/Novi, Nalozi/Novi (stay on the JSON API by decision), Poruke, Izveštaji, Moderacija, Revizija, iTrack linkovi.
-- [ ] R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
-- [ ] R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
-- [ ] `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.
+- Not seen with real data (database has none; unit tests and injected rows only): cost rows on Finansije, alert rows and panel on Upozorenja, service/repair/fault/note rows on Usklađenost, several currencies on Nalozi. Check each page when the first real record appears. No real save was let through on any converted page.
+- To decide: counters "Blokirano" (Usklađenost) and "Dokumenta" (Vozila) leave trailers out while the filters count them (AB-490-PŽ is blocked, the counter says 0); an older document of the same type stays listed with its own state (mark as "zamenjen"?); "Odloži" on an alert has no end (needs a column); Upozorenja and its feed read the newest 500 alerts while the bell counts all open ones; the compliance API computes "today" in UTC, the page in Belgrade time.
+- Not converted (plain forms and admin): Vozila/Novo, Vozači/Novi, Nalozi/Novi (stay on the JSON API by decision), Poruke, Izveštaji, Moderacija, Revizija, iTrack linkovi.
+- R1 projects into `src/` (Dockerfile, compose, scripts, CLAUDE.md paths) and root clean-up.
+- R4 MAUI: files by feature, commands instead of code-behind clicks, measure start-up and the navigation screen. Which buttons do not react on the first tap: still to be named by the developer.
+- `/driver` for a non-driver account still logs a 404 from `api/driver/portal`.
 - [x] (2026-11-14 night) Compact EES lists on driver details committed. Fixed in them: the summary called a removed `dateOnly` (page showed "EES podaci trenutno nisu dostupni"); deleting a manual stay was gone (now "×" per stay, note as tooltip); both lists labelled. pmtiles excluded from static web assets: Docker serves `/maps` from the bind mount (checked 206 after rebuild).
 ## Done 2026-11-14 afternoon (not committed; API rebuilt in Docker, app 1.1 build 8 on the SM-S928B)
 
 - [x] Vozači: GPS "Offline" and "Nema aktivne ture" for a driver on a trip sending GPS. `drivers.last_gps_at` / `current_trip_id` were never written. GPS intake now writes the driver's last fix; list and details take trip, vehicle and last fix from trips and positions (`ApplyLiveStateAsync`). Checked: RALE shows trip 2, PŽ 047-BV, GPS a minute old.
 - [x] Trip money: one calculation (`Services/Business/TripFinance.cs`) for the web trip details and the phone (two copies before). Only costs in the order's currency are summed, other currencies listed apart (`otherCurrencies`, added to the API answer); "vozač platio" = his own expenses (allowances and payouts no longer counted), the same amount the advance is settled against. Trip 2: earning 1,056 EUR (16 % of 6,600), advance 250, balance 250.
 - [x] Phone search: the phone's place index and the server start together, the phone's results show at once (was: up to 6 s waiting for the server on a weak signal); 200 ms pause after typing.
-- [ ] Data (decide): three driver profiles for one person ("RALE" linked to the account, "Rados Rajcic" from iTrack holding PŽ 047-BV, "Rados Rale Rajcic"). Merge into the linked one.
-- [ ] Map: no Scandinavia/Russia packages. `europe.pmtiles` covers up to 45°E/72°N, so the map part can be cut; routing needs Geofabrik norway, sweden, denmark, russia/northwestern + central (several GB, hours of build).
+- Data (decide): three driver profiles for one person ("RALE" linked to the account, "Rados Rajcic" from iTrack holding PŽ 047-BV, "Rados Rale Rajcic"). Merge into the linked one.
+- Map: no Scandinavia/Russia packages. `europe.pmtiles` covers up to 45°E/72°N, so the map part can be cut; routing needs Geofabrik norway, sweden, denmark, russia/northwestern + central (several GB, hours of build).
 
 ## Restructuring proposal 2026-11-14 (developer decides, nothing moved yet)
 
@@ -189,9 +245,9 @@ Read from the code, no test records written to the database.
 - [x] P1-0 user admin was already scoped to the company (`CompanyUsers()`).
 - Checked and fine: orders (required fields, lengths, negative amounts, percent, currency), compliance fields, CSRF on every POST/PUT (`csrf.js`).
 - [x] Usklađenost: no modal saved (document, service, repair, fault, note). The global double-submit guard in `app.js` disabled the submit button in the capture phase, before the page's handler, which then saw a busy button and returned. The guard now runs after the page's handlers and only for forms the browser really posts. Verified in headless Chrome (requests intercepted, nothing written).
-- [ ] KPI totals on Finance add amounts of every currency as EUR (server sums); needs conversion rates or totals per currency (decide).
-- [ ] Not yet audited field by field: iTrack links, truck ban moderation, messages, the /driver page.
-- [ ] Try on the web: change a vehicle and a driver, save a cost in RSD.
+- KPI totals on Finance add amounts of every currency as EUR (server sums); needs conversion rates or totals per currency (decide).
+- Not yet audited field by field: iTrack links, truck ban moderation, messages, the /driver page.
+- Try on the web: change a vehicle and a driver, save a cost in RSD.
 ## Done 2026-11-14 (not committed; tested on the SM-S928B with release 1.1 build 5 unless noted)
 
 - [x] Navigation search (phone and web): `/api/geocode` takes `lat`/`lon` (nearer place first); recent destinations on an empty field; coordinates "44.81, 20.46"; icon, kind and distance per result (pumpa, parking za kamione, granični prelaz...); "Tražim…" / "Nema rezultata"; no autocorrect; "Kreni" on the keyboard; web drops stale answers.
@@ -204,24 +260,24 @@ Read from the code, no test records written to the database.
 - [x] Expense client id (`transport_costs.client_id`, migration `DriverExpenseClientId`): a resend finds the stored expense; not yet tried on the phone.
 - [x] App update: server sends the APK SHA-256, the phone checks it; background check uses the default server and waits for notifications to be allowed; complete `.part` no longer downloaded again; map lookup once per km instead of every fix.
 - [x] Server: `POST api/driver/stops/{id}/proof` (photos, signature, recipient) on the existing `delivery_confirmations` table.
-- [ ] Proof of delivery screen on the phone (photos, signature pad, name) and showing the proof in the web trip details.
-- [ ] Day map style; lane arrows (needs turn:lanes in the tiles); speed limits per road (importer and packages: road data, go-ahead given 2026-11-13, rebuild is long).
-- [ ] Web security items S1-S14 above, tests for phone logic, CI.
+- Proof of delivery screen on the phone (photos, signature pad, name) and showing the proof in the web trip details.
+- Day map style; lane arrows (needs turn:lanes in the tiles); speed limits per road (importer and packages: road data, go-ahead given 2026-11-13, rebuild is long).
+- Web security items S1-S14 above, tests for phone logic, CI.
 
 Proposals 2026-11-13 (MAUI, nothing done; developer chooses):
-- [ ] P1 Proof of delivery on "Završi stanicu": photo of CMR/delivery note + recipient signature (new upload on the stop: API + DB).
-- [ ] P2 Driving and rest time (EU 561/2006) from GPS speed: 4.5 h / 45 min, daily 9/10 h, warning on screen and by voice (phone only; server copy later).
-- [ ] P3 Dispatch on the phone: approve/reject expenses (`POST api/finance/costs/{id}/status` exists, the app never calls it); live fleet map from `api/dispatch/vehicles`.
-- [ ] P4 Driver actions without signal (arrive/complete queued with their own time): needs a client timestamp on the API.
-- [ ] P5 Messages with the app closed: today only while the process runs (SignalR). Push (FCM) is an external provider: decide first.
-- [ ] P6 Pre-trip check (tyres, lights, damage photos) per vehicle: API + DB.
-- [ ] P7 Tests for phone logic (ExpenseQueue, StopArrivalMonitor, route selection): move pure logic to a net10.0 library the test project can reference.
+- P1 Proof of delivery on "Završi stanicu": photo of CMR/delivery note + recipient signature (new upload on the stop: API + DB).
+- P2 Driving and rest time (EU 561/2006) from GPS speed: 4.5 h / 45 min, daily 9/10 h, warning on screen and by voice (phone only; server copy later).
+- P3 Dispatch on the phone: approve/reject expenses (`POST api/finance/costs/{id}/status` exists, the app never calls it); live fleet map from `api/dispatch/vehicles`.
+- P4 Driver actions without signal (arrive/complete queued with their own time): needs a client timestamp on the API.
+- P5 Messages with the app closed: today only while the process runs (SignalR). Push (FCM) is an external provider: decide first.
+- P6 Pre-trip check (tyres, lights, damage photos) per vehicle: API + DB.
+- P7 Tests for phone logic (ExpenseQueue, StopArrivalMonitor, route selection): move pure logic to a net10.0 library the test project can reference.
 
 Open (need a decision):
-- [ ] Duplicate expenses when the server saved one but the answer was lost: needs a client id on `POST /api/finance/costs` (API change).
-- [ ] Background update notice: `UpdateCheckWorker` skips installs that never saved a server address and marks a version as announced even when notifications are off.
-- [ ] `ResumableDownload`: a complete `.part` left after an interrupted SHA check is downloaded again (416).
-- [ ] Navigation page looks up the map file on every GPS fix on the UI thread (`SelectMapFor`).
+- Duplicate expenses when the server saved one but the answer was lost: needs a client id on `POST /api/finance/costs` (API change).
+- Background update notice: `UpdateCheckWorker` skips installs that never saved a server address and marks a version as announced even when notifications are off.
+- `ResumableDownload`: a complete `.part` left after an interrupted SHA check is downloaded again (416).
+- Navigation page looks up the map file on every GPS fix on the UI thread (`SelectMapFor`).
 - [x] Release 1.1 (build 4, release key) installed on the SM-S928B 2026-11-13 23:04: starts without a crash, sign-in screen and location prompt shown. Not published to the server yet (`-Publish`); screens still to be tried by hand.
 
 ## Full review 2026-11-01 (web, API, MAUI, security, engineering): nothing fixed yet, go-ahead first
@@ -231,32 +287,32 @@ Security (high)
 - [x] S2 (done 2026-11-14) Deactivating or locking a user ends nothing: `ToggleActiveAsync`/`ToggleLockAsync` do not call `UpdateSecurityStampAsync`; the 8 h sliding cookie keeps working, the phone's access token until it expires. Update the stamp, revoke refresh tokens, set `SecurityStampValidatorOptions.ValidationInterval` (e.g. 1 min) and check `IsActive` in cookie validation.
 - [x] S3 (done 2026-11-16) GPS spoofing: `POST /api/navigation/gps` accepts any vehicle and trip of the company from any signed-in user (a driver can move another truck). Restrict drivers to their own vehicle/trip.
 - [x] S4 (done 2026-11-16) `NavigationHub.JoinTrip`: any company user (a driver) can follow any trip's live GPS. Require dispatch permission or the trip's own driver.
-- [ ] S5 Base `docker-compose.yml` on the LAN: Postgres 5432 published with the password in git, OSRM 5001 published, `ASPNETCORE_ENVIRONMENT=Development` (developer exception page), `Seed__Enabled` with admin@admin.com / Admin123! and vozac@vozac.com / Vozac123!, a fixed `MobileAuth__SigningKey` in git. Bind 5432/5001 to 127.0.0.1, run Production on the LAN, rotate the signing key and the seeded passwords.
-- [ ] S6 Open self-registration (`/Account/Register`, anonymous): anyone gets an account (EmailConfirmed=true, no company). Fleet software: invitation by an administrator only, or off by default.
+- S5 Base `docker-compose.yml` on the LAN: Postgres 5432 published with the password in git, OSRM 5001 published, `ASPNETCORE_ENVIRONMENT=Development` (developer exception page), `Seed__Enabled` with admin@admin.com / Admin123! and vozac@vozac.com / Vozac123!, a fixed `MobileAuth__SigningKey` in git. Bind 5432/5001 to 127.0.0.1, run Production on the LAN, rotate the signing key and the seeded passwords.
+- S6 Open self-registration (`/Account/Register`, anonymous): anyone gets an account (EmailConfirmed=true, no company). Fleet software: invitation by an administrator only, or off by default.
 - [x] S7 (done 2026-11-14) Mobile sign-in has no lockout (`MobileAuthController`: `lockoutOnFailure: false`); only 20 attempts/min per IP. Use `lockoutOnFailure: true`.
-- [ ] S8 Password reset does not work and leaks: `LoggingIdentityEmailSender` writes the reset link into the log. Real e-mail (SMTP/provider) or admin-only reset; never log the token.
-- [ ] S9 Cleartext HTTP to the phones (`usesCleartextTraffic`, passwords, tokens and APK updates over the LAN). HTTPS (reverse proxy, local CA or public name), then a network security config; `Cookie.SecurePolicy = Always`.
+- S8 Password reset does not work and leaks: `LoggingIdentityEmailSender` writes the reset link into the log. Real e-mail (SMTP/provider) or admin-only reset; never log the token.
+- S9 Cleartext HTTP to the phones (`usesCleartextTraffic`, passwords, tokens and APK updates over the LAN). HTTPS (reverse proxy, local CA or public name), then a network security config; `Cookie.SecurePolicy = Always`.
 Security (medium)
-- [ ] S10 No security headers: CSP, X-Content-Type-Options, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy; no `UseHttpsRedirection`.
-- [ ] S11 `promap-truck-bans.js:162` puts truckban.eu text (`p.name`, `p.summary`) into innerHTML unescaped (external data → XSS).
+- S10 No security headers: CSP, X-Content-Type-Options, X-Frame-Options/frame-ancestors, Referrer-Policy, Permissions-Policy; no `UseHttpsRedirection`.
+- S11 `promap-truck-bans.js:162` puts truckban.eu text (`p.name`, `p.summary`) into innerHTML unescaped (external data → XSS).
 - [x] S12 (done 2026-11-14) `RequireUniqueEmail = false` while sign-in is by e-mail; set true (the forms already check).
-- [ ] S13 No 2FA for administrators (`RequiresTwoFactor` only shows a message). Add TOTP (Identity supports it) at least for Administrator.
-- [ ] S14 Anonymous `POST /api/mobile-errors` (512 KB) without a rate limit: database spam. Add a limiter and a daily cap per IP.
-- [ ] S15 iTrack tokens stored in clear in `telematics_links`; protect with ASP.NET Data Protection (keys already persisted).
-- [ ] S16 App update: the APK is installed without a hash check (Android's signature check is the only guard); compare SHA-256 from `api/mobile/app/latest`.
+- S13 No 2FA for administrators (`RequiresTwoFactor` only shows a message). Add TOTP (Identity supports it) at least for Administrator.
+- S14 Anonymous `POST /api/mobile-errors` (512 KB) without a rate limit: database spam. Add a limiter and a daily cap per IP.
+- S15 iTrack tokens stored in clear in `telematics_links`; protect with ASP.NET Data Protection (keys already persisted).
+- S16 App update: the APK is installed without a hash check (Android's signature check is the only guard); compare SHA-256 from `api/mobile/app/latest`.
 Correctness
-- [ ] C1 `ITrackSyncService.sessions` is a plain Dictionary used by the 15-s loop and by `CheckAsync` from the page at the same time: ConcurrentDictionary.
-- [ ] C2 `/Account/AccessDenied` answers 200 (should be 403), ignores `returnUrl`, "Prijavi se drugim nalogom" goes to the logout confirmation and then to `/` instead of `/login?returnUrl=`.
-- [ ] C3 `/settings` is a static info page open to every signed-in user (drivers too); its "Administracija" link points to `/Admin/Index` (does not exist); permission `settings.manage` is used nowhere.
-- [ ] C4 `vehicle_position_events` grows without limit (iTrack every 15 s + phones): retention or monthly partitions.
+- C1 `ITrackSyncService.sessions` is a plain Dictionary used by the 15-s loop and by `CheckAsync` from the page at the same time: ConcurrentDictionary.
+- C2 `/Account/AccessDenied` answers 200 (should be 403), ignores `returnUrl`, "Prijavi se drugim nalogom" goes to the logout confirmation and then to `/` instead of `/login?returnUrl=`.
+- C3 `/settings` is a static info page open to every signed-in user (drivers too); its "Administracija" link points to `/Admin/Index` (does not exist); permission `settings.manage` is used nowhere.
+- C4 `vehicle_position_events` grows without limit (iTrack every 15 s + phones): retention or monthly partitions.
 - [x] C5 (done 2026-11-13) MAUI: 7 × NU1608 AndroidX version conflicts (Lifecycle 2.9 vs 2.11, Collection 1.5 vs 1.6): runtime crash risk; align the packages.
 Engineering
-- [ ] E1 No CI (no `.github/workflows`): build, tests, `dotnet list package --vulnerable`, Android build on every push.
-- [ ] E2 No `Directory.Build.props` / `Directory.Packages.props` / `global.json`: one SDK, central package versions, `TreatWarningsAsErrors`, `AnalysisLevel latest-recommended` for all 5 projects.
-- [ ] E3 Tests: 16 (EES, bans). None for authorization (who may call what), services, the router, iTrack parsing, the mobile app. Start with integration tests (WebApplicationFactory + Testcontainers Postgres) for S1-S4.
-- [ ] E4 Logging: plain console, no structured logs or tracing; OpenTelemetry (or Serilog) with request id, user, company.
-- [ ] E5 Size: `promap.css` 20,009 lines, `navigation.js` 5,096, `monitoring-index.js` 2,088, `RoutingController.cs` 852 (logic in a controller), `DashboardViewModel.cs` 987.
-- [ ] E6 Several pages are still demo mock-ups like the old profile (check each page against the database before using it).
+- E1 No CI (no `.github/workflows`): build, tests, `dotnet list package --vulnerable`, Android build on every push.
+- E2 No `Directory.Build.props` / `Directory.Packages.props` / `global.json`: one SDK, central package versions, `TreatWarningsAsErrors`, `AnalysisLevel latest-recommended` for all 5 projects.
+- E3 Tests: 16 (EES, bans). None for authorization (who may call what), services, the router, iTrack parsing, the mobile app. Start with integration tests (WebApplicationFactory + Testcontainers Postgres) for S1-S4.
+- E4 Logging: plain console, no structured logs or tracing; OpenTelemetry (or Serilog) with request id, user, company.
+- E5 Size: `promap.css` 20,009 lines, `navigation.js` 5,096, `monitoring-index.js` 2,088, `RoutingController.cs` 852 (logic in a controller), `DashboardViewModel.cs` 987.
+- E6 Several pages are still demo mock-ups like the old profile (check each page against the database before using it).
 
 ## Mobile: done 2026-10-17 (not committed), tested on the emulator (Pixel 7, API 36)
 
@@ -270,8 +326,8 @@ Engineering
 - [x] Manifest: `allowBackup=false`, `POST_NOTIFICATIONS`, dialer query. App icon and web favicon: the truck tile from the web home page.
 - [x] Server (needed by the phone): `CookieOrBearer` scheme in `Program.cs`, extra fields in `/api/driver/portal`.
 - [x] Installed on the real phone (Galaxy SM-S928B, Debug build): sign-in, trip and tracking service work. Release build still to do (nothing to lose now: the app was not installed).
-- [ ] `ViewModels/NavigationViewModel.cs` (about 2100 lines): split into route guidance, voice and offline routing (GPS already moved to `GpsTracker`).
-- [ ] Driver actions (arrive, complete) need a connection; queueing them offline would need a server-side timestamp field (API change).
+- `ViewModels/NavigationViewModel.cs` (about 2100 lines): split into route guidance, voice and offline routing (GPS already moved to `GpsTracker`).
+- Driver actions (arrive, complete) need a connection; queueing them offline would need a server-side timestamp field (API change).
 
 ## Driver, vehicle, trip and order logic: done 2026-10-19 (not committed)
 
@@ -280,9 +336,9 @@ Engineering
 - [x] Every order creates its trip (and an older order without one gets it on save); the trip follows the order's driver, vehicle and planned times.
 - [x] Order: transport price, currency, driver's share (%), cash advance (`Sql/10-order-finance.sql`, adds columns only). Trip details show earning and advance settlement (advance minus the driver's own business expenses, cash or own card); the phone shows them too.
 - [x] Click on a trip row opens the details again (`core/modal.js` never added `.open`). A driver sees only his own trips, without price, budget, driver notes or vehicle history.
-- [ ] Data: account vozac@vozac.com was linked to the profile "Stefan Ilić" through the old admin form (audit 2026-10-18 23:36 UTC), Stefan's e-mail was overwritten with vozac@vozac.com. Fix only with the developer's go-ahead: unlink, restore stefan.ilic@promapcargo.rs, create the profile from the account on Novi vozač.
+- Data: account vozac@vozac.com was linked to the profile "Stefan Ilić" through the old admin form (audit 2026-10-18 23:36 UTC), Stefan's e-mail was overwritten with vozac@vozac.com. Fix only with the developer's go-ahead: unlink, restore stefan.ilic@promapcargo.rs, create the profile from the account on Novi vozač.
 - [x] Driver view checked as vozac@vozac.com (seed password): only his trip, no price/percent/budget/vehicle history, assignment refused (409).
-- [ ] "Dodaj trošak" from the trip details (Finance expense form preset to the trip) not done.
+- "Dodaj trošak" from the trip details (Finance expense form preset to the trip) not done.
 
 ## Mobile and orders: done 2026-10-19 morning (not committed)
 
@@ -290,9 +346,9 @@ Engineering
 - [x] "Novi nalog": route tabs Utovar | Dodaj tačku | Istovar, location search per stop (`api/geocode`) that fills the coordinates; 0/0 refused in the form and on the server.
 - [x] Orders page: the `--orders-*` colour variables were missing (everything bright white); restored on the project tokens, type weights like the other lists.
 - [x] Administrator / dispatcher on the phone: chat with every driver (Poruke), all company trips with details (Tura), account info (Profil), unread badge for drivers' messages.
-- [ ] Order "4" (2026-10-19) was saved with 0/0 coordinates for both stops: open it, pick the locations from the search and save.
-- [ ] Start-up exception on the phone not reproduced (logcat clean on the installed Debug build); waiting for the message or a screenshot.
-- [ ] New mobile features not yet tried on the phone (needs a build and install from Visual Studio).
+- Order "4" (2026-10-19) was saved with 0/0 coordinates for both stops: open it, pick the locations from the search and save.
+- Start-up exception on the phone not reproduced (logcat clean on the installed Debug build); waiting for the message or a screenshot.
+- New mobile features not yet tried on the phone (needs a build and install from Visual Studio).
 
 ## Navigation fixes: 2026-10-19 afternoon, finished 2026-10-30 (not committed)
 
@@ -303,9 +359,9 @@ Engineering
 - [x] Speed: the GPS (Doppler) speed is shown unsmoothed. A truck speedometer reads a few km/h high by design, so a small difference remains.
 - [x] Map style no longer caps tiles at zoom 12 (`promap-dark3.json`, style cache `v13`): each map uses its own max zoom.
 - [x] River drawn too wide: the five `*-nav.pmtiles` were cut again at zoom 14 from Protomaps build 20261029 (2026-10-30, ~8 GB, checksums rewritten). Routing packages untouched. Phones must update their maps in "Offline mape".
-- [ ] `Data/DemoDataSeeder.cs` is not in git: `.gitignore` `/data/` matches `Data/` on Windows. Ask before changing the ignore rule.
+- `Data/DemoDataSeeder.cs` is not in git: `.gitignore` `/data/` matches `Data/` on Windows. Ask before changing the ignore rule.
 - [x] `nav-fixes.diff` and `web-nav-fix.diff` deleted (2026-10-30).
-- [ ] Phone crash reported 2026-10-20 not reproduced (no crash in logcat); waiting for when it happens.
+- Phone crash reported 2026-10-20 not reproduced (no crash in logcat); waiting for when it happens.
 
 ## Done 2026-10-30 (not committed)
 
@@ -330,18 +386,18 @@ Engineering
 ## Next sprint (2026-10-31)
 
 Phone / navigation
-- [ ] Release signing on the phone: uninstall the debug build once (offline maps and sign-in are lost), install the release APK; from then on updates come from the server ("Ažuriraj").
-- [ ] Offline maps on the phones: "Ažuriraj" to the zoom-14 maps (rivers, detail); check rivers and lakes on the road.
-- [ ] Drive test with real GPS: snapping of the arrow to the route, reroute, voice timing, speed (indoors the GPS drifts).
-- [ ] Speed limits per road: the graph has no maxspeed; needs maxspeed in the importer and the offline packages (road data: only with a go-ahead). Today the sign shows the truck's maximum speed from its profile.
-- [ ] Truck ban on the route itself: warn when the ETA in a country falls inside a ban (calendar and country locator exist).
-- [ ] Night/day map style, lane arrows from OSM turn:lanes, junction view for motorway exits, POI icons (fuel, truck parking) along the route.
+- Release signing on the phone: uninstall the debug build once (offline maps and sign-in are lost), install the release APK; from then on updates come from the server ("Ažuriraj").
+- Offline maps on the phones: "Ažuriraj" to the zoom-14 maps (rivers, detail); check rivers and lakes on the road.
+- Drive test with real GPS: snapping of the arrow to the route, reroute, voice timing, speed (indoors the GPS drifts).
+- Speed limits per road: the graph has no maxspeed; needs maxspeed in the importer and the offline packages (road data: only with a go-ahead). Today the sign shows the truck's maximum speed from its profile.
+- Truck ban on the route itself: warn when the ETA in a country falls inside a ban (calendar and country locator exist).
+- Night/day map style, lane arrows from OSM turn:lanes, junction view for motorway exits, POI icons (fuel, truck parking) along the route.
 
 Server / web
-- [ ] Forms Vehicles/New, Drivers/New, Orders/New stay on the JSON API (shared with the phone); add server-side paging to lists over 500 rows.
-- [ ] Health of the offline packages: a test that routes Beograd-Budimpešta on koridor-10 and Beograd-Sarajevo on zapadni-balkan after every rebuild.
-- [ ] Production run on the server: HTTPS (reverse proxy), `docker-compose.prod.yml` secrets, backups of Postgres, then remove `usesCleartextTraffic`.
-- [ ] Tests for the services (DriverAppService, FinanceService, EesService with a test database).
+- Forms Vehicles/New, Drivers/New, Orders/New stay on the JSON API (shared with the phone); add server-side paging to lists over 500 rows.
+- Health of the offline packages: a test that routes Beograd-Budimpešta on koridor-10 and Beograd-Sarajevo on zapadni-balkan after every rebuild.
+- Production run on the server: HTTPS (reverse proxy), `docker-compose.prod.yml` secrets, backups of Postgres, then remove `usesCleartextTraffic`.
+- Tests for the services (DriverAppService, FinanceService, EesService with a test database).
 
 ## Not used: removed 2026-10-31
 - `wwwroot/maps/serbia.pmtiles` (232 MB, OpenMapTiles schema: blank with the Protomaps style; Monitoring now uses `serbia-nav.pmtiles`), `wwwroot/maps/belgrade.mvt`.
@@ -360,9 +416,9 @@ Server / web
 - [x] iTrack, final shape (2026-10-31 evening): links are stored in the database (`telematics_links`, migration `ITrackTelematics`) and added on `/vehicles/itrack` (button "iTrack linkovi" on Vozila and Dispatch): the pasted share link is checked against iTrack, its vehicles are created or matched by registration, the driver named in the description ("/AB490PZ, Rados Rajcic - Programer") is created and put on the vehicle. Every 15 s the latest state goes to `vehicle_telematics` (address, coordinates, speed, time, FMS odometer, battery, fuel 1, fuel 2, total fuel, engine temperature, all sensors as JSON), the odometer also to `vehicles.odometer_km`, every new path point to `vehicle_position_events` (source Telematics). The share link sends no address: street from OSRM nearest (100 m), settlement from the offline place index. Several vehicles: add each link (or one link sharing several vehicles).
 - [x] Dispatch rebuilt on the database: KPI, fleet map and the vehicle list (`/api/dispatch/vehicles`, 15 s); clicking a vehicle zooms the map, shows the 10 fields and draws the path of the last 12 h (`/api/dispatch/vehicles/{id}/track`). Removed: Aktivne ture panel, Operativni događaji, Fleet status, Border watch (own pages exist). Fixed on the way: dispatch chip colours, every Leaflet popup (a zoom-button rule forced 30x30 px).
 - [x] Demo data deleted on request (backup `C:\Users\rale_\promap-backups\demo-data-2026-10-31.sql`): 8 vehicles, 4 drivers, trips, orders, stops, alerts, compliance documents, costs, logs, positions of the deleted vehicles. Kept: company, user accounts, road data. `DemoDataSeeder` runs only with `Seed:DemoData=true` (it used to run in every Development start).
-- [ ] iTrack share link expires 2026-12-31 (login reply `expiry`): make a new link in iTrack, add it on /vehicles/itrack and remove the old one.
-- [ ] Run the iTrack sync in one API only: Docker and a Visual Studio run at the same time both read the links.
-- [ ] User accounts vozac@vozac.com and others still exist without driver profiles (only the profiles were deleted): decide whether to remove them.
+- iTrack share link expires 2026-12-31 (login reply `expiry`): make a new link in iTrack, add it on /vehicles/itrack and remove the old one.
+- Run the iTrack sync in one API only: Docker and a Visual Studio run at the same time both read the links.
+- User accounts vozac@vozac.com and others still exist without driver profiles (only the profiles were deleted): decide whether to remove them.
 
 ## Done 2026-10-31 night (not committed)
 
@@ -374,9 +430,9 @@ Server / web
 - [x] Local start from Visual Studio: database host `postgres`/`localhost` -> `127.0.0.1` (localhost resolved to [::1], Docker publishes IPv4 only); `Routing:OsrmBaseUrl` -> `127.0.0.1:5001`.
 - [x] Out-of-coverage routes (driver report 2026-10-30, Beograd - Budimpešta): the offline catalog carries each package's bounds; the app names the region to download ("Koridor 10") instead of a generic message.
 - [x] App 1.1 (build 2) signed and published (`app-releases/`, now mounted into the API container): phones offer "Ažuriraj".
-- [ ] Phone over adb: TLS refused, the phone must be paired again (Bežično otklanjanje grešaka -> Upari uređaj kodom).
-- [ ] Rivers on the phone: maps were rebuilt at z14; check after "Ažuriraj" in Offline mape (headless Chrome cannot render the WebGL map for a screenshot).
-- [ ] Forms (Vehicles/New, Drivers/New, Orders/New) stay on the JSON API: the same endpoints serve the phone, validation and CSRF are on the server; moving them to OnPost would duplicate the rules.
+- Phone over adb: TLS refused, the phone must be paired again (Bežično otklanjanje grešaka -> Upari uređaj kodom).
+- Rivers on the phone: maps were rebuilt at z14; check after "Ažuriraj" in Offline mape (headless Chrome cannot render the WebGL map for a screenshot).
+- Forms (Vehicles/New, Drivers/New, Orders/New) stay on the JSON API: the same endpoints serve the phone, validation and CSRF are on the server; moving them to OnPost would duplicate the rules.
 
 ## Architecture (2026-10-30 review, discuss first)
 

@@ -127,6 +127,7 @@ public static class ServiceCollectionExtensions
 
         // Fixed phone errors (older build, not seen in the new one) and errors older than 30 days go by themselves.
         services.AddHostedService<MobileErrorCleanupService>();
+        services.AddHostedService<DataRetentionService>();
 
         return services;
     }
@@ -144,6 +145,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<TruckBanSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
         // Live vehicle positions from the company's iTrack share link (off without a token).
+        services.AddSingleton<TelematicsTokenProtector>();
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

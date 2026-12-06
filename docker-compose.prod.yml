@@ -24,4 +24,6 @@ services:
       Cors__Origins__1: ""
       Cors__Origins__2: ""
       Seed__Enabled: "false"
+      # Accounts are made by an administrator (Korisnici i pristup); /Account/Register is off.
+      Accounts__AllowSelfRegistration: "false"
       Seed__DemoData: "false"

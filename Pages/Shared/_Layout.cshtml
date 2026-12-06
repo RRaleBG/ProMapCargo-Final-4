@@ -1,3 +1,4 @@
+@inject IConfiguration Configuration
 @inject IWebHostEnvironment Environment
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
@@ -202,9 +203,12 @@
                         <a asp-page="/Login/Index" class="pm-nav-item @(currentPage == "/Login/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="log-in" aria-hidden="true"></i><span class="pm-nav-label">Prijava</span>
                         </a>
-                        <a asp-page="/Account/Register" class="pm-nav-item @(currentPage == "/Account/Register" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="user-plus" aria-hidden="true"></i><span class="pm-nav-label">Registracija</span>
-                        </a>
+                        @if (ProMapCargo.Api.Pages.Account.RegisterModel.IsEnabled(Configuration))
+                        {
+                            <a asp-page="/Account/Register" class="pm-nav-item @(currentPage == "/Account/Register" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="user-plus" aria-hidden="true"></i><span class="pm-nav-label">Registracija</span>
+                            </a>
+                        }
                     </div>
                 </div>
                 }

@@ -164,7 +164,12 @@
             const title = p.status === "active" ? kind : `${kind} (uskoro)`;
             const box = document.createElement("div");
             box.style.maxWidth = "260px";
-            box.innerHTML = `<strong>${title}: ${p.name}</strong><div>${p.summary} (lokalno vreme)</div>`;
+            // Name and summary come from truckban.eu: text only, never HTML.
+            const head = document.createElement("strong");
+            head.textContent = `${title}: ${p.name ?? ""}`;
+            const summary = document.createElement("div");
+            summary.textContent = `${p.summary ?? ""} (lokalno vreme)`;
+            box.append(head, summary);
             if (p.info) {
                 const info = document.createElement("div");
                 info.style.cssText = "margin-top:6px;white-space:pre-line;font-size:12px;opacity:.85";
