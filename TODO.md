@@ -18,7 +18,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 
 ### 2. Before production (security)
 - [ ] HTTPS: reverse proxy with a certificate, then `usesCleartextTraffic=false` and `Cookie.SecurePolicy = Always` (needs the developer's decision where the server runs and under which name).
-- [ ] Base `docker-compose.yml`: Postgres 5432 published with the password in git, Development mode, seed of admin@admin.com / Admin123!. Production only with `docker-compose.prod.yml`; base compose binds Postgres/OSRM to 127.0.0.1.
+- [x] (2026-12-06) Base `docker-compose.yml`: Postgres and OSRM published on 127.0.0.1 only (not reachable from the LAN). It stays a development file (Development mode, seed, dev password): production only with `docker-compose.prod.yml`.
 - [x] (2026-12-06) S6 `Accounts:AllowSelfRegistration` (default on, with approval as before; off in `docker-compose.prod.yml`): page, menu link and login link follow it.
 - [x] (2026-12-06) S8 The reset link/token is never logged; without an e-mail provider "Zaboravljena lozinka" sends people to their administrator (new password on Korisnici i pristup). Real e-mail: still open (needs SMTP).
 - [ ] S13 Two-step sign-in (TOTP authenticator app) for Administrator and Master.
@@ -27,7 +27,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [x] (2026-12-06) S15 iTrack tokens encrypted (Data Protection, keys in the Docker volume), hash for duplicates, last 6 characters shown; migration `TelematicsTokenProtection`. The sync runs only in the container (`Telematics:ITrack:Enabled`), so a local run never encrypts with other keys; seen on Docker: both links encrypted and syncing.
 - [x] (2026-12-06) S10 Security headers (`Infrastructure/SecurityHeaders.cs`); CSP still allows inline scripts (pages have inline handlers): 29 pages checked, nothing blocked. Strict CSP needs the inline handlers moved to files.
 - [x] (2026-12-06) C1 iTrack sessions: ConcurrentDictionary.
-- [ ] Postgres backups (daily dump, kept 14 days) and the restore steps.
+- [x] (2026-12-06) `scripts/backup-db.ps1`: company data (graph rows left out, rebuildable) + uploaded files, `%USERPROFILE%\promap-backups\db`, kept 14 days, Task Scheduler "ProMap Cargo backup baze" every day 02:30; restore steps in the script. First backup checked with pg_restore --list.
 - [x] (2026-12-06) C4 `DataRetentionService`: GPS positions older than 180 days and sign-in records older than 90 days, daily, in batches.
 
 ### 3. Navigation and phone

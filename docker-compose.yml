@@ -7,8 +7,9 @@ services:
       POSTGRES_DB: promapcargo
       POSTGRES_USER: promap
       POSTGRES_PASSWORD: promap_dev_change_me
+    # Only this computer (Visual Studio run, tools): the database is not reachable from the LAN.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     # Planner/memory tuning for the routing graph (road_edges is large).
@@ -39,7 +40,7 @@ services:
     restart: unless-stopped
     command: ["osrm-routed", "--algorithm", "mld", "/data/srbija-zapadni-balkan.osrm"]
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - ./osm:/data:ro
     mem_limit: "4g"
