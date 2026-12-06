@@ -2,9 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace ProMapCargo.Api.Models;
 
+/// <param name="Code">The authenticator code (or a recovery code) of an account with two-step sign-in; new optional field.</param>
 public sealed record MobileLoginRequest(
     [property: JsonPropertyName("email")] string Email,
-    [property: JsonPropertyName("password")] string Password);
+    [property: JsonPropertyName("password")] string Password,
+    [property: JsonPropertyName("code")] string? Code = null);
 
 public sealed record MobileRefreshTokenRequest(
     [property: JsonPropertyName("refreshToken")] string RefreshToken);

@@ -22,6 +22,7 @@
     <PackageReference Include="Dapper" Version="2.1.89" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
     <PackageReference Include="Npgsql.NetTopologySuite" Version="10.0.3" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Sql/*.sql" CopyToOutputDirectory="PreserveNewest" />

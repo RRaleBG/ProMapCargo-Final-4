@@ -1020,3 +1020,14 @@ body { font-family: var(--pm-font-family); }
   .pm-chat-file { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .pm-chat-file .pm-btn-ghost { display: none; }
 }
+
+/* Prijava u dva koraka (/Account/TwoFactor) */
+.pm-twofactor-steps { margin: 0 0 12px; padding-left: 20px; color: var(--pm-text-muted); font-size: var(--pm-font-sm); line-height: 1.6; }
+.pm-twofactor-qr { display: grid; place-items: center; width: 220px; margin: 8px auto 10px; padding: 10px; border-radius: 12px; background: #fff; }
+.pm-twofactor-qr svg { display: block; width: 200px; height: 200px; }
+.pm-twofactor-key { margin: 0 0 14px; color: var(--pm-text-muted); font-size: var(--pm-font-xs); text-align: center; }
+.pm-twofactor-key code { color: var(--pm-text); font-size: var(--pm-font-sm); letter-spacing: 0.08em; }
+.pm-twofactor-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 10px 0 16px; padding-left: 22px; }
+.pm-twofactor-codes code { color: var(--pm-text); font-size: var(--pm-font-sm); letter-spacing: 0.05em; }
+.pm-twofactor-state { display: flex; align-items: center; gap: 8px; color: var(--pm-text); }
+.pm-twofactor-state svg { width: 18px; height: 18px; color: var(--pm-emerald-300); }

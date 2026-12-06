@@ -43,6 +43,24 @@ public sealed class MobileAuthController( UserManager<ApplicationUser> userManag
             return Unauthorized(new { message = "Pogrešna e-pošta ili lozinka." });
         }
 
+        // Two-step sign-in is on: the phone needs the code too, or it would be a way around it.
+        if (user.TwoFactorEnabled)
+        {
+            var code = ProMapCargo.Api.Identity.TwoFactor.Clean(request.Code);
+            if (code.Length == 0)
+            {
+                return Unauthorized(new { code = "TwoFactorRequired", message = "Unesite kod iz aplikacije za autentifikaciju." });
+            }
+
+            var valid = await userManager.VerifyTwoFactorTokenAsync(user, userManager.Options.Tokens.AuthenticatorTokenProvider, code).ConfigureAwait(false)
+                        || (await userManager.RedeemTwoFactorRecoveryCodeAsync(user, code).ConfigureAwait(false)).Succeeded;
+            if (!valid)
+            {
+                await userManager.AccessFailedAsync(user).ConfigureAwait(false);
+                return Unauthorized(new { code = "TwoFactorInvalid", message = "Kod nije ispravan." });
+            }
+        }
+
         // Registered, but no role yet: the phone gets nothing of the system either.
         if ((await userManager.GetRolesAsync(user).ConfigureAwait(false)).Count == 0)
         {

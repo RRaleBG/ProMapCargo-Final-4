@@ -24,6 +24,12 @@ public sealed class IdentityClaimsFactory(
             identity.AddClaim(new Claim(identity.RoleClaimType, AppRoles.Administrator));
         }
 
+        // Two-step sign-in is on: administrators are not sent to /Account/TwoFactor (TwoFactor.cs).
+        if (user.TwoFactorEnabled)
+        {
+            identity.AddClaim(new Claim(TwoFactor.Claim, "true"));
+        }
+
         if (user.CompanyId.HasValue)
         {
             identity.AddClaim(new Claim("company_id", user.CompanyId.Value.ToString()));

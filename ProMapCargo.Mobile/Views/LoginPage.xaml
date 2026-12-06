@@ -101,6 +101,22 @@
                             </Border>
                         </VerticalStackLayout>
 
+                        <!--  Two-step sign-in: the code of the authenticator app (after the password was accepted)  -->
+                        <VerticalStackLayout IsVisible="{Binding ShowTwoFactor}" Spacing="6">
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Kod iz aplikacije za autentifikaciju" />
+                            <Border Style="{StaticResource PmFieldBorder}">
+                                <Entry
+                                    Keyboard="Numeric"
+                                    MaxLength="16"
+                                    Placeholder="123456"
+                                    ReturnCommand="{Binding LoginCommand}"
+                                    ReturnType="Go"
+                                    SemanticProperties.Description="Kod za prijavu u dva koraka"
+                                    Style="{StaticResource PmEntry}"
+                                    Text="{Binding TwoFactorCode}" />
+                            </Border>
+                        </VerticalStackLayout>
+
                         <Border
                             Padding="12,10"
                             HorizontalOptions="Fill"

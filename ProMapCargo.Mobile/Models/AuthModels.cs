@@ -2,9 +2,11 @@ using System.Text.Json.Serialization;
 
 namespace ProMapCargo.Mobile.Models
 {
+    /// <param name="Code">The authenticator code of an account with two-step sign-in (asked for when the server says TwoFactorRequired).</param>
     public sealed record LoginRequest(
         [property: JsonPropertyName("email")] string Email,
-        [property: JsonPropertyName("password")] string Password);
+        [property: JsonPropertyName("password")] string Password,
+        [property: JsonPropertyName("code"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code = null);
 
     public sealed record LoginResponse(
         [property: JsonPropertyName("accessToken")] string AccessToken,

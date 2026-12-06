@@ -63,6 +63,19 @@ public static class WebApplicationExtensions
                 return;
             }
 
+            // Administrators without two-step sign-in where it is required: only its setup page.
+            if (HttpMethods.IsGet(context.Request.Method) &&
+                context.User.Identity?.IsAuthenticated == true &&
+                ProMapCargo.Api.Identity.TwoFactor.IsRequiredFor(context.User, context.RequestServices.GetRequiredService<IConfiguration>()) &&
+                !ProMapCargo.Api.Identity.TwoFactor.IsOn(context.User) &&
+                context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Mvc.RazorPages.PageActionDescriptor>() is not null &&
+                !path.StartsWithSegments(ProMapCargo.Api.Identity.TwoFactor.SetupPath) &&
+                !path.StartsWithSegments("/Account/Logout"))
+            {
+                context.Response.Redirect(ProMapCargo.Api.Identity.TwoFactor.SetupPath);
+                return;
+            }
+
             await next();
         });
 

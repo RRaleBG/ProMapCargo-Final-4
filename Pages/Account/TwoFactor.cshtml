@@ -1,0 +1,90 @@
+@page "/Account/TwoFactor"
+@model ProMapCargo.Api.Pages.Account.TwoFactorModel
+@{
+    ViewData["Title"] = "Prijava u dva koraka";
+    ViewData["Section"] = "Nalog · Bezbednost";
+}
+
+<div class="pm-auth-main">
+    <section class="pm-auth-card pm-twofactor-card">
+        <div class="pm-auth-card-glow"></div>
+
+        <header class="pm-auth-header">
+            <div>
+                <div class="pm-auth-eyebrow">Nalog · Bezbednost</div>
+                <h1>Prijava u dva koraka</h1>
+                <p>Posle lozinke unosite i šestocifreni kod iz aplikacije na telefonu (Google Authenticator, Microsoft Authenticator).</p>
+            </div>
+            <div class="pm-auth-mark"><i data-lucide="shield-check"></i></div>
+        </header>
+
+        @if (Model.IsRequired && !Model.IsEnabled)
+        {
+            <div class="pm-auth-note" role="alert">
+                <i data-lucide="shield-alert"></i>
+                <span>Za administratore je prijava u dva koraka obavezna. Uključite je da biste nastavili rad.</span>
+            </div>
+        }
+
+        @if (Model.RecoveryCodes.Count > 0)
+        {
+            <div class="pm-auth-note" role="status">
+                <i data-lucide="key-round"></i>
+                <span>Sačuvajte ove rezervne kodove (odštampajte ih ili zapišite). Svaki važi jednom, kad telefon nije pri ruci. Više se neće prikazati.</span>
+            </div>
+            <ol class="pm-twofactor-codes">
+                @foreach (var code in Model.RecoveryCodes)
+                {
+                    <li><code>@code</code></li>
+                }
+            </ol>
+        }
+
+        @if (Model.IsEnabled)
+        {
+            <p class="pm-twofactor-state"><i data-lucide="circle-check"></i> Uključeno. Preostalo rezervnih kodova: <strong>@Model.RecoveryCodesLeft</strong>.</p>
+            <div class="pm-auth-actions">
+                <form method="post" asp-page-handler="RecoveryCodes">
+                    <button class="pm-btn" type="submit"><i data-lucide="refresh-cw"></i><span>Novi rezervni kodovi</span></button>
+                </form>
+            </div>
+            @if (!Model.IsRequired)
+            {
+                <form method="post" asp-page-handler="Disable" class="pm-auth-form" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="pm-validation-summary"></div>
+                    <div class="pm-auth-field">
+                        <label asp-for="Code">Kod iz aplikacije (za isključivanje)</label>
+                        <input asp-for="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" />
+                        <span asp-validation-for="Code" class="field-validation-error"></span>
+                    </div>
+                    <div class="pm-auth-actions">
+                        <button class="pm-btn pm-btn-ghost" type="submit"><i data-lucide="shield-off"></i><span>Isključi</span></button>
+                    </div>
+                </form>
+            }
+        }
+        else
+        {
+            <ol class="pm-twofactor-steps">
+                <li>Instalirajte Google Authenticator ili Microsoft Authenticator na telefon.</li>
+                <li>U aplikaciji dodajte nalog i skenirajte kod, ili ručno unesite ključ.</li>
+                <li>Unesite šestocifreni kod koji aplikacija prikaže.</li>
+            </ol>
+            <div class="pm-twofactor-qr">@Html.Raw(Model.QrSvg)</div>
+            <p class="pm-twofactor-key">Ključ: <code>@Model.Key</code></p>
+
+            <form method="post" asp-page-handler="Enable" class="pm-auth-form" novalidate>
+                <div asp-validation-summary="ModelOnly" class="pm-validation-summary"></div>
+                <div class="pm-auth-field">
+                    <label asp-for="Code">Kod iz aplikacije</label>
+                    <input asp-for="Code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autofocus />
+                    <span asp-validation-for="Code" class="field-validation-error"></span>
+                </div>
+                <div class="pm-auth-actions">
+                    <button class="pm-btn pm-btn-primary" type="submit"><i data-lucide="shield-check"></i><span>Uključi</span></button>
+                    <a class="pm-btn pm-btn-ghost" asp-page="/Account/Manage/Index">Nazad na nalog</a>
+                </div>
+            </form>
+        }
+    </section>
+</div>

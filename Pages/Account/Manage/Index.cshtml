@@ -205,6 +205,15 @@
                     </div>
 
                     <div class="pm-profile-security-item">
+                        <div class="pm-profile-security-icon @(user.TwoFactorEnabled ? "success" : "warning")">@(user.TwoFactorEnabled ? "✓" : "!")</div>
+                        <div>
+                            <strong>Prijava u dva koraka</strong>
+                            <span>@(user.TwoFactorEnabled ? "Uključena (kod iz aplikacije)" : "Isključena")</span>
+                        </div>
+                        <a asp-page="/Account/TwoFactor" class="pm-profile-link-btn pm-btn">@(user.TwoFactorEnabled ? "Podešavanja" : "Uključi")</a>
+                    </div>
+
+                    <div class="pm-profile-security-item">
                         <div class="pm-profile-security-icon @(user.EmailConfirmed ? "success" : "warning")">@(user.EmailConfirmed ? "✓" : "!")</div>
                         <div>
                             <strong>Email</strong>

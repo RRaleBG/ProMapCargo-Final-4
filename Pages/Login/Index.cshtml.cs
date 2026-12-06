@@ -82,7 +82,8 @@ public sealed class IndexModel(
 
         if (result.RequiresTwoFactor)
         {
-            ModelState.AddModelError(string.Empty, "Ovaj nalog zahteva verifikaciju u dva koraka.");
+            // Password is right: the second step, the code of the authenticator app.
+            return RedirectToPage("/Account/LoginWith2fa", new { rememberMe = Input.RememberMe, returnUrl = Input.ReturnUrl });
         }
         else
         {

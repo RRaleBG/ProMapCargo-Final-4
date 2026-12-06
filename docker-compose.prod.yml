@@ -26,4 +26,6 @@ services:
       Seed__Enabled: "false"
       # Accounts are made by an administrator (Korisnici i pristup); /Account/Register is off.
       Accounts__AllowSelfRegistration: "false"
+      # Administrators and Masters sign in with a code from an authenticator app too (/Account/TwoFactor).
+      Accounts__RequireTwoFactorForAdmins: "true"
       Seed__DemoData: "false"
