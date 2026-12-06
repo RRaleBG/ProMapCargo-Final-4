@@ -20519,7 +20519,7 @@ body > .pm-page {
 .pm-chat-first-message p {
   margin: 0;
   color: var(--pm-text, #e6f4ee);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .pm-chat-first-message span {
@@ -20674,7 +20674,7 @@ body > .pm-page {
   color: #92ada2;
   background: rgba(0, 0, 0, 0.14);
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -20682,7 +20682,7 @@ body > .pm-page {
 .finance-dispatcher-table tbody th {
   min-width: 170px;
   color: #e5f4ed;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .finance-dispatcher-table tbody th small {

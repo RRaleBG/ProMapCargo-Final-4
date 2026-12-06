@@ -584,9 +584,6 @@ body { font-family: var(--pm-font-family); }
 }
 .pm-vehicle-detail-subheading:first-of-type { margin-top: 0; }
 
-/* Bold is one weight: <strong> inside an already bold line no longer jumps to 900. */
-strong, b { font-weight: var(--pm-font-weight-bold); }
-
 /* Card and section titles: one style on every page (they were 14/700, 15/700, 15/400, 18/400). */
 :is(.pm-page, .pm-content-inner, .pm-page-content) :is(.pm-card-title, .pm-trip-list-title, h2:not([class]), h3:not([class])) {
   color: var(--pm-text);

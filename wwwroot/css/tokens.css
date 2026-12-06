@@ -171,5 +171,5 @@
 }
 
 /* Bold is one weight on every page, also on those without promap-v2.css (the public start page):
-   <strong> inside an already bold line no longer jumps to 900. */
-strong, b { font-weight: var(--pm-font-weight-bold); }
+   <strong> inside an already bold line no longer jumps to 900 (body: wins over the Tailwind preflight loaded after this file). */
+body strong, body b { font-weight: var(--pm-font-weight-bold); }
