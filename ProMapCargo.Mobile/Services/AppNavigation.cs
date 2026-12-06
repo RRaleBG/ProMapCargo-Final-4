@@ -26,6 +26,8 @@ public static class AppNavigation
     public const string NewTrip = "new-trip";
     // Driver: finished trips with places and earning.
     public const string History = "history";
+    // Driver: photos, signature and recipient of an unloading stop (?stopId=&title=).
+    public const string DeliveryProof = "delivery-proof";
 
     public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 

@@ -152,6 +152,20 @@ public sealed class TripService(ProMapCargoDbContext context, ICurrentUserContex
                 .ToListAsync(ct);
 
         var money = TripFinance.Calculate(trip, order, costs);
+        var stopIds = stops.Select(x => x.Id).ToList();
+        var proofs = stopIds.Count == 0
+            ? new Dictionary<Guid, TripStopProof>()
+            : (await db.DeliveryConfirmations.AsNoTracking()
+                    .Where(x => x.CompanyId == companyId && stopIds.Contains(x.StopId))
+                    .ToListAsync(ct))
+                .GroupBy(x => x.StopId)
+                .ToDictionary(g => g.Key, g =>
+                {
+                    var c = g.OrderByDescending(x => x.ConfirmedAt).First();
+                    return new TripStopProof(c.RecipientName, c.ConfirmedAt,
+                        DriverApp.DriverAppService.ProofFileIds(c.SignatureReference).Cast<Guid?>().FirstOrDefault(),
+                        DriverApp.DriverAppService.ProofFileIds(c.DocumentReference), c.Notes);
+                });
 
         return new TripDetails(
             driverView,
@@ -190,7 +204,7 @@ public sealed class TripService(ProMapCargoDbContext context, ICurrentUserContex
                 order.Pallets,
                 order.Hazmat,
                 ExtractTripNotes(stops),
-                [.. stops.Select(MapStop)]),
+                [.. stops.Select(s => MapStop(s) with { Proof = proofs.GetValueOrDefault(s.Id) })]),
             driver is null ? null : new TripDriverDetails(
                 driver.Id,
                 driver.FullName,

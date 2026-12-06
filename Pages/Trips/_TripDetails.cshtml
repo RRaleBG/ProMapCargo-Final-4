@@ -210,6 +210,26 @@
                                 <strong>@stop.Sequence. @stop.Name</strong>
                                 <span>@TripLabels.StopType(stop.Type) · @TripLabels.StopStatus(stop.Status)@(stop.City is null ? "" : $" · {stop.City}")@(stop.CountryCode is null ? "" : $" · {stop.CountryCode}")</span>
                                 <span>plan @DisplayFormat.DateTime(stop.PlannedAt)@(stop.ArrivedAt is null ? "" : $" · stigao {DisplayFormat.DateTime(stop.ArrivedAt)}")@(stop.Notes is null ? "" : $" · {stop.Notes}")</span>
+                                @if (stop.Proof is { } proof)
+                                {
+                                    <div class="pm-trip-proof">
+                                        <span class="pm-trip-proof-head"><i data-lucide="file-check-2" aria-hidden="true"></i> Dokaz isporuke · @DisplayFormat.DateTime(proof.ConfirmedAt)@(string.IsNullOrWhiteSpace(proof.RecipientName) ? "" : $" · primio {proof.RecipientName}")</span>
+                                        @if (!string.IsNullOrWhiteSpace(proof.Notes))
+                                        {
+                                            <span>@proof.Notes</span>
+                                        }
+                                        <span class="pm-trip-proof-files">
+                                            @foreach (var photo in proof.PhotoFileIds)
+                                            {
+                                                <a href="/api/files/@photo/inline" target="_blank" rel="noopener" title="Slika dokumenta"><img src="/api/files/@photo/inline" alt="Slika dokumenta" loading="lazy" /></a>
+                                            }
+                                            @if (proof.SignatureFileId is { } signature)
+                                            {
+                                                <a href="/api/files/@signature/inline" target="_blank" rel="noopener" title="Potpis primaoca" class="pm-trip-proof-signature"><img src="/api/files/@signature/inline" alt="Potpis primaoca" loading="lazy" /></a>
+                                            }
+                                        </span>
+                                    </div>
+                                }
                             </div>
                         </div>
                     }

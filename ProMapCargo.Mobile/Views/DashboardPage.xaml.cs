@@ -129,9 +129,19 @@ public partial class DashboardPage : ContentPage
 
     private void OnNextStopActionClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
     {
+        var stop = viewModel.NextStop;
+        var completing = stop?.Status is "Arrived" or "InService";
         if (await DisplayAlertAsync("Stanica", viewModel.NextStopConfirmText, viewModel.NextStopActionText, "Otkaži"))
         {
             await viewModel.NextStopActionAsync();
+
+            // Unloading done: the proof of delivery while the recipient is still there.
+            if (completing && stop is { Type: "Unloading" or "LoadingAndUnloading" } &&
+                await DisplayAlertAsync("Dokaz isporuke", "Slikajte CMR / otpremnicu i uzmite potpis primaoca?", "Dodaj dokaz", "Kasnije"))
+            {
+                var title = string.IsNullOrWhiteSpace(stop.City) ? stop.Name : $"{stop.Name}, {stop.City}";
+                await AppNavigation.GoToAsync($"{AppNavigation.DeliveryProof}?stopId={stop.Id:D}&title={Uri.EscapeDataString(title)}");
+            }
         }
     });
 

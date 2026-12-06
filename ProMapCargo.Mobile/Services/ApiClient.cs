@@ -411,7 +411,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
         => SendDriverActionAsync($"api/driver/stops/{stopId}/complete", at is null ? null : new { at }, cancellationToken);
 
     /// <summary>Proof of delivery of a stop: photos of the documents, signature (PNG) and the recipient's name.</summary>
-    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, byte[]? signaturePng, string? recipientName, DateTimeOffset at, CancellationToken cancellationToken)
+    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, byte[]? signaturePng, string? recipientName, DateTimeOffset at, CancellationToken cancellationToken, string? notes = null)
         => await ExecuteWithRetryAsync(async token =>
         {
             using var content = new MultipartFormDataContent();
@@ -430,6 +430,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             }
 
             if (!string.IsNullOrWhiteSpace(recipientName)) content.Add(new StringContent(recipientName.Trim()), "RecipientName");
+            if (!string.IsNullOrWhiteSpace(notes)) content.Add(new StringContent(notes.Trim()), "Notes");
             content.Add(new StringContent(at.ToString("O")), "At");
 
             using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/driver/stops/{stopId:D}/proof"), content, token).ConfigureAwait(false);

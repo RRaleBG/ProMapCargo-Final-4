@@ -1031,3 +1031,11 @@ body { font-family: var(--pm-font-family); }
 .pm-twofactor-codes code { color: var(--pm-text); font-size: var(--pm-font-sm); letter-spacing: 0.05em; }
 .pm-twofactor-state { display: flex; align-items: center; gap: 8px; color: var(--pm-text); }
 .pm-twofactor-state svg { width: 18px; height: 18px; color: var(--pm-emerald-300); }
+
+/* Tura · detalji: proof of delivery under a stop (photos and signature from the phone). */
+.pm-trip-proof { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(65, 205, 164, 0.22); border-radius: 10px; background: rgba(16, 185, 129, 0.07); }
+.pm-trip-proof-head { display: inline-flex; align-items: center; gap: 6px; color: var(--pm-text); font-weight: var(--pm-font-weight-semibold); }
+.pm-trip-proof-head svg { width: 15px; height: 15px; color: var(--pm-emerald-300); }
+.pm-trip-proof-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-trip-proof-files img { display: block; width: 72px; height: 72px; border-radius: 8px; object-fit: cover; background: #fff; }
+.pm-trip-proof-signature img { width: 120px; object-fit: contain; }

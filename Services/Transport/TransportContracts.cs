@@ -121,7 +121,11 @@ public sealed record TripStopDetails(
     DateTimeOffset? CompletedAt,
     int WaitingMinutes,
     int ServiceMinutes,
-    string? Notes);
+    string? Notes,
+    TripStopProof? Proof = null);
+
+/// <summary>The proof of delivery of a stop (phone: photos, signature, recipient); new field 2026-12-06.</summary>
+public sealed record TripStopProof(string? RecipientName, DateTimeOffset ConfirmedAt, Guid? SignatureFileId, List<Guid> PhotoFileIds, string? Notes);
 
 public sealed record TripDriverDetails(
     Guid Id,

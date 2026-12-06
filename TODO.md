@@ -38,10 +38,10 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] Day map style. Voice postponed by the developer.
 
 ### 4. Missing features
-- [ ] Proof of delivery screen on the phone (photos of CMR / delivery note, signature, recipient's name): API exists (`api/driver/stops/{id}/proof`), the app has no screen.
+- [x] (2026-12-06) Proof of delivery: phone screen "Dokaz isporuke" (photos from camera/gallery reduced to 1600 px, signature with a finger, recipient, note), offered after "Završi stanicu" on unloading; kept on the phone without signal (`DeliveryProofQueue`, sent when the connection is back). Web trip details show it under the stop (photos, signature, recipient, time); `TripStopDetails.proof` is a new field. Compiled; not yet tried on the phone. A re-send after a lost answer adds its photos once more (server merges by stop).
 - [ ] Pre-trip check of the vehicle (tyres, lights, damage photos): API + DB + phone + web.
 - [ ] Truck ban on the route: warn when the arrival in a country falls inside a ban.
-- [ ] Duplicate expenses when the answer was lost: client id on `POST api/finance/costs` (new optional field).
+- [x] Duplicate expenses: already done before 2026-12-06 (the phone sends `ClientId`, the server returns the existing cost; unique index company + client id).
 - [ ] `costsAmount` of `api/business/orders/overview` adds currencies together: add totals per currency (new field, old one kept for older apps).
 - [ ] Phone "Flota uživo": vehicle list under the map with details in place, like the web Dispečing.
 

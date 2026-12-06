@@ -53,6 +53,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private readonly ChatClient chat;
     private readonly DrivingTimeTracker drivingTime;
     private readonly StopActionQueue stopActions;
+    private readonly DeliveryProofQueue proofs;
     private string? announcedBundleVersion;
 
     private CancellationTokenSource? loadCancellationTokenSource;
@@ -81,8 +82,10 @@ public sealed class DashboardViewModel : ViewModelBase
         DocumentReminders documentReminders,
         ChatClient chat,
         DrivingTimeTracker drivingTime,
-        StopActionQueue stopActions)
+        StopActionQueue stopActions,
+        DeliveryProofQueue proofs)
     {
+        this.proofs = proofs;
         this.offlineBundles = offlineBundles;
         this.offlineWebCache = offlineWebCache;
         this.apiClient = apiClient;
@@ -312,7 +315,7 @@ public sealed class DashboardViewModel : ViewModelBase
             ? $"Sačuvano {at.ToLocalTime():dd.MM. HH:mm} · bez veze"
             : $"Osveženo {at.ToLocalTime():HH:mm}";
 
-    private DriverPortalStop? NextStop => portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId);
+    public DriverPortalStop? NextStop => portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId);
 
     public bool HasNextStop => HasTrip && NextStop is not null;
 
@@ -497,6 +500,8 @@ public sealed class DashboardViewModel : ViewModelBase
 
     private async Task LoadPortalAsync(CancellationToken cancellationToken)
     {
+        // Proofs of delivery kept without signal go as soon as the server answers again.
+        _ = proofs.FlushAsync();
         try
         {
             var loaded = await apiClient.GetDriverPortalAsync(cancellationToken).ConfigureAwait(false);
