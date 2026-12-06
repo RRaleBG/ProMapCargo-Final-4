@@ -46,8 +46,9 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] Phone "Flota uživo": vehicle list under the map with details in place, like the web Dispečing.
 
 ### 5. Data (go-ahead 2026-12-06)
-- [ ] Three driver profiles for one person ("RALE", "Rados Rajcic", "Rados Rale Rajcic"): merge into the one linked to the account (backup first).
-- [ ] Account vozac@vozac.com was linked to "Stefan Ilić" and overwrote his e-mail: unlink and restore (backup first).
+- [x] (checked 2026-12-06) The three Rados profiles were already merged earlier: one profile "Rados" (DRV-0001), linked to vozac@vozac.com, on PŽ 047-BV.
+- [x] (checked 2026-12-06) "Stefan Ilić" no longer exists (demo data removed 2026-10-31): nothing to restore.
+- [ ] Two profiles "Nemanja Tomic" made 2026-12-05: DRV-002 (nemanja@vozac.com, +381606006337, no account, on the vehicle) and DRV-0002 (nemanjatomic@vozac.com, +38160600337, linked to the account nemanjaTomic@vozac.com, no vehicle). Developer to confirm: merge into DRV-0002 (the one with the account), keep the vehicle and the right phone number.
 - [ ] Order "4" has 0/0 coordinates on both stops: the developer picks the real places (cannot be guessed).
 - [ ] Test accounts proba.odobrenje@… and vozac@vozac.com: kept (no delete in the UI; deleting is irreversible).
 
