@@ -115,6 +115,54 @@ public static class TruckBanSummary
             : new Result("Nema potvrđenih zabrana za danas i naredna dva dana.", "Nema", false, detailText);
     }
 
+    /// <summary>
+    /// The calendar's bans for this truck as UTC windows (each country's local time converted),
+    /// for the check against a route (RouteBans).
+    /// </summary>
+    public static IReadOnlyList<ProMapCargo.OfflineRouting.BanWindow> Windows(TruckBanCalendar? calendar)
+    {
+        if (calendar is null)
+        {
+            return [];
+        }
+
+        var countries = calendar.Countries.ToDictionary(c => c.CountryCode);
+        var windows = new List<ProMapCargo.OfflineRouting.BanWindow>();
+        foreach (var ban in calendar.Bans)
+        {
+            if (!countries.TryGetValue(ban.CountryCode, out var country) ||
+                (country.MinWeightT is { } limit && TruckWeightT <= limit))
+            {
+                continue;
+            }
+
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(country.TimeZone);
+                var day = DateTime.ParseExact(ban.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var start = day.AddMinutes(Minutes(ban.Start));
+                var end = day.AddMinutes(Minutes(ban.End));
+                if (end <= start)
+                {
+                    end = end.AddDays(1); // "22:00–06:00" or "…–24:00"
+                }
+
+                var name = country.NameSr ?? country.CountryName;
+                var label = $"{day.ToString("ddd dd.MM.", Serbian)} {ban.Start}–{ban.End}{(ban.Regional ? " (deo puteva)" : "")}";
+                windows.Add(new ProMapCargo.OfflineRouting.BanWindow(ban.CountryCode, name,
+                    new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(start, DateTimeKind.Unspecified), zone)),
+                    new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(end, DateTimeKind.Unspecified), zone)),
+                    label));
+            }
+            catch (Exception ex) when (ex is TimeZoneNotFoundException or FormatException or ArgumentException)
+            {
+                // A day or clock the app cannot read: that ban is left out of the check.
+            }
+        }
+
+        return windows;
+    }
+
     private static int Minutes(string clock)
     {
         var parts = clock.Split(':');

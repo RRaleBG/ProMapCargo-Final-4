@@ -396,12 +396,21 @@
                     StrokeShape="RoundRectangle 18,18,0,0"
                     StrokeThickness="0"
                     Style="{StaticResource PmMapGlassCard}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto">
                         <Label
                             FontFamily="OpenSansSemibold"
                             FontSize="22"
                             Text="{Binding RouteSummary}"
                             TextColor="{StaticResource TextPrimary}" />
+                        <!--  A truck ban the route runs into (saved ban calendar)  -->
+                        <Label
+                            Grid.Row="3"
+                            Grid.ColumnSpan="2"
+                            Margin="0,6,0,0"
+                            FontSize="13"
+                            IsVisible="{Binding HasRouteBanWarning}"
+                            Text="{Binding RouteBanWarning}"
+                            TextColor="{StaticResource StatusWarning}" />
                         <Label
                             Grid.Row="1"
                             Style="{StaticResource PmMutedLabel}"

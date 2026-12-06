@@ -335,9 +335,9 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             .ToListAsync(ct);
         var costs = await db.TransportCosts.AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value) && x.Status != TransportCostStatus.Rejected)
-            .GroupBy(x => x.TransportOrderId!.Value)
-            .Select(g => new { g.Key, Amount = g.Sum(x => x.Amount) })
-            .ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+            .GroupBy(x => new { Order = x.TransportOrderId!.Value, x.Currency })
+            .Select(g => new { g.Key.Order, g.Key.Currency, Amount = g.Sum(x => x.Amount) })
+            .ToListAsync(ct);
 
         return orders.Select(order =>
         {
@@ -350,7 +350,12 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
                 trip?.Id,
                 trip?.TripNumber,
                 trip?.RouteProgressPercent,
-                costs.TryGetValue(order.Id, out var amount) ? amount : 0);
+                costs.Where(x => x.Order == order.Id && string.Equals(x.Currency, order.Currency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount),
+                costs.Where(x => x.Order == order.Id)
+                    .GroupBy(x => (x.Currency ?? "EUR").ToUpperInvariant())
+                    .OrderBy(g => g.Key == "EUR" ? 0 : 1).ThenBy(g => g.Key)
+                    .Select(g => new CurrencyTotal(g.Key, g.Sum(x => x.Amount)))
+                    .ToList());
         }).ToList();
     }
 

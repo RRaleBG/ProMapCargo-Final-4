@@ -76,6 +76,7 @@ public partial class NavigationViewModel : ViewModelBase
     private string routeSummary = "Ruta još nije izračunata.";
     private string routeEngine = "Ruter: —";
     private string routeSafety = "Provera za kamion u toku";
+    private string routeBanWarning = string.Empty;
     private string routeDiagnosticsSummary = "Nema dijagnostike.";
     private string routeStartSnap = "—";
     private string routeEndSnap = "—";
@@ -785,6 +786,21 @@ public partial class NavigationViewModel : ViewModelBase
         get => routeSafety;
         private set => SetProperty(ref routeSafety, value);
     }
+
+    /// <summary>"Zabrana vožnje · Hrvatska sub 12.12. 07:00–22:00 · ulazite oko 09:40": empty when the route meets no ban.</summary>
+    public string RouteBanWarning
+    {
+        get => routeBanWarning;
+        private set
+        {
+            if (SetProperty(ref routeBanWarning, value))
+            {
+                RaisePropertyChanged(nameof(HasRouteBanWarning));
+            }
+        }
+    }
+
+    public bool HasRouteBanWarning => !string.IsNullOrEmpty(RouteBanWarning);
 
     public string RouteDiagnosticsSummary
     {

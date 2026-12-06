@@ -536,6 +536,7 @@ public partial class NavigationViewModel
             selectedRoute?.Geometry,
             route?.Maneuvers ?? []);
         ReplaceItems(RoutePolylinePoints, routePoints);
+        RouteBanWarning = BanWarning(routePoints, durationSeconds);
         ComputeManeuverPositions();
         PrepareRoadAhead(route);
 
@@ -548,6 +549,27 @@ public partial class NavigationViewModel
         HasRoute = selectedRoute is not null;
         RouteVisualizationChanged?.Invoke(this, EventArgs.Empty);
         StatusText = $"Ruta ažurirana u {DateTime.Now:HH:mm}";
+    }
+
+    // Truck bans the truck would drive into on this route, leaving now (saved ban calendar, works offline).
+    private static string BanWarning(IReadOnlyList<GeoPoint> points, double durationSeconds)
+    {
+        var windows = TruckBanSummary.Windows(TruckBanSummary.LoadSaved());
+        if (windows.Count == 0 || points.Count < 2 || durationSeconds <= 0)
+        {
+            return string.Empty;
+        }
+
+        var legs = ProMapCargo.OfflineRouting.RouteBans.Legs(points.Select(p => (p.Lat, p.Lon)).ToList(), durationSeconds);
+        var bans = ProMapCargo.OfflineRouting.RouteBans.Find(legs, DateTimeOffset.UtcNow, windows);
+        if (bans.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        return "Zabrana vožnje na ruti: " + string.Join("; ", bans.Take(3).Select(b =>
+            $"{b.Ban.CountryName} {b.Ban.Label}, ulazite oko {b.EnterAt.ToLocalTime():HH:mm}"))
+            + (bans.Count > 3 ? $" (+{bans.Count - 3})" : string.Empty);
     }
 
     private async Task RefreshRoutingModeAsync()

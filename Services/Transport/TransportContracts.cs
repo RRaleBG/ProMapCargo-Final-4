@@ -52,7 +52,12 @@ public sealed record OrderOverview(
     Guid? TripId,
     string? TripNumber,
     double? TripProgressPercent,
-    decimal CostsAmount);
+    // In the order's currency only (until 2026-12-06 every currency was added together).
+    decimal CostsAmount,
+    // Every currency apart: "EUR 120, RSD 5000" (new field 2026-12-06).
+    IReadOnlyList<CurrencyTotal>? CostsByCurrency = null);
+
+public sealed record CurrencyTotal(string Currency, decimal Amount);
 
 public sealed record OrderDetails(TransportOrder Order, List<TransportStop> Stops);
 
