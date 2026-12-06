@@ -1,7 +1,8 @@
 @page
 @model ProMapCargo.Api.Pages.Drivers.IndexModel
 @{
-    ViewData["Title"] = "Vozači · ProMap Cargo";
+    ViewData["Title"] = "Vozači";
+    ViewData["Section"] = "Fleet · Vozači";
     var k = Model.Board.Kpi;
     (string Label, int Value, string Meta, string Css, string Icon)[] cards =
     [
@@ -22,10 +23,7 @@
 
         <header class="pm-header pm-page-header">
             <div class="pm-heading">
-                <div class="pm-page-kicker">
-                    <span class="pm-kicker-dot"></span>
-                    Vozači
-                </div>
+                <partial name="_PageHeading" />
                 <p class="pm-subtitle">Radni status, telefon vozača (GPS), vozilo, tura u toku i dokumenta.</p>
             </div>
 

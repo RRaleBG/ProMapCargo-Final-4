@@ -16,9 +16,8 @@ public sealed class RegisterModel(UserManager<ApplicationUser> userManager) : Pa
     [BindProperty]
     public RegisterInput Input { get; set; } = new();
 
-    public void OnGet()
-    {
-    }
+    // Nothing to load: the page is static (every handler is async, as on every other page).
+    public Task OnGetAsync() => Task.CompletedTask;
 
     public async Task<IActionResult> OnPostAsync()
     {

@@ -1,0 +1,10 @@
+@using ProMapCargo.Api.Infrastructure.Web
+@* The same heading on every page: menu group above, the page's own title below (PageTitles). *@
+@{
+    var group = ViewData["Section"]?.ToString();
+}
+@if (!string.IsNullOrWhiteSpace(group))
+{
+    <div class="pm-page-kicker"><span class="pm-kicker-dot"></span>@group</div>
+}
+<h1 class="pm-page-title">@PageTitles.Heading(ViewData["Title"])</h1>

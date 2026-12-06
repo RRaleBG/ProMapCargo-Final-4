@@ -18,6 +18,17 @@ public interface IAlertService
 
 public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext current, AuditWriter audit) : IAlertService
 {
+    public const int DefaultSnoozeHours = 4;
+
+    /// <summary>Snoozed alerts whose time is up are open again (checked whenever alerts are read or counted).</summary>
+    public static Task<int> ReopenExpiredAsync(ProMapCargoDbContext db, Guid companyId, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return db.OperationalAlerts
+            .Where(x => x.CompanyId == companyId && x.Status == "Snoozed" && x.SnoozedUntil != null && x.SnoozedUntil <= now)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Open").SetProperty(x => x.SnoozedUntil, (DateTimeOffset?)null), ct);
+    }
+
     public async Task<object> SetStatusAsync(Guid id, AlertStatusRequest request, CancellationToken ct)
     {
         var companyId = current.CompanyId ?? throw new UnauthorizedAccessException();
@@ -31,7 +42,11 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
         var old = alert.Status;
         alert.Status = request.Status;
         alert.ResolvedAt = request.Status == "Resolved" ? DateTimeOffset.UtcNow : null;
-        audit.Add("Alert." + request.Status, "OperationalAlert", alert.Id, new { alert.Type, Status = alert.Status }, new { Status = old });
+        // "Odloži" always has an end: 4 hours unless asked otherwise, at most 3 days.
+        alert.SnoozedUntil = request.Status == "Snoozed"
+            ? DateTimeOffset.UtcNow.AddHours(Math.Clamp(request.Hours ?? DefaultSnoozeHours, 1, 72))
+            : null;
+        audit.Add("Alert." + request.Status, "OperationalAlert", alert.Id, new { alert.Type, Status = alert.Status, alert.SnoozedUntil }, new { Status = old });
         await db.SaveChangesAsync(ct);
         return new { alert.Id, alert.Status, alert.ResolvedAt };
     }
@@ -60,6 +75,7 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
         if (current.CompanyId is not Guid companyId)
             return new { count = 0 }; // no company: an empty count, not an error
 
+        await ReopenExpiredAsync(db, companyId, ct);
         var count = await db.OperationalAlerts
             .AsNoTracking()
             .Where(x =>
@@ -75,6 +91,7 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
         if (current.CompanyId is not Guid companyId)
             return new List<object>(); // no company: an empty list, not an error
 
+        await ReopenExpiredAsync(db, companyId, ct);
         var query = db.OperationalAlerts
             .AsNoTracking()
             .Where(x => x.CompanyId == companyId);
@@ -112,4 +129,5 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
     }
 }
 
-public sealed record AlertStatusRequest(string Status);
+/// <summary>Hours: only for "Snoozed" (1-72, default 4).</summary>
+public sealed record AlertStatusRequest(string Status, int? Hours = null);

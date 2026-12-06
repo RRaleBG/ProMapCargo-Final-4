@@ -5,7 +5,7 @@
     var invariant = System.Globalization.CultureInfo.InvariantCulture;
     (string Name, string Value)[] rows =
     [
-        (v.Source == "GPS" ? "Adresa (iTrack)" : "Lokacija", v.Address ?? "—"),
+        (v.Source == "GPS" ? "Adresa" : "Adresa (iTrack)", v.Address ?? "—"),
         ("Koordinate", v.Latitude is { } lat && v.Longitude is { } lon ? $"{lat.ToString("0.00000", invariant)}, {lon.ToString("0.00000", invariant)}" : "—"),
         ("Brzina · smer", $"{DisplayFormat.Number(v.SpeedKmh, 0, "km/h")}{(v.Bearing is { } b ? $" · {b:0}°" : "")}"),
         ("Poslednja pozicija", v.FixAt is null ? "—" : $"{DisplayFormat.DateTime(v.FixAt)} ({DisplayFormat.Ago(v.FixAt)})"),

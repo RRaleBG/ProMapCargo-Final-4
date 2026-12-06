@@ -125,5 +125,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.HasIndex(x => x.Token).IsUnique();
             e.HasIndex(x => new { x.UserId, x.ExpiresAt });
         });
+
+        ProMapCargoRelationships.Apply(b);
     }
 }

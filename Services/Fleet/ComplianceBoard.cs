@@ -23,7 +23,7 @@ public sealed record ComplianceBoard(
     public int CountOf(string status) => Vehicles.Count(x => x.Status == status);
 }
 
-/// <summary>Trailers are counted apart; Total, Compliant, Expiring and Blocked are the other vehicles.</summary>
+/// <summary>Total and Compliant are the motor vehicles (trailers counted apart); Expiring and Blocked count trailers too, the same as the filters.</summary>
 public sealed record ComplianceBoardKpi(int Total, int Compliant, int Expiring, int Blocked, int Trailers, int Documents);
 
 public sealed record ComplianceChoice(string Value, string Label);
@@ -311,8 +311,8 @@ public static class ComplianceBoardBuilder
             new ComplianceBoardKpi(
                 motor.Count,
                 motor.Count(x => x.Status == "compliant"),
-                motor.Count(x => x.Status == "expiring"),
-                motor.Count(x => x.Status == "blocked"),
+                vehicles.Count(x => x.Status == "expiring"),
+                vehicles.Count(x => x.Status == "blocked"),
                 vehicles.Count - motor.Count,
                 data.Documents.Count),
             vehicles,

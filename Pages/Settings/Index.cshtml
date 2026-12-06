@@ -1,13 +1,14 @@
 @page "/settings"
+@model ProMapCargo.Api.Pages.Settings.IndexModel
 @{
-    ViewData["Title"] = "Podešavanja · ProMap Cargo";
+    ViewData["Title"] = "Podešavanja";
+    ViewData["Section"] = "Sistem · Podešavanja";
 }
 
 <div class="pm-page pm-page--settings" data-module="settings">
     <header class="pm-page-header pm-header">
         <div class="pm-page-heading">
-            <div class="pm-page-kicker">Sistem</div>
-            <h1 class="pm-page-title">Podešavanja</h1>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">Pregled platforme, korisničkog naloga, navigacije i operativnih kontrola.</p>
         </div>
         <div class="pm-page-actions">
@@ -29,7 +30,10 @@
                     i kompanijski pristup dostupni su administratorima.</p>
                     <div class="pm-page-actions pm-mt-3">
                         <a class="pm-btn pm-btn-secondary" asp-page="/Account/Manage/Index">Otvori profil</a>
-                        <a class="pm-btn pm-btn-ghost" asp-page="/Admin/Index">Administracija</a>
+                        @if (Model.IsAdministrator)
+                        {
+                            <a class="pm-btn pm-btn-ghost" asp-page="/Account/Admin/Index">Administracija</a>
+                        }
                     </div>
                 </div>
             </section>

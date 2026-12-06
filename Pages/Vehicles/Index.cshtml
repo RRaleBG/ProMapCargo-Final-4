@@ -1,14 +1,15 @@
 @page
 @model ProMapCargo.Api.Pages.Vehicles.IndexModel
 @{
-    ViewData["Title"] = "ProMap Cargo · Vozila";
+    ViewData["Title"] = "Vozila";
+    ViewData["Section"] = "Fleet · Vozila";
     var k = Model.Board.Kpi;
     var total = Model.Board.Rows.Count;
     (string Label, int Value, string Meta, string Css, string Icon)[] cards =
     [
         ("Ukupno", k.Total, "vozila bez prikolica", "compliance-kpi-total", "truck"),
         ("Aktivna", k.Active, "status Aktivno", "compliance-kpi-good", "check-check"),
-        ("Dokumenta", k.DocumentsDue, "istekla ili ističu za 30 dana", k.DocumentsDue > 0 ? "compliance-kpi-warning" : "compliance-kpi-good", "triangle-alert"),
+        ("Dokumenta", k.DocumentsDue, "istekla ili ističu za 30 dana (i prikolice)", k.DocumentsDue > 0 ? "compliance-kpi-warning" : "compliance-kpi-good", "triangle-alert"),
         ("Neaktivna", k.Inactive, "neaktivna ili blokirana", "compliance-kpi-danger", "shield-x"),
         ("Prikolice", k.Trailers, "registrovane prikolice", "compliance-kpi-info", "container"),
         ("Servis", k.Maintenance, "na servisu", "compliance-kpi-neutral", "wrench"),
@@ -22,10 +23,7 @@
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker">
-                <span class="pm-kicker-dot"></span>
-                Fleet · Vozila
-            </div>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">Status vozila, vozač, tura u toku, GPS i dokumenta.</p>
         </div>
         <div class="pm-header-actions">

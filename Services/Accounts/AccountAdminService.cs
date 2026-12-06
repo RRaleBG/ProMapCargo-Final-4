@@ -82,6 +82,13 @@ public sealed class AccountAdminService(
             .OrderBy(x => x.FullName)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var dispatchers = await DispatcherOptionsAsync(cancellationToken).ConfigureAwait(false);
+        var assignedDispatcherIds = drivers.Where(x => x.DispatcherUserId is not null).Select(x => x.DispatcherUserId!.Value).Distinct().ToList();
+        var dispatcherNames = assignedDispatcherIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Users.AsNoTracking()
+                .Where(x => x.CompanyId == currentUser.CompanyId && assignedDispatcherIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken).ConfigureAwait(false);
 
         var roles = await roleManager.Roles
             .OrderBy(x => x.Name)
@@ -157,6 +164,8 @@ public sealed class AccountAdminService(
                 ProfileImageUrl = user.ProfileImageUrl,
                 DriverId = linkedDriver?.Id,
                 DriverName = linkedDriver?.FullName,
+                DispatcherUserId = linkedDriver?.DispatcherUserId,
+                DispatcherName = linkedDriver?.DispatcherUserId is Guid dispatcherId ? dispatcherNames.GetValueOrDefault(dispatcherId) : null,
                 IsActive = user.IsActive,
                 IsLocked = isLocked,
                 IsOnline = presenceTracker.IsOnline(user.Id),
@@ -264,6 +273,7 @@ public sealed class AccountAdminService(
             PendingUsers = userRows.Where(x => x.IsPending).OrderBy(x => x.CreatedAt).ToList(),
             Users = pageUsers,
             AvailableRoles = roles,
+            Dispatchers = dispatchers,
             RolePermissions = roles
                 .Select(role => new AccountAdminRolePermissionRow
                 {
@@ -436,9 +446,20 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail("Ime, email i lozinka su obavezni.");
         }
 
-        if (RoleChangeProblem(NormalizeRoles(input.RoleNames), []) is { } roleProblem)
+        var roleNames = NormalizeRoles(input.RoleNames);
+        if (RoleChangeProblem(roleNames, []) is { } roleProblem)
         {
             return AccountAdminOperationResult.Fail(roleProblem);
+        }
+
+        var isDriver = roleNames.Contains(DriverRole, StringComparer.OrdinalIgnoreCase);
+        if (!isDriver && input.DispatcherUserId is not null)
+        {
+            return AccountAdminOperationResult.Fail("Dispečer se može dodeliti samo nalogu sa ulogom Vozač.");
+        }
+        if (input.DispatcherUserId is Guid dispatcherId && !await IsCompanyDispatcherAsync(dispatcherId, companyId, cancellationToken).ConfigureAwait(false))
+        {
+            return AccountAdminOperationResult.Fail("Izabrani dispečer nije aktivan korisnik vaše kompanije sa ulogom Dispečer.");
         }
 
         if (await userManager.FindByEmailAsync(email).ConfigureAwait(false) is not null)
@@ -468,13 +489,14 @@ public sealed class AccountAdminService(
                 : $"/api/files/{photo.Id}");
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var createResult = await userManager.CreateAsync(user, input.Password).ConfigureAwait(false);
         if (!createResult.Succeeded)
         {
             return AccountAdminOperationResult.Fail(string.Join("; ", createResult.Errors.Select(x => x.Description)));
         }
 
-        foreach (var roleName in NormalizeRoles(input.RoleNames))
+        foreach (var roleName in roleNames)
         {
             if (await roleManager.RoleExistsAsync(roleName).ConfigureAwait(false))
             {
@@ -486,8 +508,25 @@ public sealed class AccountAdminService(
             }
         }
 
-        await WriteAuditAsync("User.Create", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName }, cancellationToken).ConfigureAwait(false);
-        return AccountAdminOperationResult.Ok("Korisnik je kreiran.");
+        if (isDriver)
+        {
+            db.Drivers.Add(new Driver
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = user.Id,
+                DispatcherUserId = input.DispatcherUserId,
+                FullName = displayName,
+                Email = email.ToLowerInvariant(),
+                Phone = Clean(input.PhoneNumber),
+                Status = DriverStatus.Active,
+                CreatedAt = DateTimeOffset.UtcNow,
+            });
+        }
+
+        await WriteAuditAsync("User.Create", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName, isDriver, input.DispatcherUserId }, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return AccountAdminOperationResult.Ok(isDriver ? "Korisnik i profil vozača su kreirani." : "Korisnik je kreiran.");
     }
 
     public async Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken)
@@ -739,6 +778,25 @@ public sealed class AccountAdminService(
     /// The account is the source of the driver's name and e-mail: the linked driver profile
     /// follows it. Profiles are created from an account on /drivers/new, not linked here.
     /// </summary>
+    private async Task<IReadOnlyList<AccountAdminDispatcherOption>> DispatcherOptionsAsync(CancellationToken cancellationToken)
+    {
+        if (currentUser.CompanyId is not Guid companyId) return [];
+        var roleIds = db.Roles.Where(x => x.NormalizedName == "DISPATCHER").Select(x => x.Id);
+        var userIds = db.UserRoles.Where(x => roleIds.Contains(x.RoleId)).Select(x => x.UserId);
+        return await db.Users.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.IsActive && userIds.Contains(x.Id))
+            .OrderBy(x => x.DisplayName)
+            .Select(x => new AccountAdminDispatcherOption(x.Id, x.DisplayName))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task<bool> IsCompanyDispatcherAsync(Guid userId, Guid companyId, CancellationToken cancellationToken)
+    {
+        var roleIds = db.Roles.Where(x => x.NormalizedName == "DISPATCHER").Select(x => x.Id);
+        return db.Users.AnyAsync(x => x.Id == userId && x.CompanyId == companyId && x.IsActive &&
+            db.UserRoles.Any(ur => ur.UserId == x.Id && roleIds.Contains(ur.RoleId)), cancellationToken);
+    }
+
     private async Task SyncLinkedDriverAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
         if (user.CompanyId is not Guid companyId)
@@ -896,6 +954,7 @@ public sealed class AccountAdminDashboard
 {
     public AccountAdminSummary Summary { get; set; } = new();
     public IReadOnlyList<AccountAdminUserRow> Users { get; set; } = [];
+    public IReadOnlyList<AccountAdminDispatcherOption> Dispatchers { get; set; } = [];
 
     /// <summary>Registered accounts without a role, oldest first: they see nothing until approved.</summary>
     public IReadOnlyList<AccountAdminUserRow> PendingUsers { get; set; } = [];
@@ -929,6 +988,8 @@ public sealed class AccountAdminUserRow
     public string? ProfileImageUrl { get; set; }
     public Guid? DriverId { get; set; }
     public string? DriverName { get; set; }
+    public Guid? DispatcherUserId { get; set; }
+    public string? DispatcherName { get; set; }
     public bool IsActive { get; set; }
     public bool IsLocked { get; set; }
     public bool IsOnline { get; set; }
@@ -950,7 +1011,8 @@ public sealed record AccountAdminCreateUserInput(
     string? Password,
     string? PhoneNumber,
     IReadOnlyList<string>? RoleNames,
-    IFormFile? ProfileImage);
+    IFormFile? ProfileImage,
+    Guid? DispatcherUserId);
 
 public sealed record AccountAdminUpdateUserInput(
     Guid UserId,
@@ -970,6 +1032,8 @@ public sealed class AccountAdminRolePermissionRow
     public IReadOnlyList<string> AssignedPermissions { get; set; } = [];
     public IReadOnlyList<string> AllPermissions { get; set; } = [];
 }
+
+public sealed record AccountAdminDispatcherOption(Guid Id, string DisplayName);
 
 public sealed class AccountAdminPager
 {

@@ -51,7 +51,7 @@
     <div class="pm-alert-detail-actions">
         @foreach (var action in a.Actions)
         {
-            <button type="button" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" data-alert-status="@action.Status">@action.Label</button>
+            <button type="button" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" data-alert-status="@action.Status" data-alert-hours="@action.Hours">@action.Label</button>
         }
         @if (a.ModuleUrl is not null)
         {

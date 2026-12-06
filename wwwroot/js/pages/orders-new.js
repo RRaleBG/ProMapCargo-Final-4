@@ -693,32 +693,12 @@
             : "Kamion i prikolica idu uz vozača (dodela na strani Vozila).";
     }
 
-    // Drivers with the vehicle each one drives now; the order takes that vehicle.
-    async function loadDrivers(selectedId) {
+    // The drivers (with the vehicle each one drives now) come with the page (Orders/New.cshtml.cs);
+    // here only the chosen one is set and the hint under the list follows it.
+    function loadDrivers(selectedId) {
         const select = $("driverId");
         if (!select) return;
-
-        try {
-            const [drivers, vehicles] = await Promise.all([
-                fetch("/api/business/drivers", { headers: { "Accept": "application/json" }, credentials: "same-origin" }).then(r => r.ok ? r.json() : []),
-                fetch("/api/business/vehicles", { headers: { "Accept": "application/json" }, credentials: "same-origin" }).then(r => r.ok ? r.json() : [])
-            ]);
-            const registrations = new Map((Array.isArray(vehicles) ? vehicles : []).map(v => [String(v.id).toLowerCase(), v.registration]));
-            const keep = selectedId ?? select.value;
-
-            select.querySelectorAll("option:not([value=''])").forEach(option => option.remove());
-            (Array.isArray(drivers) ? drivers : []).forEach(driver => {
-                const option = document.createElement("option");
-                option.value = driver.id;
-                const registration = driver.currentVehicleId ? registrations.get(String(driver.currentVehicleId).toLowerCase()) : null;
-                option.textContent = registration ? `${driver.fullName} · ${registration}` : driver.fullName;
-                if (registration) option.dataset.vehicle = registration;
-                select.appendChild(option);
-            });
-            if (keep) select.value = keep;
-        } catch (error) {
-            console.error("[Orders New] Drivers failed:", error);
-        }
+        if (selectedId) select.value = String(selectedId);
 
         updateDriverHint();
         updateReview();
@@ -901,14 +881,6 @@
             const { order, stops } = await response.json();
             state.editId = order.id;
 
-            document.querySelectorAll(".pm-page-kicker").forEach(kicker => {
-                kicker.textContent = kicker.textContent.replace("Kreiranje", "Izmena").replace("Novi nalog", "Izmena naloga");
-            });
-            document.querySelectorAll(".pm-page-title, .pm-card-title").forEach(title => {
-                title.textContent = title.textContent.replace("Novi transportni nalog", "Izmena naloga " + order.orderNumber)
-                    .replace("Kreiranje transportnog naloga", "Izmena transportnog naloga");
-            });
-
             $("orderNumber").value = order.orderNumber;
             $("customerName").value = order.customerName;
             $("priority").value = priorities[order.priority] || "Normal";
@@ -926,7 +898,7 @@
             $("stops")?.replaceChildren();
             state.stopIndex = 0;
             stops.forEach(stop => createStop({ ...stop, type: state.stopTypes[stop.type]?.[0] || "Other" }));
-            await loadDrivers(order.driverId || null);
+            loadDrivers(order.driverId || null);
             updateReview();
         } catch (error) {
             toast("error", error.message);

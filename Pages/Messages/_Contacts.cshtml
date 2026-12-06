@@ -1,0 +1,38 @@
+@model ProMapCargo.Api.Pages.Messages.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@* Everyone in the company with a role: unread first, then recent, then by name (MessageContacts). *@
+@{
+    var unread = Model.Contacts.Sum(x => x.Unread);
+}
+<p class="pm-chat-summary" id="chatThreadsSummary" data-unread="@unread">
+    <span id="chatShownCount">@Model.Contacts.Count</span> kontakata
+    <span class="pm-chat-summary-unread">@unread nepročitanih</span>
+</p>
+<div class="pm-chat-thread-list" id="chatThreads" role="list">
+    @foreach (var contact in Model.Contacts)
+    {
+        <a class="pm-chat-thread @(contact.UserId == Model.Selected?.UserId ? "active" : "")" role="listitem"
+           href="/messages?user=@contact.UserId" data-user="@contact.UserId" data-search="@contact.Name @contact.Role" aria-current="@(contact.UserId == Model.Selected?.UserId ? "page" : null)">
+            <span class="pm-chat-avatar" aria-hidden="true">
+                @if (!string.IsNullOrWhiteSpace(contact.PhotoUrl))
+                {
+                    <img src="@contact.PhotoUrl" alt="" loading="lazy" />
+                }
+                else
+                {
+                    <i data-lucide="user-round" aria-hidden="true"></i>
+                }
+            </span>
+            <span class="pm-chat-contact-copy">
+                <span class="pm-chat-contact-head"><strong>@contact.Name</strong><small>@contact.Role</small></span>
+                <span class="pm-chat-preview">@(contact.LastText is null ? "Započnite razgovor" : (contact.LastFromMe ? "Vi: " : "") + contact.LastText)</span>
+                <span class="pm-chat-contact-meta">@(contact.LastAt is null ? "" : DisplayFormat.DateTime(contact.LastAt))</span>
+            </span>
+            @if (contact.Unread > 0)
+            {
+                <span class="pm-nav-count info" aria-label="@contact.Unread nepročitanih poruka">@(contact.Unread > 99 ? "99+" : contact.Unread)</span>
+            }
+        </a>
+    }
+    <p class="pm-chat-empty pm-text-muted" data-live-empty hidden>Nema kontakta za uneti pojam.</p>
+</div>

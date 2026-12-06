@@ -5,6 +5,7 @@
   chat with dispatch stays readable under "Ranije poruke".
 -->
 <ContentPage
+    x:Name="MessagesPageRoot"
     x:Class="ProMapCargo.Mobile.Views.MessagesPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -139,7 +140,7 @@
                                     <DataTemplate x:DataType="vm:ContactItem">
                                         <Border Padding="12,10" Style="{StaticResource PmCardBorder}">
                                             <Border.GestureRecognizers>
-                                                <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MessagesViewModel}}, Path=OpenContactCommand}" CommandParameter="{Binding .}" />
+                                                <TapGestureRecognizer Command="{Binding Source={x:Reference MessagesPageRoot}, Path=BindingContext.OpenContactCommand}" CommandParameter="{Binding .}" />
                                             </Border.GestureRecognizers>
                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                                 <Border
@@ -232,7 +233,7 @@
                                 <DataTemplate x:DataType="vm:ChatThreadItem">
                                     <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
                                         <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:MessagesViewModel}}, Path=OpenThreadCommand}" CommandParameter="{Binding .}" />
+                                            <TapGestureRecognizer Command="{Binding Source={x:Reference MessagesPageRoot}, Path=BindingContext.OpenThreadCommand}" CommandParameter="{Binding .}" />
                                         </Border.GestureRecognizers>
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                             <VerticalStackLayout Spacing="2">

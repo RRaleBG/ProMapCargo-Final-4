@@ -19,9 +19,10 @@ public sealed class IndexModel(
     [BindProperty]
     public LoginInput Input { get; set; } = new();
 
-    public void OnGet(string? returnUrl = null)
+    public Task OnGetAsync(string? returnUrl = null)
     {
         Input.ReturnUrl = returnUrl;
+        return Task.CompletedTask;
     }
 
     public async Task<IActionResult> OnPostAsync(string? returnUrl = null)

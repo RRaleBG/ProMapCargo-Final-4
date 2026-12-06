@@ -1,7 +1,9 @@
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using ProMapCargo.Api.Infrastructure.Web;
 using ProMapCargo.Api.Services;
+using ProMapCargo.Api.Services.Administration;
 
 namespace ProMapCargo.Api.Controllers;
 
@@ -21,10 +23,11 @@ public sealed class AuditController(AuditQueries queries) : ControllerBase
 
         if (string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase))
         {
-            var csv = new StringBuilder("Vreme;Korisnik;Akcija;Entitet;ID;Nova vrednost;IP;Izvor\n");
+            // For people (Excel): Serbian names and Belgrade time, the same as the /audit page.
+            var csv = new StringBuilder("Vreme;Korisnik;Akcija;Odnosi se na;ID;Detalji;IP;Izvor\n");
             foreach (var r in rows)
             {
-                csv.AppendLine(string.Join(';', new[] { r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"), r.User, r.Action, r.EntityType, r.EntityId, r.NewValueJson ?? "", r.IpAddress ?? "", r.Source }
+                csv.AppendLine(string.Join(';', new[] { DisplayFormat.DateTime(r.CreatedAt), r.User, AuditLabels.Action(r.Action), AuditLabels.Entity(r.EntityType), r.EntityId, AuditLabels.Details(r.NewValueJson, r.EntityType), r.IpAddress ?? "", r.Source }
                     .Select(v => "\"" + v.Replace("\"", "\"\"") + "\"")));
             }
 

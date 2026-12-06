@@ -3,7 +3,25 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-11-29, navigation and search: audit, then everything recommended done on the developer's go-ahead ("uradi sve po svim preporukama"), not committed; before that 2026-11-16, security S1/S3/S4 fixed; before that 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+Last review: 2026-12-05 evening, everything found that day done on the developer's go-ahead ("uradi sve"), not committed; earlier the same day the whole-web review and Vehicles/Details; before that 2026-11-29, navigation and search: audit, then everything recommended done on the developer's go-ahead ("uradi sve po svim preporukama"), not committed; before that 2026-11-16, security S1/S3/S4 fixed; before that 2026-11-15, R3 finished (every main page rendered by .NET), app 1.1 build 14; before that 2026-11-14, restructuring and audit of every form (field -> validation -> database) (previous: 2026-11-13 MAUI, 2026-11-01 full review).
+
+## Done 2026-12-05 evening (go-ahead "uradi sve što si pronašao"; not committed, API 0/0, 87 tests)
+
+Seen running: working tree on localhost:8090 (run from a separate folder, not bin/Debug), admin, 29 pages at 1500 and 390 px: all 200, no page script error, no sideways overflow. Docker `promap-api` not rebuilt.
+
+- [x] Server graph: graph 1796065918 (imported 2026-11-30, rejected by a cold 5,7 s test) activated by hand: Beograd-Niš 237,5 km, Beograd-Zagreb 395,5 km (0,3 s warm), Beograd-Novi Sad 89,8, Beograd-Skoplje 431,8, Sarajevo-Podgorica 253,9, all PostGIS-AStar. `scripts/update-all.ps1` warms up every tested corridor first.
+- [ ] Old graph 1791838494 kept for rollback (status ready, older activation; ~2,9 M edges, DB 28 GB). Delete with `Sql/06-graph-maintenance.sql` section 2 after a drive test on the new one.
+- [x] One page heading everywhere: `Pages/Shared/_PageHeading.cshtml` (menu group + title), `ViewData["Title"]` = the page ("PŽ 047-BV · Detalji vozila"), `ViewData["Section"]` = the group ("Fleet · Vozila"); `Infrastructure/Web/PageTitles.cs` adds "· ProMap Cargo" to the browser tab and removes it from old titles. Dispečing/Navigacija stay map-first (title only in the tab and breadcrumb).
+- [x] Fonts: Inter shipped (`wwwroot/css/fonts`, @fontsource-variable/inter 5.3.0, OFL); weights 400/500/600/700 only (900/850/800 -> 700, 750/650 -> 600); fixed px sizes in `promap-v2.css` -> the type scale; page title 28 px/700 (24 px on phones); card and section titles 15 px/600; `strong` never 900. Typography block at the end of `promap-v2.css`.
+- [x] Serbian everywhere: `Services/Fleet/VehicleLabels.cs` (type, status, Euro, document, log kind; Vozila uses it too), `Services/Administration/AuditLabels.cs` (actions, entities, fields; ids, nulls and stack traces left out; vehicle/driver enum numbers as words) for /audit, its CSV and the account admin history; Izveštaji (statuses, Belgrade dates, costs per currency instead of EUR sums, "Izuzeci na ruti"); Korisnici i pristup (Aktivan/Neaktivan, KPI texts); početna strana translated; "Pregled", "Nacrt".
+- [x] Vozilo · detalji: active trip from open trips (not `current_trip_id`), document state chips (važi / ističe / isteklo / zamenjen novijim), sub-headings, truck/trailer icon, description without the repeated registration.
+- [x] Database: migration `ForeignKeysAndIndexes` (applied): 69 foreign keys (9 -> 78) with their indexes, audit index (company, newest first). Restrict for history, SetNull for "current" pointers, Cascade for child rows. Left out on purpose: `vehicle_position_events`, `audit_logs`, `*_by_user_id`, stop_id of confirmations/waiting events (see `Data/ProMapCargoRelationships.cs`). 0 broken links before. Docker API checked after: healthy, no FK errors.
+- [x] Address/city search: not in the database (offline place index in memory, already a prefix index; 0,01-0,6 s per query after the first load), so no DB index was needed there.
+- [x] Revizija: sign-in/sign-out events (5.000+) hidden unless the action filter asks for them ("prijav"); filters match the Serbian labels.
+- [x] Counters "Blokirano"/"Ističe" (Usklađenost) and "Dokumenta" (Vozila) count trailers too; document states and the compliance API use the Belgrade date.
+- [ ] Novi nalog still loads drivers and vehicles from the JSON API on open (`orders-new.js`, 965 lines); the other script pages (Dispečing, Usklađenost, Finansije, Poruke, Upozorenja, Moj nalog) are server-rendered with JS only for maps, SignalR, modals and filters (R3 rule).
+- [ ] Docker `promap-api` runs the old code: rebuild (`docker compose up -d --build api`) to publish these changes (the image minifies CSS/JS itself).
+- [ ] "Odloži" on an alert has no end time (needs a column); Upozorenja reads the newest 500 while the bell counts all open ones.
 
 ## Navigacija i pretraga: done 2026-11-29 (go-ahead "uradi sve po svim preporukama"; not committed, not yet tried on a phone)
 

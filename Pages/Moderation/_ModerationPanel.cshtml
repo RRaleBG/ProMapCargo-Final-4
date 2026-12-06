@@ -1,0 +1,116 @@
+@model ProMapCargo.Api.Pages.Moderation.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Pages.Moderation
+@* The chosen request: rendered with the page and by handler Panel when another one is picked. *@
+@{
+    var item = Model.Selected;
+}
+@if (item is null)
+{
+    <div class="detail-header">
+        <div>
+            <span class="panel-kicker">IZABRANI ZAHTEV</span>
+            <h2>Nema zahteva</h2>
+            <span>Kad stigne zahtev za odluku, pojaviće se ovde.</span>
+        </div>
+    </div>
+}
+else
+{
+    var (decisionCss, decisionLabel) = IndexModel.Decision(item.Status);
+    <div data-panel-request="@item.Id">
+        <div class="detail-header">
+            <div>
+                <span class="panel-kicker">IZABRANI ZAHTEV</span>
+                <h2 id="detailTitle">@item.Number · @item.Title</h2>
+                <span id="detailSubtitle">@string.Join(" · ", new[] { item.Vehicle, item.Trip, IndexModel.DomainLabel(item.Domain) }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
+            </div>
+            <span class="risk-badge risk-@item.Risk" id="detailRisk">@IndexModel.RiskLabel(item.Risk) rizik</span>
+        </div>
+
+        @if (item.Risk == "high" && item.IsPending)
+        {
+            <div class="detail-warning" id="detailWarning">
+                <span>!</span>
+                <div>
+                    <strong>@(item.Domain == "safety" ? "Promena utiče na bezbednost vozača" : "Zahtev visokog rizika")</strong>
+                    <p>Odobrenje mora biti zasnovano na dokumentovanom razlogu. Odluka se upisuje u audit trail.</p>
+                </div>
+            </div>
+        }
+
+        <div class="detail-grid">
+            <div class="detail-card"><span>Podnosilac</span><strong>@(item.RequestedByName ?? "—")</strong><small>@IndexModel.DomainLabel(item.Domain)</small></div>
+            <div class="detail-card"><span>Primljeno</span><strong>@DisplayFormat.Time(item.CreatedAt)</strong><small>@DisplayFormat.Local(item.CreatedAt).ToString("dd.MM.yyyy.", DisplayFormat.Culture)</small></div>
+            <div class="detail-card"><span>Vozilo</span><strong>@(item.Vehicle ?? "—")</strong><small>vozilo zahteva</small></div>
+            <div class="detail-card"><span>Tura</span><strong>@(item.Trip ?? "—")</strong><small>tura zahteva</small></div>
+        </div>
+
+        <section class="change-section pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">IZMENA</span><h3>Šta se menja</h3></div>
+                <span class="change-label">PRE → POSLE</span>
+            </div>
+            <div class="change-comparison">
+                <div><span>Trenutno</span><strong>Bez izmene</strong><small>važeći plan</small></div>
+                <div class="change-arrow">→</div>
+                <div class="after"><span>Predloženo</span><strong>@item.Title</strong><small>@(item.ImpactSummary ?? "—")</small></div>
+            </div>
+            <div class="reason-box"><span>Obrazloženje</span><p>@(item.Description ?? "—")</p></div>
+        </section>
+
+        <section class="policy-checks pm-card">
+            <div class="section-heading"><div><span class="panel-kicker">PROVERE</span><h3>Provere pre odluke</h3></div></div>
+            <div>
+                <label><span class="check-ok">✓</span>Podnosilac je evidentiran</label>
+                <label><span class="@(item.Vehicle is null ? "check-warn" : "check-ok")">@(item.Vehicle is null ? "!" : "✓")</span>@(item.Vehicle is null ? "Zahtev nije vezan za vozilo" : "Zahtev je vezan za vozilo")</label>
+                <label><span class="check-ok">✓</span>Zahtev ima audit ID @item.Number i vreme prijema</label>
+                <label><span class="@(item.Risk == "high" ? "check-warn" : "check-ok")">@(item.Risk == "high" ? "!" : "✓")</span>@(item.Risk == "high" ? "Visok rizik: potrebna obrazložena odluka" : "Rizik ne zahteva dodatnu potvrdu")</label>
+            </div>
+        </section>
+
+        <section class="decision-panel pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">ODLUKA</span><h3>Odluka moderatora</h3></div>
+                <span class="decision-identity">@(Model.User.FindFirst("display_name")?.Value ?? Model.User.Identity?.Name ?? "Moderator")</span>
+            </div>
+            @if (item.IsPending && Model.CanDecide)
+            {
+                <form method="post" asp-page-handler="Decide" asp-route-id="@item.Id">
+                    <textarea name="note" maxlength="2000" placeholder="Obrazloženje je obavezno za odbijanje ili vraćanje zahteva..."></textarea>
+                    <div class="decision-actions">
+                        <button class="decision-btn decision-approve pm-btn" name="decision" value="approved" type="submit">✓ Odobri</button>
+                        <button class="decision-btn decision-changes pm-btn" name="decision" value="changes" type="submit">↺ Traži izmene</button>
+                        <button class="decision-btn decision-reject pm-btn" name="decision" value="rejected" type="submit">× Odbij</button>
+                    </div>
+                </form>
+            }
+            else if (item.IsPending)
+            {
+                <p class="pm-muted">Odluku donosi moderator, dispečer ili administrator.</p>
+            }
+            else
+            {
+                <p><span class="status-badge @decisionCss">@decisionLabel</span> @item.DecisionNote</p>
+            }
+        </section>
+
+        <section class="audit-preview pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">ISTORIJA</span><h3>Istorija zahteva</h3></div>
+                <a href="/audit?entity=@item.Id">Kompletan audit →</a>
+            </div>
+            <div>
+                <div class="audit-item"><i></i><div><strong>Zahtev kreiran</strong><span>@(item.RequestedByName ?? "—") · @DisplayFormat.DateTime(item.CreatedAt)</span></div></div>
+                @if (item.IsPending)
+                {
+                    <div class="audit-item"><i class="audit-current"></i><div><strong>Čeka odluku moderatora</strong><span>@DisplayFormat.Ago(item.CreatedAt)</span></div></div>
+                }
+                else
+                {
+                    <div class="audit-item"><i class="audit-current"></i><div><strong>@decisionLabel@(item.DecisionNote is null ? "" : ": " + item.DecisionNote)</strong><span>@(item.DecidedByName ?? "—") · @DisplayFormat.DateTime(item.DecidedAt)</span></div></div>
+                }
+            </div>
+        </section>
+    </div>
+}

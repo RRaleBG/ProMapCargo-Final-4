@@ -1,7 +1,8 @@
 @page "/finance"
 @model ProMapCargo.Api.Pages.Finance.IndexModel
 @{
-    ViewData["Title"] = "Finansije · ProMap Cargo";
+    ViewData["Title"] = "Finansije";
+    ViewData["Section"] = "Analitika · Finansije";
     var b = Model.Board;
     var k = b.Kpi;
     var trip = b.ActiveTrip;
@@ -39,7 +40,7 @@
     ========================================================== -->
     <section class="finance-page-header finance-reveal pm-page-header pm-header pm-reveal">
 
-        <div class="finance-kicker"></div>
+        <div class="pm-page-heading"><partial name="_PageHeading" /></div>
 
         <div class="finance-header-actions pm-page-actions">
             <a class="finance-btn pm-btn" href="@self" id="financeRefreshButton">
@@ -88,6 +89,53 @@
         </div>
 
     </section>
+
+    @if (b.CompanySummary is { } company)
+    {
+        <section class="finance-company-overview pm-card pm-panel" aria-labelledby="financeCompanyTitle">
+            <header class="finance-card-header">
+                <div>
+                    <div class="finance-card-kicker">PREGLED KOMPANIJE</div>
+                    <h2 id="financeCompanyTitle">Finansije po dispečeru</h2>
+                    <p>Po trenutno dodeljenom dispečeru; operativni troškovi su odvojeni po valuti, bez dnevnica/isplata i odbijenih stavki.</p>
+                </div>
+                <span class="finance-status finance-status-info">Administrator · cela kompanija</span>
+            </header>
+            <div class="finance-company-kpis">
+                <div><span>Vozači</span><strong>@company.Drivers</strong></div>
+                <div><span>Vozila</span><strong>@company.Vehicles</strong></div>
+                <div><span>Ture</span><strong>@company.Trips</strong></div>
+                <div><span>Odobreno / isplaćeno</span><strong>@company.Spent.Text</strong></div>
+                <div><span>Na čekanju · @company.PendingCount</span><strong>@company.Pending.Text</strong></div>
+            </div>
+            <div class="finance-dispatcher-table-wrap">
+                <table class="finance-dispatcher-table">
+                    <thead>
+                        <tr><th scope="col">Dispečer / grupa</th><th scope="col">Vozači</th><th scope="col">Ture</th><th scope="col">Troškovi · odobreno</th><th scope="col">Na čekanju</th></tr>
+                    </thead>
+                    <tbody>
+                        @if (company.Dispatchers.Count == 0)
+                        {
+                            <tr><td colspan="5">Nema evidentiranih dispečera ni nedodeljenih finansijskih stavki.</td></tr>
+                        }
+                        @foreach (var dispatcher in company.Dispatchers)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    @dispatcher.DispatcherName
+                                    <small>@dispatcher.CostCount stavki · @dispatcher.PendingCount na čekanju</small>
+                                </th>
+                                <td>@dispatcher.DriverCount</td>
+                                <td>@dispatcher.TripCount</td>
+                                <td>@dispatcher.Spent.Text</td>
+                                <td>@dispatcher.Pending.Text</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
 
     <!-- =========================================================
          KPI
@@ -378,7 +426,7 @@
                         <h2>Finansijske transakcije</h2>
 
                         <p>
-                            Kompletan pregled troškova, isplata i finansijskih promena.
+                            Najnovijih do 1.000 transakcija; zbirni pregled iznad obuhvata sve evidentirane stavke.
                         </p>
                     </div>
 

@@ -46,7 +46,12 @@ public sealed class AlertQueries(ProMapCargoDbContext db, ICurrentUserContext cu
 
     private async Task<AlertBoardData> LoadAsync(Guid companyId, CancellationToken ct)
     {
-        var alerts = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedAt).Take(Limit).ToListAsync(ct);
+        await AlertService.ReopenExpiredAsync(db, companyId, ct);
+        // The newest alerts, plus every one that is not resolved yet: the bell counts all open
+        // alerts, so the page must never leave an open one out because it is older than the limit.
+        var newest = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedAt).Take(Limit).ToListAsync(ct);
+        var unresolved = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status != "Resolved").ToListAsync(ct);
+        var alerts = newest.Concat(unresolved).DistinctBy(x => x.Id).OrderByDescending(x => x.CreatedAt).ToList();
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => new AlertTrip(x.TripNumber, x.CurrentLatitude, x.CurrentLongitude), ct);

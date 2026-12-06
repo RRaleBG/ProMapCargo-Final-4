@@ -1,38 +1,37 @@
 @page "/messages"
 @model ProMapCargo.Api.Pages.Messages.IndexModel
 @{
-    ViewData["Title"] = "Poruke · ProMap Cargo";
+    ViewData["Title"] = "Poruke";
+    ViewData["Section"] = "Kontrola · Poruke";
 }
 
-<div class="pm-page pm-page--messages" data-module="messages">
+<div class="pm-page pm-page--messages" data-module="messages" data-selected="@Model.Selected?.UserId">
+    <header class="pm-header pm-page-header pm-messages-heading">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Razgovori sa vozačima i kolegama iz firme.</p>
+        </div>
+    </header>
 
     <div class="pm-chat">
-        <section class="pm-card pm-chat-threads" aria-label="Vozači">
+        <section class="pm-card pm-chat-threads" aria-label="Kontakti"
+                 data-live-list data-live-rows=".pm-chat-thread[data-user]" data-live-count="#chatShownCount" data-live-count-text="{shown}">
             <header class="pm-card-header">
                 <div>
-                    <h2 class="pm-card-title">Vozači</h2>
-                    <p class="pm-card-subtitle" id="chatThreadsSummary">Učitavanje…</p>
+                    <h2 class="pm-card-title">Osobe</h2>
                 </div>
             </header>
-            <div class="pm-chat-thread-list" id="chatThreads" role="list"></div>
+            <div class="pm-search-wrap pm-chat-search">
+                <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
+                <input class="pm-search-input" type="search" data-live-search placeholder="Pretraži ime ili ulogu…" autocomplete="off" aria-label="Pretraga osoba" />
+            </div>
+            <div id="chatContacts">
+                <partial name="_Contacts" model="Model" />
+            </div>
         </section>
 
-        <section class="pm-card pm-chat-conversation" aria-label="Razgovor">
-            <header class="pm-card-header">
-                <div>
-                    <h2 class="pm-card-title" id="chatTitle">Izaberite vozača</h2>
-                    <p class="pm-card-subtitle" id="chatSubtitle">Poruke se prikazuju ovde.</p>
-                </div>
-            </header>
-            <div class="pm-chat-messages" id="chatMessages" aria-live="polite"></div>
-            <form class="pm-chat-compose" id="chatForm" autocomplete="off">
-                <input class="pm-input" id="chatText" type="text" maxlength="2000" placeholder="Napišite poruku vozaču…" disabled />
-                <button class="pm-btn pm-btn-primary" type="submit" id="chatSend" disabled>Pošalji</button>
-            </form>
+        <section class="pm-card pm-chat-conversation" aria-label="Razgovor" id="chatConversation">
+            <partial name="_Conversation" model="Model" />
         </section>
     </div>
 </div>
-
-@section Scripts {
-    <script src="~/js/pages/messages-index.js" asp-append-version="true" defer></script>
-}

@@ -1,0 +1,45 @@
+@model ProMapCargo.Api.Pages.Reports.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@* The chosen report: rendered with the page and again by handler Report (type or period changed). *@
+@if (Model.Problem is { } problem)
+{
+    <div class="pm-card-body"><p class="pm-error" role="alert">@problem</p></div>
+}
+else if (Model.Report is { } report)
+{
+    <header class="pm-card-header">
+        <div>
+            <h2 class="pm-card-title" id="reportTitle">@report.Title</h2>
+            <p class="pm-card-subtitle" id="reportPeriod">
+                @DisplayFormat.Local(report.From).ToString("d.M.yyyy.", DisplayFormat.Culture) – @DisplayFormat.Local(report.To).ToString("d.M.yyyy.", DisplayFormat.Culture) · @report.Rows.Count redova
+            </p>
+        </div>
+    </header>
+    <div class="pm-table-wrap">
+        <table class="pm-table">
+            <thead>
+                <tr>
+                    @foreach (var column in report.Columns)
+                    {
+                        <th scope="col">@column</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @if (report.Rows.Count == 0)
+                {
+                    <tr><td colspan="@report.Columns.Length">Nema podataka za izabrani period.</td></tr>
+                }
+                @foreach (var row in report.Rows)
+                {
+                    <tr>
+                        @foreach (var cell in row)
+                        {
+                            <td>@cell</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

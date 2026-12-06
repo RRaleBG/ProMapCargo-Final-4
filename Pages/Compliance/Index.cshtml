@@ -1,7 +1,8 @@
 @page "/compliance"
 @model ProMapCargo.Api.Pages.Compliance.IndexModel
 @{
-    ViewData["Title"] = "ProMap Cargo · Usklađenost";
+    ViewData["Title"] = "Usklađenost";
+    ViewData["Section"] = "Kontrola · Usklađenost";
     var board = Model.Board;
     var k = board.Kpi;
     var total = board.Vehicles.Count;
@@ -11,7 +12,7 @@
         ("Ukupno vozila", k.Total, "aktivna flota", "compliance-kpi-total", "truck"),
         ("Ispravna", k.Compliant, "bez kritičnih problema", "compliance-kpi-good", "circle-check"),
         ("Ističe uskoro", k.Expiring, "dokumenti u narednih 30 dana", "compliance-kpi-warning", "triangle-alert"),
-        ("Blokirano", k.Blocked, "zahtevaju važeći dokument", "compliance-kpi-danger", "shield-x"),
+        ("Blokirano", k.Blocked, "vozila i prikolice bez važećeg dokumenta", "compliance-kpi-danger", "shield-x"),
         ("Prikolice", k.Trailers, "registrovane prikolice", "compliance-kpi-info", "trailer"),
         ("Dokumenti", k.Documents, "evidentiranih zapisa", "compliance-kpi-neutral", "file-text"),
     ];
@@ -34,10 +35,7 @@
     <header class="pm-header pm-page-header">
 
         <div class="pm-heading">
-            <div class="pm-page-kicker">
-                <span class="pm-kicker-dot"></span>
-                Usklađenost
-            </div>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">
                 Pregled i upravljanje dokumentacijom vozila, prikolica i opreme. Obezbedite da sva vozila u floti budu u skladu sa zakonskim propisima i bez kritičnih problema.
             </p>

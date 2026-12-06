@@ -18,7 +18,10 @@ public sealed class ResetPasswordModel(UserManager<ApplicationUser> userManager)
     [BindProperty]
     public ResetPasswordInput Input { get; set; } = new();
 
-    public IActionResult OnGet(string? email, string? token)
+    public Task<IActionResult> OnGetAsync(string? email, string? token)
+        => Task.FromResult(Open(email, token));
+
+    private IActionResult Open(string? email, string? token)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
         {

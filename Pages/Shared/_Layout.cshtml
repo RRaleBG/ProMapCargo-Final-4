@@ -2,7 +2,7 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
-    var pageTitle = ViewData["Title"]?.ToString() ?? "ProMap Cargo";
+    var pageTitle = ProMapCargo.Api.Infrastructure.Web.PageTitles.Heading(ViewData["Title"]);
     var pageAssetKey = (ViewData["PageAssetKey"]?.ToString() ?? currentPage.Trim('/').Replace('/', '-').ToLowerInvariant());
     var webRootPath = string.IsNullOrWhiteSpace(Environment.WebRootPath)
         ? System.IO.Path.Combine(Environment.ContentRootPath, "wwwroot")
@@ -34,14 +34,13 @@
 
 <!DOCTYPE html>
 <html lang="sr">
-
 <head>
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#031c18" />
     <meta name="application-name" content="ProMap Cargo" />
-    <title>@pageTitle</title>
+    <title>@ProMapCargo.Api.Infrastructure.Web.PageTitles.Document(ViewData["Title"])</title>
 
     <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
@@ -59,7 +58,7 @@
     @await RenderSectionAsync("Head", required: false)
 </head>
 
-<body class="pm-body antialiased text-pm-text @(isEmbeddedNavigationShell ? " pm-embedded-mobile-shell" : string.Empty)">
+<body class="pm-body antialiased text-pm-text @(isEmbeddedNavigationShell ? " pm-embedded-mobile-shell" : string.Empty)" data-user-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
     <input type="checkbox" id="pm-sidebar-toggle" class="pm-sidebar-toggle-input" aria-hidden="true" />
 
     <div class="pm-app-shell bg-transparent">
@@ -234,7 +233,14 @@
 
                 <div class="pm-topbar-right">
                     <div class="pm-system-indicator" data-system-status role="status"><span class="pm-status-dot"></span><span data-system-status-text>Sistem online</span></div>
-                    <a asp-page="/Alerts/Index" class="pm-topbar-action pm-notification" aria-label="Obaveštenja">
+                    @if (canDispatch)
+                    {
+                        <a asp-page="/Messages/Index" class="pm-topbar-action pm-topbar-messages" aria-label="Poruke">
+                            <i class="pm-notification-icon" data-lucide="message-square-text" aria-hidden="true"></i>
+                            <span class="pm-notification-badge pm-message-notification-badge" data-message-count hidden>0</span>
+                        </a>
+                    }
+                    <a asp-page="/Alerts/Index" class="pm-topbar-action pm-notification" aria-label="Upozorenja">
                         <i class="pm-notification-icon" data-lucide="bell" aria-hidden="true"></i>
                         <span class="pm-notification-badge" data-alert-count hidden>0</span>
                     </a>
@@ -320,9 +326,11 @@
 <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
 <script src="~/js/core/modal.js" asp-append-version="true" defer></script>
 <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
+
 @* Live search and filters of every list page (data-live-list / data-live-server). *@
 <script src="~/lib/jquery/jquery.min.js" asp-append-version="true" defer></script>
 <script src="~/js/core/live-search.js" asp-append-version="true" defer></script>
+
 @* The bell asks for the alert count: only for accounts that may read alerts (a driver got 403 on every page). *@
 @if (canDispatch || Can("alerts.manage") || Can("compliance.manage"))
 {
@@ -331,6 +339,7 @@
 <script src="~/js/services/messages.js" asp-append-version="true" defer></script>
 <script src="~/js/app.js" asp-append-version="true" defer></script>
 <script src="~/lib/leaflet/leaflet.js" asp-append-version="true" defer></script>
+
 @if (includePageJs)
 {
     <script src="~/js/pages/@(pageAssetKey).js" asp-append-version="true" defer></script>

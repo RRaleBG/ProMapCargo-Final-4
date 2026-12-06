@@ -3,16 +3,26 @@
 @model ProMapCargo.Api.Pages.Drivers.DetailsModel
 @{
     var d = Model.Driver;
-    ViewData["Title"] = d.FullName;
+    ViewData["Title"] = $"{d.FullName} · Detalji vozača";
+    ViewData["Section"] = "Fleet · Vozači";
     var docCss = new Dictionary<string, string> { ["ok"] = "active", ["soon"] = "leave", ["expired"] = "suspended", ["missing"] = "inactive" };
 }
 
 <div class="pm-page pm-page--drivers">
     <div class="pm-page-content">
+        <header class="pm-header pm-page-header">
+            <div class="pm-heading">
+                <partial name="_PageHeading" />
+                <p class="pm-page-subtitle">Radni status, vozilo, tura, dokumenta, EES boravak i troškovi vozača.</p>
+            </div>
+            <div class="pm-header-actions">
+                <a href="/drivers?driver=@d.Id" class="pm-btn">Nazad na vozače</a>
+            </div>
+        </header>
         <header class="pm-dd-head">
             <div class="pm-driver-profile-avatar">@d.Initials</div>
             <div class="pm-dd-head-main">
-                <h1 class="pm-dd-name">@d.FullName</h1>
+                <h2 class="pm-dd-name">@d.FullName</h2>
                 <div class="pm-dd-meta">
                     <span class="pm-driver-status @d.StatusCss" title="Radni status"><span class="pm-driver-status-dot"></span>@d.StatusLabel</span>
                     <span class="pm-driver-gps @d.PhoneState" title="Telefon vozača (GPS)"><span class="pm-driver-gps-dot"></span>@d.PhoneLabel</span>
@@ -30,7 +40,6 @@
                     <a class="pm-btn pm-btn-sm" href="/dispatch?vehicle=@mapVehicleId">Na mapi</a>
                 }
                 <a class="pm-btn pm-btn-sm" href="/drivers/new?id=@d.Id">Izmeni podatke</a>
-                <a class="pm-btn pm-btn-sm" href="/drivers?driver=@d.Id">Nazad</a>
             </div>
         </header>
 

@@ -1,0 +1,69 @@
+@model ProMapCargo.Api.Pages.Messages.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@* The open conversation: header, messages (mine on the right) and the form to answer. *@
+@{
+    var other = Model.Selected;
+    var me = Model.MyUserId;
+}
+<header class="pm-card-header pm-chat-conversation-header">
+    @if (other is not null)
+    {
+        <span class="pm-chat-avatar pm-chat-avatar--large" aria-hidden="true">
+            @if (!string.IsNullOrWhiteSpace(other.PhotoUrl))
+            {
+                <img src="@other.PhotoUrl" alt="" />
+            }
+            else
+            {
+                <i data-lucide="user-round" aria-hidden="true"></i>
+            }
+        </span>
+    }
+    <div class="pm-chat-conversation-title">
+        <h2 class="pm-card-title" id="chatTitle">@(other?.Name ?? "Izaberite osobu")</h2>
+        <p class="pm-card-subtitle" id="chatSubtitle">@(other is null ? "Izaberite kontakt da biste otvorili razgovor." : other.Role)</p>
+    </div>
+    @if (other is not null)
+    {
+        <span class="pm-chat-secure-label"><i data-lucide="building-2" aria-hidden="true"></i> Interni razgovor</span>
+    }
+</header>
+<div class="pm-chat-messages" id="chatMessages" aria-live="polite" data-user="@other?.UserId">
+    @if (other is not null && Model.Conversation.Count == 0)
+    {
+        <div class="pm-chat-first-message"><i data-lucide="messages-square" aria-hidden="true"></i><p>Još nema poruka.</p><span>Započnite razgovor sa @other.Name.</span></div>
+    }
+    @foreach (var message in Model.Conversation)
+    {
+        var mine = message.SenderUserId == me;
+        <div class="pm-chat-bubble @(mine ? "from-dispatch" : "from-driver")">
+            @if (!string.IsNullOrWhiteSpace(message.Text))
+            {
+                <div>@message.Text</div>
+            }
+            @if (message.Attachment is { } file)
+            {
+                <div>
+                    @if (file.IsImage)
+                    {
+                        <a class="pm-chat-attachment-image" href="@file.Url" target="_blank" rel="noopener"><img src="@file.Url" alt="@file.Name" loading="lazy" /></a>
+                    }
+                    else
+                    {
+                        <a class="pm-chat-attachment-file" href="@file.Url?download=1"><i data-lucide="paperclip" aria-hidden="true"></i> @file.Name</a>
+                    }
+                </div>
+            }
+            <div class="pm-chat-bubble-meta">
+                @(mine ? "Vi" : message.SenderName ?? other?.Name) · @DisplayFormat.DateTime(message.CreatedAt)@(mine && message.ReadAt is not null ? " · pročitano" : "")
+            </div>
+        </div>
+    }
+</div>
+<form class="pm-chat-compose" id="chatForm" method="post" asp-page-handler="Send" asp-route-user="@other?.UserId" enctype="multipart/form-data" autocomplete="off">
+    <label class="pm-chat-attach pm-btn pm-btn-ghost" title="Fotografija ili PDF (do 10 MB)" aria-label="Dodaj fotografiju ili PDF">
+        <i data-lucide="paperclip" aria-hidden="true"></i><input type="file" name="file" accept="image/*,application/pdf" hidden disabled="@(other is null)" />
+    </label>
+    <input class="pm-input" id="chatText" name="text" type="text" maxlength="2000" placeholder="Napišite poruku…" aria-label="Tekst poruke" disabled="@(other is null)" />
+    <button class="pm-btn pm-btn-primary" type="submit" id="chatSend" aria-label="Pošalji poruku" disabled="@(other is null)"><span>Pošalji</span><i data-lucide="send" aria-hidden="true"></i></button>
+</form>

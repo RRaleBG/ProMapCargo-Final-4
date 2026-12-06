@@ -541,7 +541,7 @@
                                                         <Label IsVisible="{Binding IsCurrent}" Style="{StaticResource PmAccentLabel}" Text="Aktivna tura na početnoj strani" />
                                                     </VerticalStackLayout>
                                                     <Button
-                                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=OpenTripDetailsCommand}"
+                                                        Command="{Binding OpenTripDetailsCommand}"
                                                         CommandParameter="{Binding .}"
                                                         Margin="-12,-10"
                                                         SemanticProperties.Description="Otvori detalje ture"

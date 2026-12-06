@@ -8,25 +8,17 @@ namespace ProMapCargo.Api.Services.Dispatch;
 public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext current, UserPresenceTracker presence)
 {
     /// <summary>
-    /// The dispatch page: counters, every vehicle with its newest position (iTrack or the
-    /// driver's phone, whichever is newer), all tracking values and sensors, the driver and
-    /// the running trip, running trips and open alerts. Same vehicle scope for a dispatcher
-    /// as before (the trips he sent). Null without a company.
+    /// The dispatch page: counters, every company vehicle with its newest position, tracking
+    /// values and sensors, all company drivers and running trips. Null without a company.
     /// </summary>
     public async Task<DispatchBoard?> BoardAsync(CancellationToken ct)
     {
         if (current.CompanyId is not Guid c) return null;
 
-        var dispatchDriverIds = current.IsAdministrator ? null : await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false);
-        var dispatchVehicleIds = current.IsAdministrator ? null : await ResolveDispatcherVehicleIdsAsync(c, dispatchDriverIds, ct).ConfigureAwait(false);
-
-        var vehiclesQuery = db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Type != VehicleType.Trailer);
-        if (dispatchVehicleIds is { Count: > 0 })
-        {
-            vehiclesQuery = vehiclesQuery.Where(x => dispatchVehicleIds.Contains(x.Id));
-        }
-
-        var vehicles = await vehiclesQuery.OrderBy(x => x.Registration).ToListAsync(ct).ConfigureAwait(false);
+        var vehicles = await db.Vehicles.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.Type != VehicleType.Trailer)
+            .OrderBy(x => x.Registration)
+            .ToListAsync(ct).ConfigureAwait(false);
         var ids = vehicles.Select(x => x.Id).ToList();
         var telematics = await db.VehicleTelematics.AsNoTracking().Where(x => x.CompanyId == c && ids.Contains(x.VehicleId))
             .ToDictionaryAsync(x => x.VehicleId, ct).ConfigureAwait(false);
@@ -39,14 +31,9 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c)
             .ToDictionaryAsync(x => x.Id, ct).ConfigureAwait(false);
 
-        var tripsQuery = db.Trips.AsNoTracking().Where(x => x.CompanyId == c &&
-            (x.Status == TripStatus.Active || x.Status == TripStatus.Paused || x.Status == TripStatus.Planned));
-        if (dispatchVehicleIds is { Count: > 0 })
-        {
-            tripsQuery = tripsQuery.Where(x => (x.VehicleId != null && dispatchVehicleIds.Contains(x.VehicleId.Value)) || (x.DriverId != null && dispatchDriverIds!.Contains(x.DriverId.Value)));
-        }
-
-        var running = await tripsQuery.ToListAsync(ct).ConfigureAwait(false);
+        var running = await db.Trips.AsNoTracking().Where(x => x.CompanyId == c &&
+            (x.Status == TripStatus.Active || x.Status == TripStatus.Paused || x.Status == TripStatus.Planned))
+            .ToListAsync(ct).ConfigureAwait(false);
         var orderIds = running.Select(x => x.TransportOrderId).ToList();
         var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId))
             .OrderBy(x => x.Sequence).ToListAsync(ct).ConfigureAwait(false);
@@ -121,7 +108,7 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
                 usePhone ? p!.Longitude : t?.Longitude,
                 speed,
                 usePhone ? p!.Bearing : t?.Bearing,
-                t?.Address,
+                usePhone ? null : t?.Address,
                 t?.OdometerKm ?? v.OdometerKm,
                 t?.BatteryVoltage,
                 t?.Fuel1Liters,
@@ -186,8 +173,6 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
     public async Task<object?> TrackAsync(Guid vehicleId, int hours, CancellationToken ct)
     {
         if (current.CompanyId is not Guid c) return null;
-        var dispatchVehicleIds = await DispatchVehicleIdsAsync(c, ct).ConfigureAwait(false);
-        if (dispatchVehicleIds is { Count: > 0 } && !dispatchVehicleIds.Contains(vehicleId)) return Array.Empty<object>();
 
         var since = DateTimeOffset.UtcNow.AddHours(-Math.Clamp(hours, 1, 72));
         // One source per path: the vehicle's tracking when it reported in the window, else the
@@ -203,59 +188,5 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
             .Select(x => new { Lat = x.Latitude, Lon = x.Longitude, x.SpeedKmh, x.Timestamp })
             .Take(5000)
             .ToListAsync(ct).ConfigureAwait(false);
-    }
-
-    private async Task<HashSet<Guid>?> DispatchVehicleIdsAsync(Guid c, CancellationToken ct) =>
-        current.IsAdministrator
-            ? null
-            : await ResolveDispatcherVehicleIdsAsync(c, await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
-
-    private async Task<HashSet<Guid>?> ResolveDispatcherDriverIdsAsync(Guid companyId, CancellationToken ct)
-    {
-        if (!current.IsInRole("Dispatcher") || current.UserId is not Guid userId)
-        {
-            return null;
-        }
-
-        var assignedTripIds = await db.RouteDispatches.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.SentByUserId == userId)
-            .Select(x => x.TripId)
-            .Distinct()
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        if (assignedTripIds.Count == 0)
-        {
-            return [];
-        }
-
-        return await db.Trips.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && assignedTripIds.Contains(x.Id) && x.DriverId != null)
-            .Select(x => x.DriverId!.Value)
-            .Distinct()
-            .ToHashSetAsync(ct)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<HashSet<Guid>?> ResolveDispatcherVehicleIdsAsync(Guid companyId, HashSet<Guid>? driverIds, CancellationToken ct)
-    {
-        if (driverIds is null)
-        {
-            return null;
-        }
-
-        var vehicleIds = await db.Trips.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.VehicleId != null && x.DriverId != null && driverIds.Contains(x.DriverId.Value))
-            .Select(x => x.VehicleId!.Value)
-            .Distinct()
-            .ToHashSetAsync(ct)
-            .ConfigureAwait(false);
-
-        foreach (var currentVehicleId in await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId && x.CurrentVehicleId != null && driverIds.Contains(x.Id)).Select(x => x.CurrentVehicleId!.Value).Distinct().ToListAsync(ct).ConfigureAwait(false))
-        {
-            vehicleIds.Add(currentVehicleId);
-        }
-
-        return vehicleIds;
     }
 }

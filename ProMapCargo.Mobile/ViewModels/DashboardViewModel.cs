@@ -29,7 +29,8 @@ public sealed record DriverTripListItem(
     string TimelineText,
     string FinancialText,
     bool IsCurrent,
-    DriverPortalTripSummary Source);
+    DriverPortalTripSummary Source,
+    ICommand OpenTripDetailsCommand);
 
 /// <summary>
 /// Home screen: search, the driver's trip (stops, arrival and completion, break, incident,
@@ -830,9 +831,7 @@ public sealed class DashboardViewModel : ViewModelBase
         }, "Trošak je poslat dispečeru na proveru.");
     }
 
-    public string NextStopConfirmText => NextStop is { } stop
-        ? $"{NextStopActionText}: {StopTitle(stop)}?"
-        : string.Empty;
+    public string NextStopConfirmText => NextStop is { } stop ? $"{NextStopActionText}: {StopTitle(stop)}?" : string.Empty;
 
     private async Task RunActionAsync(Func<CancellationToken, Task> action, string successMessage)
     {
@@ -948,12 +947,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private static string StopTitle(DriverPortalStop stop)
         => !string.IsNullOrWhiteSpace(stop.Name) ? stop.Name : stop.City ?? $"Stanica {stop.Sequence}";
 
-    private static string StopAddress(DriverPortalStop stop)
-        => !string.IsNullOrWhiteSpace(stop.Address)
-            ? stop.Address!
-            : !string.IsNullOrWhiteSpace(stop.Name)
-                ? stop.Name
-                : stop.City ?? $"Stanica {stop.Sequence}";
+    private static string StopAddress(DriverPortalStop stop) => !string.IsNullOrWhiteSpace(stop.Address) ? stop.Address! : !string.IsNullOrWhiteSpace(stop.Name) ? stop.Name : stop.City ?? $"Stanica {stop.Sequence}";
 
     private static string StopDetail(DriverPortalStop stop)
     {
@@ -1017,7 +1011,8 @@ public sealed class DashboardViewModel : ViewModelBase
             timelineText,
             $"Trošak {FormatMoney(trip.Spent, portal?.Financial?.Currency ?? "EUR")}",
             currentTripId.HasValue && currentTripId.Value == trip.Id,
-            trip);
+            trip,
+            OpenTripDetailsCommand);
     }
 
     private static string DescribeState(string? state) => state switch

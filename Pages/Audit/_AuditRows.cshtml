@@ -1,0 +1,42 @@
+@model ProMapCargo.Api.Pages.Audit.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Pages.Audit
+@using ProMapCargo.Api.Services.Administration
+@* Result block of /audit: rendered with the page and again by handler Results (live search). *@
+<p class="pm-card-subtitle pm-audit-summary" id="auditSummary">
+    @Model.Rows.Count događaja@(Model.Rows.Count == 1000 ? " (prikazano najnovijih 1000)" : "")@(string.IsNullOrWhiteSpace(Model.Action) ? " · prijave i odjave se vide kad u polje Akcija upišete „prijav”" : "")
+</p>
+<div class="pm-table-wrap pm-audit-table-wrap">
+    <table class="pm-table pm-audit-table">
+        <thead>
+            <tr>
+                <th scope="col">Vreme</th>
+                <th scope="col">Korisnik</th>
+                <th scope="col">Akcija</th>
+                <th scope="col">Odnosi se na</th>
+                <th scope="col">Rezultat</th>
+            </tr>
+        </thead>
+        <tbody id="auditRows">
+            @if (Model.Rows.Count == 0)
+            {
+                <tr><td colspan="5">Nema događaja za izabrane filtere.</td></tr>
+            }
+            @foreach (var row in Model.Rows)
+            {
+                var details = AuditLabels.Details(row.NewValueJson, row.EntityType);
+                var warning = IndexModel.IsWarning(row.Action);
+                <tr class="@(warning ? "is-warning" : "")" title="@details">
+                    <td class="pm-audit-time">@DisplayFormat.DateTime(row.CreatedAt)</td>
+                    <td class="pm-audit-user">@row.User</td>
+                    <td class="pm-audit-action">@AuditLabels.Action(row.Action)</td>
+                    <td class="pm-audit-entity" title="@row.EntityId">@AuditLabels.Entity(row.EntityType)</td>
+                    <td class="pm-audit-result">
+                        <span class="pm-badge @(warning ? "pm-badge--warning" : "pm-badge--success")">@(warning ? "Upozorenje" : "Uspešno")</span>
+                        <small>@details</small>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

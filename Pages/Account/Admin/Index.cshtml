@@ -15,44 +15,22 @@
     };
 
     // What happened, in Serbian instead of the stored action name.
-    private static string AuditLabel(string action) => action switch
-    {
-        "User.Create" => "Nalog napravljen",
-        "User.Update" => "Nalog izmenjen",
-        "User.UpdateOwnProfile" => "Korisnik izmenio svoj profil",
-        "User.Approve" => "Nalog odobren",
-        "User.SetRole" => "Uloga promenjena",
-        "User.TogglePermission" => "Lična dozvola promenjena",
-        "User.ToggleActive" => "Nalog aktiviran / deaktiviran",
-        "User.ToggleLock" => "Nalog zaključan / otključan",
-        "Role.TogglePermission" => "Dozvola uloge promenjena",
-        _ => action,
-    };
+    private static string AuditLabel(string action) => ProMapCargo.Api.Services.Administration.AuditLabels.Action(action);
 
-    // "roleName: Driver · assign: true" from the stored JSON; empty when it is not a flat object.
-    private static string AuditDetail(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) return string.Empty;
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(json);
-            if (document.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) return string.Empty;
-            return string.Join(" · ", document.RootElement.EnumerateObject()
-                .Where(p => p.Value.ValueKind is System.Text.Json.JsonValueKind.String or System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False or System.Text.Json.JsonValueKind.Number)
-                .Select(p => $"{p.Name}: {(p.Value.ValueKind == System.Text.Json.JsonValueKind.True ? "da" : p.Value.ValueKind == System.Text.Json.JsonValueKind.False ? "ne" : p.Value.ToString())}"));
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return string.Empty;
-        }
-    }
 }
 @{
-    ViewData["Title"] = "Account Admin · ProMap Cargo";
+    ViewData["Title"] = "Korisnici i pristup";
+    ViewData["Section"] = "Sistem · Administracija";
 }
 
 <div class="pm-page pm-page--account-admin" data-module="account-admin">
-    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--4" aria-label="Account admin pregled">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Nalozi, uloge i dozvole korisnika firme.</p>
+        </div>
+    </header>
+    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--4" aria-label="Pregled naloga">
         <article class="compliance-kpi compliance-kpi-total pm-kpi">
             <div class="compliance-kpi-top">
                 <span class="compliance-kpi-label">Ukupno korisnika</span>
@@ -68,7 +46,7 @@
                 <i data-lucide="user-check" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value">@Model.Summary.ActiveUsers</strong>
-            <span class="compliance-kpi-meta">status IsActive = true</span>
+            <span class="compliance-kpi-meta">mogu da se prijave</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-info pm-kpi">
@@ -77,7 +55,7 @@
                 <i data-lucide="wifi" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value">@Model.Summary.OnlineUsers</strong>
-            <span class="compliance-kpi-meta">SignalR prisustvo</span>
+            <span class="compliance-kpi-meta">prijavljeni u ovom trenutku</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
@@ -125,9 +103,20 @@
                             <span>Telefon</span>
                             <input asp-for="CreateUser.PhoneNumber" class="pm-input" autocomplete="tel" />
                         </label>
+                        <label class="pm-field pm-account-admin-create-user-field">
+                            <span>Dispečer vozača (opciono)</span>
+                            <select asp-for="CreateUser.DispatcherUserId" class="pm-select">
+                                <option value="">Bez dodele</option>
+                                @foreach (var dispatcher in Model.Dispatchers)
+                                {
+                                    <option value="@dispatcher.Id">@dispatcher.DisplayName</option>
+                                }
+                            </select>
+                            <small>Primeniće se ako izaberete rolu Vozač. Dispečer ima uvid u celu flotu.</small>
+                        </label>
                         <div class="pm-field pm-account-admin-create-user-field">
                             <span>Profil vozača</span>
-                            <p class="pm-account-admin-driver-note">Za nalog sa rolom Vozač profil se pravi na strani <a href="/drivers/new">Vozači → Novi vozač</a>: ime i email se uzimaju iz naloga.</p>
+                            <p class="pm-account-admin-driver-note">Za rolu Vozač osnovni profil se kreira zajedno sa nalogom. Dozvole i dokumenta dopunite u <a href="/drivers">Vozači</a>.</p>
                         </div>
                         <label class="pm-field pm-account-admin-create-user-field">
                             <span>Slika korisnika</span>
@@ -236,6 +225,7 @@
                                             @if (!string.IsNullOrWhiteSpace(user.DriverName))
                                             {
                                                 <small>Profil vozača: @user.DriverName</small>
+                                                <small>Dispečer: @(user.DispatcherName ?? "Nije dodeljen")</small>
                                             }
                                             else if (user.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
                                             {
@@ -285,11 +275,11 @@
                                     <div class="pm-account-admin-session">
                                         @if (user.IsOnline)
                                         {
-                                            <span class="pm-badge pm-badge--success">Active</span>
+                                            <span class="pm-badge pm-badge--success">Aktivan</span>
                                         }
                                         else
                                         {
-                                            <span class="pm-badge pm-badge--danger">Inactive</span>
+                                            <span class="pm-badge pm-badge--danger">Neaktivan</span>
                                         }
                                         <small>IP: @(string.IsNullOrWhiteSpace(user.LastIpAddress) ? "—" : user.LastIpAddress)</small>
                                         <small>Lokacija: @(string.IsNullOrWhiteSpace(user.LastLocation) ? "—" : user.LastLocation)</small>
@@ -548,10 +538,10 @@
                         {
                             var target = log.EntityType == "ApplicationUser" && Guid.TryParse(log.EntityId, out var targetId) && Model.UserNames.TryGetValue(targetId, out var targetName)
                                 ? targetName
-                                : $"{log.EntityType} {log.EntityId}";
+                                : $"{ProMapCargo.Api.Services.Administration.AuditLabels.Entity(log.EntityType)} {(log.EntityId.Length > 8 ? log.EntityId[..8] : log.EntityId)}";
                             <tr>
                                 <td>@DisplayFormat.Local(log.CreatedAt).ToString("dd.MM.yyyy. HH:mm:ss")</td>
-                                <td>@AuditLabel(log.Action)<small class="pm-account-admin-audit-detail">@AuditDetail(log.NewValueJson)</small></td>
+                                <td>@AuditLabel(log.Action)<small class="pm-account-admin-audit-detail">@ProMapCargo.Api.Services.Administration.AuditLabels.Details(log.NewValueJson, log.EntityType)</small></td>
                                 <td>@target</td>
                                 <td>@(log.UserId is { } actor ? (Model.UserNames.TryGetValue(actor, out var actorName) ? actorName : actor.ToString()) : "Sistem")</td>
                                 <td>@(string.IsNullOrWhiteSpace(log.IpAddress) ? "—" : log.IpAddress)</td>

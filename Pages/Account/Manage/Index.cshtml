@@ -1,7 +1,8 @@
 @page "/Account/Manage"
 @model ProMapCargo.Api.Pages.Account.Manage.IndexModel
 @{
-    ViewData["Title"] = "Moj nalog · ProMap Cargo";
+    ViewData["Title"] = "Moj nalog";
+    ViewData["Section"] = "Nalog · Moj nalog";
     var user = Model.CurrentUser;
     var name = string.IsNullOrWhiteSpace(user.DisplayName) ? (user.Email ?? user.UserName ?? "Korisnik") : user.DisplayName;
     var initials = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
@@ -40,7 +41,7 @@
 
     <header class="pm-profile-header pm-page-header pm-header">
         <div class="pm-profile-heading pm-page-heading">
-            <h2>Moj nalog</h2>
+            <partial name="_PageHeading" />
             <p>Lični podaci, fotografija, bezbednost i pristup sistemu.</p>
         </div>
     </header>

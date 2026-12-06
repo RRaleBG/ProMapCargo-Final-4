@@ -1,7 +1,8 @@
 @page "/orders"
 @model ProMapCargo.Api.Pages.Orders.IndexModel
 @{
-    ViewData["Title"] = "Transportni nalozi · ProMap Cargo";
+    ViewData["Title"] = "Transportni nalozi";
+    ViewData["Section"] = "Operacije · Transportni nalozi";
     var b = Model.Board;
     var k = b.Kpi;
     var total = b.Rows.Count;
@@ -28,10 +29,7 @@
     <!-- Page Header -->
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker">
-                <span class="pm-kicker-dot"></span>
-                Nalozi
-            </div>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">
                 Planiranje utovara i istovara, stanje tereta i izvršenje transporta
             </p>

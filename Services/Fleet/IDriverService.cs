@@ -14,6 +14,8 @@ public interface IDriverService
 
     Task<List<DriverAccountOption>> DriverAccountsWithoutProfileAsync(CancellationToken ct);
 
+    Task<List<DispatcherAccountOption>> DispatchersAsync(CancellationToken ct);
+
     Task<Driver> CreateDriverAsync(DriverInput input, CancellationToken ct);
 
     Task<Driver> UpdateDriverAsync(Guid driverId, DriverInput input, CancellationToken ct);

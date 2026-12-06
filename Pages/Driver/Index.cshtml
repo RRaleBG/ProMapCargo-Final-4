@@ -1,15 +1,20 @@
 @page "/driver"
 @model ProMapCargo.Api.Pages.Driver.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Pages.Driver
 @{
-    ViewData["Title"] = "Vozački portal · ProMap Cargo";
+    ViewData["Title"] = "Vozački portal";
+    ViewData["Section"] = "Vozač · Moj portal";
+    var p = Model.Portal;
+    var trip = p?.Trip;
+    var next = p?.Next;
 }
 
 <div class="pm-page pm-page--driver" data-module="driver">
     <header class="pm-page-header pm-header">
         <div class="pm-page-heading">
-            <div class="pm-page-kicker">Flota</div>
-            <h1 class="pm-page-title">Vozački portal</h1>
-            <p class="pm-page-subtitle" id="driverSubtitle">Aktivna tura, sledeća stanica, uputstva i akcije vozača.</p>
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle" id="driverSubtitle">@(p is null ? "Aktivna tura, sledeća stanica, uputstva i akcije vozača." : p.FullName + (p.EmployeeNumber is null ? "" : " · " + p.EmployeeNumber))</p>
         </div>
         <div class="pm-page-actions">
             <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Index">Dispečerski centar</a>
@@ -17,7 +22,10 @@
         </div>
     </header>
 
-    <div class="pm-card pm-card-body" id="driverMessage" hidden></div>
+    @if (Model.Problem is { } problem)
+    {
+        <div class="pm-card pm-card-body pm-text-danger" id="driverMessage" role="alert">@problem</div>
+    }
 
     <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--3" aria-label="Trenutni status vozača">
         <article class="compliance-kpi compliance-kpi-total pm-kpi">
@@ -25,8 +33,8 @@
                 <span class="compliance-kpi-label">Aktivna tura</span>
                 <i data-lucide="route" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="driverTrip">—</strong>
-            <span class="compliance-kpi-meta"><span id="driverRoute">—</span></span>
+            <strong class="compliance-kpi-value" id="driverTrip">@(trip?.Number ?? "Nema ture")</strong>
+            <span class="compliance-kpi-meta"><span id="driverRoute">@(trip is null ? "Dispečer još nije dodelio turu." : trip.Route + (trip.Vehicle is null ? "" : " · " + trip.Vehicle))</span></span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-info pm-kpi">
@@ -34,8 +42,8 @@
                 <span class="compliance-kpi-label">Sledeća stanica</span>
                 <i data-lucide="map-pin" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="driverNextStop">—</strong>
-            <span class="compliance-kpi-meta"><span id="driverNextStopInfo">—</span></span>
+            <strong class="compliance-kpi-value" id="driverNextStop">@(next is null ? "—" : next.City ?? next.Name)</strong>
+            <span class="compliance-kpi-meta"><span id="driverNextStopInfo">@(next is null ? (trip is null ? "—" : "Sve stanice su završene") : IndexModel.StopType(next.Type).Label + " · " + (next.PlannedAt is null ? "bez termina" : DisplayFormat.DateTime(next.PlannedAt)))</span></span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-good pm-kpi">
@@ -43,8 +51,8 @@
                 <span class="compliance-kpi-label">Status vožnje</span>
                 <i data-lucide="activity" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="driverState">—</strong>
-            <span class="compliance-kpi-meta"><span id="driverStateInfo">—</span></span>
+            <strong class="compliance-kpi-value" id="driverState">@(trip is null ? "Slobodan" : IndexModel.TripState(trip.Status))</strong>
+            <span class="compliance-kpi-meta"><span id="driverStateInfo">@(trip is null ? "—" : $"Napredak {Math.Round(trip.ProgressPercent)}%" + (trip.PlannedArrivalAt is null ? "" : " · dolazak " + DisplayFormat.DateTime(trip.PlannedArrivalAt)))</span></span>
         </article>
     </section>
 
@@ -57,7 +65,25 @@
                 </div>
             </header>
             <div class="pm-card-body pm-list" id="driverStops">
-                <div class="pm-list-row"><div><strong>Učitavanje…</strong></div></div>
+                @if (p is null || p.Stops.Count == 0)
+                {
+                    <div class="pm-list-row"><div><strong>Nema stanica</strong><div class="pm-text-muted">Nema aktivne ture.</div></div></div>
+                }
+                else
+                {
+                    foreach (var stop in p.Stops)
+                    {
+                        var (label, css) = IndexModel.StopType(stop.Type);
+                        var done = stop.Status == "Completed";
+                        <div class="pm-list-row">
+                            <div>
+                                <strong>@stop.Sequence · @(stop.City ?? stop.Name)</strong>
+                                <div class="pm-text-muted">@stop.Name · @IndexModel.StopStatus(stop.Status)@(stop.PlannedAt is null ? "" : " · " + DisplayFormat.DateTime(stop.PlannedAt))@(stop.Notes is null ? "" : " · " + stop.Notes)</div>
+                            </div>
+                            <span class="pm-badge @(done ? "pm-badge--success" : css)">@(done ? "Završeno" : label)</span>
+                        </div>
+                    }
+                }
             </div>
         </article>
 
@@ -69,26 +95,48 @@
                 </div>
             </header>
             <div class="pm-card-body pm-page-actions">
-                <button class="pm-btn pm-btn-primary" type="button" id="driverStopAction" disabled>Stigao na stanicu</button>
-                <button class="pm-btn pm-btn-secondary" type="button" id="driverPause" disabled>Započni pauzu</button>
-                <button class="pm-btn pm-btn-danger" type="button" id="driverIncident" disabled>Prijavi incident</button>
-                <a class="pm-btn pm-btn-ghost" id="driverCall" href="#" aria-disabled="true">Pozovi dispečera</a>
+                @if (next is not null)
+                {
+                    var arriving = next.Status == "Planned";
+                    <form method="post" asp-page-handler="Stop">
+                        <input type="hidden" name="stopId" value="@next.Id" />
+                        <input type="hidden" name="arrive" value="@(arriving ? "true" : "false")" />
+                        <button class="pm-btn pm-btn-primary" type="submit" id="driverStopAction">@(arriving ? "Stigao na stanicu" : "Završi stanicu")</button>
+                    </form>
+                }
+                else
+                {
+                    <button class="pm-btn pm-btn-primary" type="button" id="driverStopAction" disabled>Stigao na stanicu</button>
+                }
+                <form method="post" asp-page-handler="Pause">
+                    <button class="pm-btn pm-btn-secondary" type="submit" id="driverPause" disabled="@(trip is null || trip.Status is not ("Active" or "Paused"))">@(trip?.Status == "Paused" ? "Završi pauzu" : "Započni pauzu")</button>
+                </form>
+                <button class="pm-btn pm-btn-danger" type="button" id="driverIncident" disabled="@(p is null)"
+                        onclick="document.getElementById('incidentForm').hidden=false;document.getElementById('incidentMessage').focus();">Prijavi incident</button>
+                @if (!string.IsNullOrWhiteSpace(p?.DispatchPhone))
+                {
+                    <a class="pm-btn pm-btn-ghost" id="driverCall" href="tel:@p.DispatchPhone.Replace(" ", "")" title="@p.DispatchPhone">Pozovi dispečera</a>
+                }
+                else
+                {
+                    <span class="pm-btn pm-btn-ghost" id="driverCall" aria-disabled="true" title="Broj dispečera nije unet za firmu.">Pozovi dispečera</span>
+                }
             </div>
-            <form class="pm-card-body" id="incidentForm" hidden>
+            <form class="pm-card-body" id="incidentForm" method="post" asp-page-handler="Incident" hidden>
                 <label class="pm-field">
                     <span class="pm-label">Opis incidenta</span>
-                    <textarea class="pm-input" id="incidentMessage" rows="3" required placeholder="Šta se dogodilo i gde?"></textarea>
+                    <textarea class="pm-input" id="incidentMessage" name="message" rows="3" required maxlength="2000" placeholder="Šta se dogodilo i gde?"></textarea>
                 </label>
                 <label class="pm-field">
                     <span class="pm-label">Ozbiljnost</span>
-                    <select class="pm-select" id="incidentSeverity">
+                    <select class="pm-select" id="incidentSeverity" name="severity">
                         <option value="Critical">Kritično</option>
                         <option value="Warning">Upozorenje</option>
                     </select>
                 </label>
                 <div class="pm-page-actions pm-mt-3">
                     <button class="pm-btn pm-btn-danger" type="submit">Pošalji dispečeru</button>
-                    <button class="pm-btn pm-btn-ghost" type="button" id="incidentCancel">Otkaži</button>
+                    <button class="pm-btn pm-btn-ghost" type="reset" onclick="this.form.hidden=true;">Otkaži</button>
                 </div>
             </form>
         </article>

@@ -6,7 +6,25 @@ using ProMapCargo.Api.Services.Ees;
 namespace ProMapCargo.Api.Services.DriverApp;
 
 /// <summary>Portal data, or null when the account is not linked to a driver.</summary>
-public sealed record DriverPortal(object? Data);
+/// <param name="Data">The portal as the phone and api/driver/portal read it (unchanged shape).</param>
+/// <param name="View">The same data typed for the web page /driver (rendered by .NET).</param>
+public sealed record DriverPortal(object? Data, DriverPortalView? View = null);
+
+/// <summary>/driver for the web: driver, running trip, its stops, the next one and the dispatch phone.</summary>
+public sealed record DriverPortalView(
+    string FullName,
+    string? EmployeeNumber,
+    DriverPortalTrip? Trip,
+    IReadOnlyList<DriverPortalStop> Stops,
+    Guid? NextStopId,
+    string? DispatchPhone)
+{
+    public DriverPortalStop? Next => Stops.FirstOrDefault(x => x.Id == NextStopId);
+}
+
+public sealed record DriverPortalTrip(string? Number, string Route, string? Vehicle, string Status, double ProgressPercent, DateTimeOffset? PlannedArrivalAt);
+
+public sealed record DriverPortalStop(Guid Id, int Sequence, string Type, string Status, string Name, string? City, DateTimeOffset? PlannedAt, string? Notes);
 
 /// <summary>Data of the /driver portal: active trip, stops and the dispatch phone.</summary>
 public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserContext current, IEesService ees)
@@ -73,6 +91,20 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
         var rolling = EuStay(await ees.ForDriverAsync(driver.Id, ct));
         var tripOrder = trip is null ? null : await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == trip.TransportOrderId, ct);
         var money = TripFinance.Calculate(trip, tripOrder, costs);
+
+        var view = new DriverPortalView(
+            driver.FullName,
+            driver.EmployeeNumber,
+            trip is null ? null : new DriverPortalTrip(
+                trip.TripNumber,
+                stops.Count == 0 ? "" : (stops[0].City ?? stops[0].Name) + " → " + (stops[^1].City ?? stops[^1].Name),
+                vehicle?.Registration,
+                trip.Status.ToString(),
+                trip.RouteProgressPercent,
+                trip.PlannedArrivalAt),
+            stops.Select(x => new DriverPortalStop(x.Id, x.Sequence, x.Type.ToString(), x.Status.ToString(), x.Name, x.City, x.PlannedAt, x.Notes)).ToList(),
+            next?.Id,
+            phone);
 
         return new DriverPortal(new
         {
@@ -170,7 +202,7 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                 Costs = allTripCosts.Where(cost => cost.TripId == x.Id).Select(cost => new { cost.Id, Category = cost.Category.ToString(), Status = cost.Status.ToString(), cost.Amount, cost.Currency, cost.PaymentMethod, cost.CardLabel, cost.Location, cost.CountryCode, At = cost.IncurredAt ?? cost.CreatedAt, cost.Notes })
             }),
             VehicleRepairs = repairs.Select(x => new { x.Id, Kind = x.Kind.ToString(), x.Title, x.Description, x.OccurredAt, x.OdometerKm, x.Cost, x.Currency, Status = x.Status.ToString(), x.Severity, x.Workshop, x.ResolvedAt }),
-        });
+        }, view);
     }
 
     /// <summary>The driver's running trip, else the next planned one.</summary>

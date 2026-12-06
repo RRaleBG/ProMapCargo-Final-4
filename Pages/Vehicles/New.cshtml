@@ -1,16 +1,15 @@
 @page "/vehicles/new"
+@model ProMapCargo.Api.Pages.Vehicles.NewModel
 @{
-    ViewData["Title"] = "Novo vozilo · ProMap Cargo";
+    ViewData["Title"] = Model.IsEdit ? "Izmena vozila" : "Novo vozilo";
+    ViewData["Section"] = "Fleet · Vozila";
 }
 
 <div class="pm-page pm-page--vehicle-new" data-module="vehicle-new">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-kicker">
-                <span class="pm-kicker-dot"></span>
-                FLEET · NOVO VOZILO
-            </div>
+            <partial name="_PageHeading" />
 
             <p class="pm-page-subtitle">
                 Unesite osnovne podatke o vozilu, tehničke karakteristike,
@@ -24,9 +23,9 @@
                 Nazad na vozila
             </a>
 
-            <button type="button" class="pm-btn pm-btn-primary" id="saveVehicleTop">
+            <button type="submit" form="vehicleForm" class="pm-btn pm-btn-primary" id="saveVehicleTop">
                 <i data-lucide="save" aria-hidden="true"></i>
-                Sačuvaj vozilo
+                @(Model.IsEdit ? "Sačuvaj izmene" : "Sačuvaj vozilo")
             </button>
         </div>
     </header>
@@ -34,7 +33,8 @@
 
 
 
-    <form id="vehicleForm" class="" novalidate>
+    <form id="vehicleForm" method="post" asp-route-id="@Model.Id" novalidate>
+        <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
 
         <div class="vehicle-new-layout">
 
@@ -63,7 +63,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="vehicleName" name="vehicleName" type="text"
+                            <input id="vehicleName" name="Form.VehicleName" value="@Model.Form.VehicleName" type="text"
                                    placeholder="npr. Mercedes Actros 1845" autocomplete="off" required />
 
                             <small>
@@ -77,7 +77,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="registrationNumber" name="registrationNumber" type="text" placeholder="BG 123-AA"
+                            <input id="registrationNumber" name="Form.RegistrationNumber" value="@Model.Form.RegistrationNumber" type="text" placeholder="BG 123-AA"
                                    autocomplete="off" required />
                         </div>
 
@@ -86,7 +86,7 @@
                                 Fleet broj
                             </label>
 
-                            <input id="fleetNumber" name="fleetNumber" type="text" placeholder="TRK-001"
+                            <input id="fleetNumber" name="Form.FleetNumber" value="@Model.Form.FleetNumber" type="text" placeholder="TRK-001"
                                    autocomplete="off" />
                         </div>
 
@@ -96,7 +96,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="vin" name="vin" type="text" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
+                            <input id="vin" name="Form.Vin" value="@Model.Form.Vin" type="text" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
                                    autocomplete="off" required />
 
                             <small>17 karaktera za standardni VIN.</small>
@@ -108,14 +108,14 @@
                                 <span>*</span>
                             </label>
 
-                            <select id="vehicleType" name="vehicleType" required>
-                                <option value="">Izaberite tip</option>
-                                <option value="Truck">Kamion</option>
-                                <option value="Tractor">Tegljač</option>
-                                <option value="Truck">Teretno vozilo</option>
-                                <option value="Van">Lako teretno vozilo</option>
-                                <option value="Special">Specijalno vozilo</option>
-                                <option value="Trailer">Prikolica / poluprikolica</option>
+                            <select id="vehicleType" name="Form.VehicleType" required>
+                                <option value="" selected="@(Model.Form.VehicleType == "")">Izaberite tip</option>
+                                <option value="Truck" selected="@(Model.Form.VehicleType == "Truck")">Kamion</option>
+                                <option value="Tractor" selected="@(Model.Form.VehicleType == "Tractor")">Tegljač</option>
+                                <option value="Truck" selected="@(Model.Form.VehicleType == "Truck")">Teretno vozilo</option>
+                                <option value="Van" selected="@(Model.Form.VehicleType == "Van")">Lako teretno vozilo</option>
+                                <option value="Special" selected="@(Model.Form.VehicleType == "Special")">Specijalno vozilo</option>
+                                <option value="Trailer" selected="@(Model.Form.VehicleType == "Trailer")">Prikolica / poluprikolica</option>
                             </select>
                         </div>
 
@@ -124,7 +124,7 @@
                                 Proizvođač
                             </label>
 
-                            <input id="manufacturer" name="manufacturer" type="text" placeholder="Mercedes-Benz"
+                            <input id="manufacturer" name="Form.Manufacturer" value="@Model.Form.Manufacturer" type="text" placeholder="Mercedes-Benz"
                                    autocomplete="off" />
                         </div>
 
@@ -133,7 +133,7 @@
                                 Model
                             </label>
 
-                            <input id="model" name="model" type="text" placeholder="Actros 1845" autocomplete="off" />
+                            <input id="model" name="Form.Model" value="@Model.Form.Model" type="text" placeholder="Actros 1845" autocomplete="off" />
                         </div>
 
                         <div class="vehicle-field">
@@ -141,7 +141,7 @@
                                 Godina proizvodnje
                             </label>
 
-                            <input id="productionYear" name="productionYear" type="number" min="1950" max="2100"
+                            <input id="productionYear" name="Form.ProductionYear" value="@Model.Form.ProductionYear" type="number" min="1950" max="2100"
                                    placeholder="2024" />
                         </div>
 
@@ -171,7 +171,7 @@
                                 Datum registracije
                             </label>
 
-                            <input id="registrationDate" name="registrationDate" type="date" />
+                            <input id="registrationDate" name="Form.RegistrationDate" value="@Model.Form.RegistrationDate" type="date" />
                         </div>
 
                         <div class="vehicle-field">
@@ -180,7 +180,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="registrationExpiry" name="registrationExpiry" type="date" required />
+                            <input id="registrationExpiry" name="Form.RegistrationExpiry" value="@Model.Form.RegistrationExpiry" type="date" required />
                         </div>
 
                         <div class="vehicle-field">
@@ -188,7 +188,7 @@
                                 Mesto registracije
                             </label>
 
-                            <input id="registrationOffice" name="registrationOffice" type="text"
+                            <input id="registrationOffice" name="Form.RegistrationOffice" value="@Model.Form.RegistrationOffice" type="text"
                                    placeholder="Beograd" />
                         </div>
 
@@ -197,7 +197,7 @@
                                 Broj saobraćajne dozvole
                             </label>
 
-                            <input id="registrationDocument" name="registrationDocument" type="text"
+                            <input id="registrationDocument" name="Form.RegistrationDocument" value="@Model.Form.RegistrationDocument" type="text"
                                    placeholder="Broj dokumenta" />
                         </div>
 
@@ -227,7 +227,7 @@
                                 Motor
                             </label>
 
-                            <input id="engine" name="engine" type="text" placeholder="12.8 L Diesel" />
+                            <input id="engine" name="Form.Engine" value="@Model.Form.Engine" type="text" placeholder="12.8 L Diesel" />
                         </div>
 
                         <div class="vehicle-field">
@@ -236,7 +236,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="enginePower" name="enginePower" type="number" min="0" placeholder="450" />
+                                <input id="enginePower" name="Form.EnginePower" value="@Model.Form.EnginePower" type="number" min="0" placeholder="450" />
                                 <span>kW</span>
                             </div>
                         </div>
@@ -246,13 +246,13 @@
                                 Emisiona norma
                             </label>
 
-                            <select id="emissionClass" name="emissionClass">
-                                <option value="">Izaberite</option>
-                                <option value="euro3">Euro 3</option>
-                                <option value="euro4">Euro 4</option>
-                                <option value="euro5">Euro 5</option>
-                                <option value="euro6">Euro 6</option>
-                                <option value="other">Drugo</option>
+                            <select id="emissionClass" name="Form.EmissionClass">
+                                <option value="" selected="@(Model.Form.EmissionClass == "")">Izaberite</option>
+                                <option value="euro3" selected="@(Model.Form.EmissionClass == "euro3")">Euro 3</option>
+                                <option value="euro4" selected="@(Model.Form.EmissionClass == "euro4")">Euro 4</option>
+                                <option value="euro5" selected="@(Model.Form.EmissionClass == "euro5")">Euro 5</option>
+                                <option value="euro6" selected="@(Model.Form.EmissionClass == "euro6")">Euro 6</option>
+                                <option value="other" selected="@(Model.Form.EmissionClass == "other")">Drugo</option>
                             </select>
                         </div>
 
@@ -261,14 +261,14 @@
                                 Gorivo
                             </label>
 
-                            <select id="fuelType" name="fuelType">
-                                <option value="">Izaberite</option>
-                                <option value="Diesel">Dizel</option>
-                                <option value="LNG">LNG</option>
-                                <option value="CNG">CNG</option>
-                                <option value="Electric">Električno</option>
-                                <option value="Hybrid">Hibrid</option>
-                                <option value="Other">Drugo</option>
+                            <select id="fuelType" name="Form.FuelType">
+                                <option value="" selected="@(Model.Form.FuelType == "")">Izaberite</option>
+                                <option value="Diesel" selected="@(Model.Form.FuelType == "Diesel")">Dizel</option>
+                                <option value="LNG" selected="@(Model.Form.FuelType == "LNG")">LNG</option>
+                                <option value="CNG" selected="@(Model.Form.FuelType == "CNG")">CNG</option>
+                                <option value="Electric" selected="@(Model.Form.FuelType == "Electric")">Električno</option>
+                                <option value="Hybrid" selected="@(Model.Form.FuelType == "Hybrid")">Hibrid</option>
+                                <option value="Other" selected="@(Model.Form.FuelType == "Other")">Drugo</option>
                             </select>
                         </div>
 
@@ -278,7 +278,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="grossWeight" name="grossWeight" type="number" min="0" step="0.1"
+                                <input id="grossWeight" name="Form.GrossWeight" value="@Model.Form.GrossWeight" type="number" min="0" step="0.1"
                                        placeholder="40" />
                                 <span>t</span>
                             </div>
@@ -290,7 +290,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="emptyWeight" name="emptyWeight" type="number" min="0" step="0.1"
+                                <input id="emptyWeight" name="Form.EmptyWeight" value="@Model.Form.EmptyWeight" type="number" min="0" step="0.1"
                                        placeholder="8.5" />
                                 <span>t</span>
                             </div>
@@ -302,7 +302,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="vehicleHeight" name="vehicleHeight" type="number" min="0" step="0.01"
+                                <input id="vehicleHeight" name="Form.VehicleHeight" value="@Model.Form.VehicleHeight" type="number" min="0" step="0.01"
                                        placeholder="4.00" />
                                 <span>m</span>
                             </div>
@@ -314,7 +314,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="vehicleWidth" name="vehicleWidth" type="number" min="0" step="0.01"
+                                <input id="vehicleWidth" name="Form.VehicleWidth" value="@Model.Form.VehicleWidth" type="number" min="0" step="0.01"
                                        placeholder="2.55" />
                                 <span>m</span>
                             </div>
@@ -326,7 +326,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="vehicleLength" name="vehicleLength" type="number" min="0" step="0.01"
+                                <input id="vehicleLength" name="Form.VehicleLength" value="@Model.Form.VehicleLength" type="number" min="0" step="0.01"
                                        placeholder="16.50" />
                                 <span>m</span>
                             </div>
@@ -338,7 +338,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="axleLoad" name="axleLoad" type="number" min="0" step="0.1"
+                                <input id="axleLoad" name="Form.AxleLoad" value="@Model.Form.AxleLoad" type="number" min="0" step="0.1"
                                        placeholder="10" />
                                 <span>t</span>
                             </div>
@@ -349,7 +349,7 @@
                                 Broj osovina
                             </label>
 
-                            <input id="axles" name="axles" type="number" min="1" max="20" placeholder="5" />
+                            <input id="axles" name="Form.Axles" value="@Model.Form.Axles" type="number" min="1" max="20" placeholder="5" />
                         </div>
 
                         <div class="vehicle-field">
@@ -358,7 +358,7 @@
                             </label>
 
                             <div class="vehicle-input-unit">
-                                <input id="maxSpeed" name="maxSpeed" type="number" min="0" max="200" placeholder="90" />
+                                <input id="maxSpeed" name="Form.MaxSpeed" value="@Model.Form.MaxSpeed" type="number" min="0" max="200" placeholder="90" />
                                 <span>km/h</span>
                             </div>
                         </div>
@@ -385,11 +385,11 @@
                                 Status
                             </label>
 
-                            <select id="vehicleStatus" name="vehicleStatus">
-                                <option value="Active">Aktivno</option>
-                                <option value="Maintenance">Na održavanju</option>
-                                <option value="Inactive">Neaktivno</option>
-                                <option value="OutOfService">Blokirano</option>
+                            <select id="vehicleStatus" name="Form.VehicleStatus">
+                                <option value="Active" selected="@(Model.Form.VehicleStatus == "Active")">Aktivno</option>
+                                <option value="Maintenance" selected="@(Model.Form.VehicleStatus == "Maintenance")">Na održavanju</option>
+                                <option value="Inactive" selected="@(Model.Form.VehicleStatus == "Inactive")">Neaktivno</option>
+                                <option value="OutOfService" selected="@(Model.Form.VehicleStatus == "OutOfService")">Blokirano</option>
                             </select>
                         </div>
 
@@ -398,7 +398,7 @@
                                 Organizacija / sektor
                             </label>
 
-                            <input id="department" name="department" type="text" placeholder="Transport" />
+                            <input id="department" name="Form.Department" value="@Model.Form.Department" type="text" placeholder="Transport" />
                         </div>
 
                         <div class="vehicle-field">
@@ -406,7 +406,7 @@
                                 Primarna fuel kartica
                             </label>
 
-                            <input id="fuelCard" name="fuelCard" type="text" placeholder="FC-0001" />
+                            <input id="fuelCard" name="Form.FuelCard" value="@Model.Form.FuelCard" type="text" placeholder="FC-0001" />
                         </div>
 
                         <div class="vehicle-field vehicle-field-wide">
@@ -414,8 +414,8 @@
                                 Napomena
                             </label>
 
-                            <textarea id="vehicleNotes" name="vehicleNotes" rows="4"
-                                      placeholder="Interna napomena o vozilu..."></textarea>
+                            <textarea id="vehicleNotes" name="Form.VehicleNotes" rows="4"
+                                      placeholder="Interna napomena o vozilu...">@Model.Form.VehicleNotes</textarea>
                         </div>
 
                     </div>
@@ -468,7 +468,7 @@
                                 Tehnički pregled važi do
                             </label>
 
-                            <input id="technicalInspection" name="technicalInspection" type="date" />
+                            <input id="technicalInspection" name="Form.TechnicalInspection" value="@Model.Form.TechnicalInspection" type="date" />
                         </div>
 
                         <div class="vehicle-field">
@@ -476,7 +476,7 @@
                                 TIR važi do
                             </label>
 
-                            <input id="tirExpiry" name="tirExpiry" type="date" />
+                            <input id="tirExpiry" name="Form.TirExpiry" value="@Model.Form.TirExpiry" type="date" />
                         </div>
 
                         <div class="vehicle-field">
@@ -484,7 +484,7 @@
                                 Euro potvrda važi do
                             </label>
 
-                            <input id="euroConfirmation" name="euroConfirmation" type="date" />
+                            <input id="euroConfirmation" name="Form.EuroConfirmation" value="@Model.Form.EuroConfirmation" type="date" />
                         </div>
 
                         <div class="vehicle-field">
@@ -492,7 +492,7 @@
                                 Tahograf — kontrola/kalibracija
                             </label>
 
-                            <input id="tachographCalibration" name="tachographCalibration" type="date" />
+                            <input id="tachographCalibration" name="Form.TachographCalibration" value="@Model.Form.TachographCalibration" type="date" />
                         </div>
 
                     </div>
@@ -549,7 +549,7 @@
 
                 <section class="vehicle-side-card vehicle-preview-card pm-panel pm-panel-body">
 
-                    <div class="vehicle-side-label"> LIVE PREVIEW  </div>
+                    <div class="vehicle-side-label">Pregled</div>
 
                     <div class="vehicle-preview-icon">  <i data-lucide="truck" height="40" width="40"></i>    </div>
 
@@ -585,7 +585,7 @@
 
                     <div class="vehicle-preview-status">
                         <span></span>
-                        DRAFT · NIJE SAČUVANO
+                        Nacrt · nije sačuvano
                     </div>
 
                 </section>
@@ -681,7 +681,7 @@
                             <span>04</span>
                             <div>
                                 <strong>Routing</strong>
-                                <small>Truck profil</small>
+                                <small>Profil kamiona</small>
                             </div>
                         </div>
                     </div>
@@ -728,8 +728,6 @@
         const saveButton = document.getElementById("saveVehicle");
         const saveTopButton = document.getElementById("saveVehicleTop");
 
-        // /vehicles/new?id=...: the same form changes an existing vehicle (PUT).
-        const editingId = new URLSearchParams(window.location.search).get("id");
 
 
         function normalize(value) {
@@ -866,149 +864,15 @@
             window.ProMapCargo?.toast?.show(text, isError ? "danger" : "success");
         }
 
-
-        function setSavingState(saving) {
-
-            [saveButton, saveTopButton].forEach(function (button) {
-
-                if (!button) {
-                    return;
-                }
-
-                button.disabled = saving;
-
-                if (saving) {
-
-                    button.dataset.originalText =
-                        button.innerHTML;
-
-                    button.innerHTML =
-                        "<span>…</span> Čuvanje...";
-
-                } else {
-
-                    button.innerHTML =
-                        button.dataset.originalText ||
-                        "<span>✓</span> Sačuvaj vozilo";
-
-                }
-
-            });
-
-        }
-
-
-        function saveVehicle() {
-
+        // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
+        form.addEventListener("submit", function (event) {
             if (!validateForm()) {
-
-                showMessage(
-                    "Popunite sva obavezna polja. VIN mora sadržati tačno 17 karaktera.",
-                    true
-                );
-
+                event.preventDefault();
+                showMessage("Popunite sva obavezna polja. VIN mora sadržati tačno 17 karaktera.", true);
                 return;
             }
-
-            setSavingState(true);
-
-            fetch(editingId ? "/api/business/vehicles/" + encodeURIComponent(editingId) : "/api/business/vehicles", {
-                method: editingId ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                credentials: "same-origin",
-                body: JSON.stringify(buildPayload())
-            })
-                .then(function (response) {
-                    return response.json().catch(function () { return null; }).then(function (data) {
-                        if (!response.ok) {
-                            throw new Error(
-                                (data && (data.message || data.title)) ||
-                                (response.status === 401 ? "Prijavite se ponovo." : "Vozilo nije moguće sačuvati.")
-                            );
-                        }
-                        return data;
-                    });
-                })
-                .then(function (vehicle) {
-                    showMessage("Vozilo " + vehicle.registration + " je sačuvano.", false);
-                    window.setTimeout(function () { window.location.href = "/vehicles"; }, 900);
-                })
-                .catch(function (error) {
-                    setSavingState(false);
-                    showMessage(error.message, true);
-                });
-        }
-
-
-        function fieldValue(id) {
-            const input = document.getElementById(id);
-            return input ? input.value.trim() : "";
-        }
-
-
-        function numberOrNull(id) {
-            const value = fieldValue(id).replace(",", ".");
-            return value === "" ? null : Number(value);
-        }
-
-
-        function buildPayload() {
-            return {
-                name: fieldValue("vehicleName"),
-                registration: fieldValue("registrationNumber").toUpperCase(),
-                fleetNumber: fieldValue("fleetNumber") || null,
-                vin: fieldValue("vin").toUpperCase(),
-                type: fieldValue("vehicleType") || null,
-                make: fieldValue("manufacturer") || null,
-                model: fieldValue("model") || null,
-                year: numberOrNull("productionYear"),
-                registrationDate: fieldValue("registrationDate") || null,
-                registrationExpiry: fieldValue("registrationExpiry") || null,
-                registrationOffice: fieldValue("registrationOffice") || null,
-                registrationDocument: fieldValue("registrationDocument") || null,
-                engine: fieldValue("engine") || null,
-                enginePowerKw: numberOrNull("enginePower"),
-                emissionClass: fieldValue("emissionClass") || null,
-                fuel: fieldValue("fuelType") || null,
-                grossWeightTons: numberOrNull("grossWeight"),
-                emptyWeightTons: numberOrNull("emptyWeight"),
-                heightMeters: numberOrNull("vehicleHeight"),
-                widthMeters: numberOrNull("vehicleWidth"),
-                lengthMeters: numberOrNull("vehicleLength"),
-                axleLoadTons: numberOrNull("axleLoad"),
-                axles: numberOrNull("axles"),
-                maxSpeedKmh: numberOrNull("maxSpeed"),
-                status: fieldValue("vehicleStatus") || null,
-                department: fieldValue("department") || null,
-                fuelCard: fieldValue("fuelCard") || null,
-                notes: fieldValue("vehicleNotes") || null,
-                technicalInspectionExpiry: fieldValue("technicalInspection") || null,
-                tirExpiry: fieldValue("tirExpiry") || null,
-                euroConfirmationExpiry: fieldValue("euroConfirmation") || null,
-                tachographCalibrationExpiry: fieldValue("tachographCalibration") || null
-            };
-        }
-
-
-        form.addEventListener("submit", function (event) {
-
-            event.preventDefault();
-
-            saveVehicle();
-
+            [saveButton, saveTopButton].forEach(function (button) { if (button) button.disabled = true; });
         });
-
-
-        if (saveTopButton) {
-
-            saveTopButton.addEventListener("click", function () {
-
-                saveVehicle();
-
-            });
-
-        }
-
 
         [
             nameInput,
@@ -1086,67 +950,6 @@
 
         updatePreview();
         updateChecklist();
-
-        // ---- Edit: fill the form from the stored vehicle ----
-
-        // The list sends enums as numbers (entity order) or names: both map to the option values.
-        const ENUMS = {
-            vehicleType: ["Truck", "Tractor", "Trailer", "Van", "Bus", "Car", "Special"],
-            fuelType: ["Diesel", "Petrol", "LNG", "CNG", "Electric", "Hybrid", "Other"],
-            vehicleStatus: ["Active", "Inactive", "Maintenance", "OutOfService"]
-        };
-
-        const FIELDS = {
-            vehicleName: "name", registrationNumber: "registration", fleetNumber: "fleetNumber", vin: "vin",
-            vehicleType: "type", manufacturer: "make", model: "model", productionYear: "year",
-            registrationDate: "registrationDate", registrationExpiry: "registrationExpiry",
-            registrationOffice: "registrationOffice", registrationDocument: "registrationDocument",
-            engine: "engine", enginePower: "enginePowerKw", emissionClass: "emissionClass", fuelType: "fuel",
-            grossWeight: "grossWeightTons", emptyWeight: "emptyWeightTons", vehicleHeight: "heightMeters",
-            vehicleWidth: "widthMeters", vehicleLength: "lengthMeters", axleLoad: "axleLoadTons", axles: "axles",
-            maxSpeed: "maxSpeedKmh", vehicleStatus: "status", department: "department", fuelCard: "fuelCard",
-            vehicleNotes: "notes", technicalInspection: "technicalInspectionExpiry", tirExpiry: "tirExpiry",
-            euroConfirmation: "euroConfirmationExpiry", tachographCalibration: "tachographCalibrationExpiry"
-        };
-
-        function fillForm(vehicle) {
-            Object.entries(FIELDS).forEach(function ([id, key]) {
-                const input = document.getElementById(id);
-                let value = vehicle[key] ?? vehicle[key.charAt(0).toUpperCase() + key.slice(1)];
-                if (key === "vin") value = value ?? vehicle.VIN;
-                if (!input || value === null || value === undefined) return;
-                if (ENUMS[id] && typeof value === "number") value = ENUMS[id][value];
-                if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) value = value.slice(0, 10);
-                input.value = String(value);
-            });
-            updatePreview();
-            updateChecklist();
-        }
-
-        if (editingId) {
-            document.title = "Izmena vozila · ProMap Cargo";
-            document.querySelectorAll(".pm-kicker").forEach(function (kicker) {
-                kicker.lastChild.textContent = " FLEET · IZMENA VOZILA";
-            });
-            [saveButton, saveTopButton].forEach(function (button) {
-                if (!button) return;
-                button.innerHTML = button.innerHTML.replace("Sačuvaj vozilo", "Sačuvaj izmene");
-                button.dataset.originalText = button.innerHTML;
-            });
-
-            fetch("/api/business/vehicles", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
-                .then(function (response) { return response.ok ? response.json() : []; })
-                .then(function (vehicles) {
-                    const vehicle = (Array.isArray(vehicles) ? vehicles : [])
-                        .find(function (item) { return String(item.id).toLowerCase() === editingId.toLowerCase(); });
-                    if (!vehicle) {
-                        showMessage("Vozilo nije pronađeno.", true);
-                        return;
-                    }
-                    fillForm(vehicle);
-                })
-                .catch(function () { showMessage("Podaci vozila nisu učitani.", true); });
-        }
 
     })();
 

@@ -1,14 +1,15 @@
 @page "/mobile-errors"
 @model ProMapCargo.Api.Pages.MobileErrors.IndexModel
 @{
-    ViewData["Title"] = "Greške sa telefona · ProMap Cargo";
+    ViewData["Title"] = "Greške sa telefona";
+    ViewData["Section"] = "Sistem · Greške sa telefona";
 }
 
 <div class="pm-page pm-page--audit">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker">Mobilna aplikacija</div>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">Koji telefon je prijavio grešku i šta se desilo (poslednjih 30 dana).</p>
         </div>
     </header>

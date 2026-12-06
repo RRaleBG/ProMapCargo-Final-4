@@ -113,8 +113,11 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
         if (cost is null) throw new NotFoundException("NotFound", "Nije pronađeno.");
         if (!current.IsAdministrator && current.IsInRole("Dispatcher"))
         {
-            var isScoped = await db.RouteDispatches.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == c && x.TripId == cost.TripId && x.SentByUserId == current.UserId, ct)
+            var driverId = cost.DriverId ?? (cost.TripId is Guid tripId
+                ? await db.Trips.AsNoTracking().Where(x => x.CompanyId == c && x.Id == tripId).Select(x => x.DriverId).FirstOrDefaultAsync(ct).ConfigureAwait(false)
+                : null);
+            var isScoped = driverId is Guid assignedDriverId && await db.Drivers.AsNoTracking()
+                .AnyAsync(x => x.CompanyId == c && x.Id == assignedDriverId && x.DispatcherUserId == current.UserId, ct)
                 .ConfigureAwait(false);
             if (!isScoped)
             {

@@ -51,7 +51,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             .Select(g => new { VehicleId = g.Key, At = g.Max(x => x.Timestamp) })
             .ToDictionaryAsync(x => x.VehicleId, x => x.At, ct);
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = DateOnly.FromDateTime(DisplayFormat.Local(DateTimeOffset.UtcNow).DateTime);
         var now = DateTimeOffset.UtcNow;
         var byId = vehicles.ToDictionary(x => x.Id);
 
@@ -78,13 +78,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
                 <= 15 => ("stale", $"GPS pre {minutes:0} min"),
                 _ => ("offline", "GPS bez signala"),
             };
-            var (statusLabel, statusCss) = v.Status switch
-            {
-                VehicleStatus.Active => ("Aktivno", "active"),
-                VehicleStatus.Maintenance => ("Servis", "maintenance"),
-                VehicleStatus.OutOfService => ("Blokirano", "inactive"),
-                _ => ("Neaktivno", "inactive"),
-            };
+            var (statusLabel, statusCss) = VehicleLabels.Status(v.Status);
 
             return new VehicleRow(
                 v.Id,
@@ -95,7 +89,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
                 v.Model,
                 v.Year,
                 isTrailer,
-                TypeLabel(v.Type),
+                VehicleLabels.Type(v.Type),
                 Tons(v.GrossWeightTons) + (v.EmptyWeightTons is { } empty ? $" (prazno {Tons(empty)})" : ""),
                 v.Status.ToString(),
                 statusLabel,
@@ -110,7 +104,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
                 gpsLabel,
                 fix,
                 v.FleetNumber,
-                v.EmissionClass is { Length: > 0 } euro ? euro.Replace("euro", "Euro ", StringComparison.OrdinalIgnoreCase) : null,
+                VehicleLabels.Euro(v.EmissionClass),
                 v.FuelCard,
                 trailer?.Id,
                 trailer is null ? null : $"{trailer.Registration} · {Describe(trailer)}",
@@ -132,7 +126,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             new VehicleBoardKpi(
                 motor.Count,
                 motor.Count(x => x.Status == nameof(VehicleStatus.Active)),
-                motor.Count(x => x.DocumentsState is "expired" or "soon"),
+                // Trailers too: a trailer with an expired registration stops the truck as well.
+                rows.Count(x => x.DocumentsState is "expired" or "soon"),
                 motor.Count(x => x.Status is nameof(VehicleStatus.Inactive) or nameof(VehicleStatus.OutOfService)),
                 rows.Count - motor.Count,
                 motor.Count(x => x.Status == nameof(VehicleStatus.Maintenance))),
@@ -152,25 +147,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
 
         static string Meters(decimal value) => value.ToString("0.##", DisplayFormat.Culture);
 
-        static string Describe(Vehicle v)
-        {
-            var makeModel = string.Join(" ", new[] { v.Make, v.Model }.Where(x => !string.IsNullOrWhiteSpace(x)));
-            // A vehicle made from an iTrack link has only its registration as the name.
-            return makeModel.Length > 0 ? makeModel
-                : !string.IsNullOrWhiteSpace(v.Name) && v.Name != v.Registration ? v.Name
-                : TypeLabel(v.Type);
-        }
-
-        static string TypeLabel(VehicleType type) => type switch
-        {
-            VehicleType.Truck => "Kamion",
-            VehicleType.Tractor => "Tegljač",
-            VehicleType.Trailer => "Prikolica",
-            VehicleType.Van => "Lako teretno vozilo",
-            VehicleType.Bus => "Autobus",
-            VehicleType.Car => "Putničko vozilo",
-            _ => "Specijalno vozilo",
-        };
+        static string Describe(Vehicle v) => VehicleLabels.Describe(v.Registration, v.Make, v.Model, v.Name, v.Type);
     }
 
     public async Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct)
@@ -183,11 +160,17 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             return null;
         }
 
-        var driver = vehicle.CurrentDriverId is Guid currentDriverId
+        // The trip as it is now, the same rule as the Vozila board: Active or Paused, else the next Planned one.
+        // (vehicles.current_trip_id is not kept up to date when a trip ends.)
+        var trip = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.VehicleId == vehicle.Id &&
+                        (x.Status == TripStatus.Active || x.Status == TripStatus.Paused || x.Status == TripStatus.Planned))
+            .OrderBy(x => x.Status == TripStatus.Planned ? 1 : 0)
+            .ThenByDescending(x => x.StartedAt ?? x.PlannedStartAt ?? x.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+        var driverId = vehicle.CurrentDriverId ?? trip?.DriverId;
+        var driver = driverId is Guid currentDriverId
             ? await db.Drivers.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == currentDriverId, ct)
-            : null;
-        var trip = vehicle.CurrentTripId is Guid currentTripId
-            ? await db.Trips.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == currentTripId, ct)
             : null;
         var trailer = vehicle.TrailerId is Guid trailerId
             ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == trailerId, ct)

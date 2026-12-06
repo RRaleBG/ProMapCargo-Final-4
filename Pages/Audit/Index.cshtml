@@ -1,64 +1,52 @@
 @page "/audit"
 @model ProMapCargo.Api.Pages.Audit.IndexModel
 @{
-    ViewData["Title"] = "Audit · ProMap Cargo";
+    ViewData["Title"] = "Revizija";
+    ViewData["Section"] = "Kontrola · Revizija";
 }
 
 <div class="pm-page pm-page--audit" data-module="audit">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker">Kontrola</div>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">Bezbednosni događaji, operativne izmene i sledljivost.</p>
         </div>
         <div class="pm-header-actions">
-            <button class="pm-btn pm-btn-secondary" type="button" id="auditExport">Izvezi CSV</button>
+            @* Same filters as the list: the form is sent to the export with format=csv. *@
+            <button class="pm-btn pm-btn-secondary" type="submit" form="auditFilters" formaction="/api/audit" name="format" value="csv">Izvezi CSV</button>
         </div>
     </header>
 
-    <section class="pm-card">
+    <section class="pm-card pm-panel pm-audit-filter-card">
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Filteri</h2>
-                <p class="pm-card-subtitle">Suzi evidenciju po korisniku, akciji ili periodu.</p>
+                <p class="pm-card-subtitle">Lista se menja dok kucate: korisnik, akcija, entitet ili period.</p>
             </div>
         </header>
         <div class="pm-card-body">
-            <form id="auditFilters" class="pm-form-grid pm-form-grid-4">
-                <label class="pm-field"><span class="pm-label">Korisnik</span><input class="pm-input" type="search" id="auditUser" placeholder="E-mail ili sistem" /></label>
-                <label class="pm-field"><span class="pm-label">Akcija</span><input class="pm-input" type="search" id="auditAction" placeholder="Vrsta događaja" /></label>
-                <label class="pm-field"><span class="pm-label">Entitet</span><input class="pm-input" type="search" id="auditEntity" placeholder="ID ili tip entiteta" /></label>
-                <label class="pm-field"><span class="pm-label">Od datuma</span><input class="pm-input" type="date" id="auditFrom" /></label>
+            <form id="auditFilters" method="get" class="pm-form-grid pm-form-grid-4 pm-audit-filters"
+                  data-live-server data-live-handler="Results" data-live-target="#auditResults">
+                <label class="pm-field"><span class="pm-label">Korisnik</span><input class="pm-input" type="search" name="user" value="@Model.UserFilter" placeholder="E-mail ili sistem" autocomplete="off" /></label>
+                <label class="pm-field"><span class="pm-label">Akcija</span><input class="pm-input" type="search" name="action" value="@Model.Action" placeholder="Vrsta događaja" autocomplete="off" /></label>
+                <label class="pm-field"><span class="pm-label">Odnosi se na</span><input class="pm-input" type="search" name="entity" value="@Model.Entity" placeholder="Vozilo, nalog, korisnik ili ID" autocomplete="off" /></label>
+                <label class="pm-field"><span class="pm-label">Od datuma</span><input class="pm-input" type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" /></label>
             </form>
             <div class="pm-page-actions pm-mt-3">
-                <button class="pm-btn pm-btn-primary" type="submit" form="auditFilters">Pretraži audit</button>
-                <button class="pm-btn pm-btn-ghost" type="button" id="auditClear">Očisti filtere</button>
+                <a class="pm-btn pm-btn-ghost" href="/audit">Očisti filtere</a>
             </div>
         </div>
     </section>
 
-    <section class="pm-card">
+    <section class="pm-card pm-panel pm-audit-results-card">
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Operativni događaji</h2>
-                <p class="pm-card-subtitle" id="auditSummary">Najnovije promene zabeležene u sistemu</p>
             </div>
         </header>
-        <div class="pm-table-wrap">
-            <table class="pm-table">
-                <thead>
-                    <tr>
-                        <th scope="col">Vreme</th>
-                        <th scope="col">Korisnik</th>
-                        <th scope="col">Akcija</th>
-                        <th scope="col">Entitet</th>
-                        <th scope="col">Rezultat</th>
-                    </tr>
-                </thead>
-                <tbody id="auditRows">
-                    <tr><td colspan="5">Učitavanje…</td></tr>
-                </tbody>
-            </table>
+        <div id="auditResults" aria-live="polite">
+            <partial name="_AuditRows" model="Model" />
         </div>
     </section>
 </div>

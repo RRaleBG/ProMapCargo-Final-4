@@ -41,22 +41,6 @@
         $("alertsRefresh").setAttribute("href", address());
     }
 
-    function filter() {
-        const text = search.value.trim().toLowerCase();
-        let shown = 0;
-        rows.forEach(row => {
-            const visible = (!severity.value || row.dataset.severity === severity.value)
-                && (!category.value || row.dataset.category === category.value)
-                && (!status.value || row.dataset.status === status.value)
-                && (!text || row.dataset.search.includes(text));
-            row.hidden = !visible;
-            if (visible) shown++;
-        });
-        $("alertsResultCount").textContent = `${shown} od ${rows.length}`;
-        if ($("alertsEmpty")) $("alertsEmpty").hidden = shown > 0;
-        remember();
-    }
-
     function mark(id) {
         rows.forEach(row => {
             const selected = row.dataset.alertId === id;
@@ -94,7 +78,8 @@
         const buttons = [...panel.querySelectorAll("[data-alert-status]")];
         buttons.forEach(item => { item.disabled = true; });
         try {
-            await http.post(`/api/alerts/${encodeURIComponent(id)}/status`, { status: button.dataset.alertStatus });
+            const hours = Number(button.dataset.alertHours) || undefined;
+            await http.post(`/api/alerts/${encodeURIComponent(id)}/status`, { status: button.dataset.alertStatus, hours });
             window.location.assign(address());
         } catch (error) {
             toast?.show({ title: "Izmena nije sačuvana", text: error?.message || "Pokušajte ponovo." }, "danger");
@@ -108,8 +93,7 @@
         if ((target = on("[data-alert-status]"))) setStatus(target);
         else if (on("#alertsClearResolved")) {
             // Resolved alerts stay in the database (audit); this only takes them out of the list.
-            status.value = "open";
-            filter();
+            window.jQuery(status).val("open").trigger("change");
         }
         else if ((target = on(".pm-alert-row[data-alert-id]"))) choose(target.dataset.alertId);
     });
@@ -121,9 +105,7 @@
         }
     });
 
-    search.addEventListener("input", filter);
-    [severity, category, status].forEach(select => select.addEventListener("change", filter));
-
-    // The browser may restore other values into the form on "back"; the list follows the form.
-    filter();
+    // Search and filters: js/core/live-search.js; the address keeps the choice after every change.
+    window.jQuery?.(root).on("live:filtered", remember);
+    remember();
 })();

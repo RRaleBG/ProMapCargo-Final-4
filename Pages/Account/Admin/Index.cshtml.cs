@@ -53,6 +53,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     public IReadOnlyList<AccountAdminUserRow> Users { get; private set; } = [];
     public IReadOnlyList<AccountAdminUserRow> PendingUsers { get; private set; } = [];
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; private set; } = [];
+    public IReadOnlyList<AccountAdminDispatcherOption> Dispatchers { get; private set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; private set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; private set; } = [];
     public AccountAdminPager Pager { get; private set; } = new();
@@ -139,7 +140,8 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
             CreateUser.Password,
             CreateUser.PhoneNumber,
             CreateUser.RoleNames,
-            CreateUser.ProfileImage), cancellationToken).ConfigureAwait(false);
+            CreateUser.ProfileImage,
+            CreateUser.DispatcherUserId), cancellationToken).ConfigureAwait(false);
         TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
         return RedirectWithFilters();
     }
@@ -175,6 +177,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
         UserNames = dashboard.UserNames;
         Tab = Tab is "roles" or "audit" ? Tab : "users";
         AvailableRoles = dashboard.AvailableRoles;
+        Dispatchers = dashboard.Dispatchers;
         RolePermissions = dashboard.RolePermissions;
         RecentAuditLogs = dashboard.RecentAuditLogs;
         Pager = dashboard.Pager;
@@ -223,6 +226,7 @@ public class CreateUserInput
     public string? PhoneNumber { get; set; }
     public List<string> RoleNames { get; set; } = [];
     public IFormFile? ProfileImage { get; set; }
+    public Guid? DispatcherUserId { get; set; }
 }
 
 public sealed class UpdateUserInput : CreateUserInput

@@ -12,6 +12,7 @@ public sealed class Driver
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public Guid? UserId { get; set; }
+    public Guid? DispatcherUserId { get; set; }
     public string FullName { get; set; } = "";
     public string? Phone { get; set; }
     public string? LicenseNumber { get; set; }

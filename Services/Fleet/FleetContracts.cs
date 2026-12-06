@@ -69,6 +69,7 @@ public sealed record DriverInput
 
     // Account the profile belongs to; its name and e-mail are used instead of FullName/Email.
     public Guid? UserId { get; init; }
+    public Guid? DispatcherUserId { get; init; }
     public string? Notes { get; init; }
 }
 
@@ -79,6 +80,7 @@ public sealed record VehicleAssignmentInput
 }
 
 public sealed record DriverAccountOption(Guid Id, string DisplayName, string? Email, string? PhoneNumber);
+public sealed record DispatcherAccountOption(Guid Id, string DisplayName);
 
 
 public sealed record DriverDetails(Guid Id, string FullName, string? EmployeeNumber, string? Phone, string? Email, string Status, string? LicenseNumber, string? LicenseCategories, DateOnly? LicenseExpiry, DateOnly? Code95Expiry, DateOnly? AdrExpiry, string? TachographCardNumber, DateOnly? TachographCardExpiry, DateOnly? MedicalExpiry, DateOnly? HireDate, string? Address, string? Notes, string? CurrentCountryCode, DateTimeOffset? LastGpsAt, DriverVehicleSummary? Vehicle, IReadOnlyList<DriverTripSummary> Trips);

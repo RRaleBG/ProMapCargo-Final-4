@@ -253,10 +253,25 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
             .ToListAsync(ct);
     }
 
+    public async Task<List<DispatcherAccountOption>> DispatchersAsync(CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("drivers.manage", "dispatch.manage");
+        var dispatcherRoleIds = db.Roles.Where(x => x.NormalizedName == "DISPATCHER").Select(x => x.Id);
+        var dispatcherUserIds = db.UserRoles.Where(x => dispatcherRoleIds.Contains(x.RoleId)).Select(x => x.UserId);
+
+        return await db.Users.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.IsActive && dispatcherUserIds.Contains(x.Id))
+            .OrderBy(x => x.DisplayName)
+            .Select(x => new DispatcherAccountOption(x.Id, x.DisplayName))
+            .ToListAsync(ct);
+    }
+
     public async Task<Driver> CreateDriverAsync(DriverInput input, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
         Require("drivers.manage", "dispatch.manage");
+        var dispatcherUserId = await ValidateDispatcherAsync(companyId, input.DispatcherUserId, ct);
 
         // The phone and the driver portal find the driver by his account: the chosen account,
         // or the one with the same e-mail. A linked profile takes name and e-mail from the
@@ -304,6 +319,7 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
             Id = Guid.NewGuid(),
             CompanyId = companyId,
             UserId = user?.Id,
+            DispatcherUserId = dispatcherUserId,
             FullName = fullName!,
             EmployeeNumber = employeeNumber,
             Phone = phone,
@@ -345,6 +361,7 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
 
         var driver = await db.Drivers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == driverId, ct)
                      ?? throw new KeyNotFoundException("Vozač nije pronađen.");
+        var dispatcherUserId = await ValidateDispatcherAsync(companyId, input.DispatcherUserId, ct);
         var linked = driver.UserId is Guid userId ? await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, ct) : null;
 
         var fullName = linked?.DisplayName ?? input.FullName?.Trim();
@@ -364,6 +381,7 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         driver.EmployeeNumber = employeeNumber;
         driver.Phone = phone!;
         driver.Email = email;
+        driver.DispatcherUserId = dispatcherUserId;
         driver.Address = Clean(input.Address);
         driver.LicenseNumber = input.LicenseNumber!.Trim().ToUpperInvariant();
         driver.LicenseCategories = Clean(input.LicenseCategories)?.ToUpperInvariant();
@@ -377,9 +395,19 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         driver.Status = input.Status ?? driver.Status;
         driver.Notes = Clean(input.Notes);
 
-        audit.Add("Driver.Update", nameof(Driver), driver.Id, new { driver.FullName, driver.EmployeeNumber, driver.Status }, old);
+        audit.Add("Driver.Update", nameof(Driver), driver.Id, new { driver.FullName, driver.EmployeeNumber, driver.Status, driver.DispatcherUserId }, old);
         await db.SaveChangesAsync(ct);
         return driver;
+    }
+
+    private async Task<Guid?> ValidateDispatcherAsync(Guid companyId, Guid? dispatcherUserId, CancellationToken ct)
+    {
+        if (dispatcherUserId is not Guid id) return null;
+        var dispatcherRoleIds = db.Roles.Where(x => x.NormalizedName == "DISPATCHER").Select(x => x.Id);
+        var isDispatcher = await db.Users.AnyAsync(x => x.Id == id && x.CompanyId == companyId && x.IsActive &&
+            db.UserRoles.Any(ur => ur.UserId == x.Id && dispatcherRoleIds.Contains(ur.RoleId)), ct);
+        if (!isDispatcher) throw new ArgumentException("Izabrani dispečer nije aktivan korisnik vaše kompanije sa ulogom Dispečer.");
+        return id;
     }
 
     /// <summary>The rules of the driver form (new and edit).</summary>

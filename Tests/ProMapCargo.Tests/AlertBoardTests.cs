@@ -122,7 +122,7 @@ public class AlertBoardTests
         string Actions(int index) => string.Join(", ", rows[index].Actions.Select(x => $"{x.Label}={x.Status}{(x.Primary ? "*" : "")}"));
 
         Assert.Equal("Reši=Resolved*, Preuzmi=Acknowledged", Actions(0));
-        Assert.Equal("Reši=Resolved*, Odloži=Snoozed", Actions(1));
+        Assert.Equal("Reši=Resolved*, Odloži 1 h=Snoozed, Odloži 4 h=Snoozed, Odloži 24 h=Snoozed", Actions(1));
         Assert.Equal("Reši=Resolved*, Ponovo otvori=Open", Actions(2));
         // A resolved alert can only be opened again (it used to offer "Odloži" too).
         Assert.Equal("Ponovo otvori=Open", Actions(3));
@@ -139,5 +139,17 @@ public class AlertBoardTests
         Assert.Equal(new AlertBoardKpi(0, 0, 0, 0, 0), board.Kpi);
         Assert.All(board.Sources, x => Assert.Equal(0, x.Count));
         Assert.All(board.Bars, x => Assert.Equal((0, 0), (x.Count, x.Percent)));
+    }
+
+    [Fact]
+    public void Snooze_has_a_length_and_the_list_says_until_when()
+    {
+        var snoozed = Alert("Delay", "Warning", "Snoozed");
+        snoozed.SnoozedUntil = new DateTimeOffset(2030, 1, 2, 10, 0, 0, TimeSpan.Zero);
+
+        var row = Build().Rows.Single();
+
+        Assert.Equal("Odloženo do 02.01. 11:00", row.StatusLabel);
+        Assert.Equal([1, 4, 24], AlertBoardBuilder.ActionsOf("acknowledged").Where(a => a.Status == "Snoozed").Select(a => a.Hours!.Value));
     }
 }

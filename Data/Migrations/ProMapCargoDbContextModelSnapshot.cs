@@ -364,6 +364,10 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_audit_logs_company_id");
 
+                    b.HasIndex("CompanyId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_audit_logs_company_id_created_at");
+
                     b.ToTable("audit_logs", (string)null);
                 });
 
@@ -459,6 +463,9 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_border_crossings_company_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_border_crossings_trip_id");
 
                     b.ToTable("border_crossings", (string)null);
                 });
@@ -576,6 +583,9 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_compliance_documents_company_id");
 
+                    b.HasIndex("FileId")
+                        .HasDatabaseName("ix_compliance_documents_file_id");
+
                     b.HasIndex("VehicleId")
                         .HasDatabaseName("ix_compliance_documents_vehicle_id");
 
@@ -635,6 +645,12 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_delivery_confirmations_company_id");
 
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_delivery_confirmations_transport_order_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_delivery_confirmations_trip_id");
+
                     b.ToTable("delivery_confirmations", (string)null);
                 });
 
@@ -676,6 +692,10 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.Property<Guid?>("CurrentVehicleId")
                         .HasColumnType("uuid")
                         .HasColumnName("current_vehicle_id");
+
+                    b.Property<Guid?>("DispatcherUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dispatcher_user_id");
 
                     b.Property<string>("Email")
                         .HasColumnType("text")
@@ -744,6 +764,18 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_drivers_company_id");
 
+                    b.HasIndex("CurrentTripId")
+                        .HasDatabaseName("ix_drivers_current_trip_id");
+
+                    b.HasIndex("CurrentVehicleId")
+                        .HasDatabaseName("ix_drivers_current_vehicle_id");
+
+                    b.HasIndex("DispatcherUserId")
+                        .HasDatabaseName("ix_drivers_dispatcher_user_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_drivers_user_id");
+
                     b.ToTable("drivers", (string)null);
                 });
 
@@ -796,6 +828,12 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_driver_chat_messages_company_id");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_driver_chat_messages_driver_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_driver_chat_messages_trip_id");
 
                     b.ToTable("driver_chat_messages", (string)null);
                 });
@@ -927,6 +965,12 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_moderation_requests_company_id");
 
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_moderation_requests_trip_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_moderation_requests_vehicle_id");
+
                     b.HasIndex("CompanyId", "Number")
                         .IsUnique()
                         .HasDatabaseName("ix_moderation_requests_company_id_number");
@@ -971,6 +1015,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("severity");
 
+                    b.Property<DateTimeOffset?>("SnoozedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("snoozed_until");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasColumnType("text")
@@ -999,6 +1047,15 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_operational_alerts_company_id");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_operational_alerts_driver_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_operational_alerts_trip_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_operational_alerts_vehicle_id");
 
                     b.ToTable("operational_alerts", (string)null);
                 });
@@ -1133,8 +1190,14 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_route_country_segments");
 
+                    b.HasIndex("BorderCrossingId")
+                        .HasDatabaseName("ix_route_country_segments_border_crossing_id");
+
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_route_country_segments_company_id");
+
+                    b.HasIndex("TripRouteId")
+                        .HasDatabaseName("ix_route_country_segments_trip_route_id");
 
                     b.ToTable("route_country_segments", (string)null);
                 });
@@ -1203,6 +1266,18 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_route_dispatches_company_id");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_route_dispatches_driver_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_route_dispatches_trip_id");
+
+                    b.HasIndex("TripRouteId")
+                        .HasDatabaseName("ix_route_dispatches_trip_route_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_route_dispatches_vehicle_id");
 
                     b.ToTable("route_dispatches", (string)null);
                 });
@@ -1352,6 +1427,9 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_trailer_assignments_company_id");
 
+                    b.HasIndex("TrailerId")
+                        .HasDatabaseName("ix_trailer_assignments_trailer_id");
+
                     b.HasIndex("VehicleId")
                         .HasDatabaseName("ix_trailer_assignments_vehicle_id");
 
@@ -1481,6 +1559,21 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_transport_costs_company_id");
 
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_transport_costs_driver_id");
+
+                    b.HasIndex("ReceiptFileId")
+                        .HasDatabaseName("ix_transport_costs_receipt_file_id");
+
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_transport_costs_transport_order_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_transport_costs_trip_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_transport_costs_vehicle_id");
+
                     b.HasIndex("CompanyId", "ClientId")
                         .IsUnique()
                         .HasDatabaseName("ix_transport_costs_company_id_client_id")
@@ -1577,6 +1670,12 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_transport_orders_company_id");
 
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_transport_orders_driver_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_transport_orders_vehicle_id");
+
                     b.HasIndex("CompanyId", "OrderNumber")
                         .IsUnique()
                         .HasDatabaseName("ix_transport_orders_company_id_order_number");
@@ -1665,6 +1764,9 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_transport_stops_company_id");
+
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_transport_stops_transport_order_id");
 
                     b.ToTable("transport_stops", (string)null);
                 });
@@ -1788,8 +1890,20 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_trips");
 
+                    b.HasIndex("ActiveRouteId")
+                        .HasDatabaseName("ix_trips_active_route_id");
+
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_trips_company_id");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_trips_driver_id");
+
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_trips_transport_order_id");
+
+                    b.HasIndex("VehicleId")
+                        .HasDatabaseName("ix_trips_vehicle_id");
 
                     b.ToTable("trips", (string)null);
                 });
@@ -1871,6 +1985,9 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_trip_routes_company_id");
 
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_trip_routes_trip_id");
+
                     b.ToTable("trip_routes", (string)null);
                 });
 
@@ -1927,6 +2044,12 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_user_messages");
+
+                    b.HasIndex("AttachmentFileId")
+                        .HasDatabaseName("ix_user_messages_attachment_file_id");
+
+                    b.HasIndex("SenderUserId")
+                        .HasDatabaseName("ix_user_messages_sender_user_id");
 
                     b.HasIndex("RecipientUserId", "ReadAt")
                         .HasDatabaseName("ix_user_messages_recipient_user_id_read_at");
@@ -2111,6 +2234,15 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_vehicles_company_id");
 
+                    b.HasIndex("CurrentDriverId")
+                        .HasDatabaseName("ix_vehicles_current_driver_id");
+
+                    b.HasIndex("CurrentTripId")
+                        .HasDatabaseName("ix_vehicles_current_trip_id");
+
+                    b.HasIndex("TrailerId")
+                        .HasDatabaseName("ix_vehicles_trailer_id");
+
                     b.HasIndex("CompanyId", "Registration")
                         .IsUnique()
                         .HasDatabaseName("ix_vehicles_company_id_registration");
@@ -2271,7 +2403,6 @@ namespace ProMapCargo.Api.Data.Migrations
             modelBuilder.Entity("ProMapCargo.Api.Models.VehicleTelematics", b =>
                 {
                     b.Property<Guid>("VehicleId")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("vehicle_id");
 
@@ -2436,6 +2567,12 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_waiting_events_company_id");
 
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_waiting_events_transport_order_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_waiting_events_trip_id");
+
                     b.ToTable("waiting_events", (string)null);
                 });
 
@@ -2518,6 +2655,126 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.Navigation("Role");
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.BorderCrossing", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_border_crossings_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_border_crossings_trips_trip_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.ComplianceDocument", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_compliance_documents_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_compliance_documents_stored_files_file_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_compliance_documents_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.DeliveryConfirmation", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_confirmations_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_confirmations_transport_orders_transport_order_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_delivery_confirmations_trips_trip_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.Driver", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_drivers_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentTripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_drivers_trips_current_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentVehicleId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_drivers_vehicles_current_vehicle_id");
+
+                    b.HasOne("ProMapCargo.Api.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DispatcherUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_drivers_asp_net_users_dispatcher_user_id");
+
+                    b.HasOne("ProMapCargo.Api.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_drivers_asp_net_users_user_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.DriverChatMessage", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_driver_chat_messages_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_driver_chat_messages_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_driver_chat_messages_trips_trip_id");
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.MobileRefreshToken", b =>
                 {
                     b.HasOne("ProMapCargo.Api.Identity.ApplicationUser", "User")
@@ -2528,6 +2785,414 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasConstraintName("fk_mobile_refresh_tokens_users_user_id");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.ModerationRequest", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_moderation_requests_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_requests_trips_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_moderation_requests_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.OperationalAlert", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_operational_alerts_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_operational_alerts_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_operational_alerts_trips_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_operational_alerts_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.RouteCountrySegment", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.BorderCrossing", null)
+                        .WithMany()
+                        .HasForeignKey("BorderCrossingId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_route_country_segments_border_crossings_border_crossing_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_country_segments_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TripRoute", null)
+                        .WithMany()
+                        .HasForeignKey("TripRouteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_country_segments_trip_routes_trip_route_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.RouteDispatch", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_dispatches_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_dispatches_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_dispatches_trips_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TripRoute", null)
+                        .WithMany()
+                        .HasForeignKey("TripRouteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_dispatches_trip_routes_trip_route_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_route_dispatches_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.StoredFile", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stored_files_companies_company_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TelematicsLink", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_telematics_links_companies_company_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TrailerAssignment", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trailer_assignments_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TrailerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_trailer_assignments_vehicles_trailer_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trailer_assignments_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransportCost", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transport_costs_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_costs_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("ReceiptFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_transport_costs_stored_files_receipt_file_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_costs_transport_orders_transport_order_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_costs_trips_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_costs_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransportOrder", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transport_orders_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_orders_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_orders_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransportStop", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transport_stops_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_transport_stops_transport_orders_transport_order_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.Trip", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.TripRoute", null)
+                        .WithMany()
+                        .HasForeignKey("ActiveRouteId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_trips_trip_routes_active_route_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trips_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trips_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trips_transport_orders_transport_order_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_trips_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TripRoute", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_trip_routes_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_trip_routes_trips_trip_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.UserMessage", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("AttachmentFileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_user_messages_stored_files_attachment_file_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_messages_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_messages_asp_net_users_recipient_user_id");
+
+                    b.HasOne("ProMapCargo.Api.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_messages_asp_net_users_sender_user_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.Vehicle", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicles_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentDriverId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicles_drivers_current_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentTripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicles_trips_current_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("TrailerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicles_vehicles_trailer_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.VehicleLogEntry", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_log_entries_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_log_entries_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.VehicleTelematics", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_telematics_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TelematicsLink", null)
+                        .WithMany()
+                        .HasForeignKey("LinkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_telematics_telematics_links_link_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_telematics_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.WaitingEvent", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waiting_events_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waiting_events_transport_orders_transport_order_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waiting_events_trips_trip_id");
                 });
 #pragma warning restore 612, 618
         }

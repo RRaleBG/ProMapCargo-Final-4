@@ -1,10 +1,17 @@
 @page "/truck-bans"
 @model ProMapCargo.Api.Pages.TruckBans.IndexModel
 @{
-    ViewData["Title"] = "Zabrane vožnje · ProMap Cargo";
+    ViewData["Title"] = "Zabrane vožnje";
+    ViewData["Section"] = "Operacije · Zabrane vožnje";
 }
 
 <div class="pm-page pm-page--truck-bans" data-module="truck-bans">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Zabrane vožnje kamiona po državama: šta čeka potvrdu i šta važi narednih 14 dana.</p>
+        </div>
+    </header>
     <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--3" aria-label="Zabrane vožnje pregled">
         <article class="compliance-kpi compliance-kpi-warning pm-kpi">
             <div class="compliance-kpi-top">

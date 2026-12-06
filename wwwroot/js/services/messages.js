@@ -1,6 +1,7 @@
-// Unread messages from drivers on every page: the number next to "Poruke" in the menu and
-// in the tab title, plus a short notice when a new message comes (not on the Poruke page,
-// which shows it in the conversation). Data: api/chat/unread; live: NavigationHub "chatMessage".
+// Unread private messages on every page (the same "Poruke" as in the app): the number next to
+// "Poruke" in the menu and in the tab title, plus a short notice when a new message comes (not
+// on the Poruke page, which shows it in the conversation). Data: api/messages/unread;
+// live: NavigationHub "userMessage" (every account joins its own user:{id} group).
 (() => {
     "use strict";
     const root = (window.ProMapCargo = window.ProMapCargo || {});
@@ -20,7 +21,7 @@
 
     async function refresh() {
         try {
-            const response = await fetch("/api/chat/unread", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+            const response = await fetch("/api/messages/unread", { headers: { Accept: "application/json" }, credentials: "same-origin" });
             if (!response.ok) return null;
             const data = await response.json();
             render(data.count);
@@ -31,7 +32,7 @@
     }
 
     function notify(message) {
-        const who = message.senderName || "Vozač";
+        const who = message.senderName || "Poruka";
         const text = message.text.length > 90 ? `${message.text.slice(0, 90)}…` : message.text;
         root.toast?.show?.(`Nova poruka · ${who}: ${text}`, "info");
     }
@@ -43,8 +44,9 @@
             .withAutomaticReconnect()
             .configureLogging(signalR.LogLevel.Warning)
             .build();
-        connection.on("chatMessage", (message) => {
-            if (!message?.fromDriver) return;
+        connection.on("userMessage", (message) => {
+            // Only messages to this account (not the copy of one it sent from another device).
+            if (!message || message.recipientUserId !== myId) return;
             // The Poruke page marks the open conversation as read and reports its own total.
             if (!onMessagesPage) {
                 render(count + 1);
@@ -52,18 +54,18 @@
             }
         });
         // Back after a dead connection: the count may have changed meanwhile.
-        connection.onreconnected(() => { connection.invoke("JoinCompany").catch(() => {}); refresh(); });
-        connection.start().then(() => connection.invoke("JoinCompany")).catch(() => {});
+        connection.onreconnected(() => refresh());
+        connection.start().catch(() => {});
     }
 
     // The Poruke page tells the total after it opens or reads a conversation.
     document.addEventListener("promap:messages-unread", (event) => render(event.detail?.count));
     root.messages = { refresh, render };
 
-    refresh().then((data) => {
-        // Only dispatch gets drivers' messages live; drivers see theirs in the app.
-        if (data?.dispatch) {
-            if (document.readyState === "complete") connect(); else window.addEventListener("load", connect);
-        }
+    // The Poruke page has its own connection (it reloads the conversation).
+    const myId = document.body?.dataset.userId || "";
+    refresh().then(() => {
+        if (onMessagesPage || !myId) return;
+        if (document.readyState === "complete") connect(); else window.addEventListener("load", connect);
     });
 })();

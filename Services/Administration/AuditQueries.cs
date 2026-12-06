@@ -24,8 +24,24 @@ public sealed class AuditQueries(ProMapCargoDbContext db, ICurrentUserContext cu
         if (current.CompanyId is not Guid c) return null;
 
         var query = db.AuditLogs.AsNoTracking().Where(x => x.CompanyId == c);
-        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(x => EF.Functions.ILike(x.Action, $"%{action.Trim()}%"));
-        if (!string.IsNullOrWhiteSpace(entity)) query = query.Where(x => EF.Functions.ILike(x.EntityId, $"%{entity.Trim()}%") || EF.Functions.ILike(x.EntityType, $"%{entity.Trim()}%"));
+        if (!string.IsNullOrWhiteSpace(action))
+        {
+            // Typed as shown on the page ("odobren") or as stored ("Approve").
+            var actions = AuditLabels.ActionsMatching(action);
+            query = query.Where(x => EF.Functions.ILike(x.Action, $"%{action.Trim()}%") || actions.Contains(x.Action));
+        }
+        else
+        {
+            // Every web/phone connection writes a sign-in and a sign-out (thousands a week): they are
+            // shown only when asked for ("prijav", "odjav", "Presence"), the changes stay readable.
+            query = query.Where(x => !x.Action.StartsWith("Presence."));
+        }
+
+        if (!string.IsNullOrWhiteSpace(entity))
+        {
+            var entities = AuditLabels.EntitiesMatching(entity);
+            query = query.Where(x => EF.Functions.ILike(x.EntityId, $"%{entity.Trim()}%") || EF.Functions.ILike(x.EntityType, $"%{entity.Trim()}%") || entities.Contains(x.EntityType));
+        }
         if (from is { } day) query = query.Where(x => x.CreatedAt >= new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
         if (!string.IsNullOrWhiteSpace(user))
         {

@@ -1,16 +1,15 @@
 @page "/drivers/new"
+@model ProMapCargo.Api.Pages.Drivers.NewModel
 @{
-    ViewData["Title"] = "Novi vozač · ProMap Cargo";
+    ViewData["Title"] = Model.IsEdit ? "Izmena vozača" : "Novi vozač";
+    ViewData["Section"] = "Fleet · Vozači";
 }
 
 <div class="pm-page pm-page--driver-new" data-module="driver-new">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-kicker">
-                <span class="pm-kicker-dot"></span>
-                FLEET · NOVI VOZAČ
-            </div>
+            <partial name="_PageHeading" />
 
             <p class="pm-page-subtitle">
                 Unesite lične podatke vozača, dozvole i sertifikate i dodelite vozilo.
@@ -23,9 +22,9 @@
                 Nazad na vozače
             </a>
 
-            <button type="button" class="pm-btn pm-btn-primary" id="saveDriverTop">
+            <button type="submit" form="driverForm" class="pm-btn pm-btn-primary" id="saveDriverTop">
                 <i data-lucide="save" aria-hidden="true"></i>
-                Sačuvaj vozača
+                @(Model.IsEdit ? "Sačuvaj izmene" : "Sačuvaj vozača")
             </button>
         </div>
     </header>
@@ -33,7 +32,8 @@
 
 
 
-    <form id="driverForm" novalidate>
+    <form id="driverForm" method="post" asp-route-id="@Model.Id" novalidate>
+        <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
 
         <div class="vehicle-new-layout">
 
@@ -58,9 +58,25 @@
 
                         <div class="vehicle-field vehicle-field-wide">
                             <label for="userAccount">Nalog vozača (prijava na telefonu)</label>
-                            <select id="userAccount">
-                                <option value="">Bez naloga</option>
-                            </select>
+                            @if (Model.IsEdit)
+                            {
+                                @* The account link is not changed here (a linked profile keeps the account's name and e-mail). *@
+                                <input type="hidden" name="Form.UserAccount" value="@Model.Form.UserAccount" />
+                                <select id="userAccount" disabled>
+                                    <option>@(Model.IsLinked ? "Povezan sa nalogom" : "Bez naloga")</option>
+                                </select>
+                            }
+                            else
+                            {
+                                <select id="userAccount" name="Form.UserAccount">
+                                    <option value="">Bez naloga</option>
+                                    @foreach (var account in Model.Accounts)
+                                    {
+                                        <option value="@account.Id" selected="@(Model.Form.UserAccount == account.Id.ToString())"
+                                                data-name="@account.DisplayName" data-email="@account.Email" data-phone="@account.PhoneNumber">@account.DisplayName@(account.Email is null ? "" : " · " + account.Email)</option>
+                                    }
+                                </select>
+                            }
                             <small id="userAccountHint">Nalozi sa rolom Vozač koji još nemaju profil. Ime i e-mail se tada uzimaju iz naloga i ne mogu se menjati ovde.</small>
                         </div>
 
@@ -69,12 +85,12 @@
                                 Ime i prezime
                                 <span>*</span>
                             </label>
-                            <input id="fullName" type="text" placeholder="npr. Marko Petrović" autocomplete="off" required />
+                            <input id="fullName" name="Form.FullName" value="@Model.Form.FullName" readonly="@Model.IsLinked" type="text" placeholder="npr. Marko Petrović" autocomplete="off" required />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="employeeNumber">Broj vozača</label>
-                            <input id="employeeNumber" type="text" placeholder="DRV-0001" autocomplete="off" />
+                            <input id="employeeNumber" name="Form.EmployeeNumber" value="@Model.Form.EmployeeNumber" type="text" placeholder="DRV-0001" autocomplete="off" />
                         </div>
 
                         <div class="vehicle-field">
@@ -82,23 +98,35 @@
                                 Telefon
                                 <span>*</span>
                             </label>
-                            <input id="phone" type="tel" placeholder="+381 64 123 4567" autocomplete="off" required />
+                            <input id="phone" name="Form.Phone" value="@Model.Form.Phone" type="tel" placeholder="+381 64 123 4567" autocomplete="off" required />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="email">E-mail</label>
-                            <input id="email" type="email" placeholder="vozac@firma.rs" autocomplete="off" />
+                            <input id="email" name="Form.Email" value="@Model.Form.Email" readonly="@Model.IsLinked" type="email" placeholder="vozac@firma.rs" autocomplete="off" />
                             <small>Ako postoji nalog sa ovim e-mailom, profil se vezuje za njega i preuzima ime iz naloga.</small>
                         </div>
 
                         <div class="vehicle-field">
                             <label for="hireDate">Datum zaposlenja</label>
-                            <input id="hireDate" type="date" />
+                            <input id="hireDate" name="Form.HireDate" value="@Model.Form.HireDate" type="date" />
+                        </div>
+
+                        <div class="vehicle-field vehicle-field-wide">
+                            <label for="dispatcherUserId">Dispečer</label>
+                            <select id="dispatcherUserId" name="Form.DispatcherUserId">
+                                <option value="">Bez dodeljenog dispečera</option>
+                                @foreach (var dispatcher in Model.Dispatchers)
+                                {
+                                    <option value="@dispatcher.Id" selected="@(Model.Form.DispatcherUserId == dispatcher.Id)">@dispatcher.DisplayName</option>
+                                }
+                            </select>
+                            <small>Dodela se koristi za finansijski pregled dispečera. Dispečer i dalje vidi celu flotu.</small>
                         </div>
 
                         <div class="vehicle-field vehicle-field-wide">
                             <label for="address">Adresa</label>
-                            <input id="address" type="text" placeholder="Ulica i broj, mesto" autocomplete="off" />
+                            <input id="address" name="Form.Address" value="@Model.Form.Address" type="text" placeholder="Ulica i broj, mesto" autocomplete="off" />
                         </div>
 
                     </div>
@@ -127,12 +155,12 @@
                                 Broj vozačke dozvole
                                 <span>*</span>
                             </label>
-                            <input id="licenseNumber" type="text" placeholder="SRB-C-000000" autocomplete="off" required />
+                            <input id="licenseNumber" name="Form.LicenseNumber" value="@Model.Form.LicenseNumber" type="text" placeholder="SRB-C-000000" autocomplete="off" required />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="licenseCategories">Kategorije</label>
-                            <input id="licenseCategories" type="text" placeholder="B, C, CE" autocomplete="off" />
+                            <input id="licenseCategories" name="Form.LicenseCategories" value="@Model.Form.LicenseCategories" type="text" placeholder="B, C, CE" autocomplete="off" />
                         </div>
 
                         <div class="vehicle-field">
@@ -140,32 +168,32 @@
                                 Vozačka važi do
                                 <span>*</span>
                             </label>
-                            <input id="licenseExpiry" type="date" required />
+                            <input id="licenseExpiry" name="Form.LicenseExpiry" value="@Model.Form.LicenseExpiry" type="date" required />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="code95Expiry">Kod 95 važi do</label>
-                            <input id="code95Expiry" type="date" />
+                            <input id="code95Expiry" name="Form.Code95Expiry" value="@Model.Form.Code95Expiry" type="date" />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="adrExpiry">ADR sertifikat važi do</label>
-                            <input id="adrExpiry" type="date" />
+                            <input id="adrExpiry" name="Form.AdrExpiry" value="@Model.Form.AdrExpiry" type="date" />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="medicalExpiry">Lekarski važi do</label>
-                            <input id="medicalExpiry" type="date" />
+                            <input id="medicalExpiry" name="Form.MedicalExpiry" value="@Model.Form.MedicalExpiry" type="date" />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="tachographCardNumber">Broj tahograf kartice</label>
-                            <input id="tachographCardNumber" type="text" placeholder="RS0000000000" autocomplete="off" />
+                            <input id="tachographCardNumber" name="Form.TachographCardNumber" value="@Model.Form.TachographCardNumber" type="text" placeholder="RS0000000000" autocomplete="off" />
                         </div>
 
                         <div class="vehicle-field">
                             <label for="tachographCardExpiry">Tahograf kartica važi do</label>
-                            <input id="tachographCardExpiry" type="date" />
+                            <input id="tachographCardExpiry" name="Form.TachographCardExpiry" value="@Model.Form.TachographCardExpiry" type="date" />
                         </div>
 
                     </div>
@@ -191,11 +219,11 @@
 
                         <div class="vehicle-field">
                             <label for="driverStatus">Status</label>
-                            <select id="driverStatus">
-                                <option value="Active">Aktivan</option>
-                                <option value="OnLeave">Na odmoru</option>
-                                <option value="Inactive">Neaktivan</option>
-                                <option value="Suspended">Suspendovan</option>
+                            <select id="driverStatus" name="Form.DriverStatus">
+                                @foreach (var (value, label) in new[] { ("Active", "Aktivan"), ("OnLeave", "Na odmoru"), ("Inactive", "Neaktivan"), ("Suspended", "Suspendovan") })
+                                {
+                                    <option value="@value" selected="@(Model.Form.DriverStatus == value)">@label</option>
+                                }
                             </select>
                         </div>
 
@@ -206,7 +234,7 @@
 
                         <div class="vehicle-field vehicle-field-wide">
                             <label for="driverNotes">Napomena</label>
-                            <textarea id="driverNotes" rows="3" placeholder="Dodatne informacije o vozaču..."></textarea>
+                            <textarea id="driverNotes" name="Form.DriverNotes" rows="3" placeholder="Dodatne informacije o vozaču...">@Model.Form.DriverNotes</textarea>
                         </div>
 
                     </div>
@@ -241,7 +269,7 @@
 
                 <section class="vehicle-side-card vehicle-preview-card pm-panel pm-panel-body">
 
-                    <div class="vehicle-side-label">LIVE PREVIEW</div>
+                    <div class="vehicle-side-label">Pregled</div>
 
                     <div class="vehicle-preview-icon"><i data-lucide="user-round" height="40" width="40"></i></div>
 
@@ -272,7 +300,7 @@
 
                     <div class="vehicle-preview-status">
                         <span></span>
-                        DRAFT · NIJE SAČUVANO
+                        Nacrt · nije sačuvano
                     </div>
 
                 </section>
@@ -337,7 +365,6 @@
             const required = ["fullName", "phone", "licenseNumber", "licenseExpiry"].map(function (id) { return document.getElementById(id); });
             const saveButtons = [document.getElementById("saveDriver"), document.getElementById("saveDriverTop")];
             const accountSelect = document.getElementById("userAccount");
-            const editingId = new URLSearchParams(window.location.search).get("id");
 
 
             function value(id) {
@@ -392,74 +419,6 @@
             }
 
 
-            function setSaving(saving) {
-                saveButtons.forEach(function (button) {
-                    if (!button) return;
-                    button.disabled = saving;
-                    if (saving) {
-                        button.dataset.originalText = button.innerHTML;
-                        button.innerHTML = "<span>…</span> Čuvanje...";
-                    } else if (button.dataset.originalText) {
-                        button.innerHTML = button.dataset.originalText;
-                    }
-                });
-            }
-
-
-            function saveDriver() {
-                if (!validate()) {
-                    showMessage("Popunite obavezna polja: ime i prezime, telefon, broj i datum važenja vozačke dozvole.", true);
-                    return;
-                }
-
-                setSaving(true);
-
-                fetch(editingId ? "/api/business/drivers/" + encodeURIComponent(editingId) : "/api/business/drivers", {
-                    method: editingId ? "PUT" : "POST",
-                    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-                    credentials: "same-origin",
-                    body: JSON.stringify({
-                        fullName: value("fullName"),
-                        employeeNumber: value("employeeNumber").toUpperCase() || null,
-                        phone: value("phone"),
-                        email: value("email") || null,
-                        address: value("address") || null,
-                        hireDate: value("hireDate") || null,
-                        licenseNumber: value("licenseNumber"),
-                        licenseCategories: value("licenseCategories") || null,
-                        licenseExpiry: value("licenseExpiry") || null,
-                        code95Expiry: value("code95Expiry") || null,
-                        adrExpiry: value("adrExpiry") || null,
-                        medicalExpiry: value("medicalExpiry") || null,
-                        tachographCardNumber: value("tachographCardNumber") || null,
-                        tachographCardExpiry: value("tachographCardExpiry") || null,
-                        status: value("driverStatus") || null,
-                        userId: accountSelect.value || null,
-                        notes: value("driverNotes") || null
-                    })
-                })
-                    .then(function (response) {
-                        return response.json().catch(function () { return null; }).then(function (data) {
-                            if (!response.ok) {
-                                throw new Error(
-                                    (data && (data.message || data.title)) ||
-                                    (response.status === 401 ? "Prijavite se ponovo." : "Vozača nije moguće sačuvati.")
-                                );
-                            }
-                            return data;
-                        });
-                    })
-                    .then(function (driver) {
-                        showMessage("Vozač " + driver.fullName + " je sačuvan.", false);
-                        window.setTimeout(function () { window.location.href = "/drivers"; }, 900);
-                    })
-                    .catch(function (error) {
-                        setSaving(false);
-                        showMessage(error.message, true);
-                    });
-            }
-
-
             // A profile made from an account takes the account's name and e-mail (locked here).
             function applyAccount() {
                 const option = accountSelect.options[accountSelect.selectedIndex];
@@ -478,75 +437,17 @@
                 updatePreview();
             }
 
-            fetch("/api/business/drivers/accounts", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
-                .then(function (response) { return response.ok ? response.json() : []; })
-                .then(function (accounts) {
-                    (Array.isArray(accounts) ? accounts : []).forEach(function (account) {
-                        const option = new Option(account.displayName + (account.email ? " · " + account.email : ""), account.id);
-                        option.dataset.name = account.displayName || "";
-                        option.dataset.email = account.email || "";
-                        option.dataset.phone = account.phoneNumber || "";
-                        accountSelect.add(option);
-                    });
+            if (!accountSelect.disabled) accountSelect.addEventListener("change", applyAccount);
 
-                    const requested = new URLSearchParams(window.location.search).get("userId");
-                    if (requested) {
-                        accountSelect.value = requested;
-                        applyAccount();
-                    }
-                })
-                .catch(function () { });
-
-            accountSelect.addEventListener("change", applyAccount);
-
-            // /drivers/new?id=...: the same form changes an existing driver (PUT). The account
-            // link is not changed here; a linked profile keeps the account's name and e-mail.
-            function fillDriver(driver) {
-                const fields = {
-                    fullName: "fullName", employeeNumber: "employeeNumber", phone: "phone", email: "email",
-                    address: "address", hireDate: "hireDate", licenseNumber: "licenseNumber",
-                    licenseCategories: "licenseCategories", licenseExpiry: "licenseExpiry", code95Expiry: "code95Expiry",
-                    adrExpiry: "adrExpiry", medicalExpiry: "medicalExpiry", tachographCardNumber: "tachographCardNumber",
-                    tachographCardExpiry: "tachographCardExpiry", driverStatus: "status", driverNotes: "notes"
-                };
-                const statuses = ["Active", "Inactive", "OnLeave", "Suspended"];
-                Object.entries(fields).forEach(function ([id, key]) {
-                    const input = document.getElementById(id);
-                    let fieldValue = driver[key];
-                    if (!input || fieldValue === null || fieldValue === undefined) return;
-                    if (id === "driverStatus" && typeof fieldValue === "number") fieldValue = statuses[fieldValue] ?? "Active";
-                    input.value = String(fieldValue);
-                });
-                accountSelect.disabled = true;
-                const linked = Boolean(driver.userId);
-                document.getElementById("fullName").readOnly = linked;
-                document.getElementById("email").readOnly = linked;
-                updatePreview();
-            }
-
-            if (editingId) {
-                document.title = "Izmena vozača · ProMap Cargo";
-                ["saveDriverTop", "saveDriver"].forEach(function (id) {
-                    const button = document.getElementById(id);
-                    if (button) button.innerHTML = button.innerHTML.replace("Sačuvaj vozača", "Sačuvaj izmene");
-                });
-                fetch("/api/business/drivers", { headers: { "Accept": "application/json" }, credentials: "same-origin" })
-                    .then(function (response) { return response.ok ? response.json() : []; })
-                    .then(function (drivers) {
-                        const driver = (Array.isArray(drivers) ? drivers : [])
-                            .find(function (item) { return String(item.id).toLowerCase() === editingId.toLowerCase(); });
-                        if (driver) fillDriver(driver);
-                        else showMessage("Vozač nije pronađen.", true);
-                    })
-                    .catch(function () { showMessage("Podaci vozača nisu učitani.", true); });
-            }
-
+            // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
             form.addEventListener("submit", function (event) {
-                event.preventDefault();
-                saveDriver();
+                if (!validate()) {
+                    event.preventDefault();
+                    showMessage("Popunite obavezna polja: ime i prezime, telefon, broj i datum važenja vozačke dozvole.", true);
+                    return;
+                }
+                saveButtons.forEach(function (button) { if (button) button.disabled = true; });
             });
-
-            document.getElementById("saveDriverTop").addEventListener("click", saveDriver);
             form.addEventListener("input", updatePreview);
             form.addEventListener("change", updatePreview);
             updatePreview();

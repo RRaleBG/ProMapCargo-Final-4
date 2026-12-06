@@ -1,149 +1,95 @@
-// Poruke (dispatch): drivers on the left with unread counts, the conversation on the right.
-// Data: api/chat; live: NavigationHub "chatMessage" for the company's chat group (dispatch only).
-(function () {
+// Poruke: private messages with everyone in the company (as in the app). The server renders
+// the contact list and the conversation (Pages/Messages); this script opens another
+// conversation (?handler=Conversation), sends (handler Send, with a photo or PDF) and, when
+// SignalR says a message arrived or was read, reloads the conversation and the list.
+// Search in the list: js/core/live-search.js.
+(function ($) {
     "use strict";
 
-    const state = { threads: [], driverId: null, messages: [] };
-    const el = {
-        threads: document.getElementById("chatThreads"),
-        summary: document.getElementById("chatThreadsSummary"),
-        title: document.getElementById("chatTitle"),
-        subtitle: document.getElementById("chatSubtitle"),
-        messages: document.getElementById("chatMessages"),
-        form: document.getElementById("chatForm"),
-        text: document.getElementById("chatText"),
-        send: document.getElementById("chatSend"),
-    };
-    if (!el.threads) return;
+    const $root = $('[data-module="messages"]');
+    if (!$root.length) return;
 
-    const time = (value) => value ? new Date(value).toLocaleString("sr-Latn-RS", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-    const toastError = (text) => window.ProMapCargo?.toast?.error?.(text);
+    let current = $root.attr("data-selected") || "";
+    let loading = null;
 
-    async function api(url, options) {
-        const response = await fetch(url, { headers: { "Content-Type": "application/json" }, credentials: "same-origin", ...options });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        // Some calls (read) answer 200 without a body.
-        const text = await response.text();
-        return text ? JSON.parse(text) : null;
+    function scrollDown() {
+        const box = document.getElementById("chatMessages");
+        if (box) box.scrollTop = box.scrollHeight;
     }
 
-    function renderThreads() {
-        const unread = state.threads.reduce((sum, t) => sum + t.unread, 0);
-        el.summary.textContent = `${state.threads.length} vozača · nepročitano: ${unread}`;
-        // The number next to "Poruke" in the menu (services/messages.js).
-        document.dispatchEvent(new CustomEvent("promap:messages-unread", { detail: { count: unread } }));
-        el.threads.replaceChildren(...state.threads.map((thread) => {
-            const item = document.createElement("button");
-            item.type = "button";
-            item.className = "pm-chat-thread" + (thread.driverId === state.driverId ? " active" : "");
-            item.setAttribute("role", "listitem");
-            const name = document.createElement("strong");
-            name.textContent = thread.driverName;
-            const last = document.createElement("span");
-            last.className = "pm-text-muted";
-            last.textContent = thread.lastText ? `${thread.lastFromDriver ? "" : "Vi: "}${thread.lastText}` : "Nema poruka";
-            const meta = document.createElement("span");
-            meta.className = "pm-chat-thread-meta";
-            meta.textContent = time(thread.lastAt);
-            item.append(name, last, meta);
-            if (thread.unread > 0) {
-                const badge = document.createElement("span");
-                badge.className = "pm-nav-count danger";
-                badge.textContent = String(thread.unread);
-                item.append(badge);
-            }
-            item.addEventListener("click", () => openThread(thread.driverId));
-            return item;
-        }));
+    function reportUnread() {
+        const count = Number($("#chatThreadsSummary").attr("data-unread")) || 0;
+        document.dispatchEvent(new CustomEvent("promap:messages-unread", { detail: { count } }));
     }
 
-    function renderMessages() {
-        if (!state.driverId) return;
-        el.messages.replaceChildren(...state.messages.map((message) => {
-            const bubble = document.createElement("div");
-            bubble.className = "pm-chat-bubble " + (message.fromDriver ? "from-driver" : "from-dispatch");
-            const text = document.createElement("div");
-            text.textContent = message.text;
-            const meta = document.createElement("div");
-            meta.className = "pm-chat-bubble-meta";
-            meta.textContent = `${message.fromDriver ? "Vozač" : (message.senderName || "Dispečer")} · ${time(message.createdAt)}${!message.fromDriver && message.readAt ? " · pročitano" : ""}`;
-            bubble.append(text, meta);
-            return bubble;
-        }));
-        if (state.messages.length === 0) {
-            const empty = document.createElement("p");
-            empty.className = "pm-text-muted";
-            empty.textContent = "Još nema poruka. Napišite prvu.";
-            el.messages.append(empty);
-        }
-        el.messages.scrollTop = el.messages.scrollHeight;
+    function loadContacts() {
+        return $.get("/messages", { handler: "Contacts", user: current || undefined }).done(html => {
+            $("#chatContacts").html(html);
+            $root.find("[data-live-list]").trigger("live:refresh");
+            reportUnread();
+        });
     }
 
-    async function loadThreads() {
-        try {
-            state.threads = await api("/api/chat/threads");
-            renderThreads();
-        } catch {
-            el.summary.textContent = "Lista vozača nije učitana.";
-        }
+    function open(user, keepFocus) {
+        if (!user) return;
+        current = user;
+        $root.find(".pm-chat-thread[data-user]").each(function () {
+            $(this).toggleClass("active", $(this).attr("data-user") === user);
+        });
+        history.replaceState(null, "", `/messages?user=${encodeURIComponent(user)}`);
+        loading?.abort();
+        loading = $.get("/messages", { handler: "Conversation", user })
+            .done(html => {
+                $("#chatConversation").html(html);
+                scrollDown();
+                if (!keepFocus) $("#chatText").trigger("focus");
+                loadContacts();
+            })
+            .fail((xhr, status) => {
+                if (status !== "abort") window.ProMapCargo?.toast?.error?.("Razgovor nije učitan.");
+            });
     }
 
-    async function openThread(driverId) {
-        state.driverId = driverId;
-        const thread = state.threads.find((t) => t.driverId === driverId);
-        el.title.textContent = thread?.driverName ?? "Vozač";
-        el.subtitle.textContent = "Poruke se šalju u aplikaciju vozača.";
-        el.text.disabled = false;
-        el.send.disabled = false;
-        renderThreads();
-        try {
-            state.messages = await api(`/api/chat/drivers/${driverId}`);
-            renderMessages();
-            await api(`/api/chat/drivers/${driverId}/read`, { method: "POST" });
-            if (thread) thread.unread = 0;
-            renderThreads();
-        } catch {
-            el.messages.textContent = "Razgovor nije učitan.";
-        }
-        el.text.focus();
-    }
-
-    el.form.addEventListener("submit", async (event) => {
+    // A contact: open in place (the link works without script too).
+    $root.on("click", ".pm-chat-thread[data-user]", function (event) {
         event.preventDefault();
-        const text = el.text.value.trim();
-        if (!text || !state.driverId) return;
-        el.send.disabled = true;
-        try {
-            await api(`/api/chat/drivers/${state.driverId}`, { method: "POST", body: JSON.stringify({ text }) });
-            el.text.value = "";
-        } catch {
-            toastError("Poruka nije poslata.");
-        } finally {
-            el.send.disabled = false;
-            el.text.focus();
-        }
+        open($(this).attr("data-user"));
     });
 
-    // Live: a message from any driver (or another dispatcher) of the company.
-    function onChatMessage(message) {
-        if (message.driverId === state.driverId && !state.messages.some((m) => m.id === message.id)) {
-            state.messages.push(message);
-            renderMessages();
-            if (message.fromDriver) api(`/api/chat/drivers/${state.driverId}/read`, { method: "POST" }).catch(() => {});
-        }
-        const thread = state.threads.find((t) => t.driverId === message.driverId);
-        if (thread) {
-            thread.lastText = message.text;
-            thread.lastAt = message.createdAt;
-            thread.lastFromDriver = message.fromDriver;
-            if (message.fromDriver && message.driverId !== state.driverId) thread.unread += 1;
-            state.threads.sort((a, b) => (b.unread > 0) - (a.unread > 0) || new Date(b.lastAt || 0) - new Date(a.lastAt || 0));
-            renderThreads();
-        } else {
-            loadThreads();
-        }
-    }
+    // Sending: the form with the antiforgery token, text and an optional file.
+    $root.on("submit", "#chatForm", function (event) {
+        event.preventDefault();
+        const form = this;
+        const data = new FormData(form);
+        const hasText = String(data.get("text") || "").trim().length > 0;
+        const file = data.get("file");
+        if (!hasText && !(file && file.size > 0)) return;
+        const $send = $("#chatSend").prop("disabled", true);
+        $.ajax({
+            url: form.action,
+            method: "POST",
+            data,
+            processData: false,
+            contentType: false,
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+        })
+            .done(html => {
+                $("#chatConversation").html(html);
+                scrollDown();
+                $("#chatText").trigger("focus");
+                loadContacts();
+            })
+            .fail(xhr => window.ProMapCargo?.toast?.error?.(xhr.responseJSON?.message || "Poruka nije poslata."))
+            .always(() => $send.prop("disabled", false));
+    });
 
+    // Picking a file shows its name in the field, so it is clear what will be sent.
+    $root.on("change", '#chatForm input[type="file"]', function () {
+        const name = this.files?.[0]?.name;
+        if (name && !$("#chatText").val()) $("#chatText").attr("placeholder", `Prilog: ${name}`);
+    });
+
+    // Live: a new message or "pročitano" for this account (NavigationHub joins user:{id} on connect).
     function connect() {
         if (!window.signalR) return;
         const connection = new signalR.HubConnectionBuilder()
@@ -151,16 +97,16 @@
             .withAutomaticReconnect()
             .configureLogging(signalR.LogLevel.Warning)
             .build();
-        connection.on("chatMessage", onChatMessage);
-        connection.onreconnected(() => connection.invoke("JoinCompany").catch(() => {}));
-        connection.start()
-            .then(() => connection.invoke("JoinCompany"))
-            .catch(() => { el.subtitle.textContent = "Uživo osvežavanje nije dostupno; osvežite stranicu."; });
+        connection.on("userMessage", message => {
+            const other = message.senderUserId === current || message.recipientUserId === current;
+            if (current && other) open(current, true); else loadContacts();
+        });
+        connection.on("userMessagesRead", () => { if (current) open(current, true); });
+        connection.onreconnected(() => { loadContacts(); if (current) open(current, true); });
+        connection.start().catch(() => { });
     }
 
-    loadThreads().then(() => {
-        const requested = new URLSearchParams(location.search).get("driver");
-        if (requested) openThread(requested);
-    });
+    scrollDown();
+    reportUnread();
     if (document.readyState === "complete") connect(); else window.addEventListener("load", connect);
-})();
+})(window.jQuery);

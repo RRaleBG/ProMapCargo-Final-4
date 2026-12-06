@@ -3,6 +3,7 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Ture";
+    ViewData["Section"] = "Operacije · Ture";
     (string Key, string Label)[] filters = [("all", "Sve ture"), ("Active", "Aktivne"), ("Planned", "Planirane"), ("Paused", "Pauzirane"), ("Completed", "Završene"), ("Cancelled", "Otkazane")];
     (string Label, string Status, string Meta, string Css, string Icon)[] cards =
     [
@@ -20,8 +21,7 @@
      data-live-count="#tripsResultCount" data-live-count-text="{shown} tura">
     <header class="pm-page-header pm-header pm-trip-header">
         <div class="pm-trip-heading">
-            <div class="pm-page-kicker pm-trip-kicker">Operacije flote</div>
-            <h1 class="pm-page-title pm-trip-title">Ture</h1>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle pm-trip-subtitle">Status, vozač i vozilo, napredak, poslednji GPS. Klik na turu: troškovi, zarada, stanice.</p>
         </div>
         <div class="pm-header-actions">

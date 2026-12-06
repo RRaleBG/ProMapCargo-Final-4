@@ -2,6 +2,7 @@
 @model ProMapCargo.Api.Pages.Alerts.IndexModel
 @{
     ViewData["Title"] = "Upozorenja";
+    ViewData["Section"] = "Kontrola · Upozorenja";
     var board = Model.Board;
     var k = board.Kpi;
     (string Label, int Value, string Meta, string Css, string Icon)[] cards =
@@ -18,14 +19,12 @@
 
 @* Rendered by the server (AlertQueries.BoardAsync); alerts-index.js only filters the rows,
    loads another alert's panel (?handler=Panel) and sends the status buttons to /api/alerts. *@
-<div class="pm-page pm-page--alerts" data-module="alerts">
+<div class="pm-page pm-page--alerts" data-module="alerts"
+     data-live-list data-live-rows=".pm-alert-row[data-alert-id]" data-live-count="#alertsResultCount" data-live-count-text="{shown} od {total}">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker">
-                <span class="pm-kicker-dot"></span>
-                Upozorenja
-            </div>
+            <partial name="_PageHeading" />
             <p class="pm-subtitle">
                 Pregled upozorenja i njihovog statusa, sa vozilom, vozačem i turom na koje se odnose.
             </p>
@@ -77,11 +76,11 @@
                 <div class="pm-toolbar pm-alerts-filters">
                     <div class="pm-search-wrap pm-alerts-search">
                         <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
-                        <input id="alertsSearch" class="pm-search-input" type="search" autocomplete="off" value="@Model.Query"
+                        <input id="alertsSearch" data-live-search class="pm-search-input" type="search" autocomplete="off" value="@Model.Query"
                                aria-label="Pretraga upozorenja" placeholder="Pretraži upozorenje, vozilo, vozača, turu..." />
                     </div>
 
-                    <select id="alertsSeverity" class="pm-select pm-alerts-select" aria-label="Prioritet">
+                    <select id="alertsSeverity" data-live-field="severity" class="pm-select pm-alerts-select" aria-label="Prioritet">
                         <option value="">Svi prioriteti</option>
                         @foreach (var choice in board.Severities)
                         {
@@ -89,7 +88,7 @@
                         }
                     </select>
 
-                    <select id="alertsCategory" class="pm-select pm-alerts-select" aria-label="Kategorija">
+                    <select id="alertsCategory" data-live-field="category" class="pm-select pm-alerts-select" aria-label="Kategorija">
                         <option value="">Sve kategorije</option>
                         @foreach (var choice in board.Categories)
                         {
@@ -97,7 +96,7 @@
                         }
                     </select>
 
-                    <select id="alertsStatus" class="pm-alerts-select" aria-label="Status">
+                    <select id="alertsStatus" data-live-field="status" class="pm-alerts-select" aria-label="Status">
                         <option value="">Svi statusi</option>
                         @foreach (var choice in board.Statuses)
                         {
@@ -144,7 +143,7 @@
                 }
                 else
                 {
-                    <div class="pm-alerts-empty" id="alertsEmpty" hidden="@(shown > 0)">
+                    <div class="pm-alerts-empty" id="alertsEmpty" data-live-empty hidden="@(shown > 0)">
                         <div class="pm-alerts-empty-icon">✓</div>
                         <strong>Nema upozorenja za izabrane filtere</strong>
                         <span>Promenite pretragu, prioritet, kategoriju ili status.</span>

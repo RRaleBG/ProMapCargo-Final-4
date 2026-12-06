@@ -30,7 +30,8 @@ public sealed record AlertChoice(string Value, string Label);
 public sealed record AlertCount(string Css, string Label, int Count, int Percent = 0);
 
 /// <summary>A button of the details panel: the status it asks POST /api/alerts/{id}/status for.</summary>
-public sealed record AlertAction(string Status, string Label, bool Primary = false);
+/// <summary>A status button; Hours only for "Snoozed" (the alert opens again after them).</summary>
+public sealed record AlertAction(string Status, string Label, bool Primary = false, int? Hours = null);
 
 public sealed record AlertRow(
     Guid Id,
@@ -176,7 +177,7 @@ public static class AlertBoardBuilder
     public static IReadOnlyList<AlertAction> ActionsOf(string status) => status switch
     {
         "open" => [new("Resolved", "Reši", true), new("Acknowledged", "Preuzmi")],
-        "acknowledged" => [new("Resolved", "Reši", true), new("Snoozed", "Odloži")],
+        "acknowledged" => [new("Resolved", "Reši", true), new("Snoozed", "Odloži 1 h", Hours: 1), new("Snoozed", "Odloži 4 h", Hours: 4), new("Snoozed", "Odloži 24 h", Hours: 24)],
         "snoozed" => [new("Resolved", "Reši", true), new("Open", "Ponovo otvori")],
         _ => [new("Open", "Ponovo otvori")],
     };
@@ -232,6 +233,13 @@ public static class AlertBoardBuilder
         var source = string.IsNullOrWhiteSpace(x.Source) ? "—" : SourceLabels.GetValueOrDefault(x.Source.Trim(), x.Source.Trim());
         var severityLabel = SeverityList.First(s => s.Value == severity).Label;
         var statusLabel = StatusList.First(s => s.Value == status).Label;
+        if (status == "snoozed" && x.SnoozedUntil is { } until)
+        {
+            var local = DisplayFormat.Local(until);
+            statusLabel = local.Date == DisplayFormat.Local(DateTimeOffset.UtcNow).Date
+                ? $"Odloženo do {local:HH:mm}"
+                : $"Odloženo do {local.ToString("dd.MM. HH:mm", DisplayFormat.Culture)}";
+        }
 
         return new AlertRow(
             x.Id,

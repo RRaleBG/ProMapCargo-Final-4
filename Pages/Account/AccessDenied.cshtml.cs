@@ -6,7 +6,6 @@ namespace ProMapCargo.Api.Pages.Account;
 [AllowAnonymous]
 public sealed class AccessDeniedModel : PageModel
 {
-    public void OnGet()
-    {
-    }
+    // Nothing to load: the page is static (every handler is async, as on every other page).
+    public Task OnGetAsync() => Task.CompletedTask;
 }

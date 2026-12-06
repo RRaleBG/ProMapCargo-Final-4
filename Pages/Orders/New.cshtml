@@ -1,14 +1,16 @@
 @page "/orders/new"
+@model ProMapCargo.Api.Pages.Orders.NewModel
 
 @{
-    ViewData["Title"] = "Novi nalog";
+    ViewData["Title"] = Model.IsEdit ? $"Izmena naloga {Model.OrderNumber}" : "Novi nalog";
+    ViewData["Section"] = "Operacije · Transportni nalozi";
 }
 
 <div class="pm-page pm-page--orders/new" data-module="orders/new">
 
     <header class="pm-page-header pm-header">
         <div class="pm-page-heading">
-            <div class="pm-page-kicker">Nalozi</div>
+            <partial name="_PageHeading" />
                        <p class="pm-page-subtitle">
                 Kreirajte nalog kroz četiri koraka: osnovni podaci, teret, transportna ruta i završna provera.
             </p>
@@ -27,7 +29,7 @@
 
             <header class="pm-card-header">
                 <div class="pm-page-heading">                 
-                    <h2 class="pm-card-title">Kreiranje transportnog naloga</h2>
+                    <h2 class="pm-card-title">@(Model.IsEdit ? "Izmena transportnog naloga" : "Kreiranje transportnog naloga")</h2>
                     <p class="pm-card-subtitle">
                         Podaci se proveravaju pre slanja na server. Obavezna polja su označena zvezdicom.
                     </p>
@@ -114,6 +116,10 @@
                             <label class="pm-label" for="driverId">Vozač</label>
                             <select id="driverId" class="pm-select">
                                 <option value="">Bez vozača (dodeliti kasnije)</option>
+                                @foreach (var driver in Model.Drivers)
+                                {
+                                    <option value="@driver.Id" data-vehicle="@driver.Registration" selected="@(driver.Id == Model.SelectedDriverId)">@driver.Label</option>
+                                }
                             </select>
                             <div class="pm-help" id="driverVehicleHint">Kamion i prikolica idu uz vozača (dodela na strani Vozila).</div>
                         </div>

@@ -10,8 +10,8 @@ namespace ProMapCargo.Api.Pages.Navigation;
 /// </summary>
 public sealed class IndexModel : PageModel
 {
-    public IActionResult OnGet()
-        => Request.Query["mobile"] == "1" || Request.Query["embedded"] == "1"
+    public Task<IActionResult> OnGetAsync()
+        => Task.FromResult<IActionResult>(Request.Query["mobile"] == "1" || Request.Query["embedded"] == "1"
             ? Page()
-            : RedirectToPage("/Dispatch/Index");
+            : RedirectToPage("/Dispatch/Index"));
 }

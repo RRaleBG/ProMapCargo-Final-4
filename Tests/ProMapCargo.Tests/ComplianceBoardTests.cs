@@ -77,9 +77,9 @@ public class ComplianceBoardTests
 
         var board = Build();
 
-        Assert.Equal(new ComplianceBoardKpi(Total: 4, Compliant: 1, Expiring: 1, Blocked: 2, Trailers: 1, Documents: 0), board.Kpi);
-        // The filters count what the list shows: the blocked trailer too.
-        Assert.Equal(3, board.CountOf("blocked"));
+        // Blocked counts the trailer too, the same number the filter shows (AB-490-PŽ was blocked while the counter said 0).
+        Assert.Equal(new ComplianceBoardKpi(Total: 4, Compliant: 1, Expiring: 1, Blocked: 3, Trailers: 1, Documents: 0), board.Kpi);
+        Assert.Equal(board.Kpi.Blocked, board.CountOf("blocked"));
 
         var ok = board.Vehicles[0];
         Assert.Equal(("compliant", "ISPRAVNO", "status-success"), (ok.Status, ok.StatusLabel, ok.StatusCss));

@@ -1,14 +1,14 @@
 @page "/vehicles/itrack"
 @model ProMapCargo.Api.Pages.Vehicles.ITrackModel
 @{
-    ViewData["Title"] = "iTrack linkovi · ProMap Cargo";
+    ViewData["Title"] = "iTrack linkovi";
+    ViewData["Section"] = "Fleet · Vozila";
 }
 
 <div class="pm-page pm-page--itrack">
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
-            <div class="pm-page-kicker"><span class="pm-kicker-dot"></span> Vozila · Praćenje</div>
-            <h1 class="pm-page-title">iTrack linkovi</h1>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle">
                 Vozilo ulazi u sistem ručno („Novo vozilo") ili preko iTrack linka za deljenje. Svako vozilo iz linka se doda samo,
                 vozač iz opisa linka mu se dodeli, a pozicija, brzina, kilometraža, akumulator i gorivo se osvežavaju na 15 sekundi.
@@ -64,6 +64,10 @@
                             {
                                 <span class="pm-itrack-badge error" title="@link.LastError">GREŠKA</span>
                                 <small>@link.LastError</small>
+                            }
+                            else if (link.LastSyncAt is null)
+                            {
+                                <span class="pm-itrack-badge">ČEKA OČITAVANJE</span>
                             }
                             else
                             {

@@ -51,6 +51,8 @@ public sealed class OperationalAlert
     public string Message { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ResolvedAt { get; set; }
+    // "Odloži": the alert opens again by itself at this time (null while not snoozed).
+    public DateTimeOffset? SnoozedUntil { get; set; }
     public string Source { get; set; } = "System";
     public string? MetadataJson { get; set; }
 }

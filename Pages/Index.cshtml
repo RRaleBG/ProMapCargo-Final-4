@@ -1,8 +1,8 @@
 @page "/"
-@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@model ProMapCargo.Api.Pages.IndexModel
 @{
     Layout = null;
-    ViewData["Title"] = "ProMap Cargo · Truck Intelligence Platform";
+    ViewData["Title"] = "Platforma za kamionski transport";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -10,8 +10,8 @@
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ProMap Cargo · Truck Intelligence Platform</title>
-    <meta name="description" content="ProMap Cargo — truck-aware routing, fleet operations, live GPS navigation and intelligent transport management." />
+    <title>ProMap Cargo · Platforma za kamionski transport</title>
+    <meta name="description" content="ProMap Cargo — rutiranje za kamione, upravljanje flotom, GPS navigacija uživo i vođenje transporta." />
     <meta name="theme-color" content="#021512" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
@@ -43,10 +43,10 @@
                 </a>
 
                 <nav class="pm-public-nav">
-                    <a class="pm-public-nav-link" href="#platform">Platform</a>
-                    <a class="pm-public-nav-link" href="#routing">Truck Routing</a>
-                    <a class="pm-public-nav-link" href="#operations">Operations</a>
-                    <a class="pm-public-nav-link" href="#infrastructure">Infrastructure</a>
+                    <a class="pm-public-nav-link" href="#platform">Platforma</a>
+                    <a class="pm-public-nav-link" href="#routing">Rutiranje kamiona</a>
+                    <a class="pm-public-nav-link" href="#operations">Operacije</a>
+                    <a class="pm-public-nav-link" href="#infrastructure">Infrastruktura</a>
                 </nav>
 
                 <div class="pm-public-header-actions">
@@ -55,7 +55,7 @@
                     </a>
 
                     <a class="pm-header-link pm-header-link-primary" href="/dispatch">
-                        Open Platform
+                        Otvori platformu
                     </a>
 
                     <button type="button" class="pm-mobile-menu" id="mobileMenuButton" aria-label="Otvori meni"
@@ -71,12 +71,12 @@
         </header>
 
         <nav class="pm-mobile-nav" id="mobileNav">
-            <a href="#platform">Platform</a>
-            <a href="#routing">Truck Routing</a>
-            <a href="#operations">Operations</a>
-            <a href="#infrastructure">Infrastructure</a>
-            <a href="/dispatch">Navigation</a>
-            <a href="/dispatch">Open Platform</a>
+            <a href="#platform">Platforma</a>
+            <a href="#routing">Rutiranje kamiona</a>
+            <a href="#operations">Operacije</a>
+            <a href="#infrastructure">Infrastruktura</a>
+            <a href="/dispatch">Navigacija</a>
+            <a href="/dispatch">Otvori platformu</a>
         </nav>
 
         <!-- =====================================================
@@ -92,32 +92,30 @@
 
                         <div class="pm-eyebrow">
                             <span class="pm-eyebrow-dot"></span>
-                            Truck Intelligence Platform
+                            Platforma za kamionski transport
                         </div>
 
                         <h1 class="pm-hero-title">
-                            <span class="pm-hero-title-line">Move smarter.</span>
+                            <span class="pm-hero-title-line">Vozite pametnije.</span>
                             <span class="pm-hero-title-line pm-hero-title-accent">
-                                Route precisely.
+                                Rutirajte precizno.
                             </span>
-                            <span class="pm-hero-title-line">Operate better.</span>
+                            <span class="pm-hero-title-line">Radite bolje.</span>
                         </h1>
 
                         <p class="pm-hero-description">
-                            ProMap Cargo povezuje truck-aware routing, fleet operations,
-                            live GPS navigaciju i transportnu infrastrukturu u jednu
-                            operativnu platformu.
+                            ProMap Cargo povezuje rutiranje za kamione, upravljanje flotom, GPS navigaciju uživo i transportnu infrastrukturu u jednu operativnu platformu.
                         </p>
 
                         <div class="pm-hero-actions">
                             <a class="pm-hero-btn pm-hero-btn-primary pm-btn" href="/dispatch">
-                                Explore Navigation
+                                Isprobajte navigaciju
 
                                 <span class="pm-btn-arrow">→</span>
                             </a>
 
                             <a class="pm-hero-btn pm-hero-btn-secondary pm-btn" href="#platform">
-                                Discover Platform
+                                Upoznajte platformu
                             </a>
                         </div>
 
@@ -131,7 +129,7 @@
                                         <circle cx="12" cy="9" r="2.5"></circle>
                                     </svg>
                                 </span>
-                                OSM routing
+                                OSM rutiranje
                             </div>
 
                             <div class="pm-proof-item">
@@ -143,7 +141,7 @@
                                         <path d="M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"></path>
                                     </svg>
                                 </span>
-                                PostGIS graph
+                                PostGIS graf
                             </div>
 
                             <div class="pm-proof-item">
@@ -155,7 +153,7 @@
                                         <path d="M12 17h.01"></path>
                                     </svg>
                                 </span>
-                                Live GPS
+                                GPS uživo
                             </div>
 
                         </div>
@@ -180,12 +178,12 @@
                                         </svg>
                                     </span>
 
-                                    Truck Route Intelligence
+                                    Pametne rute za kamione
                                 </div>
 
                                 <div class="pm-route-live">
                                     <span class="pm-route-live-dot"></span>
-                                    LIVE ENGINE
+                                    RUTIRANJE UŽIVO
                                 </div>
 
                             </div>
@@ -277,17 +275,17 @@
 
                                     <div class="pm-route-metric">
                                         <div class="pm-route-metric-label">
-                                            Distance
+                                            Rastojanje
                                         </div>
 
                                         <div class="pm-route-metric-value">
-                                            94.2 <span>km</span>
+                                            94,2 <span>km</span>
                                         </div>
                                     </div>
 
                                     <div class="pm-route-metric">
                                         <div class="pm-route-metric-label">
-                                            ETA
+                                            Dolazak
                                         </div>
 
                                         <div class="pm-route-metric-value">
@@ -297,11 +295,11 @@
 
                                     <div class="pm-route-metric">
                                         <div class="pm-route-metric-label">
-                                            Vehicle
+                                            Vozilo
                                         </div>
 
                                         <div class="pm-route-metric-value">
-                                            40t <span>truck</span>
+                                            40 t <span>kamion</span>
                                         </div>
                                     </div>
 
@@ -324,7 +322,7 @@
 
                 <div class="pm-section-header pm-reveal">
                     <div class="pm-section-kicker">
-                        One operational platform
+                        Jedna operativna platforma
                     </div>
 
                     <h2 class="pm-section-title">
@@ -332,7 +330,7 @@
                     </h2>
 
                     <p class="pm-section-description">
-                        Od planiranja rute do live GPS navigacije i fleet kontrole —
+                        Od planiranja rute do GPS navigacije uživo i kontrole flote —
                         ProMap Cargo objedinjuje ključne operacije na jednom mestu.
                     </p>
                 </div>
@@ -356,7 +354,7 @@
                         </div>
 
                         <h3 class="pm-feature-title">
-                            Truck-aware Routing
+                            Rutiranje za kamione
                         </h3>
 
                         <p class="pm-feature-text">
@@ -366,7 +364,7 @@
 
                         <div class="pm-feature-footer">
                             <span class="pm-feature-footer-dot"></span>
-                            OSM · PostGIS · OSRM fallback
+                            OSM · PostGIS · OSRM rezerva
                         </div>
                     </article>
 
@@ -385,7 +383,7 @@
                         </div>
 
                         <h3 class="pm-feature-title">
-                            Fleet Operations
+                            Upravljanje flotom
                         </h3>
 
                         <p class="pm-feature-text">
@@ -395,7 +393,7 @@
 
                         <div class="pm-feature-footer">
                             <span class="pm-feature-footer-dot"></span>
-                            Vehicles · Drivers · Trips
+                            Vozila · Vozači · Ture
                         </div>
                     </article>
 
@@ -414,17 +412,16 @@
                         </div>
 
                         <h3 class="pm-feature-title">
-                            Live Navigation
+                            Navigacija uživo
                         </h3>
 
                         <p class="pm-feature-text">
-                            GPS pozicija, napredak rute, sledeći manevar, off-route
-                            detekcija i ponovno rutiranje tokom vožnje.
+                            GPS pozicija, napredak rute, sledeći manevar, prepoznavanje skretanja sa rute i preračunavanje tokom vožnje.
                         </p>
 
                         <div class="pm-feature-footer">
                             <span class="pm-feature-footer-dot"></span>
-                            GPS · ETA · Turn-by-turn
+                            GPS · Dolazak · Skretanje po skretanje
                         </div>
                     </article>
 
@@ -440,17 +437,16 @@
                         </div>
 
                         <h3 class="pm-feature-title">
-                            Control & Compliance
+                            Kontrola i usklađenost
                         </h3>
 
                         <p class="pm-feature-text">
-                            Restrikcije, alerts, audit, compliance i sistemska
-                            dijagnostika dostupni su operativnom timu.
+                            Ograničenja, upozorenja, revizija, usklađenost i dijagnostika sistema dostupni su operativnom timu.
                         </p>
 
                         <div class="pm-feature-footer">
                             <span class="pm-feature-footer-dot"></span>
-                            Alerts · Audit · Compliance
+                            Upozorenja · Revizija · Usklađenost
                         </div>
                     </article>
 
@@ -465,7 +461,7 @@
 
                 <div class="pm-section-header pm-reveal">
                     <div class="pm-section-kicker">
-                        Routing architecture
+                        Kako nastaje ruta
                     </div>
 
                     <h2 class="pm-section-title">
@@ -473,9 +469,7 @@
                     </h2>
 
                     <p class="pm-section-description">
-                        Routing sloj je projektovan kao pipeline u kome se
-                        geografski podaci, truck ograničenja i routing engine
-                        spajaju u rezultat koji navigacija može da koristi.
+                        Geografski podaci, ograničenja za kamione i ruter spajaju se u rutu koju navigacija odmah koristi.
                     </p>
                 </div>
 
@@ -498,8 +492,8 @@
                             </div>
 
                             <div class="pm-engine-node-text">
-                                Road network<br />
-                                geographic data
+                                Mreža puteva<br />
+                                geografski podaci
                             </div>
                         </div>
 
@@ -520,8 +514,8 @@
                             </div>
 
                             <div class="pm-engine-node-text">
-                                Spatial database<br />
-                                routing graph
+                                Prostorna baza<br />
+                                graf puteva
                             </div>
                         </div>
 
@@ -545,8 +539,8 @@
                             </div>
 
                             <div class="pm-engine-node-text">
-                                Truck profile<br />
-                                restrictions & analysis
+                                Profil kamiona<br />
+                                ograničenja i analiza
                             </div>
                         </div>
 
@@ -568,8 +562,8 @@
                             </div>
 
                             <div class="pm-engine-node-text">
-                                Route geometry<br />
-                                ETA & maneuvers
+                                Geometrija rute<br />
+                                dolazak i manevri
                             </div>
                         </div>
 
@@ -577,12 +571,12 @@
 
                     <div class="pm-engine-caption">
                         <span>
-                            Routing path:
-                            <strong>OSM → PostGIS → Truck Analysis → Navigation</strong>
+                            Tok rute:
+                            <strong>OSM → PostGIS → Analiza za kamion → Navigacija</strong>
                         </span>
 
                         <span>
-                            Fallback:
+                            Rezerva:
                             <strong>OSRM</strong>
                         </span>
                     </div>
@@ -598,7 +592,7 @@
 
                 <div class="pm-section-header pm-reveal">
                     <div class="pm-section-kicker">
-                        Fleet operations
+                        Upravljanje flotom
                     </div>
 
                     <h2 class="pm-section-title">
@@ -616,7 +610,7 @@
                     <div class="pm-ops-panel pm-ops-map pm-reveal">
 
                         <div class="pm-ops-map-badge">
-                            NETWORK STATUS
+                            STANJE MREŽE
                             <span> · ONLINE</span>
                         </div>
 
@@ -634,7 +628,7 @@
                         <article class="pm-ops-stat pm-reveal">
                             <div class="pm-ops-stat-top">
                                 <div class="pm-ops-stat-label">
-                                    Fleet Control
+                                    Kontrola flote
                                 </div>
 
                                 <div class="pm-ops-stat-icon">
@@ -659,7 +653,7 @@
                         <article class="pm-ops-stat pm-reveal">
                             <div class="pm-ops-stat-top">
                                 <div class="pm-ops-stat-label">
-                                    Navigation
+                                    Navigacija
                                 </div>
 
                                 <div class="pm-ops-stat-icon">
@@ -672,18 +666,18 @@
                             </div>
 
                             <div class="pm-ops-stat-value">
-                                LIVE
+                                UŽIVO
                             </div>
 
                             <div class="pm-ops-stat-meta">
-                                GPS · ETA · <strong>rerouting</strong>
+                                GPS · dolazak · <strong>preračunavanje rute</strong>
                             </div>
                         </article>
 
                         <article class="pm-ops-stat pm-reveal">
                             <div class="pm-ops-stat-top">
                                 <div class="pm-ops-stat-label">
-                                    Routing
+                                    Rutiranje
                                 </div>
 
                                 <div class="pm-ops-stat-icon">
@@ -701,7 +695,7 @@
                             </div>
 
                             <div class="pm-ops-stat-meta">
-                                Truck-aware <strong>routing engine</strong>
+                                Ruter <strong>za kamione</strong>
                             </div>
                         </article>
 
@@ -718,17 +712,16 @@
 
                 <div class="pm-section-header pm-reveal">
                     <div class="pm-section-kicker">
-                        Platform capabilities
+                        Mogućnosti platforme
                     </div>
 
                     <h2 class="pm-section-title">
-                        Built for real transport operations.
+                        Napravljeno za pravi transport.
                     </h2>
 
                     <p class="pm-section-description">
                         Sistem je organizovan oko operativnih komponenti koje mogu
-                        da rade zajedno: routing, fleet, navigation, compliance,
-                        monitoring i transportni procesi.
+                        da rade zajedno: rutiranje, flota, navigacija, usklađenost, nadzor i transportni procesi.
                     </p>
                 </div>
 
@@ -736,7 +729,7 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">01</div>
-                        <div class="pm-capability-title">Transport Orders</div>
+                        <div class="pm-capability-title">Transportni nalozi</div>
                         <div class="pm-capability-text">
                             Upravljanje transportnim zahtevima i njihovim statusima.
                         </div>
@@ -744,7 +737,7 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">02</div>
-                        <div class="pm-capability-title">Trips</div>
+                        <div class="pm-capability-title">Ture</div>
                         <div class="pm-capability-text">
                             Planiranje i praćenje tura kroz operativni sistem.
                         </div>
@@ -752,15 +745,15 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">03</div>
-                        <div class="pm-capability-title">Vehicles</div>
+                        <div class="pm-capability-title">Vozila</div>
                         <div class="pm-capability-text">
-                            Fleet identitet, status, GPS i tehnički parametri vozila.
+                            Podaci, status, GPS i tehničke karakteristike vozila.
                         </div>
                     </article>
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">04</div>
-                        <div class="pm-capability-title">Drivers</div>
+                        <div class="pm-capability-title">Vozači</div>
                         <div class="pm-capability-text">
                             Vozači i njihova povezanost sa operativnim procesima.
                         </div>
@@ -768,7 +761,7 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">05</div>
-                        <div class="pm-capability-title">Alerts</div>
+                        <div class="pm-capability-title">Upozorenja</div>
                         <div class="pm-capability-text">
                             Operativna upozorenja i reakcija na događaje u sistemu.
                         </div>
@@ -776,7 +769,7 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">06</div>
-                        <div class="pm-capability-title">Compliance</div>
+                        <div class="pm-capability-title">Usklađenost</div>
                         <div class="pm-capability-text">
                             Restrikcije i kontrola usklađenosti transportne operacije.
                         </div>
@@ -784,15 +777,15 @@
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">07</div>
-                        <div class="pm-capability-title">Monitoring</div>
+                        <div class="pm-capability-title">Nadzor</div>
                         <div class="pm-capability-text">
-                            Sistemски monitoring i pregled aktivnog operativnog stanja.
+                            Nadzor sistema i pregled aktivnog operativnog stanja.
                         </div>
                     </article>
 
                     <article class="pm-capability pm-reveal">
                         <div class="pm-capability-index">08</div>
-                        <div class="pm-capability-title">Audit</div>
+                        <div class="pm-capability-title">Revizija</div>
                         <div class="pm-capability-text">
                             Evidencija i pregled sistemskih i operativnih aktivnosti.
                         </div>
@@ -816,24 +809,22 @@
                         </div>
 
                         <h2 class="pm-cta-title">
-                            Your fleet.
-                            One operational view.
+                            Vaša flota. Jedan pogled.
                         </h2>
 
                         <p class="pm-cta-text">
-                            Istražite truck-aware navigaciju ili otvorite operativni
-                            Command Center.
+                            Isprobajte navigaciju za kamione ili otvorite kontrolni centar.
                         </p>
 
                         <div class="pm-cta-actions">
 
                             <a href="/dispatch" class="pm-hero-btn pm-hero-btn-primary pm-btn">
-                                Open Navigation
+                                Otvori navigaciju
                                 <span class="pm-btn-arrow">→</span>
                             </a>
 
                             <a href="/dispatch" class="pm-hero-btn pm-hero-btn-secondary pm-btn">
-                                Command Center
+                                Kontrolni centar
                             </a>
 
                         </div>
@@ -860,17 +851,17 @@
                     </div>
 
                     <div class="pm-footer-copy">
-                        Truck intelligence · Route precision · Fleet control
+                        Rute za kamione · Precizna navigacija · Kontrola flote
                     </div>
                 </div>
 
                 <div class="pm-footer-links">
-                    <a href="#platform">Platform</a>
-                    <a href="#routing">Routing</a>
-                    <a href="#operations">Operations</a>
-                    <a href="#infrastructure">Infrastructure</a>
-                    <a href="/dispatch">Navigation</a>
-                    <a href="/dispatch">Command Center</a>
+                    <a href="#platform">Platforma</a>
+                    <a href="#routing">Rutiranje</a>
+                    <a href="#operations">Operacije</a>
+                    <a href="#infrastructure">Infrastruktura</a>
+                    <a href="/dispatch">Navigacija</a>
+                    <a href="/dispatch">Kontrolni centar</a>
                 </div>
 
             </div>

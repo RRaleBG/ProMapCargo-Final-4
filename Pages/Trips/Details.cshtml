@@ -2,15 +2,15 @@
 @model ProMapCargo.Api.Pages.Trips.DetailsModel
 @{
     Layout = "_Layout";
-    ViewData["Title"] = $"Tura {Model.Details!.Trip.TripNumber} · ProMap Cargo";
+    ViewData["Title"] = $"Tura {Model.Details!.Trip.TripNumber} · Detalji ture";
+    ViewData["Section"] = "Operacije · Ture";
     ViewData["PageAssetKey"] = "";
 }
 
 <div class="pm-page pm-page--trip-details">
     <header class="pm-page-header pm-header pm-trip-header">
         <div class="pm-trip-heading">
-            <div class="pm-page-kicker pm-trip-kicker">Operacije flote</div>
-            <h1 class="pm-page-title pm-trip-title">Detalji ture</h1>
+            <partial name="_PageHeading" />
             <p class="pm-page-subtitle pm-trip-subtitle">Tura sa vozačem, vozilom, nalogom, stanicama, troškovima i zaradom.</p>
         </div>
         <div class="pm-header-actions">

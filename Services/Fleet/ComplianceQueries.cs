@@ -38,7 +38,8 @@ public sealed class ComplianceQueries(ProMapCargoDbContext db, ICurrentUserConte
     {
         if (current.CompanyId is not Guid c) return null;
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Belgrade date, the same "today" as the page (UTC is the day before between 00:00 and 01:00).
+        var today = DateOnly.FromDateTime(DisplayFormat.Local(DateTimeOffset.UtcNow).DateTime);
         var (vehicles, documents, log, assignments, history, users) = await LoadAsync(c, ct);
 
         string State(DateOnly? expiry) => expiry is null ? "missing"

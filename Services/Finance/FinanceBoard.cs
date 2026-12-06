@@ -23,9 +23,31 @@ public sealed record FinanceBoard(
     IReadOnlyList<FinanceOption> TripOptions,
     IReadOnlyList<FinanceOption> VehicleOptions)
 {
+    public FinanceCompanySummary? CompanySummary { get; init; }
+
     /// <summary>The first costs waiting for a check, for the side list.</summary>
     public IEnumerable<FinanceRow> Pending => Rows.Where(x => x.Status == nameof(TransportCostStatus.Pending)).Take(6);
 }
+
+public sealed record FinanceCompanySummary(
+    int Drivers,
+    int Vehicles,
+    int Trips,
+    int CostCount,
+    int PendingCount,
+    CurrencyTotals Spent,
+    CurrencyTotals Pending,
+    IReadOnlyList<FinanceDispatcherSummary> Dispatchers);
+
+public sealed record FinanceDispatcherSummary(
+    Guid? DispatcherUserId,
+    string DispatcherName,
+    int DriverCount,
+    int TripCount,
+    int CostCount,
+    int PendingCount,
+    CurrencyTotals Spent,
+    CurrencyTotals Pending);
 
 /// <summary>One amount in one currency.</summary>
 public sealed record CurrencyAmount(string Currency, decimal Amount)
@@ -189,7 +211,7 @@ public static class FinanceBoardBuilder
     // Paid by the driver: the company owes it back (with allowances, minus payouts).
     private static readonly string[] DriverPaid = ["cash", "driver-card"];
 
-    public static FinanceBoard Build(FinanceData data, DateTimeOffset now)
+    public static FinanceBoard Build(FinanceData data, DateTimeOffset now, FinanceCompanySummary? companySummary = null)
     {
         var driver = data.Driver;
         var drivers = data.Drivers.ToDictionary(x => x.Id);
@@ -244,7 +266,10 @@ public static class FinanceBoardBuilder
             scoped.Select(x => Row(x, drivers, vehicles, trips)).ToList(),
             data.Vehicles.Where(v => !string.IsNullOrWhiteSpace(v.FuelCard)).OrderBy(v => v.FuelCard).Select(PaymentCard).ToList(),
             TripOptions(data.Trips.Where(t => data.DispatchMode || driver is null || t.DriverId == driver.Id).ToList()),
-            data.Vehicles.Where(v => v.Type != VehicleType.Trailer).OrderBy(v => v.Registration).Select(v => new FinanceOption(v.Id, v.Registration, false)).ToList());
+            data.Vehicles.Where(v => v.Type != VehicleType.Trailer).OrderBy(v => v.Registration).Select(v => new FinanceOption(v.Id, v.Registration, false)).ToList())
+        {
+            CompanySummary = companySummary,
+        };
     }
 
     private static FinanceTripCard TripCard(Trip trip, FinanceData data, Dictionary<Guid, Driver> drivers, Dictionary<Guid, Vehicle> vehicles)

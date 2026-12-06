@@ -163,8 +163,10 @@ try {
         Start-Sleep 20
 
         $current = Invoke-Sql "SELECT graph_version FROM routing_graph_versions WHERE status='ready' AND activated_at IS NOT NULL ORDER BY activated_at DESC LIMIT 1;"
-        # Run twice: the first request loads the graph tiles into the cache.
-        $null = Test-Route "warm-up" @(44.8125, 20.4573) @(43.3209, 21.8958) 200 280
+        # Warm up every tested corridor first: the first request loads the graph tiles into the cache,
+        # and on 2026-11-30 a cold Beograd - Zagreb (5,7 s) rejected a good graph.
+        $null = Test-Route "warm-up Niš" @(44.8125, 20.4573) @(43.3209, 21.8958) 200 280
+        $null = Test-Route "warm-up Zagreb" @(44.8125, 20.4573) @(45.8150, 15.9819) 370 430
         $routesOk = (Test-Route "Beograd - Niš" @(44.8125, 20.4573) @(43.3209, 21.8958) 200 280 -PostGis) -and
             (Test-Route "Beograd - Zagreb" @(44.8125, 20.4573) @(45.8150, 15.9819) 370 430 -PostGis) -and
             (Test-Route "Beograd - Novi Sad" @(44.8125, 20.4573) @(45.2551, 19.8451) 80 110) -and

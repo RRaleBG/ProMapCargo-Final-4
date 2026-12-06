@@ -159,15 +159,126 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
     {
         var c = current.CompanyId ?? throw new UnauthorizedAccessException();
         var data = await LoadAsync(c, null, mode ?? "driver", ct).ConfigureAwait(false);
-        return FinanceBoardBuilder.Build(data, DateTimeOffset.UtcNow);
+        var companySummary = current.IsAdministrator ? await CompanySummaryAsync(c, ct).ConfigureAwait(false) : null;
+        return FinanceBoardBuilder.Build(data, DateTimeOffset.UtcNow, companySummary);
+    }
+
+    private async Task<FinanceCompanySummary> CompanySummaryAsync(Guid companyId, CancellationToken ct)
+    {
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId)
+            .Select(x => new { x.Id, x.DispatcherUserId }).ToListAsync(ct).ConfigureAwait(false);
+        var dispatcherRoleIds = db.Roles.Where(x => x.NormalizedName == "DISPATCHER").Select(x => x.Id);
+        var dispatcherUserIds = db.UserRoles.Where(x => dispatcherRoleIds.Contains(x.RoleId)).Select(x => x.UserId);
+        var assignedDispatcherIds = drivers.Where(x => x.DispatcherUserId != null).Select(x => x.DispatcherUserId!.Value).Distinct().ToList();
+        var dispatchers = await db.Users.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && (dispatcherUserIds.Contains(x.Id) || assignedDispatcherIds.Contains(x.Id)))
+            .OrderBy(x => x.DisplayName)
+            .Select(x => new { x.Id, x.DisplayName })
+            .ToListAsync(ct).ConfigureAwait(false);
+        var groups = dispatchers.ToDictionary(x => x.Id, x => new FinanceStats(x.DisplayName));
+        var unassigned = new FinanceStats("Nedodeljeno");
+        var dispatcherByDriver = new Dictionary<Guid, Guid>();
+        foreach (var driver in drivers)
+        {
+            if (driver.DispatcherUserId is Guid dispatcherId && groups.ContainsKey(dispatcherId))
+            {
+                dispatcherByDriver[driver.Id] = dispatcherId;
+                groups[dispatcherId].DriverCount++;
+            }
+            else
+            {
+                unassigned.DriverCount++;
+            }
+        }
+
+        var tripDrivers = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId)
+            .Select(x => new { x.Id, x.DriverId }).ToDictionaryAsync(x => x.Id, x => x.DriverId, ct).ConfigureAwait(false);
+        var tripCounts = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId)
+            .GroupBy(x => x.DriverId)
+            .Select(g => new { DriverId = g.Key, Count = g.Count() })
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var tripCount in tripCounts)
+        {
+            var destination = tripCount.DriverId is Guid driverId && dispatcherByDriver.TryGetValue(driverId, out var dispatcherId)
+                ? groups[dispatcherId]
+                : unassigned;
+            destination.TripCount += tripCount.Count;
+        }
+
+        var costGroups = await db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == companyId)
+            .GroupBy(x => new { x.DriverId, x.TripId, x.Category, x.Status, x.Currency })
+            .Select(g => new { g.Key.DriverId, g.Key.TripId, g.Key.Category, g.Key.Status, g.Key.Currency, Amount = g.Sum(x => x.Amount), Count = g.Count() })
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var cost in costGroups)
+        {
+            if (cost.Status == TransportCostStatus.Rejected)
+            {
+                continue;
+            }
+
+            var driverId = cost.DriverId ?? (cost.TripId is Guid tripId && tripDrivers.TryGetValue(tripId, out var tripDriverId) ? tripDriverId : null);
+            var destination = driverId is Guid assignedDriverId && dispatcherByDriver.TryGetValue(assignedDriverId, out var dispatcherId)
+                ? groups[dispatcherId]
+                : unassigned;
+            destination.CostCount += cost.Count;
+            if (cost.Status == TransportCostStatus.Pending)
+            {
+                destination.PendingCount += cost.Count;
+                destination.PendingAmounts.Add(new CurrencyAmount(CurrencyCode(cost.Currency), cost.Amount));
+            }
+            else if (cost.Status is TransportCostStatus.Approved or TransportCostStatus.Paid &&
+                     cost.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
+            {
+                destination.SpentAmounts.Add(new CurrencyAmount(CurrencyCode(cost.Currency), cost.Amount));
+            }
+        }
+
+        var dispatcherRows = groups.Select(x => x.Value.ToDispatcherSummary(x.Key))
+            .OrderByDescending(x => x.DriverCount).ThenBy(x => x.DispatcherName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (unassigned.DriverCount > 0 || unassigned.TripCount > 0 || unassigned.CostCount > 0)
+        {
+            dispatcherRows.Add(unassigned.ToDispatcherSummary(null));
+        }
+
+        var all = groups.Values.Append(unassigned).ToList();
+        return new FinanceCompanySummary(
+            drivers.Count,
+            await db.Vehicles.CountAsync(x => x.CompanyId == companyId && x.Type != VehicleType.Trailer, ct).ConfigureAwait(false),
+            tripCounts.Sum(x => x.Count),
+            all.Sum(x => x.CostCount),
+            all.Sum(x => x.PendingCount),
+            CurrencyTotals.Of(all.SelectMany(x => x.SpentAmounts)),
+            CurrencyTotals.Of(all.SelectMany(x => x.PendingAmounts)),
+            dispatcherRows);
+    }
+
+    private static string CurrencyCode(string? currency)
+        => string.IsNullOrWhiteSpace(currency) ? "EUR" : currency.Trim().ToUpperInvariant();
+
+    private sealed class FinanceStats(string name)
+    {
+        public int DriverCount { get; set; }
+        public int TripCount { get; set; }
+        public int CostCount { get; set; }
+        public int PendingCount { get; set; }
+        public List<CurrencyAmount> SpentAmounts { get; } = [];
+        public List<CurrencyAmount> PendingAmounts { get; } = [];
+
+        public FinanceDispatcherSummary ToDispatcherSummary(Guid? dispatcherUserId) => new(
+            dispatcherUserId, name, DriverCount, TripCount, CostCount, PendingCount,
+            CurrencyTotals.Of(SpentAmounts), CurrencyTotals.Of(PendingAmounts));
     }
 
     /// <summary>What both the overview and the board are made of: rows of the company the user may see, and whose view it is.</summary>
     private async Task<FinanceData> LoadAsync(Guid c, Guid? driverId, string mode, CancellationToken ct)
     {
-        var dispatcherDriverIds = current.IsAdministrator ? null : await ResolveDispatcherDriverIdsAsync(c, ct).ConfigureAwait(false);
+        HashSet<Guid>? dispatcherDriverIds = current.IsAdministrator || !current.IsInRole("Dispatcher")
+            ? null
+            : await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c && x.DispatcherUserId == current.UserId)
+                .Select(x => x.Id).ToHashSetAsync(ct).ConfigureAwait(false);
         var driversQuery = db.Drivers.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
+        if (dispatcherDriverIds is not null)
         {
             driversQuery = driversQuery.Where(x => dispatcherDriverIds.Contains(x.Id));
         }
@@ -175,16 +286,18 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
         var drivers = await driversQuery.OrderBy(x => x.FullName).ToListAsync(ct);
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).ToListAsync(ct);
         var tripsQuery = db.Trips.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
+        if (dispatcherDriverIds is not null)
         {
             tripsQuery = tripsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
         }
 
         var trips = await tripsQuery.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
         var costsQuery = db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is { Count: > 0 })
+        if (dispatcherDriverIds is not null)
         {
-            costsQuery = costsQuery.Where(x => x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value));
+            costsQuery = costsQuery.Where(x =>
+                (x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value)) ||
+                (x.DriverId == null && x.TripId != null && db.Trips.Any(t => t.CompanyId == c && t.Id == x.TripId && t.DriverId != null && dispatcherDriverIds.Contains(t.DriverId.Value))));
         }
 
         var costs = await costsQuery.OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).Take(1000).ToListAsync(ct);
@@ -209,30 +322,4 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
             current.IsInRole("Administrator") || current.IsInRole("Dispatcher"));
     }
 
-    private async Task<HashSet<Guid>?> ResolveDispatcherDriverIdsAsync(Guid companyId, CancellationToken ct)
-    {
-        if (!current.IsInRole("Dispatcher") || current.UserId is not Guid userId)
-        {
-            return null;
-        }
-
-        var tripIds = await db.RouteDispatches.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.SentByUserId == userId)
-            .Select(x => x.TripId)
-            .Distinct()
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
-
-        if (tripIds.Count == 0)
-        {
-            return [];
-        }
-
-        return await db.Trips.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && tripIds.Contains(x.Id) && x.DriverId != null)
-            .Select(x => x.DriverId!.Value)
-            .Distinct()
-            .ToHashSetAsync(ct)
-            .ConfigureAwait(false);
-    }
 }

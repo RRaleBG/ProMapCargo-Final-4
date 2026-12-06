@@ -9,9 +9,8 @@ namespace ProMapCargo.Api.Pages.Account;
 [Authorize(Policy = AppRoles.SignedInPolicy)]
 public sealed class LogoutModel(SignInManager<ApplicationUser> signInManager) : PageModel
 {
-    public void OnGet()
-    {
-    }
+    // Nothing to load: the page is static (every handler is async, as on every other page).
+    public Task OnGetAsync() => Task.CompletedTask;
 
     public async Task<IActionResult> OnPostAsync()
     {
