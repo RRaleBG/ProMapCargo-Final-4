@@ -5,8 +5,11 @@
     var unread = Model.Contacts.Sum(x => x.Unread);
 }
 <p class="pm-chat-summary" id="chatThreadsSummary" data-unread="@unread">
-    <span id="chatShownCount">@Model.Contacts.Count</span> kontakata
-    <span class="pm-chat-summary-unread">@unread nepročitanih</span>
+    <span><span id="chatShownCount">@Model.Contacts.Count</span> osoba</span>
+    @if (unread > 0)
+    {
+        <span class="pm-chat-summary-unread">@unread nepročitan@(unread == 1 ? "a poruka" : unread % 10 is >= 2 and <= 4 && unread % 100 is < 12 or > 14 ? "e poruke" : "ih poruka")</span>
+    }
 </p>
 <div class="pm-chat-thread-list" id="chatThreads" role="list">
     @foreach (var contact in Model.Contacts)

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!--
-  Templates of the "Poruke" list (MessagesPage): own chat bubble, dispatch bubble and an
-  alert card, picked by MessageTemplateSelector. Merged in App.xaml like the other styles.
+  Templates of the "Poruke" list (MessagesPage): own chat bubble, the other person's bubble
+  (with photo, video/PDF card, Google Maps card and link) and an alert card, picked by
+  MessageTemplateSelector. Merged in App.xaml like the other styles.
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -16,12 +17,124 @@
                 HorizontalOptions="End"
                 StrokeShape="RoundRectangle 16,4,16,16"
                 StrokeThickness="0">
-                <VerticalStackLayout Spacing="3">
+                <VerticalStackLayout Spacing="6">
+                    <!--  Photo: shown from the phone (MessageAttachmentCache), a tap opens it over the screen  -->
+                    <Border
+                        BackgroundColor="#33000000"
+                        HorizontalOptions="Start"
+                        IsVisible="{Binding HasImage}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="0">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenAttachmentCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid HeightRequest="200" WidthRequest="240">
+                            <Image
+                                Aspect="AspectFill"
+                                IsVisible="{Binding ShowImage}"
+                                SemanticProperties.Description="{Binding AttachmentName}"
+                                Source="{Binding ImagePath}" />
+                            <ActivityIndicator
+                                HeightRequest="28"
+                                HorizontalOptions="Center"
+                                IsRunning="{Binding ShowImageLoading}"
+                                IsVisible="{Binding ShowImageLoading}"
+                                VerticalOptions="Center"
+                                WidthRequest="28"
+                                Color="{StaticResource Brand}" />
+                        </Grid>
+                    </Border>
+                    <!--  Video, PDF: a card; a tap opens it in the phone's player or reader  -->
+                    <Border
+                        Padding="10,8"
+                        BackgroundColor="#26000000"
+                        IsVisible="{Binding HasFileCard}"
+                        Stroke="{StaticResource StrokeSubtle}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="1">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenAttachmentCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="44,*" ColumnSpacing="10">
+                            <Border
+                                BackgroundColor="{StaticResource BrandSoft}"
+                                HeightRequest="44"
+                                StrokeShape="RoundRectangle 10"
+                                StrokeThickness="0"
+                                WidthRequest="44">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="13"
+                                    HorizontalOptions="Center"
+                                    Text="{Binding FileBadge}"
+                                    TextColor="White"
+                                    VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="14"
+                                    LineBreakMode="MiddleTruncation"
+                                    MaxLines="1"
+                                    Text="{Binding AttachmentName}"
+                                    TextColor="{StaticResource TextPrimary}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="{Binding AttachmentInfo}"
+                                    TextColor="{StaticResource TextSecondary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
                     <Label
                         FontSize="15"
+                        IsVisible="{Binding HasText}"
                         LineBreakMode="WordWrap"
                         Text="{Binding Text}"
                         TextColor="{StaticResource TextPrimary}" />
+                    <!--  Google Maps link: the place; a tap opens Google Maps  -->
+                    <Border
+                        Padding="10,8"
+                        BackgroundColor="#26000000"
+                        IsVisible="{Binding HasMap}"
+                        Stroke="{StaticResource StrokeSubtle}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="1">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenMapCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="36,*" ColumnSpacing="10">
+                            <Image
+                                HeightRequest="24"
+                                Source="ic_pin.svg"
+                                VerticalOptions="Center"
+                                WidthRequest="24" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="14"
+                                    LineBreakMode="TailTruncation"
+                                    MaxLines="1"
+                                    Text="{Binding MapTitle}"
+                                    TextColor="{StaticResource TextPrimary}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="{Binding MapDetail}"
+                                    TextColor="{StaticResource TextAccent}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                    <Label
+                        FontSize="13"
+                        IsVisible="{Binding HasLink}"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="1"
+                        Text="{Binding LinkText, StringFormat='↗ {0}'}"
+                        TextColor="{StaticResource TextAccent}"
+                        TextDecorations="Underline">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenLinkCommand}" />
+                        </Label.GestureRecognizers>
+                    </Label>
                     <Label
                         FontSize="12"
                         HorizontalTextAlignment="End"
@@ -41,17 +154,129 @@
                 Stroke="{StaticResource StrokeSubtle}"
                 StrokeShape="RoundRectangle 4,16,16,16"
                 StrokeThickness="1">
-                <VerticalStackLayout Spacing="3">
+                <VerticalStackLayout Spacing="6">
                     <Label
                         FontFamily="OpenSansSemibold"
                         FontSize="12"
                         Text="{Binding Title}"
                         TextColor="{StaticResource TextAccent}" />
+                    <!--  Photo: shown from the phone (MessageAttachmentCache), a tap opens it over the screen  -->
+                    <Border
+                        BackgroundColor="#33000000"
+                        HorizontalOptions="Start"
+                        IsVisible="{Binding HasImage}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="0">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenAttachmentCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid HeightRequest="200" WidthRequest="240">
+                            <Image
+                                Aspect="AspectFill"
+                                IsVisible="{Binding ShowImage}"
+                                SemanticProperties.Description="{Binding AttachmentName}"
+                                Source="{Binding ImagePath}" />
+                            <ActivityIndicator
+                                HeightRequest="28"
+                                HorizontalOptions="Center"
+                                IsRunning="{Binding ShowImageLoading}"
+                                IsVisible="{Binding ShowImageLoading}"
+                                VerticalOptions="Center"
+                                WidthRequest="28"
+                                Color="{StaticResource Brand}" />
+                        </Grid>
+                    </Border>
+                    <!--  Video, PDF: a card; a tap opens it in the phone's player or reader  -->
+                    <Border
+                        Padding="10,8"
+                        BackgroundColor="#26000000"
+                        IsVisible="{Binding HasFileCard}"
+                        Stroke="{StaticResource StrokeSubtle}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="1">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenAttachmentCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="44,*" ColumnSpacing="10">
+                            <Border
+                                BackgroundColor="{StaticResource BrandSoft}"
+                                HeightRequest="44"
+                                StrokeShape="RoundRectangle 10"
+                                StrokeThickness="0"
+                                WidthRequest="44">
+                                <Label
+                                    FontAttributes="Bold"
+                                    FontSize="13"
+                                    HorizontalOptions="Center"
+                                    Text="{Binding FileBadge}"
+                                    TextColor="White"
+                                    VerticalOptions="Center" />
+                            </Border>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="14"
+                                    LineBreakMode="MiddleTruncation"
+                                    MaxLines="1"
+                                    Text="{Binding AttachmentName}"
+                                    TextColor="{StaticResource TextPrimary}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="{Binding AttachmentInfo}"
+                                    TextColor="{StaticResource TextSecondary}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
                     <Label
                         FontSize="15"
+                        IsVisible="{Binding HasText}"
                         LineBreakMode="WordWrap"
                         Text="{Binding Text}"
                         TextColor="{StaticResource TextPrimary}" />
+                    <!--  Google Maps link: the place; a tap opens Google Maps  -->
+                    <Border
+                        Padding="10,8"
+                        BackgroundColor="#26000000"
+                        IsVisible="{Binding HasMap}"
+                        Stroke="{StaticResource StrokeSubtle}"
+                        StrokeShape="RoundRectangle 12"
+                        StrokeThickness="1">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenMapCommand}" />
+                        </Border.GestureRecognizers>
+                        <Grid ColumnDefinitions="36,*" ColumnSpacing="10">
+                            <Image
+                                HeightRequest="24"
+                                Source="ic_pin.svg"
+                                VerticalOptions="Center"
+                                WidthRequest="24" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                <Label
+                                    FontFamily="OpenSansSemibold"
+                                    FontSize="14"
+                                    LineBreakMode="TailTruncation"
+                                    MaxLines="1"
+                                    Text="{Binding MapTitle}"
+                                    TextColor="{StaticResource TextPrimary}" />
+                                <Label
+                                    FontSize="12"
+                                    Text="{Binding MapDetail}"
+                                    TextColor="{StaticResource TextAccent}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                    <Label
+                        FontSize="13"
+                        IsVisible="{Binding HasLink}"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="1"
+                        Text="{Binding LinkText, StringFormat='↗ {0}'}"
+                        TextColor="{StaticResource TextAccent}"
+                        TextDecorations="Underline">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding OpenLinkCommand}" />
+                        </Label.GestureRecognizers>
+                    </Label>
                     <Label
                         FontSize="12"
                         Text="{Binding Meta}"

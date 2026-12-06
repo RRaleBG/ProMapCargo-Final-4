@@ -1,3 +1,4 @@
+using ProMapCargo.OfflineRouting;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
@@ -5,9 +6,10 @@ using ProMapCargo.Api.Models;
 
 namespace ProMapCargo.Api.Services.Communication;
 
-/// <summary>A photo or document sent with a private message.</summary>
+/// <summary>A photo, video or document sent with a private message.</summary>
 /// <param name="Url">Where the two people of the conversation get it (api/messages/attachments/{messageId}).</param>
-public sealed record DirectAttachmentDto(string Name, string ContentType, long SizeBytes, bool IsImage, string Url);
+/// <param name="Kind">"image", "video", "pdf" or "file" (added 2026-12-06; IsImage stays for older apps).</param>
+public sealed record DirectAttachmentDto(string Name, string ContentType, long SizeBytes, bool IsImage, string Url, string Kind = "file");
 
 /// <summary>A private message as the phone and the web show it; Text is empty when only a file was sent.</summary>
 public sealed record DirectMessageDto(Guid Id, Guid SenderUserId, Guid RecipientUserId, string? SenderName, string Text, DateTimeOffset CreatedAt, DateTimeOffset? ReadAt, DirectAttachmentDto? Attachment = null);
@@ -123,12 +125,12 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
         StoredFile stored;
         try
         {
-            stored = await files.SaveAsync(file, message.CompanyId, ct)
+            stored = await files.SaveAsync(file, message.CompanyId, allowVideo: true, ct)
                      ?? throw new ValidationException("Izaberite fotografiju ili fajl.");
         }
         catch (ArgumentException ex) when (ex is not ValidationException)
         {
-            // Too large, or not a photo / PDF (FileStorageService checks the content).
+            // Too large, or not a photo / video / PDF (FileStorageService checks the content).
             throw new ValidationException(ex.Message);
         }
 
@@ -242,5 +244,6 @@ public sealed class UserMessageService(ProMapCargoDbContext db, ICurrentUserCont
                     x.AttachmentContentType ?? "application/octet-stream",
                     x.AttachmentSizeBytes ?? 0,
                     MessagePreview.IsImage(x.AttachmentContentType),
-                    $"/api/messages/attachments/{x.Id}"));
+                    $"/api/messages/attachments/{x.Id}",
+                    MessageContent.Kind(x.AttachmentContentType)));
 }

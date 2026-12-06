@@ -33,5 +33,22 @@
 		<intent>
 			<action android:name="android.media.action.IMAGE_CAPTURE" />
 		</intent>
+		<!-- "Snimi video" in Poruke (MediaPicker.CaptureVideoAsync). -->
+		<intent>
+			<action android:name="android.media.action.VIDEO_CAPTURE" />
+		</intent>
+		<!-- A message's video or PDF opens in the phone's player / reader; a Google Maps link in Maps. -->
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:mimeType="video/*" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:mimeType="application/pdf" />
+		</intent>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<data android:scheme="https" />
+		</intent>
 	</queries>
 </manifest>

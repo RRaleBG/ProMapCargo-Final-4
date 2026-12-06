@@ -285,8 +285,40 @@
             IsVisible="{Binding CanWrite}"
             Stroke="{StaticResource StrokeSubtle}"
             StrokeThickness="1">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Border Padding="14,0" Style="{StaticResource PmFieldBorder}">
+            <Grid
+                ColumnDefinitions="Auto,*,Auto"
+                ColumnSpacing="8"
+                RowDefinitions="Auto,Auto">
+                <!--  Sending a photo / video: it can take a while on a slow connection  -->
+                <HorizontalStackLayout
+                    Grid.ColumnSpan="3"
+                    Margin="4,0,0,6"
+                    IsVisible="{Binding IsSendingFile}"
+                    Spacing="8">
+                    <ActivityIndicator
+                        HeightRequest="18"
+                        IsRunning="{Binding IsSendingFile}"
+                        WidthRequest="18"
+                        Color="{StaticResource Brand}" />
+                    <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StatusText}" />
+                </HorizontalStackLayout>
+                <!--  Photo, video, PDF or the current location (MessagesPage.OnAttachClicked)  -->
+                <ImageButton
+                    Grid.Row="1"
+                    BackgroundColor="{StaticResource SurfaceOverlay}"
+                    Clicked="OnAttachClicked"
+                    CornerRadius="24"
+                    HeightRequest="48"
+                    IsEnabled="{Binding IsSendingFile, Converter={StaticResource InvertedBoolConverter}}"
+                    Padding="12"
+                    SemanticProperties.Description="Pošalji fotografiju, video, PDF ili lokaciju"
+                    Source="ic_attach.svg"
+                    WidthRequest="48" />
+                <Border
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Padding="14,0"
+                    Style="{StaticResource PmFieldBorder}">
                     <Entry
                         x:Name="DraftEntry"
                         MaxLength="2000"
@@ -298,7 +330,8 @@
                         Text="{Binding Draft}" />
                 </Border>
                 <Button
-                    Grid.Column="1"
+                    Grid.Row="1"
+                    Grid.Column="2"
                     Command="{Binding SendCommand}"
                     HeightRequest="48"
                     Style="{StaticResource PmPrimaryButton}"

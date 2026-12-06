@@ -5,7 +5,7 @@
     ViewData["Section"] = "Kontrola · Poruke";
 }
 
-<div class="pm-page pm-page--messages" data-module="messages" data-selected="@Model.Selected?.UserId">
+<div class="pm-page pm-page--messages @(Model.Selected is null ? "" : "pm-chat-is-open")" data-module="messages" data-selected="@Model.Selected?.UserId">
     <header class="pm-header pm-page-header pm-messages-heading">
         <div class="pm-heading">
             <partial name="_PageHeading" />
@@ -34,4 +34,15 @@
             <partial name="_Conversation" model="Model" />
         </section>
     </div>
+
+    @* Preview of a picture, video or PDF of the conversation (filled by messages-index.js). *@
+    <dialog class="pm-chat-preview-dialog" id="chatPreview" aria-labelledby="chatPreviewTitle">
+        <header class="pm-chat-preview-head">
+            <strong id="chatPreviewTitle">Pregled</strong>
+            <a class="pm-btn pm-btn-sm" id="chatPreviewDownload" href="#" download><i data-lucide="download" aria-hidden="true"></i> Preuzmi</a>
+            <a class="pm-btn pm-btn-sm pm-btn-ghost" id="chatPreviewOpen" href="#" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i> Nova kartica</a>
+            <button type="button" class="pm-btn pm-btn-sm pm-btn-ghost" id="chatPreviewClose" aria-label="Zatvori pregled"><i data-lucide="x" aria-hidden="true"></i></button>
+        </header>
+        <div class="pm-chat-preview-body" id="chatPreviewBody"></div>
+    </dialog>
 </div>

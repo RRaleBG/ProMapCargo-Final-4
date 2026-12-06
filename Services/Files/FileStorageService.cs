@@ -12,6 +12,9 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
 {
     public const long MaxBytes = 10 * 1024 * 1024;
 
+    /// <summary>Videos are accepted only where the caller allows them (private messages): a phone video is larger.</summary>
+    public const long MaxVideoBytes = 50 * 1024 * 1024;
+
     private static readonly Dictionary<string, string> AllowedTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         [".pdf"] = "application/pdf",
@@ -27,14 +30,27 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         : Path.Combine(environment.ContentRootPath, "App_Data", "uploads");
 
     /// <summary>Saves the upload and adds its record to the context (saved by the caller).</summary>
-    public async Task<StoredFile?> SaveAsync(IFormFile? file, Guid companyId, CancellationToken ct)
+    public Task<StoredFile?> SaveAsync(IFormFile? file, Guid companyId, CancellationToken ct)
+        => SaveAsync(file, companyId, allowVideo: false, ct);
+
+    /// <summary>
+    /// The same, and with allowVideo also MP4, MOV, 3GP and WEBM videos up to 50 MB (recognised by
+    /// their content like the pictures).
+    /// </summary>
+    public async Task<StoredFile?> SaveAsync(IFormFile? file, Guid companyId, bool allowVideo, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
         {
             return null;
         }
 
-        if (file.Length > MaxBytes)
+        var video = allowVideo ? await SniffVideoAsync(file, ct) : null;
+        if (video is not null && file.Length > MaxVideoBytes)
+        {
+            throw new ArgumentException("Video može imati najviše 50 MB.");
+        }
+
+        if (video is null && file.Length > MaxBytes)
         {
             throw new ArgumentException("Fajl može imati najviše 10 MB.");
         }
@@ -45,7 +61,11 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         // lies about anything else (an HTML page renamed to .pdf) is still refused.
         string extension;
         string contentType;
-        if (await SniffImageAsync(file, ct) is { } image)
+        if (video is { } clip)
+        {
+            (extension, contentType) = clip;
+        }
+        else if (await SniffImageAsync(file, ct) is { } image)
         {
             (extension, contentType) = image;
         }
@@ -59,7 +79,9 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
 
             if (!AllowedTypes.TryGetValue(extension, out contentType!) || contentType != "application/pdf")
             {
-                throw new ArgumentException("Dozvoljeni su PDF fajlovi i slike JPG, PNG, WEBP i GIF.");
+                throw new ArgumentException(allowVideo
+                    ? "Dozvoljeni su slike (JPG, PNG, WEBP, GIF), PDF i video (MP4, MOV, 3GP, WEBM)."
+                    : "Dozvoljeni su PDF fajlovi i slike JPG, PNG, WEBP i GIF.");
             }
 
             if (!await HasSignatureAsync(file, contentType, ct))
@@ -69,7 +91,9 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         }
 
         var id = Guid.NewGuid();
-        var relative = Path.Combine(companyId.ToString(), $"{id}{extension.ToLowerInvariant()}");
+        // Stored with "/" whatever the server runs on: the same database serves the API on Windows
+        // (development) and in Docker (Linux), where "company\file.jpg" would be one odd file name.
+        var relative = $"{companyId}/{id}{extension.ToLowerInvariant()}";
         var fullPath = Path.Combine(Root, relative);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         await using (var stream = File.Create(fullPath))
@@ -92,7 +116,8 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         return stored;
     }
 
-    public string FullPath(StoredFile file) => Path.Combine(Root, file.StoragePath);
+    public string FullPath(StoredFile file)
+        => Path.Combine(Root, file.StoragePath.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar));
 
     private static async Task<byte[]> HeadAsync(IFormFile file, int count, CancellationToken ct)
     {
@@ -111,6 +136,26 @@ public sealed class FileStorageService(ProMapCargoDbContext db, ICurrentUserCont
         if (head.Length >= 12 && head.AsSpan(0, 4).SequenceEqual("RIFF"u8) && head.AsSpan(8, 4).SequenceEqual("WEBP"u8)) return (".webp", "image/webp");
         if (head.Length >= 6 && (head.AsSpan(0, 6).SequenceEqual("GIF87a"u8) || head.AsSpan(0, 6).SequenceEqual("GIF89a"u8))) return (".gif", "image/gif");
         return null;
+    }
+
+    /// <summary>
+    /// The video format the content really has: ISO media ("....ftyp" + brand: MP4 and phone
+    /// recordings, QuickTime MOV, 3GP) or Matroska/WEBM. HEIC/AVIF pictures share the "ftyp" box
+    /// and are not videos.
+    /// </summary>
+    private static async Task<(string Extension, string ContentType)?> SniffVideoAsync(IFormFile file, CancellationToken ct)
+    {
+        var head = await HeadAsync(file, 12, ct);
+        if (head.Length >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3) return (".webm", "video/webm");
+        if (head.Length < 12 || !head.AsSpan(4, 4).SequenceEqual("ftyp"u8)) return null;
+        var brand = System.Text.Encoding.ASCII.GetString(head, 8, 4);
+        return brand switch
+        {
+            "heic" or "heix" or "hevc" or "hevx" or "mif1" or "msf1" or "avif" or "avis" => null,
+            "qt  " => (".mov", "video/quicktime"),
+            _ when brand.StartsWith("3g", StringComparison.Ordinal) => (".3gp", "video/3gpp"),
+            _ => (".mp4", "video/mp4"),
+        };
     }
 
     // "....ftypheic" and its relatives: photos from an iPhone, which browsers cannot show.

@@ -30,13 +30,18 @@ public sealed record ChatUnread(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("dispatch")] bool Dispatch);
 
-/// <summary>A photo or document of a private message (server DirectAttachmentDto).</summary>
+/// <summary>A photo, video or document of a private message (server DirectAttachmentDto).</summary>
+/// <param name="Kind">"image", "video", "pdf" or "file"; null from an older server (then from the content type).</param>
 public sealed record DirectAttachment(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("contentType")] string ContentType,
     [property: JsonPropertyName("sizeBytes")] long SizeBytes,
     [property: JsonPropertyName("isImage")] bool IsImage,
-    [property: JsonPropertyName("url")] string Url);
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("kind")] string? Kind = null)
+{
+    public string KindOrType => Kind is { Length: > 0 } kind ? kind : ProMapCargo.OfflineRouting.MessageContent.Kind(ContentType);
+}
 
 /// <summary>A private message between two accounts (server DirectMessageDto); Text is empty for a file alone.</summary>
 public sealed record DirectMessage(
@@ -52,7 +57,13 @@ public sealed record DirectMessage(
     /// <summary>One line for a notification or the list: the text, else what was sent.</summary>
     public string Preview => !string.IsNullOrWhiteSpace(Text)
         ? Text
-        : Attachment is null ? string.Empty : Attachment.IsImage ? "Fotografija" : $"Fajl: {Attachment.Name}";
+        : Attachment is null ? string.Empty : Attachment.KindOrType switch
+        {
+            "image" => "Fotografija",
+            "video" => "Video",
+            "pdf" => $"PDF: {Attachment.Name}",
+            _ => $"Fajl: {Attachment.Name}",
+        };
 }
 
 /// <summary>The other side read my messages (server DirectMessagesReadDto).</summary>

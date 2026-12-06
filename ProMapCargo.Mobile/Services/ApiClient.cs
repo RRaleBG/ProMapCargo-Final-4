@@ -298,6 +298,49 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public async Task<DirectMessage?> SendDirectAsync(Guid userId, string text, CancellationToken cancellationToken)
         => await PostAsync<object, DirectMessage>($"api/messages/{userId:D}", new { text }, cancellationToken, requireBody: false, maxAttempts: 1).ConfigureAwait(false);
 
+    /// <summary>
+    /// A photo, video or PDF with an optional text (multipart "file" and "text"). The file is
+    /// streamed from the phone, so a 50 MB video is not read into memory first.
+    /// </summary>
+    public async Task<DirectMessage?> SendDirectFileAsync(Guid userId, Func<Task<Stream>> openFile, string fileName, string contentType, string? text, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            await using var stream = await openFile().ConfigureAwait(false);
+            using var content = new MultipartFormDataContent();
+            var file = new StreamContent(stream, 81920);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            content.Add(file, "file", fileName);
+            if (!string.IsNullOrWhiteSpace(text)) content.Add(new StringContent(text.Trim()), "text");
+
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/messages/{userId:D}/file"), content, token).ConfigureAwait(false);
+            var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, payload);
+            }
+
+            return JsonSerializer.Deserialize<DirectMessage>(payload, SerializerOptions);
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+
+    /// <summary>A file the server gives as a path (message attachment), written to <paramref name="targetPath"/> as it arrives.</summary>
+    public async Task DownloadPathToFileAsync(string path, string targetPath, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(serverEndpointService.CreateUri(path.TrimStart('/')), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw CreateHttpRequestException(response.StatusCode, string.Empty);
+        }
+
+        var temp = targetPath + ".part";
+        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+        await using (var target = File.Create(temp))
+        {
+            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+        }
+
+        File.Move(temp, targetPath, overwrite: true);
+    }
+
     public Task MarkDirectReadAsync(Guid userId, CancellationToken cancellationToken)
         => SendDriverActionAsync($"api/messages/{userId:D}/read", null, cancellationToken);
 
