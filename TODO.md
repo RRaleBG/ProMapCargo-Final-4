@@ -82,7 +82,7 @@ Web:
 Phone:
 - [ ] M1 Push (FCM) for messages and alerts with the app closed (needs a Firebase project).
 - [ ] M2 Pre-trip check (tyres, lights, documents, damage photos) before "Započni turu"; web list per vehicle.
-- [ ] M3 Driving and rest time by EU 561/2006 (4.5 h / 45 min, 9/10 h a day, weekly rest) with warnings; the phone already counts driving time.
+- [x] (2026-12-07) M3 Driving and rest time by EU 561/2006: `OfflineRouting/DrivingRules` (4 h 30 / 45 or 15+30, 9 h and 10 h twice a week since the last 9-h rest, 56 h a week, 90 h in two weeks, weekly rest 6 x 24 h after the last 24-h rest; 7 tests); `DrivingTimeTracker` keeps 15 days of driving stretches, the "Vožnja" card shows time to the break and left today, details list all limits, a phone notification 15 min before and when exceeded. In the next release build.
 - [ ] M4 Truck parking and fuel stations along the route (from the place index), with distance and time left.
 - [ ] M5 Lanes, exit numbers, speed limits on the phones: rebuild the offline packages (data, hours).
 - [ ] M6 Fleet live for dispatch: vehicle list under the map with details in place.
