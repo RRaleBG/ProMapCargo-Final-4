@@ -58,9 +58,9 @@
 
                         <div class="vehicle-field vehicle-field-wide">
                             <label for="userAccount">Nalog vozača (prijava na telefonu)</label>
-                            @if (Model.IsEdit)
+                            @if (Model.IsEdit && Model.IsLinked)
                             {
-                                @* The account link is not changed here (a linked profile keeps the account's name and e-mail). *@
+                                @* A linked account stays (the profile keeps the account's name and e-mail). *@
                                 <input type="hidden" name="Form.UserAccount" value="@Model.Form.UserAccount" />
                                 <select id="userAccount" disabled>
                                     <option>@(Model.IsLinked ? "Povezan sa nalogom" : "Bez naloga")</option>
@@ -69,7 +69,7 @@
                             else
                             {
                                 <select id="userAccount" name="Form.UserAccount">
-                                    <option value="">Bez naloga</option>
+                                    <option value="">@(Model.IsEdit ? "Bez naloga (izaberite da povežete)" : "Bez naloga")</option>
                                     @foreach (var account in Model.Accounts)
                                     {
                                         <option value="@account.Id" selected="@(Model.Form.UserAccount == account.Id.ToString())"

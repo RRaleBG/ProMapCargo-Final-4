@@ -240,7 +240,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         var (registration, vin) = ValidateVehicle(input);
         if (await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration, ct))
         {
-            throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozilo sa registracijom '{registration}' već postoji.");
         }
 
         // Driver and trailer are assigned on /vehicles (AssignVehicleAsync), not here.
@@ -303,7 +303,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
         if (IsDriverOnly)
         {
-            throw new InvalidOperationException("Vozač ne može menjati podatke vozila.");
+            throw new PermissionDeniedException("Vozač ne može menjati podatke vozila.");
         }
 
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)
@@ -312,7 +312,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         if (registration != vehicle.Registration &&
             await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration && x.Id != vehicleId, ct))
         {
-            throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozilo sa registracijom '{registration}' već postoji.");
         }
 
         if (input.Type == VehicleType.Trailer && vehicle.Type != VehicleType.Trailer && vehicle.CurrentDriverId is not null)
@@ -413,7 +413,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
         if (IsDriverOnly)
         {
-            throw new InvalidOperationException("Vozač ne može menjati dodelu vozila.");
+            throw new PermissionDeniedException("Vozač ne može menjati dodelu vozila.");
         }
 
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)

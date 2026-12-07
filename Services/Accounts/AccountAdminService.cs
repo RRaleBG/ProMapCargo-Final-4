@@ -508,7 +508,21 @@ public sealed class AccountAdminService(
             }
         }
 
-        if (isDriver)
+        // The driver may already have a profile without an account (made on "Novi vozač"): that
+        // one gets the account, a second profile of the same driver is not made (DriverDuplicates).
+        var existingProfile = isDriver
+            ? ProMapCargo.Api.Services.Fleet.DriverDuplicates.Find(
+                await db.Drivers.Where(x => x.CompanyId == companyId && x.UserId == null).ToListAsync(cancellationToken).ConfigureAwait(false),
+                displayName, input.PhoneNumber, null, email)
+            : null;
+        if (existingProfile is not null)
+        {
+            var tracked = await db.Drivers.SingleAsync(x => x.Id == existingProfile.Id, cancellationToken).ConfigureAwait(false);
+            tracked.UserId = user.Id;
+            tracked.Email ??= email.ToLowerInvariant();
+            tracked.DispatcherUserId ??= input.DispatcherUserId;
+        }
+        else if (isDriver)
         {
             db.Drivers.Add(new Driver
             {
@@ -526,7 +540,9 @@ public sealed class AccountAdminService(
 
         await WriteAuditAsync("User.Create", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName, isDriver, input.DispatcherUserId }, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return AccountAdminOperationResult.Ok(isDriver ? "Korisnik i profil vozača su kreirani." : "Korisnik je kreiran.");
+        return AccountAdminOperationResult.Ok(existingProfile is not null
+            ? $"Korisnik je kreiran i povezan sa postojećim profilom vozača „{existingProfile.FullName}“."
+            : isDriver ? "Korisnik i profil vozača su kreirani." : "Korisnik je kreiran.");
     }
 
     public async Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken)

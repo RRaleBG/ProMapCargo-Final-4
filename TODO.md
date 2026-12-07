@@ -17,7 +17,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] Try build 26 on the phone: Poruke photo / video / PDF / location, preview, Maps link.
 
 ### 2. Before production (security)
-- [ ] HTTPS: reverse proxy with a certificate, then `usesCleartextTraffic=false` and `Cookie.SecurePolicy = Always` (needs the developer's decision where the server runs and under which name).
+- [ ] HTTPS: later (developer 2026-12-07: HTTP in Docker for now). Then `usesCleartextTraffic=false` and `Cookie.SecurePolicy = Always`.
 - [x] (2026-12-06) Base `docker-compose.yml`: Postgres and OSRM published on 127.0.0.1 only (not reachable from the LAN). It stays a development file (Development mode, seed, dev password): production only with `docker-compose.prod.yml`.
 - [x] (2026-12-06) S6 `Accounts:AllowSelfRegistration` (default on, with approval as before; off in `docker-compose.prod.yml`): page, menu link and login link follow it.
 - [x] (2026-12-06) S8 The reset link/token is never logged; without an e-mail provider "Zaboravljena lozinka" sends people to their administrator (new password on Korisnici i pristup). Real e-mail: still open (needs SMTP).
@@ -48,7 +48,8 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 ### 5. Data (go-ahead 2026-12-06)
 - [x] (checked 2026-12-06) The three Rados profiles were already merged earlier: one profile "Rados" (DRV-0001), linked to vozac@vozac.com, on PŽ 047-BV.
 - [x] (checked 2026-12-06) "Stefan Ilić" no longer exists (demo data removed 2026-10-31): nothing to restore.
-- [ ] Two profiles "Nemanja Tomic" made 2026-12-05: DRV-002 (nemanja@vozac.com, +381606006337, no account, on the vehicle) and DRV-0002 (nemanjatomic@vozac.com, +38160600337, linked to the account nemanjaTomic@vozac.com, no vehicle). Developer to confirm: merge into DRV-0002 (the one with the account), keep the vehicle and the right phone number.
+- [x] (2026-12-07) "Nemanja Tomic": DRV-002 merged into DRV-0002 (the one with the account): phone +381606006337, hire date and PZ 025 OU taken over, every reference moved, audit "Driver.Merge", backup before. Cause: an account could not be linked to an existing profile (the edit form locked it), so a second profile was made on "Novi vozač"; and nothing checked for the same driver. Fixed: `DriverDuplicates` (same licence / phone / e-mail, or same name of a profile without account; 6 tests) refuses a second profile, "Izmena vozača" links an account, "Korisnici i pristup" links the existing profile instead of making one. Also: "već postoji" errors of drivers and vehicles were InvalidOperationException (HTTP 500 / page error), now 409 with the message; "vozač ne može menjati" is 403.
+- [x] HTTPS: developer 2026-12-07: stays HTTP in Docker for now.
 - [ ] Order "4" has 0/0 coordinates on both stops: the developer picks the real places (cannot be guessed).
 - [ ] Test accounts proba.odobrenje@… and vozac@vozac.com: kept (no delete in the UI; deleting is irreversible).
 
@@ -59,6 +60,35 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] Structured logs with request id, user and company.
 - [ ] Large files: `promap.css` (~20k lines), `navigation.js` (~5k), `NavigationViewModel` (~2.1k): split by area.
 - [ ] Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile; Claude builds the app into `obj/cli`, `bin/cli` with `-nodeReuse:false`.
+
+### 7. Proposals 2026-12-07 (review "predloži najbolje izmene i nove mogućnosti"; developer decides)
+
+Fixes still open from the plan: release build 27 to the phones (2FA code field, proof of delivery,
+bans on the route are only compiled); U-turn after the start (the phone router is node-based
+Contraction Hierarchies: a real turn cost needs edge-based packages; cheap fix: use the GPS heading
+to prefer the start direction); bans also on the web route planner; strict CSP (move inline handlers).
+
+Web:
+- [ ] W1 Fuel from iTrack: keep fuel level + FMS km every 5 min (new table), consumption l/100 km per vehicle / trip / driver, refuels found by themselves, alert on a fuel drop while standing (theft).
+- [ ] W2 Maintenance by km and date: service intervals per vehicle from the FMS odometer, reminders before the service, log entry when done.
+- [ ] W3 Customers: a customer register (name, PIB, address, contact, currency, payment days) instead of the free text on the order.
+- [ ] W4 Invoices from orders: PDF invoice (PIB, PDV, currency, due date), status paid / overdue, report of receivables.
+- [ ] W5 Tracking link for the customer: public link per order (expires) with position, ETA and proof of delivery, no sign-in.
+- [ ] W6 Trip calculation before accepting an order: route + fuel cost + tolls by country + bans + driver days -> price and profit.
+- [ ] W7 Geofences (loading, unloading, parking, border): arrival / departure / waiting from iTrack positions without the driver pressing anything.
+- [ ] W8 Reports: profit per customer / vehicle / driver / month, Excel export.
+- [ ] W9 Driving behaviour from iTrack: speeding (against road limits), long idling with the engine on.
+Phone:
+- [ ] M1 Push (FCM) for messages and alerts with the app closed (needs a Firebase project).
+- [ ] M2 Pre-trip check (tyres, lights, documents, damage photos) before "Započni turu"; web list per vehicle.
+- [ ] M3 Driving and rest time by EU 561/2006 (4.5 h / 45 min, 9/10 h a day, weekly rest) with warnings; the phone already counts driving time.
+- [ ] M4 Truck parking and fuel stations along the route (from the place index), with distance and time left.
+- [ ] M5 Lanes, exit numbers, speed limits on the phones: rebuild the offline packages (data, hours).
+- [ ] M6 Fleet live for dispatch: vehicle list under the map with details in place.
+- [ ] M7 Day map style; voice when the developer wants it.
+- [ ] M8 Fingerprint unlock of the app; languages for foreign drivers (English first).
+Engineering:
+- [ ] E1 CI on GitHub (build, tests, vulnerable packages, Android build); E2 global.json + Directory.Build.props; E3 authorization and integration tests; E4 structured logs; E5 split the largest files.
 
 ## Archive (history before 2026-12-06)
 

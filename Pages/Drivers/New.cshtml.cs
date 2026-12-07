@@ -42,6 +42,8 @@ public sealed class NewModel(IDriverService drivers) : PageModel
 
             Form = DriverForm.From(driver);
             IsLinked = driver.UserId is not null;
+            // A profile without an account can get one here (not a second profile on "Novi vozač").
+            if (!IsLinked) Accounts = await drivers.DriverAccountsWithoutProfileAsync(ct);
             return Page();
         }
 
@@ -74,7 +76,7 @@ public sealed class NewModel(IDriverService drivers) : PageModel
             ModelState.AddModelError(string.Empty, ex.Message);
             TempData["Toast.Error"] = ex.Message;
             Dispatchers = await drivers.DispatchersAsync(ct);
-            if (!IsEdit) Accounts = await drivers.DriverAccountsWithoutProfileAsync(ct);
+            if (!IsEdit || !IsLinked) Accounts = await drivers.DriverAccountsWithoutProfileAsync(ct);
             IsLinked = Guid.TryParse(Form.UserAccount, out _);
             return Page();
         }
