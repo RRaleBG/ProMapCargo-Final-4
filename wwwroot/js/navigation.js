@@ -3236,7 +3236,13 @@ window.ProMap = window.ProMap || {};
             routeStatus.classList.toggle("pm-badge-danger", !safe);
         }
 
-        renderWarnings(violations);
+        // Truck bans the route runs into (server: RouteBanCheck), listed with the restrictions.
+        const bans = Array.isArray(state.routeResponse?.bans) ? state.routeResponse.bans : [];
+        renderWarnings(violations.concat(bans.map(ban => ({
+            type: "Zabrana vožnje",
+            name: ban.countryName || ban.countryCode,
+            reason: ban.text,
+        }))));
 
         updateDiagnostics(route);
 

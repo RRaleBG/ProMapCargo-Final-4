@@ -141,6 +141,7 @@ public static class ServiceCollectionExtensions
         // Truck driving bans: daily read of the truckban.eu calendar, used only after review (/truck-bans).
         services.AddSingleton<TruckBanRepository>();
         services.AddSingleton<TruckBanSchedule>();
+        services.AddSingleton<RouteBanCheck>();
         services.AddSingleton<CountryLocator>();
         services.AddSingleton<TruckBanSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
