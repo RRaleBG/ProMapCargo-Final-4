@@ -1,0 +1,75 @@
+@page "/orders/calculate"
+@model ProMapCargo.Api.Pages.Orders.CalculateModel
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.OrderNumber is { } number ? $"Nalog {number} · Kalkulacija ture" : "Kalkulacija ture";
+    ViewData["Section"] = "Operacije · Transportni nalozi";
+    string Inv(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+    string Coord(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+}
+
+<div class="pm-page pm-page--calculate" data-module="trip-calculation">
+
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Pre prihvatanja naloga: ruta za kamion, gorivo, putarine po državama, dani vozača po EU 561, zabrane i zarada. Iznosi u EUR.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/orders" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nalozi</a>
+        </div>
+    </header>
+
+    <div class="pm-calc-layout">
+        <form id="calcForm" class="pm-card pm-panel" novalidate>
+            <header class="pm-card-header"><div><h2 class="pm-card-title">Relacija i troškovi</h2></div></header>
+            <div class="pm-card-body pm-calc-fields">
+                @foreach (var (key, label, place) in new[] { ("from", "Od (utovar)", Model.From), ("to", "Do (istovar)", Model.To) })
+                {
+                    <div class="pm-field pm-calc-place" data-place="@key">
+                        <label class="pm-label" for="@(key)Place">@label</label>
+                        <input id="@(key)Place" class="pm-input" autocomplete="off" placeholder="Mesto, ulica ili firma" value="@place?.Label" />
+                        <input type="hidden" data-lat value="@(place is null ? "" : Coord(place.Lat))" />
+                        <input type="hidden" data-lon value="@(place is null ? "" : Coord(place.Lon))" />
+                        <div class="pm-stop-search-results" data-results hidden></div>
+                    </div>
+                }
+                <label class="pm-field"><span class="pm-label">Vozilo (dimenzije za rutu, potrošnja iz iTrack-a)</span>
+                    <select id="vehicle" class="pm-select">
+                        <option value="">Standardni šleper 40 t</option>
+                        @foreach (var v in Model.Vehicles)
+                        {
+                            <option value="@v.Id" data-weight="@Inv(v.Weight)" data-height="@Inv(v.Height)" data-width="@Inv(v.Width)" data-length="@Inv(v.Length)" data-axle="@Inv(v.AxleLoad)" data-axles="@v.Axles">@v.Label</option>
+                        }
+                    </select>
+                </label>
+                <label class="pm-field"><span class="pm-label">Polazak</span><input id="departure" class="pm-input" type="datetime-local" /></label>
+                <div class="pm-form-grid pm-form-grid-2">
+                    <label class="pm-field"><span class="pm-label">Potrošnja L/100 km</span><input id="consumption" class="pm-input" type="number" min="5" max="100" step="0.1" placeholder="iz vozila" /></label>
+                    <label class="pm-field"><span class="pm-label">Gorivo €/L</span><input id="fuelPrice" class="pm-input" type="number" min="0" step="0.01" value="@Inv(Model.FuelPrice)" /></label>
+                    <label class="pm-field"><span class="pm-label">Vozač €/dan</span><input id="driverCost" class="pm-input" type="number" min="0" step="1" value="@Inv(Model.DriverCostPerDay)" /></label>
+                    <label class="pm-field"><span class="pm-label">Ostali troškovi €</span><input id="otherCosts" class="pm-input" type="number" min="0" step="1" value="0" /></label>
+                    <label class="pm-field"><span class="pm-label">Utovar/istovar/granica h</span><input id="workHours" class="pm-input" type="number" min="0" step="0.5" value="3" /></label>
+                    <label class="pm-field"><span class="pm-label">Prazan povratak km</span><input id="emptyKm" class="pm-input" type="number" min="0" step="10" value="0" /></label>
+                    <label class="pm-field"><span class="pm-label">Km (ručno, prazno: ruta)</span><input id="manualKm" class="pm-input" type="number" min="1" step="1" /></label>
+                    <label class="pm-field"><span class="pm-label">Sati vožnje (ručno)</span><input id="manualHours" class="pm-input" type="number" min="0.5" step="0.5" /></label>
+                    <label class="pm-field"><span class="pm-label">Ponuđena cena €</span><input id="price" class="pm-input" type="number" min="0" step="10" value="@(Model.Price is { } p ? Inv(p) : "")" /></label>
+                    <label class="pm-field"><span class="pm-label">Željena marža %</span><input id="margin" class="pm-input" type="number" min="0" max="200" step="1" value="15" /></label>
+                </div>
+                <div class="pm-page-actions">
+                    <button type="submit" class="pm-btn pm-btn-primary" id="calcButton"><i data-lucide="calculator" aria-hidden="true"></i> Izračunaj</button>
+                </div>
+                <p class="pm-help">Putarine su procena po km puta kroz državu (stope iz podešavanja <code>TripCalculation:TollEurPerKm</code>). Ruta se računa na serverskoj mreži (Srbija i Zapadni Balkan); van nje je procena po vazdušnoj liniji × 1,25 i 65 km/h, a km i sate možete upisati ručno.</p>
+            </div>
+        </form>
+
+        <section class="pm-card pm-panel" id="calcResult" aria-live="polite">
+            <header class="pm-card-header"><div><h2 class="pm-card-title">Rezultat</h2><p class="pm-card-subtitle" id="calcSummary">Unesite relaciju i pritisnite Izračunaj.</p></div></header>
+            <div class="pm-card-body" id="calcBody"></div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/trip-calculation.js" asp-append-version="true" defer></script>
+}

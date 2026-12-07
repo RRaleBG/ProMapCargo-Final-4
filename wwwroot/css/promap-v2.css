@@ -1074,3 +1074,21 @@ body { font-family: var(--pm-font-family); }
   .pm-content, .pm-page, .pm-app-shell { padding: 0 !important; margin: 0 !important; background: #fff !important; }
   .pm-invoice-sheet { box-shadow: none; border-radius: 0; margin: 0; max-width: none; }
 }
+
+/* ---- Trip calculation (W6) ---- */
+.pm-calc-layout { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pm-calc-layout > * { min-width: 0; }
+.pm-calc-fact.is-wide { grid-column: 1 / -1; }
+.pm-calc-table { min-width: 0; }
+.pm-calc-table td { overflow-wrap: anywhere; }
+@media (max-width: 1024px) { .pm-calc-layout { grid-template-columns: 1fr; } }
+.pm-calc-fields { display: grid; gap: 14px; }
+.pm-calc-place { position: relative; }
+.pm-calc-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.pm-calc-fact { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--pm-border); border-radius: var(--pm-radius-sm); }
+.pm-calc-amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pm-calc-total td { font-weight: 700; border-top: 1px solid var(--pm-border); }
+.pm-calc-verdict { margin-top: 16px; padding: 12px 14px; border-radius: var(--pm-radius-sm); font-size: 15px; }
+.pm-calc-verdict.is-good { background: rgba(16, 185, 129, .12); border: 1px solid rgba(16, 185, 129, .4); }
+.pm-calc-verdict.is-bad { background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4); }
+.pm-calc-bans { margin: 6px 0 0; padding-left: 18px; }
