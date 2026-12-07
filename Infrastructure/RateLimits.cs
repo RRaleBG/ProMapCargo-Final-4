@@ -13,6 +13,7 @@ public static class RateLimits
     public const string Search = "search";
     public const string SignIn = "sign-in";
     public const string MobileErrors = "mobile-errors";
+    public const string PublicTracking = "public-tracking";
 
     public static IServiceCollection AddProMapRateLimits(this IServiceCollection services)
     {
@@ -36,6 +37,8 @@ public static class RateLimits
             // Anonymous error reports from phones: a phone sends a few a day; a flood fills the audit log.
             // Refused reports stay in the phone's queue (it drops only on 400/404/409/422).
             options.AddPolicy(MobileErrors, context => Window(context, 100, TimeSpan.FromDays(1)));
+            // The customer's tracking page (no sign-in): a refresh a minute is plenty; guessing codes is not.
+            options.AddPolicy(PublicTracking, context => Window(context, 60, TimeSpan.FromMinutes(1)));
         });
 
         return services;

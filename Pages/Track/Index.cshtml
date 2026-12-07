@@ -1,0 +1,96 @@
+@page "/t/{token}"
+@model ProMapCargo.Api.Pages.Track.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@{
+    Layout = null;
+    var v = Model.View;
+}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#031c18" />
+    @if (v is { Delivered: false })
+    {
+        <meta http-equiv="refresh" content="120" />
+    }
+    <title>@(v is null ? "Praćenje pošiljke" : $"Nalog {v.OrderNumber} · praćenje")</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
+</head>
+<body class="pm-page pm-auth-page">
+    <main class="pm-track-shell">
+        @if (v is null)
+        {
+            <section class="pm-card pm-track-card">
+                <div class="pm-card-body">
+                    <h1 class="pm-card-title">Link za praćenje nije važeći</h1>
+                    <p class="pm-card-subtitle">Link je istekao ili ga je prevoznik povukao. Zatražite novi od prevoznika.</p>
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="pm-card pm-track-card">
+                <header class="pm-card-header">
+                    <div>
+                        <div class="pm-eyebrow">@v.Company · praćenje pošiljke</div>
+                        <h1 class="pm-card-title">Nalog @v.OrderNumber</h1>
+                        <p class="pm-card-subtitle">@v.Customer</p>
+                    </div>
+                    <span class="pm-badge @(v.Delivered ? "pm-badge--success" : "pm-badge--warning")">@v.Status</span>
+                </header>
+                <div class="pm-card-body pm-track-body">
+                    @if (v.Eta is { } eta)
+                    {
+                        <div class="pm-track-eta"><span class="pm-label">Procenjen dolazak@(v.EtaTo is null ? "" : " u " + v.EtaTo)</span><strong>@DisplayFormat.DateTime(eta)</strong></div>
+                    }
+                    @if (v.PositionAt is { } at)
+                    {
+                        <div class="pm-track-position">
+                            <span class="pm-label">Poslednja pozicija vozila</span>
+                            <strong>@(v.PositionText ?? $"{v.Latitude:0.0000}, {v.Longitude:0.0000}")</strong>
+                            <small>@DisplayFormat.DateTime(at) (@DisplayFormat.Ago(at))</small>
+                        </div>
+                    }
+                    else if (!v.Delivered)
+                    {
+                        <p class="pm-help">Pozicija vozila se prikazuje kada je pošiljka na putu.</p>
+                    }
+
+                    <ol class="pm-track-stops">
+                        @foreach (var s in v.Stops)
+                        {
+                            <li class="@(s.State == "Završeno" ? "is-done" : s.State == "Vozilo je na mestu" ? "is-here" : "")">
+                                <strong>@s.Kind · @s.Place</strong>
+                                <span>@s.State@(s.CompletedAt is { } done ? " " + DisplayFormat.DateTime(done) : s.ArrivedAt is { } arrived ? " od " + DisplayFormat.DateTime(arrived) : s.PlannedAt is { } planned ? " · plan " + DisplayFormat.DateTime(planned) : "")</span>
+                            </li>
+                        }
+                    </ol>
+
+                    @foreach (var proof in v.Proofs)
+                    {
+                        <div class="pm-track-proof">
+                            <span class="pm-label">Potvrda isporuke</span>
+                            <strong>@DisplayFormat.DateTime(proof.ConfirmedAt)@(proof.RecipientName is null ? "" : " · primio " + proof.RecipientName)</strong>
+                            <div class="pm-track-photos">
+                                @foreach (var id in proof.FileIds)
+                                {
+                                    <a href="?handler=File&id=@id" target="_blank" rel="noopener"><img src="?handler=File&id=@id" alt="Potvrda isporuke" loading="lazy" /></a>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+                <footer class="pm-card-body pm-track-footer">
+                    <small>@(v.CompanyPhone is null ? "" : $"Kontakt prevoznika: {v.CompanyPhone} · ")Link važi do @DisplayFormat.DateTime(v.ExpiresAt). Strana se osvežava sama.</small>
+                </footer>
+            </section>
+        }
+    </main>
+</body>
+</html>

@@ -1363,6 +1363,67 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("operational_alerts", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.OrderTrackingLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<DateTimeOffset?>("LastViewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_viewed_at");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token");
+
+                    b.Property<Guid>("TransportOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_order_id");
+
+                    b.Property<int>("Views")
+                        .HasColumnType("integer")
+                        .HasColumnName("views");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_tracking_links");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_order_tracking_links_company_id");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_order_tracking_links_token");
+
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_order_tracking_links_transport_order_id");
+
+                    b.ToTable("order_tracking_links", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.RoadRestriction", b =>
                 {
                     b.Property<long>("Id")
@@ -3261,6 +3322,23 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasForeignKey("VehicleId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_operational_alerts_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.OrderTrackingLink", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_tracking_links_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_tracking_links_transport_orders_transport_order_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.RouteCountrySegment", b =>

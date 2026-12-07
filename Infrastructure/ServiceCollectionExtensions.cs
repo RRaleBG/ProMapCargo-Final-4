@@ -88,6 +88,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProMapCargo.Api.Services.Customers.CustomerService>();
         services.AddScoped<ProMapCargo.Api.Services.Invoicing.InvoiceService>();
         services.AddScoped<TripCalculationService>();
+        services.AddScoped<OrderTrackingService>();
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<IFleetDashboardService, FleetDashboardService>();
         // Read side of the web pages: used by the API controllers and by the Razor pages,

@@ -1,0 +1,46 @@
+@page "/orders/tracking"
+@model ProMapCargo.Api.Pages.Orders.TrackingModel
+@using ProMapCargo.Api.Infrastructure.Web
+@{
+    ViewData["Title"] = $"Nalog {Model.Order!.OrderNumber} · Praćenje za kupca";
+    ViewData["Section"] = "Operacije · Transportni nalozi";
+}
+
+<div class="pm-page pm-page--order-tracking" data-module="order-tracking">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Kupac @Model.Order.CustomerName otvara link bez prijave i vidi status, mesta, poslednju poziciju vozila, procenu dolaska i potvrdu isporuke. Ne vidi cenu, vozača ni druge naloge.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/orders?order=@Model.Id" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nalog</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-panel">
+        <header class="pm-card-header"><div><h2 class="pm-card-title">Link za kupca</h2></div></header>
+        <div class="pm-card-body">
+            @if (Model.Link is { } link)
+            {
+                <div class="pm-form-grid">
+                    <label class="pm-field"><span class="pm-label">Link</span><input id="trackingUrl" class="pm-input" readonly value="@Model.Url" /></label>
+                </div>
+                <p class="pm-help">Važi do @DisplayFormat.DateTime(link.ExpiresAt) · otvoren @link.Views puta@(link.LastViewedAt is { } seen ? ", poslednji put " + DisplayFormat.Ago(seen) : "").</p>
+                <div class="pm-page-actions pm-mt-3">
+                    <button type="button" class="pm-btn pm-btn-primary" data-copy="#trackingUrl"><i data-lucide="copy" aria-hidden="true"></i> Kopiraj link</button>
+                    <a class="pm-btn pm-btn-secondary" href="@Model.Url" target="_blank" rel="noopener">Otvori kao kupac</a>
+                    <form method="post" asp-page-handler="Revoke" asp-route-id="@Model.Id" data-confirm="Povući link? Kupac ga više neće moći da otvori.">
+                        <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Povuci link</button>
+                    </form>
+                </div>
+            }
+            else
+            {
+                <form method="post" asp-page-handler="Create" asp-route-id="@Model.Id" class="pm-form-grid pm-form-grid-4">
+                    <label class="pm-field"><span class="pm-label">Važi dana</span><input class="pm-input" type="number" name="Days" min="1" max="90" value="@Model.Days" /></label>
+                    <div class="pm-field"><span class="pm-label">&nbsp;</span><button class="pm-btn pm-btn-primary" type="submit"><i data-lucide="link" aria-hidden="true"></i> Napravi link</button></div>
+                </form>
+            }
+        </div>
+    </section>
+</div>

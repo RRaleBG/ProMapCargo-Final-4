@@ -66,3 +66,18 @@ public class TripCalculatorTests
         Assert.Equal(150, result.FuelLiters);
     }
 }
+
+/// <summary>The customer's tracking link (W5).</summary>
+public class TrackingTokenTests
+{
+    [Fact]
+    public void A_token_is_43_url_safe_characters_and_never_the_same()
+    {
+        var a = OrderTrackingService.NewToken();
+        var b = OrderTrackingService.NewToken();
+
+        Assert.Equal(43, a.Length);
+        Assert.Matches("^[A-Za-z0-9_-]+$", a);
+        Assert.NotEqual(a, b);
+    }
+}

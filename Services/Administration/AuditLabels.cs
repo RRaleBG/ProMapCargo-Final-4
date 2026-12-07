@@ -34,6 +34,8 @@ public static class AuditLabels
         ["Order.Create"] = "Nalog za prevoz napravljen",
         ["Customer.Create"] = "Kupac dodat",
         ["Invoice.Create"] = "Faktura izdata",
+        ["Order.TrackingLink"] = "Link za praćenje poslat kupcu",
+        ["Order.TrackingLinkRevoked"] = "Link za praćenje povučen",
         ["Invoice.Paid"] = "Faktura plaćena",
         ["Invoice.Unpaid"] = "Plaćanje fakture poništeno",
         ["Invoice.Cancel"] = "Faktura stornirana",

@@ -1092,3 +1092,18 @@ body { font-family: var(--pm-font-family); }
 .pm-calc-verdict.is-good { background: rgba(16, 185, 129, .12); border: 1px solid rgba(16, 185, 129, .4); }
 .pm-calc-verdict.is-bad { background: rgba(239, 68, 68, .12); border: 1px solid rgba(239, 68, 68, .4); }
 .pm-calc-bans { margin: 6px 0 0; padding-left: 18px; }
+
+/* ---- Customer tracking page (W5) ---- */
+.pm-track-shell { min-height: 100dvh; display: grid; place-items: start center; padding: 32px 16px; }
+.pm-track-card { width: min(640px, 100%); }
+.pm-track-body { display: grid; gap: 16px; }
+.pm-track-eta, .pm-track-position, .pm-track-proof { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--pm-border); border-radius: var(--pm-radius-sm); }
+.pm-track-eta strong { font-size: 20px; }
+.pm-track-stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pm-track-stops li { display: grid; gap: 2px; padding-left: 18px; position: relative; }
+.pm-track-stops li::before { content: ""; position: absolute; left: 0; top: 6px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--pm-border); }
+.pm-track-stops li.is-done::before { background: #10b981; border-color: #10b981; }
+.pm-track-stops li.is-here::before { background: #f59e0b; border-color: #f59e0b; }
+.pm-track-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pm-track-photos img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; background: #fff; }
+.pm-track-footer { border-top: 1px solid var(--pm-border); }

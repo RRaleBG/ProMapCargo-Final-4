@@ -40,6 +40,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<OrderTrackingLink> OrderTrackingLinks => Set<OrderTrackingLink>();
+    public DbSet<VehicleCheck> VehicleChecks => Set<VehicleCheck>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -168,6 +170,19 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.NetAmount).HasPrecision(14, 2);
             e.Property(x => x.VatAmount).HasPrecision(14, 2);
             e.Property(x => x.TotalAmount).HasPrecision(14, 2);
+        });
+        b.Entity<VehicleCheck>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.VehicleId, x.At }).IsDescending(false, true);
+            e.HasIndex(x => x.DriverId);
+        });
+        b.Entity<OrderTrackingLink>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Token).IsUnique();
+            e.HasIndex(x => x.TransportOrderId);
+            e.Property(x => x.Token).HasMaxLength(64);
         });
         b.Entity<InvoiceLine>(e =>
         {
