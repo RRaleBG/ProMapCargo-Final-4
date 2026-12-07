@@ -45,6 +45,8 @@ public sealed record VehicleInput
     public DateOnly? EuroConfirmationExpiry { get; init; }
     public DateOnly? TachographCalibrationExpiry { get; init; }
     public int? OdometerKm { get; init; }
+    public int? ServiceIntervalKm { get; init; }
+    public int? ServiceIntervalMonths { get; init; }
     public bool Hazmat { get; init; }
 }
 

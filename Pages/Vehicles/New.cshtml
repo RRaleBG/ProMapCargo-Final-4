@@ -495,6 +495,22 @@
                             <input id="tachographCalibration" name="Form.TachographCalibration" value="@Model.Form.TachographCalibration" type="date" />
                         </div>
 
+                        <div class="vehicle-field">
+                            <label for="serviceIntervalKm">
+                                Redovni servis na svakih (km)
+                            </label>
+
+                            <input id="serviceIntervalKm" name="Form.ServiceIntervalKm" value="@Model.Form.ServiceIntervalKm" type="number" min="1000" max="500000" step="1000" placeholder="npr. 60000" />
+                        </div>
+
+                        <div class="vehicle-field">
+                            <label for="serviceIntervalMonths">
+                                Redovni servis na svakih (meseci)
+                            </label>
+
+                            <input id="serviceIntervalMonths" name="Form.ServiceIntervalMonths" value="@Model.Form.ServiceIntervalMonths" type="number" min="1" max="60" placeholder="npr. 12" />
+                        </div>
+
                     </div>
 
                     <div class="vehicle-info-panel">

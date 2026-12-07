@@ -15,6 +15,8 @@ public sealed class DetailsModel(IVehicleService vehicles) : PageModel
 
     public VehicleFuelOverview? Fuel { get; private set; }
 
+    public ServiceDue? Service { get; private set; }
+
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (VehicleId == Guid.Empty)
@@ -29,6 +31,7 @@ public sealed class DetailsModel(IVehicleService vehicles) : PageModel
         }
 
         Fuel = await vehicles.VehicleFuelAsync(VehicleId, ct);
+        Service = await vehicles.VehicleServiceDueAsync(VehicleId, ct);
         return Page();
     }
 }

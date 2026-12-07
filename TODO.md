@@ -71,7 +71,7 @@ to prefer the start direction); bans also on the web route planner; strict CSP (
 
 Web:
 - [x] (2026-12-07) W1 Fuel from iTrack: `vehicle_fuel_samples` (every 5 min or on a 3 L change, kept 365 days), `FuelAnalysis` (consumption l/100 km from 50 km, refuels ≥15 L, drop ≥10 L while standing; 6 tests), "Gorivo (iTrack)" on the vehicle details, alert `FuelDrop` (one per vehicle in 6 h). Still open: consumption per trip / driver in Izveštaji, once there are a few weeks of samples.
-- [ ] W2 Maintenance by km and date: service intervals per vehicle from the FMS odometer, reminders before the service, log entry when done.
+- [x] (2026-12-07) W2 Maintenance by km and date: "Redovni servis na svakih (km / meseci)" in the vehicle form (`vehicles.service_interval_km/_months`), `MaintenancePlan` (from the last service entry, soon = 2.000 km / 30 days; 6 tests), "Redovni servis" on the vehicle details, `MaintenanceReminderService` every 6 h raises one `ServiceDue` alert per vehicle, a service entry in Usklađenost resolves it.
 - [ ] W3 Customers: a customer register (name, PIB, address, contact, currency, payment days) instead of the free text on the order.
 - [ ] W4 Invoices from orders: PDF invoice (PIB, PDV, currency, due date), status paid / overdue, report of receivables.
 - [ ] W5 Tracking link for the customer: public link per order (expires) with position, ETA and proof of delivery, no sign-in.

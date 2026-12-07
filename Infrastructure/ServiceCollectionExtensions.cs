@@ -128,6 +128,7 @@ public static class ServiceCollectionExtensions
         // Fixed phone errors (older build, not seen in the new one) and errors older than 30 days go by themselves.
         services.AddHostedService<MobileErrorCleanupService>();
         services.AddHostedService<DataRetentionService>();
+        services.AddHostedService<MaintenanceReminderService>();
 
         return services;
     }

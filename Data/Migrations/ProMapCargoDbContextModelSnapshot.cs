@@ -2204,6 +2204,14 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("registration_office");
 
+                    b.Property<int?>("ServiceIntervalKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_interval_km");
+
+                    b.Property<int?>("ServiceIntervalMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("service_interval_months");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer")
                         .HasColumnName("status");

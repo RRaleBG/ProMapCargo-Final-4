@@ -150,6 +150,13 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         static string Describe(Vehicle v) => VehicleLabels.Describe(v.Registration, v.Make, v.Model, v.Name, v.Type);
     }
 
+    public async Task<ServiceDue?> VehicleServiceDueAsync(Guid vehicleId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage", "compliance.manage");
+        return (await MaintenanceQueries.DueAsync(db, companyId, vehicleId, ct)).GetValueOrDefault(vehicleId);
+    }
+
     public async Task<VehicleFuelOverview?> VehicleFuelAsync(Guid vehicleId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
@@ -304,6 +311,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             EuroConfirmationExpiry = input.EuroConfirmationExpiry,
             TachographCalibrationExpiry = input.TachographCalibrationExpiry,
             OdometerKm = input.OdometerKm,
+            ServiceIntervalKm = input.ServiceIntervalKm,
+            ServiceIntervalMonths = input.ServiceIntervalMonths,
             Commercial = true,
             Hazmat = input.Hazmat,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -379,6 +388,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         // The odometer only grows (telematics and fuel entries raise it too).
         if (input.OdometerKm is { } km && (vehicle.OdometerKm is null || km > vehicle.OdometerKm)) vehicle.OdometerKm = km;
         vehicle.Hazmat = input.Hazmat;
+        vehicle.ServiceIntervalKm = input.ServiceIntervalKm;
+        vehicle.ServiceIntervalMonths = input.ServiceIntervalMonths;
 
         audit.Add("Vehicle.Update", nameof(Vehicle), vehicle.Id, new { vehicle.Registration, vehicle.Name, vehicle.Type, vehicle.Status }, old);
         await db.SaveChangesAsync(ct);
@@ -413,6 +424,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         if (input.Axles is < 1 or > 12) throw new ArgumentException("Broj osovina mora biti između 1 i 12.");
         if (input.EnginePowerKw is < 1 or > 2000) throw new ArgumentException("Snaga motora mora biti između 1 i 2000 kW.");
         if (input.OdometerKm is < 0) throw new ArgumentException("Kilometraža ne može biti negativna.");
+        if (input.ServiceIntervalKm is < 1000 or > 500_000) throw new ArgumentException("Servisni interval mora biti između 1.000 i 500.000 km.");
+        if (input.ServiceIntervalMonths is < 1 or > 60) throw new ArgumentException("Servisni interval mora biti između 1 i 60 meseci.");
         if (input.EmptyWeightTons is { } empty && input.GrossWeightTons is { } gross && empty > gross)
             throw new ArgumentException("Masa praznog vozila ne može biti veća od ukupne mase.");
 

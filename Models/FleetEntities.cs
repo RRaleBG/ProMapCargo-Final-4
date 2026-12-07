@@ -104,6 +104,9 @@ public sealed class Vehicle
     public DateOnly? EuroConfirmationExpiry { get; set; }
     public DateOnly? TachographCalibrationExpiry { get; set; }
     public int? OdometerKm { get; set; }
+    // Regular service: every so many km and/or months after the last service entry (MaintenancePlan).
+    public int? ServiceIntervalKm { get; set; }
+    public int? ServiceIntervalMonths { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

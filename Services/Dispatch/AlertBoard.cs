@@ -89,6 +89,7 @@ public static class AlertBoardBuilder
         ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite kupca o novom vremenu dolaska.", "/trips"),
         ["OffRoute"] = new("navigation", "Vozilo je van planirane rute", "Otvorite dispečing i proverite poziciju vozila.", "/dispatch"),
         ["GpsLost"] = new("gps", "GPS signal izgubljen", "Proverite poziciju vozila u dispečingu.", "/dispatch"),
+        ["ServiceDue"] = new("maintenance", "Redovni servis", "Zakažite servis; kada je urađen, unesite ga u Usklađenost (Servis i popravke).", "/compliance"),
         ["Maintenance"] = new("maintenance", "Vozilo na servisu", "Proverite servis i raspoloživost vozila.", "/compliance"),
         ["Compliance"] = new("compliance", "Problem sa dokumentacijom", "Otvorite Usklađenost i unesite važeći dokument.", "/compliance"),
         ["Incident"] = new("driver", "Incident prijavljen od vozača", "Kontaktirajte vozača i evidentirajte rešenje.", "/dispatch"),

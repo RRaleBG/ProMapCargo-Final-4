@@ -96,6 +96,8 @@ public sealed class VehicleForm
     public string? TirExpiry { get; set; }
     public string? EuroConfirmation { get; set; }
     public string? TachographCalibration { get; set; }
+    public string? ServiceIntervalKm { get; set; }
+    public string? ServiceIntervalMonths { get; set; }
 
     public VehicleInput ToInput() => new()
     {
@@ -131,6 +133,8 @@ public sealed class VehicleForm
         TirExpiry = Date(TirExpiry, "TIR"),
         EuroConfirmationExpiry = Date(EuroConfirmation, "Euro potvrda"),
         TachographCalibrationExpiry = Date(TachographCalibration, "baždarenje tahografa"),
+        ServiceIntervalKm = Int(ServiceIntervalKm?.Replace(".", "").Replace(" ", ""), "servis na svakih (km)"),
+        ServiceIntervalMonths = Int(ServiceIntervalMonths, "servis na svakih (meseci)"),
     };
 
     public static VehicleForm From(Vehicle v) => new()
@@ -167,6 +171,8 @@ public sealed class VehicleForm
         TirExpiry = Iso(v.TirExpiry),
         EuroConfirmation = Iso(v.EuroConfirmationExpiry),
         TachographCalibration = Iso(v.TachographCalibrationExpiry),
+        ServiceIntervalKm = v.ServiceIntervalKm?.ToString(CultureInfo.InvariantCulture),
+        ServiceIntervalMonths = v.ServiceIntervalMonths?.ToString(CultureInfo.InvariantCulture),
     };
 
     // ---- Reading what was typed ----

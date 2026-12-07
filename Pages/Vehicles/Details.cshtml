@@ -84,6 +84,30 @@
             </div>
         </div>
 
+        <div class="pm-vehicle-detail-section" id="vehicleService">
+            <h3 class="pm-vehicle-detail-heading">Redovni servis</h3>
+            @if (Model.Service is { } service)
+            {
+                var (serviceLabel, serviceCss) = service.State switch
+                {
+                    ServiceState.Overdue => ("Servis kasni", "inactive"),
+                    ServiceState.Soon => ("Servis uskoro", "maintenance"),
+                    ServiceState.Ok => ("U redu", "active"),
+                    _ => ("Nema polazne tačke", ""),
+                };
+                <div class="pm-vehicle-detail-grid">
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Stanje</div><div class="pm-vehicle-detail-value" id="serviceState"><span class="pm-vehicle-status @serviceCss"><span class="pm-vehicle-status-dot"></span>@serviceLabel</span> · @service.Text</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Sledeći servis</div><div class="pm-vehicle-detail-value">@(service.DueKm is { } dueKm ? dueKm.ToString("N0", DisplayFormat.Culture) + " km" : "—")@(service.DueKm is not null && service.DueDate is not null ? " ili " : "")@(service.DueDate is { } dueDate ? Day(dueDate) : "")</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Poslednji servis</div><div class="pm-vehicle-detail-value">@(service.LastServiceDate is { } lastDate ? Day(lastDate) : "nije unet")@(service.LastServiceKm is { } lastKm ? " · " + lastKm.ToString("N0", DisplayFormat.Culture) + " km" : "")</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Kada je urađen</div><div class="pm-vehicle-detail-value"><a href="/compliance?vehicle=@d.Id&tab=service">Unesite servis u Usklađenost</a></div></div>
+                </div>
+            }
+            else
+            {
+                <div class="pm-trip-empty">Servisni interval nije podešen. <a href="/vehicles/new?id=@d.Id">Podesite ga u izmeni vozila</a> (na svakih … km i/ili meseci).</div>
+            }
+        </div>
+
         @if (Model.Fuel is { } fuel)
         {
             string Liters(decimal? value) => value is { } l ? l.ToString("N0", DisplayFormat.Culture) + " L" : "—";
