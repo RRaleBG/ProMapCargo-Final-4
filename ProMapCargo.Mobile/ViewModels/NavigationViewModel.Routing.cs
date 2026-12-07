@@ -111,7 +111,7 @@ public partial class NavigationViewModel
         // server only when no region does.
         if (!onlineOnly && !offlineOnly &&
             await offlineEngine.EnsureLoadedAsync(request.Start).ConfigureAwait(false) &&
-            await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } onPhone)
+            await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions, StartHeadingFor(request.Start)).ConfigureAwait(false) is { } onPhone)
         {
             await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline)");
             return onPhone;
@@ -136,7 +136,7 @@ public partial class NavigationViewModel
                 // a route. Use an installed offline region that covers both ends instead.
                 if (!ReachesEnds(online, request))
                 {
-                    if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } covering)
+                    if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions, StartHeadingFor(request.Start)).ConfigureAwait(false) is { } covering)
                     {
                         await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline region)");
                         return covering;
@@ -154,7 +154,7 @@ public partial class NavigationViewModel
                 // The server answered: the route leaves its region (Serbia and the Western Balkans),
                 // e.g. Beograd - Budimpešta. That is not "no connection": only an installed region
                 // covering both ends can route it, so say which one to download.
-                if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false) is { } covering)
+                if (await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions, StartHeadingFor(request.Start)).ConfigureAwait(false) is { } covering)
                 {
                     await MainThread.InvokeOnMainThreadAsync(() => ActiveRoutingModeText = "Režim rutiranja: telefon (offline region)");
                     return covering;
@@ -173,7 +173,7 @@ public partial class NavigationViewModel
             }
         }
 
-        var offline = await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions).ConfigureAwait(false);
+        var offline = await offlineEngine.RouteAsync(request.Start, request.Destination, CancellationToken.None, truckProfiles.Get().Dimensions, StartHeadingFor(request.Start)).ConfigureAwait(false);
         if (offline is null)
         {
             throw new InvalidOperationException(offlineEngine.LoadProblem
@@ -550,6 +550,11 @@ public partial class NavigationViewModel
         RouteVisualizationChanged?.Invoke(this, EventArgs.Empty);
         StatusText = $"Ruta ažurirana u {DateTime.Now:HH:mm}";
     }
+
+    // The direction of travel counts only when the route starts where the truck is (not from a
+    // place typed as the start): there it keeps the router from sending the truck back first.
+    private double? StartHeadingFor(GeoPoint start)
+        => CurrentHeading is { } heading && CurrentLocation is { } here && DistanceMeters(here, start) < 150 ? heading : null;
 
     // Truck bans the truck would drive into on this route, leaving now (saved ban calendar, works offline).
     private static string BanWarning(IReadOnlyList<GeoPoint> points, double durationSeconds)

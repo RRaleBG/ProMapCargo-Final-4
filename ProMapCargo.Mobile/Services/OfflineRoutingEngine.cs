@@ -169,7 +169,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         return true;
     }
 
-    public async Task<RouteResponse?> RouteAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default, TruckDimensions? truck = null)
+    /// <param name="startHeading">The truck's direction of travel when the route starts where it is (no U-turn at the start).</param>
+    public async Task<RouteResponse?> RouteAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default, TruckDimensions? truck = null, double? startHeading = null)
     {
         LoadProblem = null;
         var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
@@ -201,7 +202,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                     continue;
                 }
 
-                var route = await Task.Run(() => current.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, truck ?? DefaultTruck), cancellationToken).ConfigureAwait(false);
+                var route = await Task.Run(() => current.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, truck ?? DefaultTruck, startHeading), cancellationToken).ConfigureAwait(false);
                 if (route is not null)
                 {
                     return ToResponse(route, current.Graph.GraphVersion, candidate.Header.Name);
