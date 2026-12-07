@@ -1,0 +1,93 @@
+@page "/invoices"
+@model ProMapCargo.Api.Pages.Invoices.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@{
+    ViewData["Title"] = "Fakture";
+    ViewData["Section"] = "Analitika · Fakture";
+    string Sum(IReadOnlyList<ProMapCargo.Api.Services.Transport.CurrencyTotal> totals)
+        => totals.Count == 0 ? "0,00" : string.Join(" · ", totals.Select(t => t.Amount.ToString("N2", DisplayFormat.Culture) + " " + t.Currency));
+}
+
+<div class="pm-page pm-page--invoices" data-module="invoices">
+
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Fakture iz isporučenih naloga, naplata i potraživanja po kupcu.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/invoices/new" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Nova faktura</a>
+        </div>
+    </header>
+
+    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--3" aria-label="Potraživanja">
+        <article class="compliance-kpi compliance-kpi-total pm-kpi">
+            <div class="compliance-kpi-top"><span class="compliance-kpi-label">Otvorena potraživanja</span><i data-lucide="receipt" class="compliance-kpi-icon" aria-hidden="true"></i></div>
+            <strong class="compliance-kpi-value" id="kpiOpen">@Sum(Model.Board.OpenTotals)</strong>
+            <span class="compliance-kpi-meta">izdate, nenaplaćene fakture</span>
+        </article>
+        <article class="compliance-kpi @(Model.Board.OverdueTotals.Count > 0 ? "compliance-kpi-danger" : "compliance-kpi-good") pm-kpi">
+            <div class="compliance-kpi-top"><span class="compliance-kpi-label">Dospelo, nenaplaćeno</span><i data-lucide="alarm-clock" class="compliance-kpi-icon" aria-hidden="true"></i></div>
+            <strong class="compliance-kpi-value" id="kpiOverdue">@Sum(Model.Board.OverdueTotals)</strong>
+            <span class="compliance-kpi-meta">posle roka plaćanja</span>
+        </article>
+        <article class="compliance-kpi compliance-kpi-warning pm-kpi">
+            <div class="compliance-kpi-top"><span class="compliance-kpi-label">Kupci sa dugom</span><i data-lucide="building-2" class="compliance-kpi-icon" aria-hidden="true"></i></div>
+            <strong class="compliance-kpi-value">@Model.Board.Receivables.Select(x => x.CustomerId).Distinct().Count()</strong>
+            <span class="compliance-kpi-meta">sa otvorenim fakturama</span>
+        </article>
+    </section>
+
+    @if (Model.Board.Receivables.Count > 0)
+    {
+        <section class="pm-card pm-panel">
+            <header class="pm-card-header"><div><h2 class="pm-card-title">Potraživanja po kupcu</h2><p class="pm-card-subtitle">Otvorene fakture; dospele su one posle roka plaćanja.</p></div></header>
+            <div class="pm-table-wrap">
+                <table class="pm-table">
+                    <thead><tr><th scope="col">Kupac</th><th scope="col">Faktura</th><th scope="col">Otvoreno</th><th scope="col">Dospelo</th></tr></thead>
+                    <tbody>
+                        @foreach (var r in Model.Board.Receivables)
+                        {
+                            <tr>
+                                <td><a href="/invoices?customer=@r.CustomerId&status=open">@r.CustomerName</a></td>
+                                <td>@r.Invoices</td>
+                                <td>@r.Open.ToString("N2", DisplayFormat.Culture) @r.Currency</td>
+                                <td class="@(r.Overdue > 0 ? "pm-text-danger" : "")">@(r.Overdue > 0 ? r.Overdue.ToString("N2", DisplayFormat.Culture) + " " + r.Currency : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="pm-card pm-panel">
+        <header class="pm-card-header">
+            <div><h2 class="pm-card-title">Fakture</h2></div>
+        </header>
+        <div class="pm-card-body">
+            <form id="invoiceFilters" method="get" class="pm-form-grid pm-form-grid-4" data-live-server data-live-handler="Results" data-live-target="#invoiceResults">
+                @if (Model.Customer is { } customer)
+                {
+                    <input type="hidden" name="customer" value="@customer" />
+                }
+                <label class="pm-field"><span class="pm-label">Status</span>
+                    <select class="pm-select" name="status">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.Status))">Sve</option>
+                        <option value="open" selected="@(Model.Status == "open")">Otvorene</option>
+                        <option value="overdue" selected="@(Model.Status == "overdue")">Dospele</option>
+                        <option value="paid" selected="@(Model.Status == "paid")">Plaćene</option>
+                        <option value="cancelled" selected="@(Model.Status == "cancelled")">Stornirane</option>
+                    </select>
+                </label>
+            </form>
+            @if (Model.Customer is not null)
+            {
+                <a class="pm-btn pm-btn-ghost pm-mt-3" href="/invoices">Svi kupci</a>
+            }
+        </div>
+        <div id="invoiceResults" aria-live="polite">
+            <partial name="_InvoiceRows" model="Model" />
+        </div>
+    </section>
+</div>

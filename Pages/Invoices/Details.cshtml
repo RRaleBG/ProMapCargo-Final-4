@@ -1,0 +1,110 @@
+@page "/invoices/{invoiceId:guid}"
+@model ProMapCargo.Api.Pages.Invoices.DetailsModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Models
+@{
+    var doc = Model.Document;
+    var i = doc.Invoice;
+    var issuer = doc.Issuer;
+    ViewData["Title"] = $"{i.Number} · Faktura";
+    ViewData["Section"] = "Analitika · Fakture";
+    string Money(decimal value) => value.ToString("N2", DisplayFormat.Culture);
+    string Day(DateOnly value) => value.ToString("dd.MM.yyyy.", DisplayFormat.Culture);
+    var today = DateOnly.FromDateTime(DisplayFormat.Local(DateTimeOffset.UtcNow).DateTime);
+    var (statusLabel, statusCss) = i.Status switch
+    {
+        InvoiceStatus.Paid => ($"Plaćena {i.PaidDate?.ToString("dd.MM.yyyy.", DisplayFormat.Culture)}", "pm-badge--success"),
+        InvoiceStatus.Cancelled => ("Stornirana", ""),
+        _ when doc.Overdue => ("Dospela, nenaplaćena", "pm-badge--danger"),
+        _ => ("Otvorena", "pm-badge--warning"),
+    };
+}
+
+<div class="pm-page pm-page--invoice" data-module="invoice">
+
+    <header class="pm-header pm-page-header pm-no-print">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle"><span class="pm-badge @statusCss">@statusLabel</span> · @i.CustomerName · @Money(i.TotalAmount) @i.Currency</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/invoices" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Fakture</a>
+            <button type="button" class="pm-btn pm-btn-primary" data-print><i data-lucide="printer" aria-hidden="true"></i> Štampaj / PDF</button>
+        </div>
+    </header>
+
+    @if (i.Status != InvoiceStatus.Cancelled)
+    {
+        <section class="pm-card pm-panel pm-no-print">
+            <div class="pm-card-body pm-invoice-actions">
+                @if (i.Status == InvoiceStatus.Issued)
+                {
+                    <form method="post" asp-page-handler="Paid" class="pm-invoice-inline">
+                        <label class="pm-field"><span class="pm-label">Plaćeno dana</span><input class="pm-input" type="date" name="paidDate" value="@today.ToString("yyyy-MM-dd")" /></label>
+                        <button class="pm-btn pm-btn-primary" type="submit"><i data-lucide="check" aria-hidden="true"></i> Označi kao plaćenu</button>
+                    </form>
+                }
+                else
+                {
+                    <form method="post" asp-page-handler="Unpaid"><button class="pm-btn pm-btn-secondary" type="submit">Poništi plaćanje</button></form>
+                }
+                <form method="post" asp-page-handler="Cancel" data-confirm="Stornirati fakturu @i.Number? Nalozi sa nje mogu na novu fakturu.">
+                    <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Storniraj</button>
+                </form>
+            </div>
+        </section>
+    }
+
+    <article class="pm-invoice-sheet" id="invoiceSheet">
+        <header class="pm-invoice-head">
+            <div>
+                <div class="pm-invoice-issuer">@(issuer.LegalName ?? issuer.Name)</div>
+                <div>@issuer.Address@(issuer.City is null ? "" : ", " + string.Join(" ", new[] { issuer.PostalCode, issuer.City }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
+                <div>PIB @(issuer.TaxNumber ?? "—")@(issuer.RegistrationNumber is null ? "" : " · MB " + issuer.RegistrationNumber)</div>
+                @if (issuer.BankAccount is not null) { <div>Tekući račun: @issuer.BankAccount</div> }
+                @if (issuer.Email is not null || issuer.DispatchPhone is not null) { <div>@string.Join(" · ", new[] { issuer.Email, issuer.DispatchPhone }.Where(x => x is not null))</div> }
+            </div>
+            <div class="pm-invoice-title">
+                <div class="pm-invoice-kind">@(i.Status == InvoiceStatus.Cancelled ? "STORNIRANA FAKTURA" : "FAKTURA")</div>
+                <div class="pm-invoice-number">br. @i.Number</div>
+            </div>
+        </header>
+
+        <section class="pm-invoice-parties">
+            <div>
+                <div class="pm-invoice-caption">Kupac</div>
+                <div class="pm-invoice-customer">@i.CustomerName</div>
+                <div>@i.CustomerAddress</div>
+                <div>@(i.CustomerTaxId is null ? "" : "PIB " + i.CustomerTaxId)@(i.CustomerRegistrationNumber is null ? "" : " · MB " + i.CustomerRegistrationNumber)</div>
+            </div>
+            <dl class="pm-invoice-dates">
+                <dt>Datum izdavanja</dt><dd>@Day(i.IssueDate)</dd>
+                <dt>Datum prometa</dt><dd>@Day(i.ServiceDate)</dd>
+                <dt>Rok plaćanja</dt><dd>@Day(i.DueDate)</dd>
+                <dt>Mesto izdavanja</dt><dd>@(issuer.City ?? "—")</dd>
+            </dl>
+        </section>
+
+        <table class="pm-invoice-lines">
+            <thead><tr><th>R. br.</th><th>Opis</th><th>Kol.</th><th>Cena</th><th>Iznos (@i.Currency)</th></tr></thead>
+            <tbody>
+                @foreach (var line in doc.Lines)
+                {
+                    <tr><td>@line.Position</td><td>@line.Description</td><td>@line.Quantity.ToString("0.###", DisplayFormat.Culture)</td><td>@Money(line.UnitPrice)</td><td>@Money(line.Amount)</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <section class="pm-invoice-totals">
+            <dl>
+                <dt>Osnovica</dt><dd>@Money(i.NetAmount) @i.Currency</dd>
+                <dt>PDV @i.VatRate.ToString("0.##", DisplayFormat.Culture) %</dt><dd>@Money(i.VatAmount) @i.Currency</dd>
+                <dt class="pm-invoice-total">Ukupno za uplatu</dt><dd class="pm-invoice-total">@Money(i.TotalAmount) @i.Currency</dd>
+            </dl>
+        </section>
+
+        @if (i.VatExemptionNote is not null) { <p class="pm-invoice-note">@i.VatExemptionNote</p> }
+        @if (i.Note is not null) { <p class="pm-invoice-note">@i.Note</p> }
+        <p class="pm-invoice-note">Prilikom uplate navedite broj fakture @i.Number. Faktura je izrađena u ProMap Cargo i važi bez pečata i potpisa.</p>
+    </article>
+</div>

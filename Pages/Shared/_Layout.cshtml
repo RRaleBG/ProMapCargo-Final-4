@@ -188,6 +188,10 @@
                            class="pm-nav-item @(currentPage == "/Finance/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="wallet" aria-hidden="true"></i><span class="pm-nav-label">Finansije</span>
                         </a>
+                        <a asp-page="/Invoices/Index"
+                           class="pm-nav-item @(currentPage.StartsWith("/Invoices/") ? "active" : "")">
+                            <i class="pm-nav-icon" data-lucide="receipt" aria-hidden="true"></i><span class="pm-nav-label">Fakture</span>
+                        </a>
                         <a asp-page="/Reports/Index"
                            class="pm-nav-item @(currentPage == "/Reports/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="chart-no-axes-column-increasing"
@@ -333,6 +337,7 @@
 <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
 <script src="~/js/core/modal.js" asp-append-version="true" defer></script>
 <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
+<script src="~/js/core/page-actions.js" asp-append-version="true" defer></script>
 
 @* Live search and filters of every list page (data-live-list / data-live-server). *@
 <script src="~/lib/jquery/jquery.min.js" asp-append-version="true" defer></script>

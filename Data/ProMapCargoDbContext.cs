@@ -38,6 +38,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<VehicleTelematics> VehicleTelematics => Set<VehicleTelematics>();
     public DbSet<VehicleFuelSample> VehicleFuelSamples => Set<VehicleFuelSample>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -153,6 +155,29 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.CountryCode).HasMaxLength(2);
         });
         b.Entity<TransportOrder>().HasIndex(x => x.CustomerId);
+        b.Entity<Invoice>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.CompanyId, x.Year, x.Sequence }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Number }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.Status, x.DueDate });
+            e.HasIndex(x => x.CustomerId);
+            e.Property(x => x.Number).HasMaxLength(30);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.VatRate).HasPrecision(5, 2);
+            e.Property(x => x.NetAmount).HasPrecision(14, 2);
+            e.Property(x => x.VatAmount).HasPrecision(14, 2);
+            e.Property(x => x.TotalAmount).HasPrecision(14, 2);
+        });
+        b.Entity<InvoiceLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.InvoiceId);
+            e.HasIndex(x => x.TransportOrderId);
+            e.Property(x => x.Quantity).HasPrecision(12, 3);
+            e.Property(x => x.UnitPrice).HasPrecision(14, 2);
+            e.Property(x => x.Amount).HasPrecision(14, 2);
+        });
 
         ProMapCargoRelationships.Apply(b);
     }

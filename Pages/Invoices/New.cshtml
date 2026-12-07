@@ -1,0 +1,103 @@
+@page "/invoices/new"
+@model ProMapCargo.Api.Pages.Invoices.NewModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Services.Invoicing
+@{
+    ViewData["Title"] = Model.Chosen is { } c ? $"{c.Name} · Nova faktura" : "Nova faktura";
+    ViewData["Section"] = "Analitika · Fakture";
+    var today = DateOnly.FromDateTime(DisplayFormat.Local(DateTimeOffset.UtcNow).DateTime);
+}
+
+<div class="pm-page pm-page--invoice-new" data-module="invoice-new">
+
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Faktura iz isporučenih naloga sa ugovorenom cenom. Nalog se fakturiše jednom.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/invoices" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nazad na fakture</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-panel">
+        <header class="pm-card-header"><div><h2 class="pm-card-title">1. Kupac</h2><p class="pm-card-subtitle">Kupci koji imaju isporučene a nefakturisane naloge.</p></div></header>
+        <div class="pm-card-body">
+            @if (Model.Customers.Count == 0)
+            {
+                <div class="pm-trip-empty">Nema isporučenih naloga sa cenom koji čekaju fakturu.</div>
+            }
+            else
+            {
+                <form method="get" class="pm-form-grid pm-form-grid-4">
+                    <label class="pm-field"><span class="pm-label">Kupac</span>
+                        <select class="pm-select" name="customer">
+                            <option value="">Izaberite kupca</option>
+                            @foreach (var c in Model.Customers)
+                            {
+                                <option value="@c.Id" selected="@(c.Id == Model.Customer)">@c.Name (@DisplayFormat.Count(c.Orders, "nalog", "naloga", "naloga"))</option>
+                            }
+                        </select>
+                    </label>
+                    <div class="pm-field"><span class="pm-label">&nbsp;</span><button class="pm-btn pm-btn-secondary" type="submit">Prikaži naloge</button></div>
+                </form>
+            }
+        </div>
+    </section>
+
+    @if (Model.Chosen is { } customer)
+    {
+        <form method="post" asp-route-customer="@customer.Id">
+            <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
+            <section class="pm-card pm-panel">
+                <header class="pm-card-header"><div><h2 class="pm-card-title">2. Nalozi</h2><p class="pm-card-subtitle">@customer.Name · rok plaćanja @customer.PaymentDays dana@(customer.TaxId is null ? " · PIB kupca nije unet" : " · PIB " + customer.TaxId)</p></div></header>
+                <div class="pm-table-wrap">
+                    <table class="pm-table">
+                        <thead><tr><th scope="col"></th><th scope="col">Nalog</th><th scope="col">Relacija</th><th scope="col">Završen</th><th scope="col">Cena</th></tr></thead>
+                        <tbody>
+                            @if (Model.Orders.Count == 0)
+                            {
+                                <tr><td colspan="5">Ovaj kupac nema naloga za fakturu.</td></tr>
+                            }
+                            @foreach (var o in Model.Orders)
+                            {
+                                <tr>
+                                    <td><input type="checkbox" name="OrderIds" value="@o.Id" checked="@Model.OrderIds.Contains(o.Id)" aria-label="Fakturiši nalog @o.OrderNumber" /></td>
+                                    <td>@o.OrderNumber</td>
+                                    <td>@(o.Route.Length == 0 ? "—" : o.Route)</td>
+                                    <td>@DisplayFormat.DateTime(o.DoneAt)</td>
+                                    <td>@o.Price.ToString("N2", DisplayFormat.Culture) @o.Currency</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="pm-card pm-panel">
+                <header class="pm-card-header"><div><h2 class="pm-card-title">3. Faktura</h2></div></header>
+                <div class="pm-card-body">
+                    <div class="pm-form-grid pm-form-grid-4">
+                        <label class="pm-field"><span class="pm-label">Datum izdavanja</span><input class="pm-input" type="date" name="IssueDate" value="@((Model.IssueDate ?? today).ToString("yyyy-MM-dd"))" /></label>
+                        <label class="pm-field"><span class="pm-label">Datum prometa (prazno: kraj poslednjeg naloga)</span><input class="pm-input" type="date" name="ServiceDate" value="@Model.ServiceDate?.ToString("yyyy-MM-dd")" /></label>
+                        <label class="pm-field"><span class="pm-label">PDV</span>
+                            <select class="pm-select" name="VatRate">
+                                @foreach (var rate in InvoiceMath.VatRates)
+                                {
+                                    <option value="@rate.ToString(System.Globalization.CultureInfo.InvariantCulture)" selected="@(rate == Model.VatRate)">@rate.ToString("0") %@(rate == 0 ? " (oslobođeno)" : "")</option>
+                                }
+                            </select>
+                        </label>
+                    </div>
+                    <div class="pm-form-grid pm-mt-3">
+                        <label class="pm-field"><span class="pm-label">Osnov oslobođenja od PDV-a (za 0 %)</span><input class="pm-input" name="VatExemptionNote" value="@Model.VatExemptionNote" maxlength="400" placeholder="@InvoiceMath.InternationalTransportNote" /></label>
+                        <label class="pm-field"><span class="pm-label">Napomena na fakturi</span><textarea class="pm-input" name="Note" rows="2" maxlength="1000">@Model.Note</textarea></label>
+                    </div>
+                    <div class="pm-page-actions pm-mt-3">
+                        <button class="pm-btn pm-btn-primary" type="submit"><i data-lucide="receipt" aria-hidden="true"></i> Izdaj fakturu</button>
+                    </div>
+                </div>
+            </section>
+        </form>
+    }
+</div>

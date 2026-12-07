@@ -1,0 +1,36 @@
+@model ProMapCargo.Api.Pages.Invoices.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Models
+<p class="pm-card-subtitle pm-audit-summary">@DisplayFormat.Count(Model.Board.Rows.Count, "faktura", "fakture", "faktura")</p>
+<div class="pm-table-wrap">
+    <table class="pm-table pm-invoices-table">
+        <thead>
+            <tr><th scope="col">Broj</th><th scope="col">Kupac</th><th scope="col">Izdata</th><th scope="col">Rok</th><th scope="col">Iznos</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Board.Rows.Count == 0)
+            {
+                <tr><td colspan="6">Nema faktura za izabrani filter.</td></tr>
+            }
+            @foreach (var row in Model.Board.Rows)
+            {
+                var i = row.Invoice;
+                var (label, css) = i.Status switch
+                {
+                    InvoiceStatus.Paid => ($"Plaćena {i.PaidDate?.ToString("dd.MM.yyyy.", DisplayFormat.Culture)}", "pm-badge--success"),
+                    InvoiceStatus.Cancelled => ("Stornirana", ""),
+                    _ when row.Overdue => ($"Kasni {row.DaysLate} d", "pm-badge--danger"),
+                    _ => ("Otvorena", "pm-badge--warning"),
+                };
+                <tr>
+                    <td><a href="/invoices/@i.Id"><strong>@i.Number</strong></a></td>
+                    <td>@i.CustomerName</td>
+                    <td>@i.IssueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
+                    <td>@i.DueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
+                    <td>@i.TotalAmount.ToString("N2", DisplayFormat.Culture) @i.Currency</td>
+                    <td><span class="pm-badge @css">@label</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

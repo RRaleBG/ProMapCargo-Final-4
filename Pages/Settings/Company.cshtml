@@ -1,0 +1,42 @@
+@page "/settings/company"
+@model ProMapCargo.Api.Pages.Settings.CompanyModel
+@{
+    ViewData["Title"] = "Podaci firme";
+    ViewData["Section"] = "Podešavanja · Firma";
+}
+
+<div class="pm-page pm-page--company" data-module="company">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Izdavalac na fakturama: naziv, PIB, matični broj, adresa i tekući račun.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/settings" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Podešavanja</a>
+            <button type="submit" form="companyForm" class="pm-btn pm-btn-primary"><i data-lucide="save" aria-hidden="true"></i> Sačuvaj</button>
+        </div>
+    </header>
+
+    <form id="companyForm" method="post" novalidate>
+        <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
+        <section class="vehicle-card pm-panel">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div><div class="vehicle-card-eyebrow">IZDAVALAC</div><h2>Firma</h2></div>
+                <div class="vehicle-card-icon"><i data-lucide="building" aria-hidden="true"></i></div>
+            </div>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field"><label for="name">Kratak naziv *</label><input id="name" name="Form.Name" value="@Model.Form.Name" maxlength="200" required /></div>
+                <div class="vehicle-field vehicle-field-wide"><label for="legalName">Pun poslovni naziv</label><input id="legalName" name="Form.LegalName" value="@Model.Form.LegalName" maxlength="300" /></div>
+                <div class="vehicle-field"><label for="taxNumber">PIB</label><input id="taxNumber" name="Form.TaxNumber" value="@Model.Form.TaxNumber" maxlength="40" inputmode="numeric" /></div>
+                <div class="vehicle-field"><label for="registrationNumber">Matični broj</label><input id="registrationNumber" name="Form.RegistrationNumber" value="@Model.Form.RegistrationNumber" maxlength="40" /></div>
+                <div class="vehicle-field vehicle-field-wide"><label for="address">Adresa</label><input id="address" name="Form.Address" value="@Model.Form.Address" maxlength="300" /></div>
+                <div class="vehicle-field"><label for="postalCode">Poštanski broj</label><input id="postalCode" name="Form.PostalCode" value="@Model.Form.PostalCode" maxlength="20" /></div>
+                <div class="vehicle-field"><label for="city">Mesto</label><input id="city" name="Form.City" value="@Model.Form.City" maxlength="100" /></div>
+                <div class="vehicle-field"><label for="bankAccount">Tekući račun</label><input id="bankAccount" name="Form.BankAccount" value="@Model.Form.BankAccount" maxlength="60" placeholder="160-0000000000000-00" /></div>
+                <div class="vehicle-field"><label for="email">E-mail</label><input id="email" name="Form.Email" value="@Model.Form.Email" type="email" maxlength="200" /></div>
+                <div class="vehicle-field"><label for="dispatchPhone">Telefon</label><input id="dispatchPhone" name="Form.DispatchPhone" value="@Model.Form.DispatchPhone" type="tel" maxlength="40" /></div>
+                <div class="vehicle-field vehicle-field-wide"><label for="invoiceNote">Stalna napomena na fakturi</label><textarea id="invoiceNote" name="Form.InvoiceNote" rows="2" maxlength="1000">@Model.Form.InvoiceNote</textarea></div>
+            </div>
+        </section>
+    </form>
+</div>

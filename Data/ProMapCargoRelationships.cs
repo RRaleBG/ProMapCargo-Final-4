@@ -91,6 +91,11 @@ internal static class ProMapCargoRelationships
         b.Entity<VehicleTelematics>().HasOne<TelematicsLink>().WithMany().HasForeignKey(x => x.LinkId).OnDelete(DeleteBehavior.Cascade);
         Company<VehicleFuelSample>(b);
         Company<Customer>(b);
+        Company<Invoice>(b);
+        Company<InvoiceLine>(b);
+        b.Entity<Invoice>().HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<InvoiceLine>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<InvoiceLine>().HasOne<TransportOrder>().WithMany().HasForeignKey(x => x.TransportOrderId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<TransportOrder>().HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<VehicleFuelSample>().HasOne<Vehicle>().WithMany().HasForeignKey(x => x.VehicleId).OnDelete(DeleteBehavior.Cascade);
 
