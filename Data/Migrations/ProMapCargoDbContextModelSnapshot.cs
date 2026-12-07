@@ -592,6 +592,107 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("compliance_documents", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("text")
+                        .HasColumnName("address");
+
+                    b.Property<string>("City")
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("ContactPerson")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_person");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name_key");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("PaymentDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_days");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("text")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("PostalCode")
+                        .HasColumnType("text")
+                        .HasColumnName("postal_code");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("registration_number");
+
+                    b.Property<string>("TaxId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tax_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customers");
+
+                    b.HasIndex("CompanyId", "NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customers_company_id_name_key");
+
+                    b.HasIndex("CompanyId", "TaxId")
+                        .HasDatabaseName("ix_customers_company_id_tax_id");
+
+                    b.ToTable("customers", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.DeliveryConfirmation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1630,6 +1731,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("currency");
 
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1681,6 +1786,9 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasIndex("CompanyId")
                         .HasDatabaseName("ix_transport_orders_company_id");
+
+                    b.HasIndex("CustomerId")
+                        .HasDatabaseName("ix_transport_orders_customer_id");
 
                     b.HasIndex("DriverId")
                         .HasDatabaseName("ix_transport_orders_driver_id");
@@ -2760,6 +2868,16 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasConstraintName("fk_compliance_documents_vehicles_vehicle_id");
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.Customer", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_customers_companies_company_id");
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.DeliveryConfirmation", b =>
                 {
                     b.HasOne("ProMapCargo.Api.Models.Company", null)
@@ -3055,6 +3173,12 @@ namespace ProMapCargo.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_transport_orders_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_transport_orders_customers_customer_id");
 
                     b.HasOne("ProMapCargo.Api.Models.Driver", null)
                         .WithMany()

@@ -18,6 +18,8 @@ public sealed class TransportOrder
     public Guid CompanyId { get; set; }
     public string OrderNumber { get; set; } = "";
     public string CustomerName { get; set; } = "";
+    /// <summary>The customer in the register (W3); CustomerName keeps the name as it was on the order.</summary>
+    public Guid? CustomerId { get; set; }
     public TransportOrderStatus Status { get; set; } = TransportOrderStatus.Draft;
     public TransportOrderPriority Priority { get; set; } = TransportOrderPriority.Normal;
     public string? CargoDescription { get; set; }

@@ -62,3 +62,17 @@ public class MaintenancePlanTests
         Assert.Equal("unesite poslednji servis sa kilometražom", due.Text);
     }
 }
+
+public class SerbianCountTests
+{
+    [Theory]
+    [InlineData(1, "1 kupac")]
+    [InlineData(3, "3 kupca")]
+    [InlineData(5, "5 kupaca")]
+    [InlineData(11, "11 kupaca")]
+    [InlineData(12, "12 kupaca")]
+    [InlineData(21, "21 kupac")]
+    [InlineData(22, "22 kupca")]
+    public void Count_takes_the_right_word(int n, string expected)
+        => Assert.Equal(expected, ProMapCargo.Api.Infrastructure.Web.DisplayFormat.Count(n, "kupac", "kupca", "kupaca"));
+}

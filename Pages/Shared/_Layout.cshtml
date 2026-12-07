@@ -123,6 +123,9 @@
                         <a asp-page="/Trips/Index" class="pm-nav-item @(currentPage == "/Trips/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Ture</span>
                         </a>
+                        <a asp-page="/Customers/Index" class="pm-nav-item @(currentPage.StartsWith("/Customers/") ? "active" : "")">
+                            <i class="pm-nav-icon" data-lucide="building-2" aria-hidden="true"></i><span class="pm-nav-label">Kupci</span>
+                        </a>
                     </div>
                     }
 

@@ -97,8 +97,14 @@
 
                         <div class="pm-field">
                             <label class="pm-label" for="customerName">Firma *</label>
-                            <input id="customerName" class="pm-input"
-                                   maxlength="200" autocomplete="organization" required />
+                            <input id="customerName" class="pm-input" list="customerList"
+                                   maxlength="200" autocomplete="off" required />
+                            <datalist id="customerList">
+                                @foreach (var customer in Model.Customers)
+                                {
+                                    <option value="@customer.Name" data-currency="@customer.Currency"></option>
+                                }
+                            </datalist>
                             <div id="customerName-error" class="pm-error" hidden></div>
                         </div>
 

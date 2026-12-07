@@ -60,6 +60,13 @@ public static class DatabaseInitializer
             var sql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Sql", script)).ConfigureAwait(false);
             await db.Database.ExecuteSqlRawAsync(sql).ConfigureAwait(false);
         }
+
+        // Orders from before the customer register (W3) get their customer.
+        var linked = await Services.Customers.CustomerService.LinkOrdersAsync(db, CancellationToken.None).ConfigureAwait(false);
+        if (linked > 0)
+        {
+            logger.LogInformation("Customers: {Count} orders linked to the customer register.", linked);
+        }
     }
 
     private static async Task BaselineAsync(ProMapCargoDbContext db, ILogger logger)

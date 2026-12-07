@@ -846,6 +846,18 @@
         });
         $("driverId")?.addEventListener("change", updateDriverHint);
 
+        // A customer from the register brings its currency (the field stays free to change).
+        $("customerName")?.addEventListener("change", () => {
+            const name = $("customerName").value.trim().toLocaleLowerCase("sr");
+            const option = [...document.querySelectorAll("#customerList option")]
+                .find(o => o.value.trim().toLocaleLowerCase("sr") === name);
+            const currency = $("currency");
+            if (option?.dataset.currency && currency && [...currency.options].some(o => o.value === option.dataset.currency)) {
+                currency.value = option.dataset.currency;
+                updateEarningHint();
+            }
+        });
+
         form.addEventListener("input", event => {
             if (event.target.matches("input, select, textarea")) {
                 setFieldError(event.target, "");

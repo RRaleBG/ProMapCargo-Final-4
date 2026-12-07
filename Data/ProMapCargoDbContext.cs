@@ -37,6 +37,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<TelematicsLink> TelematicsLinks => Set<TelematicsLink>();
     public DbSet<VehicleTelematics> VehicleTelematics => Set<VehicleTelematics>();
     public DbSet<VehicleFuelSample> VehicleFuelSamples => Set<VehicleFuelSample>();
+    public DbSet<Customer> Customers => Set<Customer>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -138,6 +139,20 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.FuelLiters).HasPrecision(9, 2);
             e.Property(x => x.OdometerKm).HasPrecision(12, 2);
         });
+
+        b.Entity<Customer>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.CompanyId, x.NameKey }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.TaxId });
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.NameKey).HasMaxLength(200);
+            e.Property(x => x.TaxId).HasMaxLength(40);
+            e.Property(x => x.RegistrationNumber).HasMaxLength(40);
+            e.Property(x => x.Currency).HasMaxLength(3);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+        });
+        b.Entity<TransportOrder>().HasIndex(x => x.CustomerId);
 
         ProMapCargoRelationships.Apply(b);
     }

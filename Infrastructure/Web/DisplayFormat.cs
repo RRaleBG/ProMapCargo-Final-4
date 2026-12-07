@@ -14,6 +14,15 @@ public static class DisplayFormat
 
     public static DateTimeOffset Local(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, Zone);
 
+    /// <summary>Serbian count: Count(1, "kupac", "kupca", "kupaca") = "1 kupac", 3 = "3 kupca", 5 = "5 kupaca".</summary>
+    public static string Count(int n, string one, string few, string many)
+    {
+        var last = n % 10;
+        var lastTwo = n % 100;
+        var word = last == 1 && lastTwo != 11 ? one : last is >= 2 and <= 4 && lastTwo is < 12 or > 14 ? few : many;
+        return $"{n} {word}";
+    }
+
     /// <summary>"14.11.2026. 15:24".</summary>
     public static string DateTime(DateTimeOffset? value)
         => value is { } v ? Local(v).ToString("dd.MM.yyyy. HH:mm", Culture) : "—";

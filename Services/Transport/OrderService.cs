@@ -56,6 +56,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
             OrderNumber = orderNumber,
             CustomerName = request.CustomerName.Trim(),
+            CustomerId = (await Customers.CustomerService.ForOrderAsync(db, companyId, request.CustomerName, request.Currency, ct)).Id,
 
             Status = driver is null ? TransportOrderStatus.Draft : TransportOrderStatus.Assigned,
             Priority = request.Priority,
@@ -425,6 +426,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount };
         order.OrderNumber = orderNumber;
         order.CustomerName = request.CustomerName.Trim();
+        order.CustomerId = (await Customers.CustomerService.ForOrderAsync(db, companyId, request.CustomerName, request.Currency, ct)).Id;
         order.Priority = request.Priority;
         order.CargoDescription = Clean(request.CargoDescription);
         order.CargoWeightTons = request.CargoWeightTons;

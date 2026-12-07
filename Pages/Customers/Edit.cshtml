@@ -1,0 +1,88 @@
+@page "/customers/edit"
+@model ProMapCargo.Api.Pages.Customers.EditModel
+@using ProMapCargo.Api.Services.Customers
+@{
+    ViewData["Title"] = Model.IsEdit ? $"{Model.Form.Name} · Izmena kupca" : "Novi kupac";
+    ViewData["Section"] = "Operacije · Kupci";
+}
+
+<div class="pm-page pm-page--customer-edit" data-module="customer-edit">
+
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Podaci kupca za naloge i fakture.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/customers" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nazad na kupce</a>
+            <button type="submit" form="customerForm" class="pm-btn pm-btn-primary"><i data-lucide="save" aria-hidden="true"></i> Sačuvaj kupca</button>
+        </div>
+    </header>
+
+    <form id="customerForm" method="post" asp-route-id="@Model.Id" novalidate>
+        <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
+
+        <section class="vehicle-card pm-panel">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div>
+                    <div class="vehicle-card-eyebrow">FIRMA</div>
+                    <h2>Osnovni podaci</h2>
+                    <p>Naziv kako ide na nalog i fakturu, PIB i matični broj.</p>
+                </div>
+                <div class="vehicle-card-icon"><i data-lucide="building-2" aria-hidden="true"></i></div>
+            </div>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field vehicle-field-wide"><label for="name">Naziv *</label><input id="name" name="Form.Name" value="@Model.Form.Name" maxlength="200" required autocomplete="organization" /></div>
+                <div class="vehicle-field"><label for="taxId">PIB</label><input id="taxId" name="Form.TaxId" value="@Model.Form.TaxId" maxlength="40" inputmode="numeric" placeholder="9 cifara za Srbiju" /></div>
+                <div class="vehicle-field"><label for="registrationNumber">Matični broj</label><input id="registrationNumber" name="Form.RegistrationNumber" value="@Model.Form.RegistrationNumber" maxlength="40" /></div>
+            </div>
+        </section>
+
+        <section class="vehicle-card pm-panel">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div>
+                    <div class="vehicle-card-eyebrow">ADRESA I KONTAKT</div>
+                    <h2>Adresa i kontakt</h2>
+                </div>
+                <div class="vehicle-card-icon"><i data-lucide="map-pin" aria-hidden="true"></i></div>
+            </div>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field vehicle-field-wide"><label for="address">Adresa</label><input id="address" name="Form.Address" value="@Model.Form.Address" maxlength="300" autocomplete="street-address" /></div>
+                <div class="vehicle-field"><label for="postalCode">Poštanski broj</label><input id="postalCode" name="Form.PostalCode" value="@Model.Form.PostalCode" maxlength="20" /></div>
+                <div class="vehicle-field"><label for="city">Mesto</label><input id="city" name="Form.City" value="@Model.Form.City" maxlength="100" /></div>
+                <div class="vehicle-field"><label for="countryCode">Država (2 slova)</label><input id="countryCode" name="Form.CountryCode" value="@Model.Form.CountryCode" maxlength="2" placeholder="RS" /></div>
+                <div class="vehicle-field"><label for="contactPerson">Kontakt osoba</label><input id="contactPerson" name="Form.ContactPerson" value="@Model.Form.ContactPerson" maxlength="120" /></div>
+                <div class="vehicle-field"><label for="email">E-mail</label><input id="email" name="Form.Email" value="@Model.Form.Email" type="email" maxlength="200" /></div>
+                <div class="vehicle-field"><label for="phone">Telefon</label><input id="phone" name="Form.Phone" value="@Model.Form.Phone" type="tel" maxlength="40" /></div>
+            </div>
+        </section>
+
+        <section class="vehicle-card pm-panel">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div>
+                    <div class="vehicle-card-eyebrow">FAKTURISANJE</div>
+                    <h2>Valuta i plaćanje</h2>
+                    <p>Valuta se predlaže u novom nalogu za ovog kupca; rok plaćanja ide na fakturu.</p>
+                </div>
+                <div class="vehicle-card-icon"><i data-lucide="wallet" aria-hidden="true"></i></div>
+            </div>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field">
+                    <label for="currency">Valuta</label>
+                    <select id="currency" name="Form.Currency">
+                        @foreach (var currency in CustomerService.Currencies)
+                        {
+                            <option value="@currency" selected="@(string.Equals(currency, Model.Form.Currency, StringComparison.OrdinalIgnoreCase))">@currency</option>
+                        }
+                    </select>
+                </div>
+                <div class="vehicle-field"><label for="paymentDays">Rok plaćanja (dana)</label><input id="paymentDays" name="Form.PaymentDays" value="@Model.Form.PaymentDays" type="number" min="0" max="365" /></div>
+                <div class="vehicle-field vehicle-field-wide"><label for="notes">Napomena</label><textarea id="notes" name="Form.Notes" maxlength="2000" rows="3">@Model.Form.Notes</textarea></div>
+                <div class="vehicle-field">
+                    <label for="isActive"><input id="isActive" name="Form.IsActive" type="checkbox" value="true" checked="@Model.Form.IsActive" /> Aktivan kupac</label>
+                    <input type="hidden" name="Form.IsActive" value="false" />
+                </div>
+            </div>
+        </section>
+    </form>
+</div>
