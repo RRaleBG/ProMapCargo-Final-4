@@ -150,6 +150,29 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         static string Describe(Vehicle v) => VehicleLabels.Describe(v.Registration, v.Make, v.Model, v.Name, v.Type);
     }
 
+    public async Task<VehicleFuelOverview?> VehicleFuelAsync(Guid vehicleId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage", "compliance.manage");
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var samples = await db.VehicleFuelSamples.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.VehicleId == vehicleId && x.At >= since)
+            .OrderBy(x => x.At)
+            .Select(x => new FuelPoint(x.At, x.FuelLiters, x.OdometerKm, x.SpeedKmh))
+            .ToListAsync(ct);
+        if (samples.Count == 0)
+        {
+            return null;
+        }
+
+        var weekStart = DateTimeOffset.UtcNow.AddDays(-7);
+        return new VehicleFuelOverview(
+            samples[^1].FuelLiters,
+            samples[^1].At,
+            FuelAnalysis.Analyze(samples.Where(x => x.At >= weekStart).ToList()),
+            FuelAnalysis.Analyze(samples));
+    }
+
     public async Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();

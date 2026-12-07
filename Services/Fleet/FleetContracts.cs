@@ -92,3 +92,6 @@ public sealed record VehicleTripSummary(Guid Id, string? TripNumber, string Stat
 public sealed record VehicleComplianceDocumentSummary(Guid Id, string DocumentType, string? Number, DateOnly? IssueDate, DateOnly ExpiryDate, string? Issuer, string? Note, Guid? FileId);
 public sealed record VehicleLogSummary(Guid Id, string Kind, string Title, string? Description, DateTimeOffset OccurredAt, int? OdometerKm, decimal? Cost, string Currency, string Status, string Severity, string? Workshop, DateTimeOffset? ResolvedAt, string? CreatedByName);
 public sealed record VehicleTrailerAssignmentSummary(Guid Id, Guid? TrailerId, DateTimeOffset AssignedAt);
+
+/// <summary>Fuel of a vehicle from its iTrack samples (vehicle details, "Gorivo").</summary>
+public sealed record VehicleFuelOverview(decimal? CurrentLiters, DateTimeOffset LastAt, FuelSummary Week, FuelSummary Month);

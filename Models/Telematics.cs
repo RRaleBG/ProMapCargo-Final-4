@@ -58,3 +58,18 @@ public sealed class VehicleTelematics
     public string? MeasuresJson { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// Fuel level and FMS odometer of a vehicle over time (iTrack, every 5 minutes or on a change of
+/// 3 L): consumption, refuels and fuel lost while standing are read from these (FuelAnalysis).
+/// </summary>
+public sealed class VehicleFuelSample
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid VehicleId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public decimal? FuelLiters { get; set; }
+    public decimal? OdometerKm { get; set; }
+    public double? SpeedKmh { get; set; }
+}

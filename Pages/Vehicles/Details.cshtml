@@ -84,6 +84,47 @@
             </div>
         </div>
 
+        @if (Model.Fuel is { } fuel)
+        {
+            string Liters(decimal? value) => value is { } l ? l.ToString("N0", DisplayFormat.Culture) + " L" : "—";
+            string Per100(FuelSummary s) => s.LitersPer100Km is { } c
+                ? $"{c.ToString("0.0", DisplayFormat.Culture)} L/100 km · {Km(s.DrivenKm)}"
+                : $"premalo vožnje ({Km(s.DrivenKm ?? 0)}, potrebno bar {FuelAnalysis.MinKmForConsumption:0} km)";
+            string Km(decimal? value) => value is { } k ? k.ToString("N0", DisplayFormat.Culture) + " km" : "—";
+            var events = fuel.Month.Refuels.Select(x => (Event: x, Drop: false))
+                .Concat(fuel.Month.Drops.Select(x => (Event: x, Drop: true)))
+                .OrderByDescending(x => x.Event.At).Take(12).ToList();
+            <div class="pm-vehicle-detail-section" id="vehicleFuel">
+                <h3 class="pm-vehicle-detail-heading">Gorivo (iTrack)</h3>
+                <div class="pm-vehicle-detail-grid">
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Nivo sada</div><div class="pm-vehicle-detail-value" id="fuelLevel">@Liters(fuel.CurrentLiters)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Očitano</div><div class="pm-vehicle-detail-value">@DisplayFormat.DateTime(fuel.LastAt)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Potrošnja 7 dana</div><div class="pm-vehicle-detail-value" id="fuelWeek">@Per100(fuel.Week)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Potrošnja 30 dana</div><div class="pm-vehicle-detail-value" id="fuelMonth">@Per100(fuel.Month)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Utrošeno 30 dana</div><div class="pm-vehicle-detail-value">@Liters(fuel.Month.UsedLiters)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Točenja 30 dana</div><div class="pm-vehicle-detail-value">@fuel.Month.Refuels.Count · @Liters(fuel.Month.Refuels.Sum(x => x.Liters))</div></div>
+                </div>
+                <h4 class="pm-vehicle-detail-subheading">Točenja i pad goriva u mirovanju</h4>
+                <div class="timeline" id="fuelEvents">
+                    @if (events.Count == 0)
+                    {
+                        <div class="pm-trip-empty">Nema točenja ni pada goriva u poslednjih 30 dana.</div>
+                    }
+                    @foreach (var (e, drop) in events)
+                    {
+                        <div class="timeline-item">
+                            <span class="timeline-dot"></span>
+                            <div>
+                                <strong>@(drop ? "Pad goriva dok vozilo stoji" : "Točenje")</strong>
+                                <span>@DisplayFormat.DateTime(e.At)@(e.OdometerKm is { } odo ? " · " + odo.ToString("N0", DisplayFormat.Culture) + " km" : "")</span>
+                                <span><span class="pm-vehicle-status @(drop ? "inactive" : "active")"><span class="pm-vehicle-status-dot"></span>@(drop ? "−" : "+")@Liters(e.Liters)</span></span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="pm-vehicle-detail-section">
             <h3 class="pm-vehicle-detail-heading">Dokumenta, servis i ture</h3>
             <h4 class="pm-vehicle-detail-subheading">Dokumenta</h4>

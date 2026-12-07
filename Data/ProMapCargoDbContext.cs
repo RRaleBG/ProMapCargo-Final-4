@@ -36,6 +36,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<UserMessage> UserMessages => Set<UserMessage>();
     public DbSet<TelematicsLink> TelematicsLinks => Set<TelematicsLink>();
     public DbSet<VehicleTelematics> VehicleTelematics => Set<VehicleTelematics>();
+    public DbSet<VehicleFuelSample> VehicleFuelSamples => Set<VehicleFuelSample>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -127,6 +128,15 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.Token).IsUnique();
             e.HasIndex(x => new { x.UserId, x.ExpiresAt });
+        });
+
+        b.Entity<VehicleFuelSample>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.VehicleId, x.At }).IsDescending(false, true);
+            e.HasIndex(x => x.CompanyId);
+            e.Property(x => x.FuelLiters).HasPrecision(9, 2);
+            e.Property(x => x.OdometerKm).HasPrecision(12, 2);
         });
 
         ProMapCargoRelationships.Apply(b);

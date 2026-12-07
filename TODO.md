@@ -64,13 +64,13 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 
 ### 7. Proposals 2026-12-07 (review "predloži najbolje izmene i nove mogućnosti"; developer decides)
 
-Fixes still open from the plan: release build 27 to the phones (2FA code field, proof of delivery,
-bans on the route are only compiled); U-turn after the start (the phone router is node-based
+Fixes still open from the plan: release build 27 (2FA code field, proof of delivery, bans on the
+route) is installed on the test phone 2026-12-07, smoke test on the phone and `-Publish` still to do; U-turn after the start (the phone router is node-based
 Contraction Hierarchies: a real turn cost needs edge-based packages; cheap fix: use the GPS heading
 to prefer the start direction); bans also on the web route planner; strict CSP (move inline handlers).
 
 Web:
-- [ ] W1 Fuel from iTrack: keep fuel level + FMS km every 5 min (new table), consumption l/100 km per vehicle / trip / driver, refuels found by themselves, alert on a fuel drop while standing (theft).
+- [x] (2026-12-07) W1 Fuel from iTrack: `vehicle_fuel_samples` (every 5 min or on a 3 L change, kept 365 days), `FuelAnalysis` (consumption l/100 km from 50 km, refuels ≥15 L, drop ≥10 L while standing; 6 tests), "Gorivo (iTrack)" on the vehicle details, alert `FuelDrop` (one per vehicle in 6 h). Still open: consumption per trip / driver in Izveštaji, once there are a few weeks of samples.
 - [ ] W2 Maintenance by km and date: service intervals per vehicle from the FMS odometer, reminders before the service, log entry when done.
 - [ ] W3 Customers: a customer register (name, PIB, address, contact, currency, payment days) instead of the free text on the order.
 - [ ] W4 Invoices from orders: PDF invoice (PIB, PDV, currency, due date), status paid / overdue, report of receivables.

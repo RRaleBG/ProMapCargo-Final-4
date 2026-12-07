@@ -94,6 +94,7 @@ public static class AlertBoardBuilder
         ["Incident"] = new("driver", "Incident prijavljen od vozača", "Kontaktirajte vozača i evidentirajte rešenje.", "/dispatch"),
         ["Border"] = new("border", "Granični prelaz", "Pratite čekanje na granici u dispečerskom centru.", "/dispatch"),
         ["Fuel"] = new("fuel", "Gorivo / kartica", "Proverite transakcije u finansijama.", "/finance"),
+        ["FuelDrop"] = new("fuel", "Gorivo nestalo dok vozilo stoji", "Pozovite vozača i proverite vozilo (istakanje ili curenje goriva).", "/vehicles"),
         ["Finance"] = new("finance", "Finansijsko upozorenje", "Proverite troškove u finansijama.", "/finance"),
     };
 

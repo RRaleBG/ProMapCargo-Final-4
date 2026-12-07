@@ -23,7 +23,9 @@ namespace ProMapCargo.Api.Services.Fleet;
 ///   when missing and put on the vehicle;
 /// - the latest state goes to vehicle_telematics (address, coordinates, speed, time, odometer,
 ///   battery, fuel tanks), the odometer also to the vehicle, and every new point of the path to
-///   vehicle_position_events through IGpsTelemetryService (live on Dispatch and Praćenje).
+///   vehicle_position_events through IGpsTelemetryService (live on Dispatch and Praćenje);
+/// - the fuel level to vehicle_fuel_samples (FuelAnalysis), and fuel gone while the vehicle
+///   stands raises a "FuelDrop" alert.
 /// </summary>
 public sealed class ITrackSyncService(
     IServiceScopeFactory scopes,
@@ -42,6 +44,7 @@ public sealed class ITrackSyncService(
     private readonly ConcurrentDictionary<string, string> sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<long, long> lastFixMicros = [];
     private readonly Dictionary<long, (string Key, string? Address)> addresses = [];
+    private readonly Dictionary<Guid, (DateTimeOffset At, decimal Liters)> lastFuelSamples = [];
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public sealed record Measure(string Name, string Value, DateTimeOffset? At);
@@ -356,7 +359,86 @@ public sealed class ITrackSyncService(
             vehicle.OdometerKm = (int)Math.Round(odometer);
         }
 
+        await StoreFuelAsync(db, link.CompanyId, vehicle, state, ct);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// A fuel sample every 5 minutes, or sooner when the level changed by 3 L (a fill-up or a
+    /// drop is then seen in detail); while the vehicle stands, the last 2 hours are checked for
+    /// fuel gone (one alert per vehicle in 6 hours).
+    /// </summary>
+    private async Task StoreFuelAsync(ProMapCargoDbContext db, Guid companyId, Vehicle vehicle, VehicleTelematics state, CancellationToken ct)
+    {
+        var liters = state.FuelTotalLiters ?? (state.Fuel1Liters is { } one ? one + (state.Fuel2Liters ?? 0) : null);
+        if (liters is not { } level || level <= 0)
+        {
+            return;
+        }
+
+        // Read now: a parked vehicle keeps its old position fix, while the tank sensor still reports.
+        var now = DateTimeOffset.UtcNow;
+        if (!lastFuelSamples.TryGetValue(vehicle.Id, out var last))
+        {
+            var stored = await db.VehicleFuelSamples.Where(x => x.VehicleId == vehicle.Id).OrderByDescending(x => x.At)
+                .Select(x => new { x.At, x.FuelLiters }).FirstOrDefaultAsync(ct);
+            last = stored is { FuelLiters: { } l } ? (stored.At, l) : (DateTimeOffset.MinValue, 0m);
+        }
+
+        var changed = Math.Abs(level - last.Liters) >= 3m;
+        var silent = state.FixAt is not { } fixAt || now - fixAt > TimeSpan.FromHours(6); // device off: only changes
+        if (!changed && (now - last.At < TimeSpan.FromMinutes(5) || silent && last.At != DateTimeOffset.MinValue))
+        {
+            return;
+        }
+
+        db.VehicleFuelSamples.Add(new VehicleFuelSample
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            VehicleId = vehicle.Id,
+            At = now,
+            FuelLiters = level,
+            OdometerKm = state.OdometerKm,
+            SpeedKmh = state.SpeedKmh,
+        });
+        lastFuelSamples[vehicle.Id] = (now, level);
+
+        if (state.SpeedKmh is not < 3)
+        {
+            return;
+        }
+
+        var since = now.AddHours(-2);
+        var recent = await db.VehicleFuelSamples.Where(x => x.VehicleId == vehicle.Id && x.At >= since)
+            .Select(x => new FuelPoint(x.At, x.FuelLiters, x.OdometerKm, x.SpeedKmh)).ToListAsync(ct);
+        recent.Add(new FuelPoint(now, level, state.OdometerKm, state.SpeedKmh));
+        if (FuelAnalysis.Analyze(recent).Drops.LastOrDefault() is not { } drop || drop.At < now.AddMinutes(-30))
+        {
+            return;
+        }
+
+        var quiet = now.AddHours(-6);
+        if (await db.OperationalAlerts.AnyAsync(x => x.VehicleId == vehicle.Id && x.Type == "FuelDrop" && x.CreatedAt >= quiet, ct))
+        {
+            return;
+        }
+
+        db.OperationalAlerts.Add(new OperationalAlert
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            Type = "FuelDrop",
+            Severity = "Critical",
+            Status = "Open",
+            VehicleId = vehicle.Id,
+            DriverId = vehicle.CurrentDriverId,
+            Message = $"{vehicle.Registration}: nivo goriva pao za {drop.Liters:0} L dok vozilo stoji ({state.Address ?? "nepoznata lokacija"}).",
+            CreatedAt = DateTimeOffset.UtcNow,
+            Source = "Telematics",
+            MetadataJson = JsonSerializer.Serialize(new { liters = drop.Liters, level, odometerKm = state.OdometerKm }),
+        });
+        logger.LogWarning("iTrack: fuel drop of {Liters} L on {Registration}.", drop.Liters, vehicle.Registration);
     }
 
     private async Task StorePathAsync(ProMapCargoDbContext db, IGpsTelemetryService telemetry, Guid companyId, Vehicle vehicle, long targetId, ITrackPosition item, CancellationToken ct)
