@@ -48,7 +48,7 @@ public class ReportXlsxTests
         var bytes = ProMapCargo.Api.Services.Administration.ReportQueries.Xlsx(report);
 
         using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(new MemoryStream(bytes), false);
-        var cells = document.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>().ToList();
+        var cells = document.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>().ToList();
         var amount = cells.Single(c => c.DataType?.Value == DocumentFormat.OpenXml.Spreadsheet.CellValues.Number);
         Assert.Equal("8600.00", amount.CellValue!.Text);
     }

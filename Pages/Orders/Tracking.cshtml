@@ -23,12 +23,12 @@
             @if (Model.Link is { } link)
             {
                 <div class="pm-form-grid">
-                    <label class="pm-field"><span class="pm-label">Link</span><input id="trackingUrl" class="pm-input" readonly value="@Model.Url" /></label>
+                    <label class="pm-field"><span class="pm-label">Link</span><input id="trackingUrl" class="pm-input" readonly value="@Model.LinkUrl" /></label>
                 </div>
                 <p class="pm-help">Važi do @DisplayFormat.DateTime(link.ExpiresAt) · otvoren @link.Views puta@(link.LastViewedAt is { } seen ? ", poslednji put " + DisplayFormat.Ago(seen) : "").</p>
                 <div class="pm-page-actions pm-mt-3">
                     <button type="button" class="pm-btn pm-btn-primary" data-copy="#trackingUrl"><i data-lucide="copy" aria-hidden="true"></i> Kopiraj link</button>
-                    <a class="pm-btn pm-btn-secondary" href="@Model.Url" target="_blank" rel="noopener">Otvori kao klijent</a>
+                    <a class="pm-btn pm-btn-secondary" href="@Model.LinkUrl" target="_blank" rel="noopener">Otvori kao klijent</a>
                     <form method="post" asp-page-handler="Revoke" asp-route-id="@Model.Id" data-confirm="Povući link? Klijent ga više neće moći da otvori.">
                         <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Povuci link</button>
                     </form>

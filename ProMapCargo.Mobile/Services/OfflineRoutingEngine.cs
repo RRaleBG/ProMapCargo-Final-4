@@ -186,6 +186,12 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             .ToList();
         if (covering.Count == 0)
         {
+            // Across two packages that overlap (e.g. Zapadni Balkan + Koridor Zapad).
+            if (await RouteAcrossAsync(installed, start, destination, truck, startHeading, cancellationToken).ConfigureAwait(false) is { } across)
+            {
+                return across;
+            }
+
             LoadProblem = await MissingRegionTextAsync(start, destination, cancellationToken).ConfigureAwait(false);
             return null;
         }
@@ -215,6 +221,94 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A route through two installed packages: one covering the start, one the destination, their
+    /// boxes overlapping. The first routes to a gateway in the common area (RouteJoin.Gateway),
+    /// the second from there; one graph in memory at a time, so it takes two loads.
+    /// </summary>
+    private async Task<RouteResponse?> RouteAcrossAsync(IReadOnlyList<Candidate> installed, GeoPoint start, GeoPoint destination, TruckDimensions? truck, double? startHeading, CancellationToken cancellationToken)
+    {
+        static (double, double, double, double) Box(GraphBundle.Header h) => (h.MinLat, h.MinLon, h.MaxLat, h.MaxLon);
+        var pairs = from a in installed.Where(c => c.Header.Contains(start.Lat, start.Lon))
+                    from b in installed.Where(c => c.Header.Contains(destination.Lat, destination.Lon))
+                    where a != b
+                    let candidates = RouteJoin.GatewayCandidates((start.Lat, start.Lon), (destination.Lat, destination.Lon), Box(a.Header), Box(b.Header))
+                    where candidates.Count > 0
+                    orderby a.Header.Area + b.Header.Area
+                    select (First: a, Second: b, Candidates: candidates);
+
+        foreach (var (first, second, candidates) in pairs.Take(2))
+        {
+            // The gateway must lie on a road both packages have (their common countries):
+            // the destination's package is asked first, then the start's.
+            var onSecond = await OnRoadAsync(second, candidates, cancellationToken).ConfigureAwait(false);
+            var onFirst = await OnRoadAsync(first, candidates, cancellationToken).ConfigureAwait(false);
+            var index = Enumerable.Range(0, candidates.Count).LastOrDefault(i => onSecond[i] && onFirst[i], -1);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var gateway = candidates[index];
+            var leg1 = await LegAsync(first, start.Lat, start.Lon, gateway.Lat, gateway.Lon, truck, startHeading, cancellationToken).ConfigureAwait(false);
+            if (leg1 is null || leg1.Points.Count < 2)
+            {
+                continue;
+            }
+
+            // The second leg starts where the first ended, heading the same way.
+            var (endLat, endLon) = leg1.Points[^1];
+            var (beforeLat, beforeLon) = leg1.Points[^2];
+            var heading = (Math.Atan2(endLon - beforeLon, endLat - beforeLat) * 180 / Math.PI + 360) % 360;
+            var leg2 = await LegAsync(second, endLat, endLon, destination.Lat, destination.Lon, truck, heading, cancellationToken).ConfigureAwait(false);
+            if (leg2 is null)
+            {
+                continue;
+            }
+
+            return ToResponse(RouteJoin.Join(leg1, leg2), 0, $"{first.Header.Name} + {second.Header.Name}");
+        }
+
+        return null;
+    }
+
+    // Which points lie on a road of the package (within 200 m).
+    private async Task<bool[]> OnRoadAsync(Candidate candidate, IReadOnlyList<(double Lat, double Lon)> points, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false) || router is not { } current)
+            {
+                return new bool[points.Count];
+            }
+
+            return await Task.Run(() => points.Select(p => current.Snap(p.Lat, p.Lon) is { DistanceMeters: <= 200 }).ToArray(), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<OfflineRoute?> LegAsync(Candidate candidate, double fromLat, double fromLon, double toLat, double toLon, TruckDimensions? truck, double? heading, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false) || router is not { } current)
+            {
+                return null;
+            }
+
+            return await Task.Run(() => current.Route(fromLat, fromLon, toLat, toLon, truck ?? DefaultTruck, heading), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>

@@ -19,7 +19,7 @@ public sealed class TrackingModel(OrderTrackingService tracking, ProMapCargoDbCo
 
     public OrderTrackingLink? Link { get; private set; }
 
-    public string? Url => Link is null ? null : $"{Request.Scheme}://{Request.Host}/t/{Link.Token}";
+    public string? LinkUrl => Link is null ? null : $"{Request.Scheme}://{Request.Host}/t/{Link.Token}";
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
