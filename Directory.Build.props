@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Shared by every project of the solution (E2). The projects keep their own settings; these are
+    the defaults and the build rules that hold for all of them.
+  -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <!-- Builds on GitHub Actions are reproducible (paths, source link). -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- NuGet audit: known vulnerable packages show up as warnings in every build. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+</Project>

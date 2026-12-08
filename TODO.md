@@ -90,7 +90,11 @@ Phone:
 - [x] (2026-12-08) M8 Fingerprint unlock: Podešavanja · "Otključavanje otiskom prsta" (fingerprint / face; from Android 11 also the phone's PIN), asked when the app opens signed in and after 2 minutes away; lock page without a way around it (`BiometricLock`, Xamarin.AndroidX.Biometric 1.1.0.33 with Activity/Fragment Ktx pinned to the same versions).
 - [ ] M8b Languages for foreign drivers (English first): all texts are Serbian in XAML and C# (several hundred); needs resource files (AppResources.resx + .en.resx), a language setting and the texts moved page by page. A larger task of its own.
 Engineering:
-- [ ] E1 CI on GitHub (build, tests, vulnerable packages, Android build); E2 global.json + Directory.Build.props; E3 authorization and integration tests; E4 structured logs; E5 split the largest files.
+- [x] (2026-12-08) E1 CI: `.github/workflows/ci.yml` (server: build, tests, vulnerable packages as a warning, test results; Android: MAUI workload + Debug build on windows-latest, no signing). Runs after the push to GitHub; not run yet.
+- [x] (2026-12-08) E2 `global.json` (SDK 10.0.100 or newer, so the local SDK 11 still builds) and `Directory.Build.props` (nullable, implicit usings, deterministic, CI build, NuGet audit of all packages).
+- [x] (2026-12-08) E4 Structured logs in production: JSON console logs with scopes and UTC times (`docker-compose.prod.yml`), EF Core at Warning.
+- [ ] E3 Authorization and integration tests: need a PostgreSQL for the app to start (DatabaseInitializer); with WebApplicationFactory + the CI's postgres service. Not done.
+- [ ] E5 Split the largest files (navigation.js 5.000+ lines, NavigationViewModel, ITrackSyncService, OrderService): not done; a refactor to do with the developer, piece by piece, with the phone tested after each.
 
 ## Archive (history before 2026-12-06)
 

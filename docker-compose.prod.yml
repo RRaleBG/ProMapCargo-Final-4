@@ -29,3 +29,10 @@ services:
       # Administrators and Masters sign in with a code from an authenticator app too (/Account/TwoFactor).
       Accounts__RequireTwoFactorForAdmins: "true"
       Seed__DemoData: "false"
+      # Structured logs (E4): one JSON object per line with the scope and the message's own
+      # fields (LinkId, Registration, ...), so a log collector can search by them; times in UTC.
+      Logging__Console__FormatterName: json
+      Logging__Console__FormatterOptions__IncludeScopes: "true"
+      Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
+      Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ "
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
