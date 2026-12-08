@@ -13,6 +13,7 @@
             <p class="pm-page-subtitle">Operativni, flotni i routing pokazatelji.</p>
         </div>
         <div class="pm-page-actions">
+            <button class="pm-btn pm-btn-secondary" type="submit" form="reportForm" name="handler" value="Xlsx">Izvezi Excel</button>
             <button class="pm-btn pm-btn-secondary" type="submit" form="reportForm" name="handler" value="Csv">Izvezi CSV</button>
             <a class="pm-btn pm-btn-primary" href="/reports">Novi izveštaj</a>
         </div>
@@ -72,9 +73,10 @@
             </form>
             <div class="pm-page-actions pm-mt-3">
                 <button class="pm-btn pm-btn-primary" type="submit" form="reportForm">Generiši</button>
+                <button class="pm-btn pm-btn-secondary" type="submit" form="reportForm" name="handler" value="Xlsx">Preuzmi Excel</button>
                 <button class="pm-btn pm-btn-secondary" type="submit" form="reportForm" name="handler" value="Csv">Preuzmi CSV</button>
                 @* PDF: the browser's print dialog ("Sačuvaj kao PDF") on the rendered report. *@
-                <button class="pm-btn pm-btn-ghost" type="button" onclick="window.print()">Preuzmi PDF</button>
+                <button class="pm-btn pm-btn-ghost" type="button" data-print>Preuzmi PDF</button>
             </div>
         </div>
     </section>

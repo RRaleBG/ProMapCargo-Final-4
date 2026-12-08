@@ -25,6 +25,10 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
         ("trips", "Profitabilnost ture"),
         ("drivers", "Usklađenost vozača"),
         ("routing", "Izuzeci na ruti"),
+        ("profit-customer", "Zarada po klijentu"),
+        ("profit-vehicle", "Zarada po vozilu"),
+        ("profit-driver", "Zarada po vozaču"),
+        ("profit-month", "Zarada po mesecu"),
     ];
 
     /// <summary>Null when the request has no company context.</summary>
@@ -67,6 +71,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
             "trips" => await TripsAsync(c, start, end, ct),
             "drivers" => await DriversAsync(c, ct),
             "routing" => await RoutingAsync(c, start, end, ct),
+            "profit-customer" or "profit-vehicle" or "profit-driver" or "profit-month" => await ProfitAsync(c, type["profit-".Length..], start, end, ct),
             _ => throw new NotFoundException("NotFound", "Nepoznat tip izveštaja."),
         };
 
@@ -84,6 +89,70 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
 
         return System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
     }
+
+    /// <summary>
+    /// The report as an Excel workbook (W8): title and period on top, a bold header row, numbers
+    /// written as numbers ("1.234,50" read with the Serbian culture) so Excel can add them up.
+    /// </summary>
+    public static byte[] Xlsx(ReportResult report)
+    {
+        using var stream = new MemoryStream();
+        using (var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Create(stream, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
+        {
+            var workbook = document.AddWorkbookPart();
+            workbook.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook();
+            var styles = workbook.AddNewPart<DocumentFormat.OpenXml.Packaging.WorkbookStylesPart>();
+            styles.Stylesheet = new DocumentFormat.OpenXml.Spreadsheet.Stylesheet(
+                new DocumentFormat.OpenXml.Spreadsheet.Fonts(
+                    new DocumentFormat.OpenXml.Spreadsheet.Font(),
+                    new DocumentFormat.OpenXml.Spreadsheet.Font(new DocumentFormat.OpenXml.Spreadsheet.Bold())),
+                new DocumentFormat.OpenXml.Spreadsheet.Fills(
+                    new DocumentFormat.OpenXml.Spreadsheet.Fill(new DocumentFormat.OpenXml.Spreadsheet.PatternFill { PatternType = DocumentFormat.OpenXml.Spreadsheet.PatternValues.None }),
+                    new DocumentFormat.OpenXml.Spreadsheet.Fill(new DocumentFormat.OpenXml.Spreadsheet.PatternFill { PatternType = DocumentFormat.OpenXml.Spreadsheet.PatternValues.Gray125 })),
+                new DocumentFormat.OpenXml.Spreadsheet.Borders(new DocumentFormat.OpenXml.Spreadsheet.Border()),
+                new DocumentFormat.OpenXml.Spreadsheet.CellFormats(
+                    new DocumentFormat.OpenXml.Spreadsheet.CellFormat(),
+                    new DocumentFormat.OpenXml.Spreadsheet.CellFormat { FontId = 1, ApplyFont = true },
+                    new DocumentFormat.OpenXml.Spreadsheet.CellFormat { NumberFormatId = 4, ApplyNumberFormat = true }));
+
+            var sheetPart = workbook.AddNewPart<DocumentFormat.OpenXml.Packaging.WorksheetPart>();
+            var data = new DocumentFormat.OpenXml.Spreadsheet.SheetData();
+            void Add(IEnumerable<string> values, uint style, bool numbers)
+            {
+                var row = new DocumentFormat.OpenXml.Spreadsheet.Row();
+                foreach (var value in values)
+                {
+                    var text = value ?? string.Empty;
+                    var cell = numbers && decimal.TryParse(text, System.Globalization.NumberStyles.Number, DisplayFormat.Culture, out var number) && text.Length > 0 && !text.StartsWith('0')
+                        ? new DocumentFormat.OpenXml.Spreadsheet.Cell { DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.Number, CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(number), StyleIndex = 2 }
+                        : new DocumentFormat.OpenXml.Spreadsheet.Cell { DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.InlineString, InlineString = new DocumentFormat.OpenXml.Spreadsheet.InlineString(new DocumentFormat.OpenXml.Spreadsheet.Text(text)), StyleIndex = style };
+                    row.Append(cell);
+                }
+
+                data.Append(row);
+            }
+
+            Add([report.Title], 1, false);
+            Add([$"Period: {DisplayFormat.Local(report.From):dd.MM.yyyy.} – {DisplayFormat.Local(report.To):dd.MM.yyyy.}"], 0, false);
+            Add([], 0, false);
+            Add(report.Columns, 1, false);
+            foreach (var line in report.Rows)
+            {
+                Add(line, 0, true);
+            }
+
+            sheetPart.Worksheet = new DocumentFormat.OpenXml.Spreadsheet.Worksheet(
+                new DocumentFormat.OpenXml.Spreadsheet.Columns(new DocumentFormat.OpenXml.Spreadsheet.Column { Min = 1, Max = (uint)Math.Max(1, report.Columns.Length), Width = 20, CustomWidth = true }),
+                data);
+            var sheets = workbook.Workbook.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Sheets());
+            sheets.Append(new DocumentFormat.OpenXml.Spreadsheet.Sheet { Id = workbook.GetIdOfPart(sheetPart), SheetId = 1, Name = "Izveštaj" });
+            workbook.Workbook.Save();
+        }
+
+        return stream.ToArray();
+    }
+
+    public const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private async Task<(string, string[], List<string[]>)> FleetAsync(Guid c, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
     {
@@ -157,6 +226,78 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
                 .OrderByDescending(x => x.CreatedAt)
                 .Select(x => x.Row)
                 .ToList());
+    }
+
+    /// <summary>
+    /// Profit of the orders delivered in the period (W8), grouped by client, vehicle, driver or
+    /// month and per currency (never added across currencies): agreed price, costs of the order
+    /// and its trips (not rejected; driver payments left out, the driver's share is its own
+    /// column), the driver's share of the price, profit and margin.
+    /// </summary>
+    private async Task<(string, string[], List<string[]>)> ProfitAsync(Guid c, string by, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == c).Select(x => new { x.Id, x.TransportOrderId, x.CompletedAt, x.VehicleId, x.DriverId }).ToListAsync(ct);
+        var orders = (await db.TransportOrders.AsNoTracking()
+                .Where(x => x.CompanyId == c && (x.Status == TransportOrderStatus.Delivered || x.Status == TransportOrderStatus.Closed))
+                .ToListAsync(ct))
+            .Select(o =>
+            {
+                var trip = trips.Where(t => t.TransportOrderId == o.Id).OrderByDescending(t => t.CompletedAt).FirstOrDefault();
+                return (Order: o, DoneAt: trip?.CompletedAt ?? o.UpdatedAt, VehicleId: trip?.VehicleId ?? o.VehicleId, DriverId: trip?.DriverId ?? o.DriverId, TripIds: trips.Where(t => t.TransportOrderId == o.Id).Select(t => t.Id).ToList());
+            })
+            .Where(x => x.DoneAt >= start && x.DoneAt <= end)
+            .ToList();
+
+        var orderIds = orders.Select(x => x.Order.Id).ToList();
+        var tripIds = orders.SelectMany(x => x.TripIds).ToList();
+        var costs = await db.TransportCosts.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.Status != TransportCostStatus.Rejected && x.Category != TransportCostCategory.Payment
+                        && ((x.TransportOrderId != null && orderIds.Contains(x.TransportOrderId.Value)) || (x.TripId != null && tripIds.Contains(x.TripId.Value))))
+            .ToListAsync(ct);
+        var customers = await db.Customers.AsNoTracking().Where(x => x.CompanyId == c).ToDictionaryAsync(x => x.Id, x => x.Name, ct);
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+
+        string Group((TransportOrder Order, DateTimeOffset DoneAt, Guid? VehicleId, Guid? DriverId, List<Guid> TripIds) x) => by switch
+        {
+            "customer" => x.Order.CustomerId is { } id && customers.TryGetValue(id, out var name) ? name : x.Order.CustomerName,
+            "vehicle" => x.VehicleId is { } v && vehicles.TryGetValue(v, out var reg) ? reg : "bez vozila",
+            "driver" => x.DriverId is { } d && drivers.TryGetValue(d, out var full) ? full : "bez vozača",
+            _ => DisplayFormat.Local(x.DoneAt).ToString("yyyy-MM"),
+        };
+
+        var (title, first) = by switch
+        {
+            "customer" => ("Zarada po klijentu", "Klijent"),
+            "vehicle" => ("Zarada po vozilu", "Vozilo"),
+            "driver" => ("Zarada po vozaču", "Vozač"),
+            _ => ("Zarada po mesecu", "Mesec"),
+        };
+
+        var rows = orders
+            .GroupBy(x => (Group: Group(x), Currency: x.Order.Currency))
+            .Select(g =>
+            {
+                var revenue = g.Sum(x => x.Order.TransportPrice ?? 0);
+                var ids = g.Select(x => x.Order.Id).ToHashSet();
+                var trip = g.SelectMany(x => x.TripIds).ToHashSet();
+                var spent = costs.Where(x => x.Currency == g.Key.Currency && ((x.TransportOrderId is { } o && ids.Contains(o)) || (x.TripId is { } t && trip.Contains(t)))).Sum(x => x.Amount);
+                var driverShare = g.Sum(x => (x.Order.TransportPrice ?? 0) * (x.Order.DriverEarningPercent ?? 0) / 100m);
+                var profit = revenue - spent - driverShare;
+                var otherCurrencies = costs.Where(x => x.Currency != g.Key.Currency && ((x.TransportOrderId is { } o && ids.Contains(o)) || (x.TripId is { } t && trip.Contains(t)))).ToList();
+                return (g.Key.Group, Profit: profit, Row: new[]
+                {
+                    g.Key.Group, g.Key.Currency, g.Count().ToString(),
+                    DisplayFormat.Number(revenue, 2), DisplayFormat.Number(spent, 2), DisplayFormat.Number(driverShare, 2), DisplayFormat.Number(profit, 2),
+                    revenue > 0 ? DisplayFormat.Number((double)(profit / revenue * 100m), 1, "%") : "—",
+                    otherCurrencies.Count == 0 ? "" : PerCurrency(otherCurrencies),
+                });
+            })
+            .OrderBy(x => by == "month" ? x.Group : "").ThenByDescending(x => x.Profit)
+            .Select(x => x.Row)
+            .ToList();
+
+        return (title, [first, "Valuta", "Nalozi", "Prihod", "Troškovi", "Vozač (udeo)", "Zarada", "Marža", "Troškovi u drugoj valuti"], rows);
     }
 
     private static string Km(double meters) => DisplayFormat.Number(meters / 1000, 0);

@@ -49,6 +49,13 @@ public sealed class IndexModel(ReportQueries reports) : PageModel
         return File(ReportQueries.Csv(report), "text/csv", $"izvestaj-{Type}-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    public async Task<IActionResult> OnGetXlsxAsync(CancellationToken ct)
+    {
+        Normalize();
+        var report = await reports.GenerateAsync(Type, From, To, ct);
+        return File(ReportQueries.Xlsx(report), ReportQueries.XlsxContentType, $"izvestaj-{Type}-{DateTime.UtcNow:yyyyMMdd}.xlsx");
+    }
+
     private async Task GenerateAsync(CancellationToken ct)
     {
         Normalize();

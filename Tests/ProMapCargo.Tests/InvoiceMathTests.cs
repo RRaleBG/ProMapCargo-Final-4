@@ -35,3 +35,21 @@ public class InvoiceMathTests
         Assert.False(InvoiceMath.Overdue(InvoiceStatus.Paid, today.AddDays(-30), today));
     }
 }
+
+/// <summary>Reports as Excel (W8).</summary>
+public class ReportXlsxTests
+{
+    [Fact]
+    public void The_workbook_opens_and_numbers_are_numbers()
+    {
+        var report = new ProMapCargo.Api.Services.Administration.ReportResult("Zarada po klijentu", DateTimeOffset.UtcNow.AddDays(-30), DateTimeOffset.UtcNow,
+            ["Klijent", "Valuta", "Prihod"], [["Teklas", "EUR", "8.600,00"]]);
+
+        var bytes = ProMapCargo.Api.Services.Administration.ReportQueries.Xlsx(report);
+
+        using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(new MemoryStream(bytes), false);
+        var cells = document.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>().ToList();
+        var amount = cells.Single(c => c.DataType?.Value == DocumentFormat.OpenXml.Spreadsheet.CellValues.Number);
+        Assert.Equal("8600.00", amount.CellValue!.Text);
+    }
+}
