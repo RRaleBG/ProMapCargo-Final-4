@@ -36,15 +36,15 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] U-turn part 2 (the real cause): the phone graph has one node per junction with no turn cost, so going back the same road is free at every junction (the server router too, outside turn-restriction via nodes). Fix in the bundle builder: split real junctions (3+ roads) like restricted ones and leave "back the same road" out of the exits (format unchanged, older apps read it). Needs a rebuild of every package: do it together with M5 (lanes/exits/limits), once. Then the same rule in `PostGisAStarRouter` (state with the incoming way).
 - [ ] Messages with the app closed arrive within ~15 min only; instant needs push (FCM, an external Google service): developer to decide and give a Firebase project.
 - [ ] Offline graph read whole into memory: memory-map it for 2 GB devices.
-- [ ] Day map style. Voice postponed by the developer.
+- [x] Day map style (2026-12-08, M7). Voice postponed by the developer.
 
 ### 4. Missing features
 - [x] (2026-12-06) Proof of delivery: phone screen "Dokaz isporuke" (photos from camera/gallery reduced to 1600 px, signature with a finger, recipient, note), offered after "Završi stanicu" on unloading; kept on the phone without signal (`DeliveryProofQueue`, sent when the connection is back). Web trip details show it under the stop (photos, signature, recipient, time); `TripStopDetails.proof` is a new field. Compiled; not yet tried on the phone. A re-send after a lost answer adds its photos once more (server merges by stop).
-- [ ] Pre-trip check of the vehicle (tyres, lights, damage photos): API + DB + phone + web.
+- [x] Pre-trip check of the vehicle (2026-12-08, M2).
 - [x] (2026-12-06) Truck ban on the route (phone): `OfflineRouting/RouteBans.cs` (countries along the route every ~2 km with their hours at the route's average speed, bans met; 3 tests), the saved ban calendar as UTC windows (`TruckBanSummary.Windows`), a warning line on the route card of Navigacija ("Zabrana vožnje na ruti: Hrvatska sub 12.12. 07:00–22:00, ulazite oko 09:40"). Compiled. Web too (2026-12-07): the route answer has `bans` (new field, `RouteBanCheck` over the approved nationwide bans), shown in the warnings card of the web planner; seen on Docker: field present, empty on Beograd-Zagreb (no ban there in the next days).
 - [x] Duplicate expenses: already done before 2026-12-06 (the phone sends `ClientId`, the server returns the existing cost; unique index company + client id).
 - [x] (2026-12-06) `api/business/orders/overview`: `costsAmount` now in the order's currency only, `costsByCurrency` (new) lists every currency apart. No client read the old sum.
-- [ ] Phone "Flota uživo": vehicle list under the map with details in place, like the web Dispečing.
+- [x] Phone "Flota uživo" (already in the app, M6).
 
 ### 5. Data (go-ahead 2026-12-06)
 - [x] (checked 2026-12-06) The three Rados profiles were already merged earlier: one profile "Rados" (DRV-0001), linked to vozac@vozac.com, on PŽ 047-BV.
@@ -55,10 +55,10 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] Test accounts proba.odobrenje@… and vozac@vozac.com: kept (no delete in the UI; deleting is irreversible).
 
 ### 6. Engineering
-- [ ] CI (GitHub Actions): build, tests, vulnerable packages, Android build.
-- [ ] `global.json` (SDK) and `Directory.Build.props` (nullable, analyzers, warnings) for all projects.
+- [x] CI (GitHub Actions) (2026-12-08, E1).
+- [x] `global.json` and `Directory.Build.props` (2026-12-08, E2).
 - [ ] Tests for authorization (who may call what) and integration tests with a database.
-- [ ] Structured logs with request id, user and company.
+- [x] Structured (JSON) logs in production (2026-12-08, E4); request id / user / company in every line: still to add as a logging scope.
 - [ ] Large files: `promap.css` (~20k lines), `navigation.js` (~5k), `NavigationViewModel` (~2.1k): split by area.
 - [ ] Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile; Claude builds the app into `obj/cli`, `bin/cli` with `-nodeReuse:false`.
 

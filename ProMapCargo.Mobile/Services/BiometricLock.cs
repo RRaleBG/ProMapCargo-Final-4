@@ -82,7 +82,7 @@ public static class BiometricLock
                 return;
             }
 
-            var prompt = new AndroidX.Biometric.BiometricPrompt(activity, AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity), new Callback(result));
+            var prompt = new AndroidX.Biometric.BiometricPrompt(activity, AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity)!, new Callback(result));
             var builder = new AndroidX.Biometric.BiometricPrompt.PromptInfo.Builder()
                 .SetTitle("ProMap Cargo")
                 .SetSubtitle("Otključajte aplikaciju")
