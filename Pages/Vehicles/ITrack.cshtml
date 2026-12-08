@@ -1,5 +1,6 @@
 @page "/vehicles/itrack"
 @model ProMapCargo.Api.Pages.Vehicles.ITrackModel
+@using ProMapCargo.Api.Infrastructure.Web
 @{
     ViewData["Title"] = "iTrack linkovi";
     ViewData["Section"] = "Fleet · Vozila";
@@ -56,8 +57,14 @@
                     <article class="pm-itrack-row">
                         <div class="pm-itrack-main">
                             <strong>@(link.Label ?? "iTrack link")</strong>
-                            <span class="pm-itrack-token">token @link.TokenTail · dodat @link.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")</span>
+                            <span class="pm-itrack-token">token @link.TokenTail · dodat @DisplayFormat.Local(link.CreatedAt).ToString("dd.MM.yyyy. HH:mm")</span>
                             <span class="pm-itrack-vehicles">@(link.Vehicles.Count > 0 ? string.Join(" | ", link.Vehicles) : "Vozila se učitavaju…")</span>
+                            @foreach (var feed in link.Feeds)
+                            {
+                                <span class="pm-itrack-token @(feed.SensorsStale ? "pm-text-danger" : "")">
+                                    @feed.Name: pozicija @(feed.PositionAt is { } p ? DisplayFormat.DateTime(p) : "—") · senzori (gorivo, FMS km) @(feed.SensorsAt is { } s ? DisplayFormat.DateTime(s) : "nikad")@(feed.SensorsStale ? " — senzori ne stižu; proverite u iTrack-u da li link deli merenja i da li je FMS povezan" : "")
+                                </span>
+                            }
                         </div>
                         <div class="pm-itrack-state">
                             @if (!link.IsActive)
@@ -77,7 +84,7 @@
                             {
                                 <span class="pm-itrack-badge live">LIVE</span>
                             }
-                            <small>@(link.LastSyncAt is { } sync ? $"Očitano {sync.ToLocalTime():HH:mm:ss}" : "Još nije očitano")</small>
+                            <small>@(link.LastSyncAt is { } sync ? $"Očitano {DisplayFormat.Local(sync):HH:mm:ss}" : "Još nije očitano")</small>
                         </div>
                         <div class="pm-itrack-actions">
                             <form method="post" asp-page-handler="Toggle" asp-route-id="@link.Id">
