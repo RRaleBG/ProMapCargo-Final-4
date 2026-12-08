@@ -143,6 +143,21 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    public IReadOnlyList<string> MapThemes { get; } = ["Noćna (tamna)", "Dnevna (svetla)", "Automatski (dan 7–19 h)"];
+
+    /// <summary>The map's colours; the map loads again with them when the navigation opens.</summary>
+    public int MapThemeIndex
+    {
+        get => AppSettings.MapTheme switch { "day" => 1, "auto" => 2, _ => 0 };
+        set
+        {
+            var theme = value switch { 1 => "day", 2 => "auto", _ => "night" };
+            if (AppSettings.MapTheme == theme) return;
+            AppSettings.MapTheme = theme;
+            RaisePropertyChanged();
+        }
+    }
+
     // ---- Server ----
 
     public string ServerBaseUrl

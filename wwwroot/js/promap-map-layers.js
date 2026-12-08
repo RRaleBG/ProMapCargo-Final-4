@@ -12,6 +12,25 @@
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
     const LOCAL_LEAFLET_BRIDGE_JS = "/lib/maplibre-gl-leaflet/leaflet-maplibre-gl.js";
     const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261130-promap-dark-v20";
+
+    // Day or night map (M7): ?theme=day|night|auto from the phone's setting, else the choice kept
+    // in this browser; "auto" is the day style from 7 to 19 h. Both style files are named here so
+    // the phone's offline copy of the page keeps both.
+    const LOCAL_DAY_MAP_STYLE = "/styles/promap-day.json?v=20261208-promap-day-v1";
+
+    function chosenMapStyle() {
+        let theme = "night";
+        try {
+            theme = new URLSearchParams(window.location.search).get("theme") || window.localStorage.getItem("promap.mapTheme") || "night";
+        } catch {
+            // no storage (private mode): night
+        }
+
+        const hour = new Date().getHours();
+        const day = theme === "day" || (theme === "auto" && hour >= 7 && hour < 19);
+        document.documentElement.dataset.mapTheme = day ? "day" : "night";
+        return day ? LOCAL_DAY_MAP_STYLE : LOCAL_MAP_STYLE;
+    }
     const DEFAULT_ARCHIVE_URL = "/maps/europe.pmtiles";
     const LOCAL_MAPLIBRE_CSS_ID = "promap-shared-maplibre-css";
 
@@ -160,7 +179,7 @@
     let rawStylePromise = null;
 
     async function buildStyle(archiveUrl) {
-        rawStylePromise ??= fetch(LOCAL_MAP_STYLE, {
+        rawStylePromise ??= fetch(chosenMapStyle(), {
             credentials: "same-origin",
             cache: "no-store",
             headers: {

@@ -18,7 +18,7 @@ public sealed class MobileServerEndpointService
 
     public string CurrentApiBaseUrl { get; private set; }
 
-    public string NavigationUrl => CreateUri("navigation?embedded=1&mobile=1").AbsoluteUri;
+    public string NavigationUrl => CreateUri($"navigation?embedded=1&mobile=1&theme={AppSettings.MapTheme}").AbsoluteUri;
 
     /// <summary>
     /// Creates an absolute URI for the currently configured mobile server endpoint.

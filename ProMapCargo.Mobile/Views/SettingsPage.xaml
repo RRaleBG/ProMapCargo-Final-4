@@ -119,6 +119,24 @@
                                 SemanticProperties.Description="Ekran uvek uključen"
                                 VerticalOptions="Center" />
                         </Grid>
+                        <BoxView Style="{StaticResource PmDivider}" />
+                        <Grid
+                            Padding="0,12"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Izgled mape" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Dnevna mapa se bolje vidi na suncu." />
+                            </VerticalStackLayout>
+                            <Picker
+                                Grid.Column="1"
+                                ItemsSource="{Binding MapThemes}"
+                                MinimumWidthRequest="170"
+                                SelectedIndex="{Binding MapThemeIndex}"
+                                SemanticProperties.Description="Izgled mape"
+                                TextColor="{StaticResource TextPrimary}"
+                                VerticalOptions="Center" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

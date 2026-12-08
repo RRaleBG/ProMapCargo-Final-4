@@ -6,6 +6,14 @@ public static class AppSettings
     private const string ShareLocationKey = "settings.share_location";
     private const string KeepScreenOnKey = "settings.keep_screen_on";
     private const string VoiceGuidanceKey = "settings.voice_guidance";
+    private const string MapThemeKey = "settings.map_theme";
+
+    /// <summary>Map colours: "night" (dark, default), "day" (light) or "auto" (day from 7 to 19 h).</summary>
+    public static string MapTheme
+    {
+        get => Preferences.Default.Get(MapThemeKey, "night");
+        set => Preferences.Default.Set(MapThemeKey, value is "day" or "auto" ? value : "night");
+    }
 
     /// <summary>Send the truck's position to dispatch while a trip is running.</summary>
     public static bool ShareLocation

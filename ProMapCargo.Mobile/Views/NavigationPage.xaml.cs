@@ -352,7 +352,10 @@ public partial class MobileNavigationPage : ContentPage
                 _ => "🛂",
             };
             var ahead = item.AheadMeters < 1000 ? $"{item.AheadMeters:0} m" : $"{item.AheadMeters / 1000:0} km";
-            return $"{glyph} {item.Place.Name} · za {ahead}";
+            // Time at a truck's average of 70 km/h on the way (M4).
+            var minutes = (int)Math.Round(item.AheadMeters / 1000 / 70 * 60);
+            var time = minutes < 60 ? $"~{Math.Max(1, minutes)} min" : $"~{minutes / 60} h {minutes % 60:00} min";
+            return $"{glyph} {item.Place.Name} · za {ahead} ({time})";
         }).ToArray();
 
         var choice = await DisplayActionSheetAsync("Duž rute", "Zatvori", null, lines);

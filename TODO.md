@@ -83,10 +83,10 @@ Phone:
 - [ ] M1 Push (FCM) for messages and alerts with the app closed (needs a Firebase project).
 - [x] (2026-12-08) M2 Pre-trip check: phone page "Provera vozila" (11 items, note per problem, damage photos, odometer; kept without signal in VehicleCheckQueue), asked once a day at "Započni turu" (can be skipped) and as a home tile; server `vehicle_checks`, a problem opens a vehicle fault and a `VehicleDefect` alert; web Vozila · Detalji "Provere pre polaska". In the next release build; not tried with a driver account yet.
 - [x] (2026-12-07) M3 Driving and rest time by EU 561/2006: `OfflineRouting/DrivingRules` (4 h 30 / 45 or 15+30, 9 h and 10 h twice a week since the last 9-h rest, 56 h a week, 90 h in two weeks, weekly rest 6 x 24 h after the last 24-h rest; 7 tests); `DrivingTimeTracker` keeps 15 days of driving stretches, the "Vožnja" card shows time to the break and left today, details list all limits, a phone notification 15 min before and when exceeded. In the next release build.
-- [ ] M4 Truck parking and fuel stations along the route (from the place index), with distance and time left.
+- [x] M4 Truck parking and fuel stations along the route: already in the app ("Duž rute" in navigation, from the offline place index); (2026-12-08) the time to each place (~70 km/h) added to the distance.
 - [ ] M5 Lanes, exit numbers, speed limits on the phones: rebuild the offline packages (data, hours).
 - [x] M6 Fleet live for dispatch: already in the app ("Flota uživo", FleetMapPage: map, list with filter, details in place, every 15 s).
-- [ ] M7 Day map style; voice when the developer wants it.
+- [x] (2026-12-08) M7 Day map style: `wwwroot/styles/promap-day.json` made from the dark style by `scripts/make-day-style.py` (run again after the dark style changes); the map scripts take `?theme=day|night|auto` (auto: day 7-19 h) or the browser's choice; phone Podešavanja · "Izgled mape" (Noćna / Dnevna / Automatski). Seen rendered in the browser; on the phone in the next release build. Voice: already on (Podešavanja · Glasovno navođenje).
 - [ ] M8 Fingerprint unlock of the app; languages for foreign drivers (English first).
 Engineering:
 - [ ] E1 CI on GitHub (build, tests, vulnerable packages, Android build); E2 global.json + Directory.Build.props; E3 authorization and integration tests; E4 structured logs; E5 split the largest files.
