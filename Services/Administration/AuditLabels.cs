@@ -34,6 +34,8 @@ public static class AuditLabels
         ["Order.Create"] = "Nalog za prevoz napravljen",
         ["Order.Delivered"] = "Nalog za prevoz isporučen",
         ["Customer.Create"] = "Klijent dodat",
+        ["Geofence.Arrive"] = "Dolazak na stanicu (po poziciji)",
+        ["Geofence.Leave"] = "Odlazak sa stanice (po poziciji)",
         ["Driver.VehicleCheck"] = "Provera vozila pre polaska",
         ["Invoice.Create"] = "Faktura izdata",
         ["Order.TrackingLink"] = "Link za praćenje poslat klijentu",

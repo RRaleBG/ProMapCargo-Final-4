@@ -140,6 +140,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<MobileErrorCleanupService>();
         services.AddHostedService<DataRetentionService>();
         services.AddHostedService<MaintenanceReminderService>();
+        services.AddHostedService<GeofenceService>();
 
         return services;
     }
