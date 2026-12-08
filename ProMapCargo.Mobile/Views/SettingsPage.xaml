@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.SettingsPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:SettingsViewModel"
-    Title="Podešavanja"
+    Title="{loc:T Text='Podešavanja'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <ScrollView>
@@ -18,19 +19,19 @@
                 <ImageButton
                     BackgroundColor="{StaticResource SurfaceOverlay}"
                     Command="{Binding BackCommand}"
-                    SemanticProperties.Description="Nazad"
+                    SemanticProperties.Description="{loc:T Text='Nazad'}"
                     Source="ic_back.svg"
                     Style="{StaticResource PmMapFloatingButton}" />
                 <Label
                     Grid.Column="1"
                     Style="{StaticResource PmPageTitleLabel}"
-                    Text="Podešavanja"
+                    Text="{loc:T Text='Podešavanja'}"
                     VerticalOptions="Center" />
             </Grid>
 
             <!--  Account  -->
             <VerticalStackLayout Spacing="8">
-                <Label Style="{StaticResource PmSectionCaption}" Text="Nalog" />
+                <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Nalog'}" />
                 <Border Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="14">
                         <Grid ColumnDefinitions="48,*" ColumnSpacing="14">
@@ -60,19 +61,19 @@
                             Clicked="OnLogoutClicked"
                             IsVisible="{Binding IsSignedIn}"
                             Style="{StaticResource PmDangerButton}"
-                            Text="Odjavi se" />
+                            Text="{loc:T Text='Odjavi se'}" />
                         <Button
                             Command="{Binding SignInCommand}"
                             IsVisible="{Binding IsSignedOut}"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Prijavi se" />
+                            Text="{loc:T Text='Prijavi se'}" />
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
 
             <!--  Position and navigation  -->
             <VerticalStackLayout Spacing="8">
-                <Label Style="{StaticResource PmSectionCaption}" Text="Lokacija i navigacija" />
+                <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Lokacija i navigacija'}" />
                 <Border Padding="16,4" Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout>
                         <Grid
@@ -80,13 +81,13 @@
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Šalji lokaciju dispečeru" />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Šalji lokaciju dispečeru'}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding LocationStatusText}" />
                             </VerticalStackLayout>
                             <Switch
                                 Grid.Column="1"
                                 IsToggled="{Binding ShareLocation}"
-                                SemanticProperties.Description="Šalji lokaciju dispečeru"
+                                SemanticProperties.Description="{loc:T Text='Šalji lokaciju dispečeru'}"
                                 VerticalOptions="Center" />
                         </Grid>
                         <BoxView Style="{StaticResource PmDivider}" />
@@ -95,13 +96,13 @@
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Glasovno navođenje" />
-                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Izgovara manevre na srpskom tokom vožnje." />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Glasovno navođenje'}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Izgovara manevre na srpskom tokom vožnje.'}" />
                             </VerticalStackLayout>
                             <Switch
                                 Grid.Column="1"
                                 IsToggled="{Binding VoiceGuidance}"
-                                SemanticProperties.Description="Glasovno navođenje"
+                                SemanticProperties.Description="{loc:T Text='Glasovno navođenje'}"
                                 VerticalOptions="Center" />
                         </Grid>
                         <BoxView Style="{StaticResource PmDivider}" />
@@ -110,13 +111,13 @@
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Ekran uvek uključen" />
-                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Dok je aplikacija otvorena, ekran se ne gasi." />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Ekran uvek uključen'}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Dok je aplikacija otvorena, ekran se ne gasi.'}" />
                             </VerticalStackLayout>
                             <Switch
                                 Grid.Column="1"
                                 IsToggled="{Binding KeepScreenOn}"
-                                SemanticProperties.Description="Ekran uvek uključen"
+                                SemanticProperties.Description="{loc:T Text='Ekran uvek uključen'}"
                                 VerticalOptions="Center" />
                         </Grid>
                         <BoxView Style="{StaticResource PmDivider}" />
@@ -125,15 +126,15 @@
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Izgled mape" />
-                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Dnevna mapa se bolje vidi na suncu." />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Izgled mape'}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Dnevna mapa se bolje vidi na suncu.'}" />
                             </VerticalStackLayout>
                             <Picker
                                 Grid.Column="1"
                                 ItemsSource="{Binding MapThemes}"
                                 MinimumWidthRequest="170"
                                 SelectedIndex="{Binding MapThemeIndex}"
-                                SemanticProperties.Description="Izgled mape"
+                                SemanticProperties.Description="{loc:T Text='Izgled mape'}"
                                 TextColor="{StaticResource TextPrimary}"
                                 VerticalOptions="Center" />
                         </Grid>
@@ -143,13 +144,31 @@
                             ColumnDefinitions="*,Auto"
                             ColumnSpacing="12">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Otključavanje otiskom prsta" />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Otključavanje otiskom prsta'}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding BiometricLockDetail}" />
                             </VerticalStackLayout>
                             <Switch
                                 Grid.Column="1"
                                 IsToggled="{Binding BiometricLock}"
-                                SemanticProperties.Description="Otključavanje otiskom prsta"
+                                SemanticProperties.Description="{loc:T Text='Otključavanje otiskom prsta'}"
+                                VerticalOptions="Center" />
+                        </Grid>
+                        <BoxView Style="{StaticResource PmDivider}" />
+                        <Grid
+                            Padding="0,12"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Jezik'}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Jezik aplikacije; važi posle ponovnog otvaranja.'}" />
+                            </VerticalStackLayout>
+                            <Picker
+                                Grid.Column="1"
+                                ItemsSource="{Binding Languages}"
+                                MinimumWidthRequest="130"
+                                SelectedIndex="{Binding LanguageIndex}"
+                                SemanticProperties.Description="Jezik / Language"
+                                TextColor="{StaticResource TextPrimary}"
                                 VerticalOptions="Center" />
                         </Grid>
                     </VerticalStackLayout>
@@ -158,16 +177,16 @@
 
             <!--  Server  -->
             <VerticalStackLayout Spacing="8">
-                <Label Style="{StaticResource PmSectionCaption}" Text="Veza sa serverom" />
+                <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Veza sa serverom'}" />
                 <Border Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="12">
-                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Za telefon unesite LAN adresu računara, npr. http://192.168.1.10:8080/ (10.0.2.2 radi samo u emulatoru)." />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Za telefon unesite LAN adresu računara, npr. http://192.168.1.10:8080/ (10.0.2.2 radi samo u emulatoru).'}" />
                         <Border Padding="14,0" Style="{StaticResource PmFieldBorder}">
                             <Entry
                                 Keyboard="Url"
-                                Placeholder="http://192.168.1.10:8080/"
+                                Placeholder="{loc:T Text='http://192.168.1.10:8080/'}"
                                 ReturnCommand="{Binding SaveServerBaseUrlCommand}"
-                                SemanticProperties.Description="Adresa servera"
+                                SemanticProperties.Description="{loc:T Text='Adresa servera'}"
                                 Style="{StaticResource PmEntry}"
                                 Text="{Binding ServerBaseUrl}" />
                         </Border>
@@ -175,13 +194,13 @@
                             <Button
                                 Command="{Binding TestServerCommand}"
                                 Style="{StaticResource PmCardActionButton}"
-                                Text="Proveri vezu" />
+                                Text="{loc:T Text='Proveri vezu'}" />
                             <Button
                                 Grid.Column="1"
                                 Command="{Binding SaveServerBaseUrlCommand}"
                                 HeightRequest="44"
                                 Style="{StaticResource PmPrimaryButton}"
-                                Text="Sačuvaj" />
+                                Text="{loc:T Text='Sačuvaj'}" />
                         </Grid>
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding ServerStatusText}" />
                     </VerticalStackLayout>
@@ -190,13 +209,13 @@
 
             <!--  Offline data  -->
             <VerticalStackLayout Spacing="8">
-                <Label Style="{StaticResource PmSectionCaption}" Text="Rad bez interneta" />
+                <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Rad bez interneta'}" />
                 <Border Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="12">
                         <Button
                             Command="{Binding OpenMapManagementCommand}"
                             Style="{StaticResource PmSecondaryButton}"
-                            Text="Offline mape i paketi" />
+                            Text="{loc:T Text='Offline mape i paketi'}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <Label
                                 Style="{StaticResource PmRowDetailLabel}"
@@ -206,7 +225,7 @@
                                 Grid.Column="1"
                                 Command="{Binding ClearCacheCommand}"
                                 Style="{StaticResource PmGhostButton}"
-                                Text="Obriši" />
+                                Text="{loc:T Text='Obriši'}" />
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -215,12 +234,12 @@
             <Button
                 Clicked="OnReportProblemClicked"
                 Style="{StaticResource PmSecondaryButton}"
-                Text="Prijavi problem" />
+                Text="{loc:T Text='Prijavi problem'}" />
 
             <Button
                 Command="{Binding CheckUpdateCommand}"
                 Style="{StaticResource PmGhostButton}"
-                Text="Proveri ažuriranje" />
+                Text="{loc:T Text='Proveri ažuriranje'}" />
 
             <Label
                 HorizontalTextAlignment="Center"

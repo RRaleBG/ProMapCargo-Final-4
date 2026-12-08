@@ -5,11 +5,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.VehicleCheckPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:VehicleCheckViewModel"
-    Title="Provera vozila"
+    Title="{loc:T Text='Provera vozila'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -21,12 +22,12 @@
                     <ImageButton
                         BackgroundColor="{StaticResource SurfaceOverlay}"
                         Clicked="OnBackClicked"
-                        SemanticProperties.Description="Nazad"
+                        SemanticProperties.Description="{loc:T Text='Nazad'}"
                         Source="ic_back.svg"
                         Style="{StaticResource PmMapFloatingButton}" />
                     <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                        <Label Style="{StaticResource PmPageTitleLabel}" Text="Provera vozila" />
-                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Pre polaska: isključite kvačicu za ono što nije u redu." />
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Provera vozila'}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Pre polaska: isključite kvačicu za ono što nije u redu.'}" />
                     </VerticalStackLayout>
                 </Grid>
 
@@ -46,7 +47,7 @@
                                     <Entry
                                         IsVisible="{Binding HasProblem}"
                                         MaxLength="200"
-                                        Placeholder="Šta nije u redu?"
+                                        Placeholder="{loc:T Text='Šta nije u redu?'}"
                                         Style="{StaticResource PmEntry}"
                                         Text="{Binding Note}" />
                                 </VerticalStackLayout>
@@ -56,7 +57,7 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource PmSectionCaption}" Text="Slike oštećenja" />
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Slike oštećenja'}" />
                     <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding PhotosText}" />
                     <FlexLayout BindableLayout.ItemsSource="{Binding Photos}" Direction="Row" Wrap="Wrap">
                         <BindableLayout.ItemTemplate>
@@ -73,7 +74,7 @@
                                         CornerRadius="14"
                                         HeightRequest="28"
                                         HorizontalOptions="End"
-                                        SemanticProperties.Description="Ukloni sliku"
+                                        SemanticProperties.Description="{loc:T Text='Ukloni sliku'}"
                                         Text="✕"
                                         TextColor="White"
                                         VerticalOptions="Start"
@@ -86,23 +87,23 @@
                         Clicked="OnCameraClicked"
                         IsEnabled="{Binding CanAddPhoto}"
                         Style="{StaticResource PmSecondaryButton}"
-                        Text="Slikaj" />
+                        Text="{loc:T Text='Slikaj'}" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Kilometraža (nije obavezno)" />
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Kilometraža (nije obavezno)'}" />
                     <Border Style="{StaticResource PmFieldBorder}">
-                        <Entry Keyboard="Numeric" MaxLength="9" Placeholder="npr. 1050655" Style="{StaticResource PmEntry}" Text="{Binding Odometer}" />
+                        <Entry Keyboard="Numeric" MaxLength="9" Placeholder="{loc:T Text='npr. 1050655'}" Style="{StaticResource PmEntry}" Text="{Binding Odometer}" />
                     </Border>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="6">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Napomena" />
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Napomena'}" />
                     <Border Style="{StaticResource PmFieldBorder}">
                         <Editor
                             AutoSize="TextChanges"
                             MaxLength="500"
                             MinimumHeightRequest="70"
-                            Placeholder="Nije obavezno"
+                            Placeholder="{loc:T Text='Nije obavezno'}"
                             Text="{Binding Notes}"
                             TextColor="{StaticResource TextPrimary}" />
                     </Border>
@@ -120,7 +121,7 @@
                 Clicked="OnSendClicked"
                 IsEnabled="{Binding CanSend}"
                 Style="{StaticResource PmPrimaryButton}"
-                Text="Pošalji proveru" />
+                Text="{loc:T Text='Pošalji proveru'}" />
         </Border>
     </Grid>
 </ContentPage>

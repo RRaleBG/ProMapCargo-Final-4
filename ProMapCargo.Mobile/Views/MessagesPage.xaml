@@ -7,11 +7,12 @@
 <ContentPage
     x:Name="MessagesPageRoot"
     x:Class="ProMapCargo.Mobile.Views.MessagesPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MessagesViewModel"
-    Title="Poruke"
+    Title="{loc:T Text='Poruke'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="Auto,*,Auto">
@@ -20,7 +21,7 @@
             Padding="16,14,16,8"
             IsVisible="{Binding ShowListHeader}"
             Spacing="0">
-            <Label Style="{StaticResource PmPageTitleLabel}" Text="Poruke" />
+            <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Poruke'}" />
             <Label Style="{StaticResource PmRowDetailLabel}">
                 <Label.FormattedText>
                     <FormattedString>
@@ -42,7 +43,7 @@
             <ImageButton
                 BackgroundColor="{StaticResource SurfaceOverlay}"
                 Command="{Binding BackCommand}"
-                SemanticProperties.Description="Nazad"
+                SemanticProperties.Description="{loc:T Text='Nazad'}"
                 Source="ic_back.svg"
                 Style="{StaticResource PmMapFloatingButton}"
                 VerticalOptions="Center" />
@@ -86,7 +87,7 @@
                     <Image
                         Aspect="AspectFill"
                         IsVisible="{Binding HeaderHasPhoto}"
-                        SemanticProperties.Description="Fotografija"
+                        SemanticProperties.Description="{loc:T Text='Fotografija'}"
                         Source="{Binding HeaderPhotoPath}" />
                 </Grid>
             </Border>
@@ -108,12 +109,12 @@
                     <VerticalStackLayout Padding="0,0,0,8" Spacing="10">
                         <Border IsVisible="{Binding ShowSignIn}" Style="{StaticResource PmHeroBorder}">
                             <VerticalStackLayout Spacing="12">
-                                <Label Style="{StaticResource PmSectionTitleLabel}" Text="Prijavite se" />
-                                <Label Style="{StaticResource PmMutedLabel}" Text="Ovde šaljete poruke svima u firmi i dobijate njihove." />
+                                <Label Style="{StaticResource PmSectionTitleLabel}" Text="{loc:T Text='Prijavite se'}" />
+                                <Label Style="{StaticResource PmMutedLabel}" Text="{loc:T Text='Ovde šaljete poruke svima u firmi i dobijate njihove.'}" />
                                 <Button
                                     Command="{Binding SignInCommand}"
                                     Style="{StaticResource PmPrimaryButton}"
-                                    Text="Prijavi se" />
+                                    Text="{loc:T Text='Prijavi se'}" />
                             </VerticalStackLayout>
                         </Border>
 
@@ -129,8 +130,8 @@
                                     ClearButtonVisibility="WhileEditing"
                                     IsSpellCheckEnabled="False"
                                     IsTextPredictionEnabled="False"
-                                    Placeholder="Pretraži po imenu ili ulozi…"
-                                    SemanticProperties.Description="Pretraga korisnika"
+                                    Placeholder="{loc:T Text='Pretraži po imenu ili ulozi…'}"
+                                    SemanticProperties.Description="{loc:T Text='Pretraga korisnika'}"
                                     Style="{StaticResource PmEntry}"
                                     Text="{Binding Search}" />
                             </Border>
@@ -216,8 +217,8 @@
                                 </Border.GestureRecognizers>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <VerticalStackLayout Spacing="2">
-                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Ranije poruke (dispečing)" />
-                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Istorija razgovora sa dispečingom i obaveštenja o turi" />
+                                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Ranije poruke (dispečing)'}" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Istorija razgovora sa dispečingom i obaveštenja o turi'}" />
                                     </VerticalStackLayout>
                                     <Label Grid.Column="1" Style="{StaticResource PmChevronLabel}" />
                                 </Grid>
@@ -311,7 +312,7 @@
                     HeightRequest="48"
                     IsEnabled="{Binding IsSendingFile, Converter={StaticResource InvertedBoolConverter}}"
                     Padding="12"
-                    SemanticProperties.Description="Pošalji fotografiju, video, PDF ili lokaciju"
+                    SemanticProperties.Description="{loc:T Text='Pošalji fotografiju, video, PDF ili lokaciju'}"
                     Source="ic_attach.svg"
                     WidthRequest="48" />
                 <Border
@@ -322,10 +323,10 @@
                     <Entry
                         x:Name="DraftEntry"
                         MaxLength="2000"
-                        Placeholder="Poruka…"
+                        Placeholder="{loc:T Text='Poruka…'}"
                         ReturnCommand="{Binding SendCommand}"
                         ReturnType="Send"
-                        SemanticProperties.Description="Nova poruka"
+                        SemanticProperties.Description="{loc:T Text='Nova poruka'}"
                         Style="{StaticResource PmEntry}"
                         Text="{Binding Draft}" />
                 </Border>
@@ -335,7 +336,7 @@
                     Command="{Binding SendCommand}"
                     HeightRequest="48"
                     Style="{StaticResource PmPrimaryButton}"
-                    Text="Pošalji" />
+                    Text="{loc:T Text='Pošalji'}" />
             </Grid>
         </Border>
     </Grid>

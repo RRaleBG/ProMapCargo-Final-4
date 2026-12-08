@@ -5,13 +5,14 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.DeliveryProofPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:Name="ProofPageRoot"
     x:DataType="vm:DeliveryProofViewModel"
-    Title="Dokaz isporuke"
+    Title="{loc:T Text='Dokaz isporuke'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -26,18 +27,18 @@
                     <ImageButton
                         BackgroundColor="{StaticResource SurfaceOverlay}"
                         Clicked="OnBackClicked"
-                        SemanticProperties.Description="Nazad"
+                        SemanticProperties.Description="{loc:T Text='Nazad'}"
                         Source="ic_back.svg"
                         Style="{StaticResource PmMapFloatingButton}" />
                     <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
-                        <Label Style="{StaticResource PmPageTitleLabel}" Text="Dokaz isporuke" />
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Dokaz isporuke'}" />
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StopTitle}" />
                     </VerticalStackLayout>
                 </Grid>
 
                 <!--  Photos of the documents  -->
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource PmSectionCaption}" Text="Slike dokumenta (CMR, otpremnica)" />
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Slike dokumenta (CMR, otpremnica)'}" />
                     <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding PhotosText}" />
                     <FlexLayout
                         AlignContent="Start"
@@ -58,7 +59,7 @@
                                         CornerRadius="14"
                                         HeightRequest="28"
                                         HorizontalOptions="End"
-                                        SemanticProperties.Description="Ukloni sliku"
+                                        SemanticProperties.Description="{loc:T Text='Ukloni sliku'}"
                                         Text="✕"
                                         TextColor="White"
                                         VerticalOptions="Start"
@@ -72,13 +73,13 @@
                             Clicked="OnCameraClicked"
                             IsEnabled="{Binding CanAddPhoto}"
                             Style="{StaticResource PmSecondaryButton}"
-                            Text="Slikaj" />
+                            Text="{loc:T Text='Slikaj'}" />
                         <Button
                             Grid.Column="1"
                             Clicked="OnGalleryClicked"
                             IsEnabled="{Binding CanAddPhoto}"
                             Style="{StaticResource PmSecondaryButton}"
-                            Text="Iz galerije" />
+                            Text="{loc:T Text='Iz galerije'}" />
                     </Grid>
                 </VerticalStackLayout>
 
@@ -87,39 +88,39 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label
                             Style="{StaticResource PmSectionCaption}"
-                            Text="Potpis primaoca"
+                            Text="{loc:T Text='Potpis primaoca'}"
                             VerticalOptions="Center" />
                         <Button
                             Grid.Column="1"
                             Clicked="OnClearSignatureClicked"
                             Style="{StaticResource PmGhostButton}"
-                            Text="Obriši potpis" />
+                            Text="{loc:T Text='Obriši potpis'}" />
                     </Grid>
                     <Border StrokeShape="RoundRectangle 12" StrokeThickness="0">
                         <views:SignaturePad x:Name="Signature" />
                     </Border>
-                    <Label Style="{StaticResource PmRowDetailLabel}" Text="Primalac se potpisuje prstom u belom polju." />
+                    <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Primalac se potpisuje prstom u belom polju.'}" />
                 </VerticalStackLayout>
 
                 <!--  Recipient and note  -->
                 <VerticalStackLayout Spacing="6">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Ime i prezime primaoca" />
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Ime i prezime primaoca'}" />
                     <Border Style="{StaticResource PmFieldBorder}">
                         <Entry
                             MaxLength="120"
-                            Placeholder="npr. Marko Marković"
+                            Placeholder="{loc:T Text='npr. Marko Marković'}"
                             Style="{StaticResource PmEntry}"
                             Text="{Binding RecipientName}" />
                     </Border>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="6">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Napomena (oštećenja, manjak, vreme čekanja)" />
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Napomena (oštećenja, manjak, vreme čekanja)'}" />
                     <Border Style="{StaticResource PmFieldBorder}">
                         <Editor
                             AutoSize="TextChanges"
                             MaxLength="1000"
                             MinimumHeightRequest="80"
-                            Placeholder="Nije obavezno"
+                            Placeholder="{loc:T Text='Nije obavezno'}"
                             Text="{Binding Notes}"
                             TextColor="{StaticResource TextPrimary}" />
                     </Border>
@@ -137,7 +138,7 @@
                 Clicked="OnSendClicked"
                 IsEnabled="{Binding CanSend}"
                 Style="{StaticResource PmPrimaryButton}"
-                Text="Pošalji dokaz isporuke" />
+                Text="{loc:T Text='Pošalji dokaz isporuke'}" />
         </Border>
     </Grid>
 </ContentPage>

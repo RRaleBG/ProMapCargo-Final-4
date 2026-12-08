@@ -16,6 +16,9 @@ public static class MauiProgram
         ThreadPool.GetMinThreads(out var workerThreads, out var ioThreads);
         ThreadPool.SetMinThreads(Math.Max(workerThreads, 24), Math.Max(ioThreads, 24));
 
+        // The language before any page is created (pages read their texts in XAML).
+        Localization.Loc.Initialize();
+
         var builder = MauiApp.CreateBuilder();
 
         builder

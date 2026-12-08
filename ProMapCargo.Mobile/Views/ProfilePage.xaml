@@ -2,11 +2,12 @@
 <!--  Profil: the driver, documents with expiry, vehicle, trips done, account (tab).  -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.ProfilePage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:ProfileViewModel"
-    Title="Profil"
+    Title="{loc:T Text='Profil'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <RefreshView
@@ -56,7 +57,7 @@
                             Command="{Binding SignInCommand}"
                             IsVisible="{Binding ShowSignIn}"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Prijavi se" />
+                            Text="{loc:T Text='Prijavi se'}" />
 
                         <!--  Trips done  -->
                         <Grid
@@ -66,7 +67,7 @@
                             <Border Padding="12,10" Style="{StaticResource PmCardInnerBorder}">
                                 <VerticalStackLayout Spacing="0">
                                     <Label Style="{StaticResource PmValueLabel}" Text="{Binding CompletedThisMonthText}" />
-                                    <Label Style="{StaticResource PmCaptionLabel}" Text="Tura ovog meseca" />
+                                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Tura ovog meseca'}" />
                                 </VerticalStackLayout>
                             </Border>
                             <Border
@@ -75,7 +76,7 @@
                                 Style="{StaticResource PmCardInnerBorder}">
                                 <VerticalStackLayout Spacing="0">
                                     <Label Style="{StaticResource PmValueLabel}" Text="{Binding CompletedTripsText}" />
-                                    <Label Style="{StaticResource PmCaptionLabel}" Text="Ukupno tura" />
+                                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Ukupno tura'}" />
                                 </VerticalStackLayout>
                             </Border>
                         </Grid>
@@ -89,7 +90,7 @@
                 <!--  Documents  -->
                 <VerticalStackLayout IsVisible="{Binding HasProfile}" Spacing="8">
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Style="{StaticResource PmSectionCaption}" Text="Dokumenti" />
+                        <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Dokumenti'}" />
                         <Border
                             Grid.Column="1"
                             Padding="8,3"
@@ -157,7 +158,7 @@
 
                 <!--  Vehicle  -->
                 <VerticalStackLayout IsVisible="{Binding HasVehicle}" Spacing="8">
-                    <Label Style="{StaticResource PmSectionCaption}" Text="Vozilo" />
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Vozilo'}" />
                     <Border Padding="14,12" Style="{StaticResource PmCardBorder}">
                         <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
                             <Border Style="{StaticResource PmRowIcon}">
@@ -176,7 +177,7 @@
 
                 <!--  Account  -->
                 <VerticalStackLayout Spacing="8">
-                    <Label Style="{StaticResource PmSectionCaption}" Text="Aplikacija" />
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Aplikacija'}" />
                     <Border Padding="14,2" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout>
                             <Grid
@@ -189,14 +190,14 @@
                                 <Label
                                     Grid.Column="1"
                                     Style="{StaticResource PmRowTitleLabel}"
-                                    Text="Podešavanja"
+                                    Text="{loc:T Text='Podešavanja'}"
                                     VerticalOptions="Center" />
                                 <Label Grid.Column="2" Style="{StaticResource PmChevronLabel}" />
                                 <Button
                                     Grid.ColumnSpan="3"
                                     Margin="0,-12"
                                     Command="{Binding OpenSettingsCommand}"
-                                    SemanticProperties.Description="Podešavanja"
+                                    SemanticProperties.Description="{loc:T Text='Podešavanja'}"
                                     Style="{StaticResource PmTapTarget}" />
                             </Grid>
                             <BoxView Style="{StaticResource PmDivider}" />
@@ -210,14 +211,14 @@
                                 <Label
                                     Grid.Column="1"
                                     Style="{StaticResource PmRowTitleLabel}"
-                                    Text="Offline mape"
+                                    Text="{loc:T Text='Offline mape'}"
                                     VerticalOptions="Center" />
                                 <Label Grid.Column="2" Style="{StaticResource PmChevronLabel}" />
                                 <Button
                                     Grid.ColumnSpan="3"
                                     Margin="0,-12"
                                     Command="{Binding OpenMapsCommand}"
-                                    SemanticProperties.Description="Offline mape"
+                                    SemanticProperties.Description="{loc:T Text='Offline mape'}"
                                     Style="{StaticResource PmTapTarget}" />
                             </Grid>
                         </VerticalStackLayout>
@@ -226,7 +227,7 @@
                         Clicked="OnLogoutClicked"
                         IsVisible="{Binding IsSignedIn}"
                         Style="{StaticResource PmDangerButton}"
-                        Text="Odjavi se" />
+                        Text="{loc:T Text='Odjavi se'}" />
                     <Label
                         HorizontalTextAlignment="Center"
                         Style="{StaticResource PmRowDetailLabel}"

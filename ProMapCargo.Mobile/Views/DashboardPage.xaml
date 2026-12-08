@@ -8,12 +8,13 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.DashboardPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:services="clr-namespace:ProMapCargo.Mobile.Services"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:DashboardViewModel"
-    Title="Operacije"
+    Title="{loc:T Text='Operacije'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
 
@@ -92,7 +93,7 @@
                         Clicked="OnOpenSettingsClicked"
                         CornerRadius="22"
                         HeightRequest="44"
-                        SemanticProperties.Description="Podešavanja"
+                        SemanticProperties.Description="{loc:T Text='Podešavanja'}"
                         Source="ic_settings.svg"
                         VerticalOptions="Center"
                         WidthRequest="44" />
@@ -103,7 +104,7 @@
                     Padding="18,0"
                     BackgroundColor="{StaticResource SurfaceOverlay}"
                     HeightRequest="56"
-                    SemanticProperties.Description="Kuda idemo? Planiraj rutu"
+                    SemanticProperties.Description="{loc:T Text='Kuda idemo? Planiraj rutu'}"
                     Stroke="{StaticResource StrokeStrong}"
                     StrokeShape="RoundRectangle 28"
                     StrokeThickness="1">
@@ -119,7 +120,7 @@
                             Grid.Column="1"
                             FontFamily="OpenSansSemibold"
                             FontSize="17"
-                            Text="Kuda idemo?"
+                            Text="{loc:T Text='Kuda idemo?'}"
                             TextColor="{StaticResource TextSecondary}"
                             VerticalOptions="Center" />
                         <Label Grid.Column="2" Style="{StaticResource PmChevronLabel}" />
@@ -127,7 +128,7 @@
                             Grid.ColumnSpan="3"
                             Margin="-18,0"
                             Clicked="OnSearchClicked"
-                            SemanticProperties.Description="Kuda idemo? Planiraj rutu"
+                            SemanticProperties.Description="{loc:T Text='Kuda idemo? Planiraj rutu'}"
                             Style="{StaticResource PmTapTarget}" />
                     </Grid>
                 </Border>
@@ -198,13 +199,13 @@
                 <!--  Not signed in  -->
                 <Border IsVisible="{Binding ShowSignIn}" Style="{StaticResource PmHeroBorder}">
                     <VerticalStackLayout Spacing="12">
-                        <Label Style="{StaticResource PmHeroCaptionLabel}" Text="Moja tura" />
-                        <Label Style="{StaticResource PmSectionTitleLabel}" Text="Prijavite se kao vozač" />
-                        <Label Style="{StaticResource PmMutedLabel}" Text="Posle prijave ovde su vaša tura i stanice, a dispečer vidi gde je kamion. Navigacija i offline mape rade i bez prijave." />
+                        <Label Style="{StaticResource PmHeroCaptionLabel}" Text="{loc:T Text='Moja tura'}" />
+                        <Label Style="{StaticResource PmSectionTitleLabel}" Text="{loc:T Text='Prijavite se kao vozač'}" />
+                        <Label Style="{StaticResource PmMutedLabel}" Text="{loc:T Text='Posle prijave ovde su vaša tura i stanice, a dispečer vidi gde je kamion. Navigacija i offline mape rade i bez prijave.'}" />
                         <Button
                             Command="{Binding SignInCommand}"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Prijavi se" />
+                            Text="{loc:T Text='Prijavi se'}" />
                     </VerticalStackLayout>
                 </Border>
 
@@ -227,8 +228,8 @@
                             <Image HeightRequest="20" Source="ic_tab_operations.svg" WidthRequest="20" />
                         </Border>
                         <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label Style="{StaticResource PmRowTitleLabel}" Text="Nemate dodeljenu turu" />
-                            <Label Style="{StaticResource PmRowDetailLabel}" Text="Kad vam dispečer dodeli turu, pojaviće se ovde. Povucite nadole za osvežavanje." />
+                            <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Nemate dodeljenu turu'}" />
+                            <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Kad vam dispečer dodeli turu, pojaviće se ovde. Povucite nadole za osvežavanje.'}" />
                         </VerticalStackLayout>
                     </Grid>
                 </Border>
@@ -330,13 +331,13 @@
                                     <Button
                                         Clicked="OnRejectRouteClicked"
                                         Style="{StaticResource PmDangerButton}"
-                                        Text="Odbij" />
+                                        Text="{loc:T Text='Odbij'}" />
                                     <Button
                                         Grid.Column="1"
                                         Clicked="OnAcceptRouteClicked"
                                         HeightRequest="44"
                                         Style="{StaticResource PmPrimaryButton}"
-                                        Text="Prihvati" />
+                                        Text="{loc:T Text='Prihvati'}" />
                                 </Grid>
                             </VerticalStackLayout>
                         </Border>
@@ -346,7 +347,7 @@
                             Clicked="OnStartTripClicked"
                             IsVisible="{Binding IsTripPlanned}"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Započni turu" />
+                            Text="{loc:T Text='Započni turu'}" />
 
                         <!--  Next stop  -->
                         <Border
@@ -355,7 +356,7 @@
                             Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="12">
                                 <VerticalStackLayout Spacing="2">
-                                    <Label Style="{StaticResource PmCaptionLabel}" Text="Sledeća stanica" />
+                                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Sledeća stanica'}" />
                                     <Label
                                         FontFamily="OpenSansSemibold"
                                         FontSize="17"
@@ -369,7 +370,7 @@
                                         Command="{Binding NavigateToNextStopCommand}"
                                         IsEnabled="{Binding CanNavigateToNextStop}"
                                         Style="{StaticResource PmCardActionButton}"
-                                        Text="Navigacija" />
+                                        Text="{loc:T Text='Navigacija'}" />
                                     <Button
                                         Grid.Column="1"
                                         Clicked="OnNextStopActionClicked"
@@ -480,29 +481,29 @@
                                 Grid.Column="1"
                                 Clicked="OnIncidentClicked"
                                 Style="{StaticResource PmDangerButton}"
-                                Text="Incident" />
+                                Text="{loc:T Text='Incident'}" />
                             <Button
                                 Grid.Column="2"
                                 Command="{Binding CallDispatchCommand}"
                                 Style="{StaticResource PmCardActionButton}"
-                                Text="Dispečer" />
+                                Text="{loc:T Text='Dispečer'}" />
                         </Grid>
 
                         <Button
                             Clicked="OnAddExpenseClicked"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Dodaj trošak ture" />
+                            Text="{loc:T Text='Dodaj trošak ture'}" />
 
                         <Border Padding="14,12" Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="NAPOMENE" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='NAPOMENE'}" />
                                 <Label Style="{StaticResource PmBodyLabel}" Text="{Binding TripNotesText}" />
                             </VerticalStackLayout>
                         </Border>
 
                         <Border Padding="14,12" Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="Troškovi i zarada" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Troškovi i zarada'}" />
                                 <Label Style="{StaticResource PmBodyLabel}" Text="{Binding TripFinancialSummary}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding TripEarningsSummary}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding CostLedgerSummary}" />
@@ -511,7 +512,7 @@
 
                         <Border Padding="14,12" Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="EU 90/180" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='EU 90/180'}" />
                                 <Label Style="{StaticResource PmBodyLabel}" Text="{Binding EuStaySummary}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding EuStayDetailText}" />
                             </VerticalStackLayout>
@@ -519,10 +520,10 @@
 
                         <Border Padding="14,12" Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="8">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="Moje ture" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Moje ture'}" />
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding DriverTrips}" Spacing="10">
                                     <BindableLayout.EmptyView>
-                                        <Label Style="{StaticResource PmBodyLabel}" Text="Nema evidentiranih tura za ovog vozača." />
+                                        <Label Style="{StaticResource PmBodyLabel}" Text="{loc:T Text='Nema evidentiranih tura za ovog vozača.'}" />
                                     </BindableLayout.EmptyView>
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="vm:DriverTripListItem">
@@ -538,13 +539,13 @@
                                                         <Label Style="{StaticResource PmBodyLabel}" Text="{Binding Route}" />
                                                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding TimelineText}" />
                                                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding FinancialText}" />
-                                                        <Label IsVisible="{Binding IsCurrent}" Style="{StaticResource PmAccentLabel}" Text="Aktivna tura na početnoj strani" />
+                                                        <Label IsVisible="{Binding IsCurrent}" Style="{StaticResource PmAccentLabel}" Text="{loc:T Text='Aktivna tura na početnoj strani'}" />
                                                     </VerticalStackLayout>
                                                     <Button
                                                         Command="{Binding OpenTripDetailsCommand}"
                                                         CommandParameter="{Binding .}"
                                                         Margin="-12,-10"
-                                                        SemanticProperties.Description="Otvori detalje ture"
+                                                        SemanticProperties.Description="{loc:T Text='Otvori detalje ture'}"
                                                         Style="{StaticResource PmTapTarget}" />
                                                 </Grid>
                                             </Border>
@@ -556,7 +557,7 @@
 
                         <Border Padding="14,12" Style="{StaticResource PmCardInnerBorder}">
                             <VerticalStackLayout Spacing="6">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="Vozilo i popravke" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Vozilo i popravke'}" />
                                 <Label Style="{StaticResource PmBodyLabel}" Text="{Binding VehicleRepairsSummary}" />
                             </VerticalStackLayout>
                         </Border>
@@ -587,14 +588,14 @@
 
                 <!--  Recent destinations: one tap routes there from the current position  -->
                 <VerticalStackLayout Spacing="6">
-                    <Label Style="{StaticResource PmSectionCaption}" Text="Nedavno" />
+                    <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Nedavno'}" />
                     <Border Padding="14,2" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Recents}">
                             <BindableLayout.EmptyView>
                                 <Label
                                     Padding="0,12"
                                     Style="{StaticResource PmRowDetailLabel}"
-                                    Text="Odredišta do kojih napravite rutu pojaviće se ovde." />
+                                    Text="{loc:T Text='Odredišta do kojih napravite rutu pojaviće se ovde.'}" />
                             </BindableLayout.EmptyView>
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="services:RecentDestination">
@@ -636,7 +637,7 @@
                             Grid.Column="1"
                             Spacing="0"
                             VerticalOptions="Center">
-                            <Label Style="{StaticResource PmRowTitleLabel}" Text="Profil kamiona" />
+                            <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Profil kamiona'}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding TruckProfileText}" />
                         </VerticalStackLayout>
                         <Border
@@ -660,7 +661,7 @@
                             Grid.Column="1"
                             Spacing="0"
                             VerticalOptions="Center">
-                            <Label Style="{StaticResource PmRowTitleLabel}" Text="Zabrane vožnje" />
+                            <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Zabrane vožnje'}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding TruckBansSummary}" />
                         </VerticalStackLayout>
                         <Border
@@ -683,7 +684,7 @@
                             Grid.ColumnSpan="3"
                             Margin="-14,-12"
                             Clicked="OnTruckBansClicked"
-                            SemanticProperties.Description="Zabrane vožnje kamiona"
+                            SemanticProperties.Description="{loc:T Text='Zabrane vožnje kamiona'}"
                             Style="{StaticResource PmTapTarget}" />
                     </Grid>
                 </Border>

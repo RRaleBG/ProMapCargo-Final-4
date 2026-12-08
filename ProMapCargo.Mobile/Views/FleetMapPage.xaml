@@ -8,10 +8,11 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.FleetMapPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
-    Title="Flota uživo"
+    Title="{loc:T Text='Flota uživo'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -23,18 +24,18 @@
             <ImageButton
                 BackgroundColor="{StaticResource SurfaceOverlay}"
                 Clicked="OnBackClicked"
-                SemanticProperties.Description="Nazad"
+                SemanticProperties.Description="{loc:T Text='Nazad'}"
                 Source="ic_back.svg"
                 Style="{StaticResource PmMapFloatingButton}" />
             <VerticalStackLayout
                 Grid.Column="1"
                 Spacing="0"
                 VerticalOptions="Center">
-                <Label Style="{StaticResource PmPageTitleLabel}" Text="Flota uživo" />
+                <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Flota uživo'}" />
                 <Label
                     x:Name="StatusLabel"
                     Style="{StaticResource PmRowDetailLabel}"
-                    Text="Učitavanje vozila…" />
+                    Text="{loc:T Text='Učitavanje vozila…'}" />
             </VerticalStackLayout>
         </Grid>
 
@@ -56,25 +57,25 @@
                     Clicked="OnFilterClicked"
                     CommandParameter="all"
                     Style="{StaticResource PmChipButton}"
-                    Text="Sva" />
+                    Text="{loc:T Text='Sva'}" />
                 <Button
                     x:Name="FilterMoving"
                     Clicked="OnFilterClicked"
                     CommandParameter="moving"
                     Style="{StaticResource PmChipButton}"
-                    Text="Vozi" />
+                    Text="{loc:T Text='Vozi'}" />
                 <Button
                     x:Name="FilterStopped"
                     Clicked="OnFilterClicked"
                     CommandParameter="stopped"
                     Style="{StaticResource PmChipButton}"
-                    Text="Stoji" />
+                    Text="{loc:T Text='Stoji'}" />
                 <Button
                     x:Name="FilterOffline"
                     Clicked="OnFilterClicked"
                     CommandParameter="offline"
                     Style="{StaticResource PmChipButton}"
-                    Text="Bez signala" />
+                    Text="{loc:T Text='Bez signala'}" />
             </HorizontalStackLayout>
         </ScrollView>
 
@@ -88,7 +89,7 @@
                     Padding="0,16"
                     HorizontalTextAlignment="Center"
                     Style="{StaticResource PmRowDetailLabel}"
-                    Text="Nema vozila za ovaj filter." />
+                    Text="{loc:T Text='Nema vozila za ovaj filter.'}" />
             </CollectionView.EmptyView>
             <CollectionView.ItemsLayout>
                 <LinearItemsLayout ItemSpacing="8" Orientation="Vertical" />
@@ -163,17 +164,17 @@
                                         Clicked="OnCallClicked"
                                         IsVisible="{Binding CanCall}"
                                         Style="{StaticResource PmCardActionButton}"
-                                        Text="Pozovi" />
+                                        Text="{loc:T Text='Pozovi'}" />
                                     <Button
                                         Clicked="OnTripClicked"
                                         IsVisible="{Binding HasTrip}"
                                         Style="{StaticResource PmCardActionButton}"
-                                        Text="Tura" />
+                                        Text="{loc:T Text='Tura'}" />
                                     <Button
                                         Clicked="OnShowOnMapClicked"
                                         IsVisible="{Binding HasPosition}"
                                         Style="{StaticResource PmCardActionButton}"
-                                        Text="Na mapi" />
+                                        Text="{loc:T Text='Na mapi'}" />
                                 </HorizontalStackLayout>
                                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Details}" Spacing="0">
                                     <BindableLayout.ItemTemplate>

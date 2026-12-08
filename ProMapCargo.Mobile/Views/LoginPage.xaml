@@ -6,11 +6,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.LoginPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:LoginViewModel"
-    Title="Prijava"
+    Title="{loc:T Text='Prijava'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -33,7 +34,7 @@
                     <Image
                         HeightRequest="84"
                         HorizontalOptions="Center"
-                        SemanticProperties.Description="ProMap Cargo"
+                        SemanticProperties.Description="{loc:T Text='ProMap Cargo'}"
                         Source="brand_truck.svg"
                         WidthRequest="84">
                         <Image.GestureRecognizers>
@@ -50,35 +51,35 @@
                         SemanticProperties.HeadingLevel="Level1">
                         <Label.FormattedText>
                             <FormattedString>
-                                <Span Text="ProMap " TextColor="#F0FDF8" />
-                                <Span Text="Cargo" TextColor="#34D399" />
+                                <Span Text="{loc:T Text='ProMap '}" TextColor="#F0FDF8" />
+                                <Span Text="{loc:T Text='Cargo'}" TextColor="#34D399" />
                             </FormattedString>
                         </Label.FormattedText>
                     </Label>
                     <Label
                         HorizontalTextAlignment="Center"
                         Style="{StaticResource PmMutedLabel}"
-                        Text="Prijavite se svojim nalogom." />
+                        Text="{loc:T Text='Prijavite se svojim nalogom.'}" />
                 </VerticalStackLayout>
 
                 <Border Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="16">
                         <VerticalStackLayout Spacing="6">
-                            <Label Style="{StaticResource PmCaptionLabel}" Text="E-pošta" />
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='E-pošta'}" />
                             <Border Style="{StaticResource PmFieldBorder}">
                                 <Entry
                                     x:Name="EmailEntry"
                                     Keyboard="Email"
-                                    Placeholder="ime@firma.rs"
+                                    Placeholder="{loc:T Text='ime@firma.rs'}"
                                     ReturnType="Next"
-                                    SemanticProperties.Description="E-pošta"
+                                    SemanticProperties.Description="{loc:T Text='E-pošta'}"
                                     Style="{StaticResource PmEntry}"
                                     Text="{Binding Email}" />
                             </Border>
                         </VerticalStackLayout>
 
                         <VerticalStackLayout Spacing="6">
-                            <Label Style="{StaticResource PmCaptionLabel}" Text="Lozinka" />
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Lozinka'}" />
                             <Border Style="{StaticResource PmFieldBorder}">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <Entry
@@ -87,14 +88,14 @@
                                         Placeholder="••••••••"
                                         ReturnCommand="{Binding LoginCommand}"
                                         ReturnType="Go"
-                                        SemanticProperties.Description="Lozinka"
+                                        SemanticProperties.Description="{loc:T Text='Lozinka'}"
                                         Style="{StaticResource PmEntry}"
                                         Text="{Binding Password}" />
                                     <Button
                                         Grid.Column="1"
                                         Margin="0,0,-8,0"
                                         Command="{Binding TogglePasswordCommand}"
-                                        SemanticProperties.Description="Prikaži ili sakrij lozinku"
+                                        SemanticProperties.Description="{loc:T Text='Prikaži ili sakrij lozinku'}"
                                         Style="{StaticResource PmGhostButton}"
                                         Text="{Binding PasswordToggleText}" />
                                 </Grid>
@@ -103,7 +104,7 @@
 
                         <!--  Two-step sign-in: the code of the authenticator app (after the password was accepted)  -->
                         <VerticalStackLayout IsVisible="{Binding ShowTwoFactor}" Spacing="6">
-                            <Label Style="{StaticResource PmCaptionLabel}" Text="Kod iz aplikacije za autentifikaciju" />
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Kod iz aplikacije za autentifikaciju'}" />
                             <Border Style="{StaticResource PmFieldBorder}">
                                 <Entry
                                     Keyboard="Numeric"
@@ -111,7 +112,7 @@
                                     Placeholder="123456"
                                     ReturnCommand="{Binding LoginCommand}"
                                     ReturnType="Go"
-                                    SemanticProperties.Description="Kod za prijavu u dva koraka"
+                                    SemanticProperties.Description="{loc:T Text='Kod za prijavu u dva koraka'}"
                                     Style="{StaticResource PmEntry}"
                                     Text="{Binding TwoFactorCode}" />
                             </Border>

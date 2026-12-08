@@ -567,57 +567,57 @@ public sealed class DashboardViewModel : ViewModelBase
 
         if (!sessionService.IsSignedIn)
         {
-            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg", true));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("login", "Prijava", "Tura i dispečer", "ic_tab_profile.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg", true));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("bans", Localization.Loc.T("Zabrane"), TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("login", Localization.Loc.T("Prijava"), Localization.Loc.T("Tura i dispečer"), "ic_tab_profile.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
         else if (sessionService.IsDispatch && !sessionService.IsDriver)
         {
-            actions.Add(new("trip", "Ture firme", "Sve ture", "ic_tab_trip.svg", true));
+            actions.Add(new("trip", Localization.Loc.T("Ture firme"), Localization.Loc.T("Sve ture"), "ic_tab_trip.svg", true));
             if (sessionService.CanCreateTrips)
             {
-                actions.Add(new("new-trip", "Nova tura", "Dodeli vozaču", "ic_tab_trip.svg"));
+                actions.Add(new("new-trip", Localization.Loc.T("Nova tura"), Localization.Loc.T("Dodeli vozaču"), "ic_tab_trip.svg"));
             }
 
-            actions.Add(new("fleet-map", "Flota uživo", "Vozila na mapi", "ic_map.svg"));
-            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
-            actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));
+            actions.Add(new("fleet-map", Localization.Loc.T("Flota uživo"), Localization.Loc.T("Vozila na mapi"), "ic_map.svg"));
+            actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            actions.Add(new("ees", Localization.Loc.T("EES vozača"), Localization.Loc.T("90/180 po vozaču"), "ic_truck.svg"));
             if (sessionService.CanManageFleet)
             {
-                actions.Add(new("manage:fleet", "Flota", "Vozila", "ic_truck.svg"));
-                actions.Add(new("manage:drivers", "Vozači", "Profili", "ic_tab_profile.svg"));
+                actions.Add(new("manage:fleet", Localization.Loc.T("Flota"), Localization.Loc.T("Vozila"), "ic_truck.svg"));
+                actions.Add(new("manage:drivers", Localization.Loc.T("Vozači"), Localization.Loc.T("Profili"), "ic_tab_profile.svg"));
             }
 
             if (sessionService.CanManageFinance)
             {
-                actions.Add(new("manage:finance", "Finansije", "Troškovi", "ic_receipt.svg"));
+                actions.Add(new("manage:finance", Localization.Loc.T("Finansije"), Localization.Loc.T("Troškovi"), "ic_receipt.svg"));
             }
 
             if (sessionService.CanManageUsers)
             {
-                actions.Add(new("manage:users", "Korisnici", "Uloge i prava", "ic_tab_profile.svg"));
+                actions.Add(new("manage:users", Localization.Loc.T("Korisnici"), Localization.Loc.T("Uloge i prava"), "ic_tab_profile.svg"));
             }
 
-            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg"));
-            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg"));
+            actions.Add(new("bans", Localization.Loc.T("Zabrane"), TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
         else
         {
-            actions.Add(new("navigation", "Navigacija", HasNextStop ? "Do sledeće stanice" : "Ruta za kamion", "ic_tab_navigation.svg", true));
-            actions.Add(new("trip", "Moja tura", HasTrip ? TripStatusText : "Nema ture", "ic_tab_trip.svg"));
-            actions.Add(new("driving", "Vožnja", drivingTime.Summary, "ic_tab_navigation.svg"));
-            actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
-            actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
-            actions.Add(new("vehicle-check", "Provera vozila", "Pre polaska", "ic_truck.svg"));
-            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
-            actions.Add(new("history", "Istorija", "Ture i zarada", "ic_tab_trip.svg"));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("call", "Pozovi", "Dispečera", "ic_phone.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), HasNextStop ? Localization.Loc.T("Do sledeće stanice") : Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg", true));
+            actions.Add(new("trip", Localization.Loc.T("Moja tura"), HasTrip ? TripStatusText : Localization.Loc.T("Nema ture"), "ic_tab_trip.svg"));
+            actions.Add(new("driving", Localization.Loc.T("Vožnja"), drivingTime.Summary, "ic_tab_navigation.svg"));
+            actions.Add(new("ees", Localization.Loc.T("EES 90/180"), eesDetail, "ic_truck.svg", eesAlert));
+            actions.Add(new("expenses", Localization.Loc.T("Troškovi"), Localization.Loc.T("Slikaj račun"), "ic_receipt.svg"));
+            actions.Add(new("vehicle-check", Localization.Loc.T("Provera vozila"), Localization.Loc.T("Pre polaska"), "ic_truck.svg"));
+            actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            actions.Add(new("history", Localization.Loc.T("Istorija"), Localization.Loc.T("Ture i zarada"), "ic_tab_trip.svg"));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("call", Localization.Loc.T("Pozovi"), Localization.Loc.T("Dispečera"), "ic_phone.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
 
         if (!actions.SequenceEqual(HomeActions))

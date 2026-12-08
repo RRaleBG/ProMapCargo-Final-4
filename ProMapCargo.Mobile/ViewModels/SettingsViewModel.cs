@@ -159,6 +159,21 @@ public sealed class SettingsViewModel : ViewModelBase
         ? "Pri otvaranju i posle 2 minuta van aplikacije traži otisak prsta, lice ili PIN telefona."
         : "Na telefonu nije podešen otisak prsta ni zaključavanje ekrana.";
 
+    public IReadOnlyList<string> Languages { get; } = ["Srpski", "English"];
+
+    /// <summary>App language (M8b); the pages show it after the app is opened again.</summary>
+    public int LanguageIndex
+    {
+        get => Localization.Loc.Language == "en" ? 1 : 0;
+        set
+        {
+            var language = value == 1 ? "en" : "sr";
+            if (Localization.Loc.Language == language) return;
+            Localization.Loc.Language = language;
+            RaisePropertyChanged();
+        }
+    }
+
     public IReadOnlyList<string> MapThemes { get; } = ["Noćna (tamna)", "Dnevna (svetla)", "Automatski (dan 7–19 h)"];
 
     /// <summary>The map's colours; the map loads again with them when the navigation opens.</summary>

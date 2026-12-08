@@ -8,6 +8,7 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.MainPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     BackgroundColor="{StaticResource SurfaceBase}"
@@ -59,14 +60,14 @@
                     <Label
                         Grid.Column="1"
                         Style="{StaticResource PmCaptionLabel}"
-                        Text="Ruta za kamion"
+                        Text="{loc:T Text='Ruta za kamion'}"
                         VerticalOptions="Center" />
                     <Label
                         x:Name="DistanceLabel"
                         Grid.Column="2"
                         FontFamily="OpenSansSemibold"
                         FontSize="12"
-                        Text="94 km"
+                        Text="{loc:T Text='94 km'}"
                         TextColor="{StaticResource TextAccent}"
                         VerticalOptions="Center" />
                 </Grid>
@@ -136,7 +137,7 @@
                         FontFamily="OpenSansSemibold"
                         FontSize="11"
                         CharacterSpacing="1.5"
-                        Text="BEOGRAD"
+                        Text="{loc:T Text='BEOGRAD'}"
                         TextColor="{StaticResource TextSecondary}" />
                     <Label
                         AbsoluteLayout.LayoutBounds="196,2,96,16"
@@ -144,14 +145,14 @@
                         FontSize="11"
                         CharacterSpacing="1.5"
                         HorizontalTextAlignment="End"
-                        Text="NOVI SAD"
+                        Text="{loc:T Text='NOVI SAD'}"
                         TextColor="{StaticResource TextSecondary}" />
 
                     <!--  Truck (web: .pm-truck), moved along the route by MainPage.xaml.cs  -->
                     <Grid
                         x:Name="Truck"
                         AbsoluteLayout.LayoutBounds="0,0,46,46"
-                        SemanticProperties.Description="Kamion na ruti">
+                        SemanticProperties.Description="{loc:T Text='Kamion na ruti'}">
                         <Border
                             x:Name="TruckPulse"
                             Margin="-11"
@@ -197,15 +198,15 @@
                 SemanticProperties.HeadingLevel="Level1">
                 <Label.FormattedText>
                     <FormattedString>
-                        <Span Text="ProMap " TextColor="#F0FDF8" />
-                        <Span Text="Cargo" TextColor="#34D399" />
+                        <Span Text="{loc:T Text='ProMap '}" TextColor="#F0FDF8" />
+                        <Span Text="{loc:T Text='Cargo'}" TextColor="#34D399" />
                     </FormattedString>
                 </Label.FormattedText>
             </Label>
             <Label
                 FontSize="13"
                 HorizontalTextAlignment="Center"
-                Text="Navigacija i flota za kamione"
+                Text="{loc:T Text='Navigacija i flota za kamione'}"
                 TextColor="{StaticResource TextSecondary}" />
         </VerticalStackLayout>
 
@@ -216,7 +217,7 @@
                     x:Name="StatusLabel"
                     FontSize="12"
                     LineBreakMode="TailTruncation"
-                    Text="Pokretanje aplikacije…"
+                    Text="{loc:T Text='Pokretanje aplikacije…'}"
                     TextColor="{StaticResource TextSecondary}" />
                 <Label
                     x:Name="PercentLabel"

@@ -5,11 +5,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.ExpensesPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:ExpensesViewModel"
-    Title="Troškovi"
+    Title="{loc:T Text='Troškovi'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="*,Auto">
@@ -27,14 +28,14 @@
                         <ImageButton
                             BackgroundColor="{StaticResource SurfaceOverlay}"
                             Clicked="OnBackClicked"
-                            SemanticProperties.Description="Nazad"
+                            SemanticProperties.Description="{loc:T Text='Nazad'}"
                             Source="ic_back.svg"
                             Style="{StaticResource PmMapFloatingButton}" />
                         <VerticalStackLayout
                             Grid.Column="1"
                             Spacing="0"
                             VerticalOptions="Center">
-                            <Label Style="{StaticResource PmPageTitleLabel}" Text="Troškovi" />
+                            <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Troškovi'}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding SummaryText}" />
                         </VerticalStackLayout>
                     </Grid>
@@ -48,8 +49,8 @@
                                 Grid.Column="1"
                                 Spacing="2"
                                 VerticalOptions="Center">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Još nema troškova" />
-                                <Label Style="{StaticResource PmRowDetailLabel}" Text="Slikajte račun ili unesite trošak; šalje se dispečeru na proveru." />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Još nema troškova'}" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Slikajte račun ili unesite trošak; šalje se dispečeru na proveru.'}" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -89,7 +90,7 @@
                                                 Clicked="OnReceiptClicked"
                                                 IsVisible="{Binding HasReceipt}"
                                                 Style="{StaticResource PmGhostButton}"
-                                                Text="Račun" />
+                                                Text="{loc:T Text='Račun'}" />
                                             <Border
                                                 Padding="8,3"
                                                 Style="{StaticResource PmChipNeutral}"
@@ -165,12 +166,12 @@
                     Command="{Binding ScanReceiptCommand}"
                     ImageSource="ic_receipt.svg"
                     Style="{StaticResource PmSecondaryButton}"
-                    Text="Skeniraj račun" />
+                    Text="{loc:T Text='Skeniraj račun'}" />
                 <Button
                     Grid.Column="1"
                     Command="{Binding NewExpenseCommand}"
                     Style="{StaticResource PmPrimaryButton}"
-                    Text="Novi trošak" />
+                    Text="{loc:T Text='Novi trošak'}" />
             </Grid>
         </Border>
     </Grid>

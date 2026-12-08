@@ -6,12 +6,13 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.MapInstallPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:models="clr-namespace:ProMapCargo.Mobile.Models"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MapInstallViewModel"
-    Title="Mape"
+    Title="{loc:T Text='Mape'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="*,Auto">
@@ -31,14 +32,14 @@
                         <ImageButton
                             BackgroundColor="{StaticResource SurfaceOverlay}"
                             Command="{Binding BackCommand}"
-                            SemanticProperties.Description="Nazad"
+                            SemanticProperties.Description="{loc:T Text='Nazad'}"
                             Source="ic_back.svg"
                             Style="{StaticResource PmMapFloatingButton}" />
                         <VerticalStackLayout
                             Grid.Column="1"
                             Spacing="0"
                             VerticalOptions="Center">
-                            <Label Style="{StaticResource PmPageTitleLabel}" Text="Offline mape" />
+                            <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Offline mape'}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StorageText}" />
                         </VerticalStackLayout>
                     </Grid>
@@ -61,7 +62,7 @@
                                                 <Setter Property="BackgroundColor" Value="{StaticResource StatusSuccessBg}" />
                                             </DataTrigger>
                                         </Border.Triggers>
-                                        <Label Style="{StaticResource PmChipNeutralLabel}" Text="Mapa">
+                                        <Label Style="{StaticResource PmChipNeutralLabel}" Text="{loc:T Text='Mapa'}">
                                             <Label.Triggers>
                                                 <DataTrigger
                                                     Binding="{Binding OfflineMapReady}"
@@ -82,7 +83,7 @@
                                                 <Setter Property="BackgroundColor" Value="{StaticResource StatusSuccessBg}" />
                                             </DataTrigger>
                                         </Border.Triggers>
-                                        <Label Style="{StaticResource PmChipNeutralLabel}" Text="Rute">
+                                        <Label Style="{StaticResource PmChipNeutralLabel}" Text="{loc:T Text='Rute'}">
                                             <Label.Triggers>
                                                 <DataTrigger
                                                     Binding="{Binding OfflineBundleReady}"
@@ -109,14 +110,14 @@
 
                     <!--  On the phone: one row per region (map and routes together)  -->
                     <VerticalStackLayout Spacing="8">
-                        <Label Style="{StaticResource PmSectionCaption}" Text="Na telefonu" />
+                        <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Na telefonu'}" />
                         <Border Padding="16,2" Style="{StaticResource PmCardBorder}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding InstalledItems}">
                                 <BindableLayout.EmptyView>
                                     <Label
                                         Padding="0,14"
                                         Style="{StaticResource PmRowDetailLabel}"
-                                        Text="Još ništa nije instalirano na telefonu." />
+                                        Text="{loc:T Text='Još ništa nije instalirano na telefonu.'}" />
                                 </BindableLayout.EmptyView>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:InstalledRegion">
@@ -131,9 +132,9 @@
                                             <Button
                                                 Grid.Column="1"
                                                 Clicked="OnDeleteClicked"
-                                                SemanticProperties.Description="Obriši region sa telefona"
+                                                SemanticProperties.Description="{loc:T Text='Obriši region sa telefona'}"
                                                 Style="{StaticResource PmDangerButton}"
-                                                Text="Obriši"
+                                                Text="{loc:T Text='Obriši'}"
                                                 VerticalOptions="Center" />
                                         </Grid>
                                     </DataTemplate>
@@ -144,14 +145,14 @@
 
                     <!--  Regions on the server: map + routing as one package  -->
                     <VerticalStackLayout IsVisible="{Binding IsOffline, Converter={StaticResource InvertedBoolConverter}}" Spacing="8">
-                        <Label Style="{StaticResource PmSectionCaption}" Text="Regioni" />
+                        <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Regioni'}" />
                         <Border Padding="16,2" Style="{StaticResource PmCardBorder}">
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Regions}">
                                 <BindableLayout.EmptyView>
                                     <Label
                                         Padding="0,14"
                                         Style="{StaticResource PmRowDetailLabel}"
-                                        Text="Nema regiona na serveru." />
+                                        Text="{loc:T Text='Nema regiona na serveru.'}" />
                                 </BindableLayout.EmptyView>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:RegionPackage">
@@ -209,7 +210,7 @@
                     Grid.Column="1"
                     Command="{Binding CancelDownloadCommand}"
                     Style="{StaticResource PmGhostButton}"
-                    Text="Prekini" />
+                    Text="{loc:T Text='Prekini'}" />
                 <ProgressBar
                     Grid.Row="1"
                     Grid.ColumnSpan="2"
