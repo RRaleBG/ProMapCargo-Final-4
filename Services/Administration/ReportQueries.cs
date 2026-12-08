@@ -29,6 +29,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
         ("profit-vehicle", "Zarada po vozilu"),
         ("profit-driver", "Zarada po vozaču"),
         ("profit-month", "Zarada po mesecu"),
+        ("behaviour", "Ponašanje u vožnji"),
     ];
 
     /// <summary>Null when the request has no company context.</summary>
@@ -71,6 +72,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
             "trips" => await TripsAsync(c, start, end, ct),
             "drivers" => await DriversAsync(c, ct),
             "routing" => await RoutingAsync(c, start, end, ct),
+            "behaviour" => await BehaviourAsync(c, start, end, ct),
             "profit-customer" or "profit-vehicle" or "profit-driver" or "profit-month" => await ProfitAsync(c, type["profit-".Length..], start, end, ct),
             _ => throw new NotFoundException("NotFound", "Nepoznat tip izveštaja."),
         };
@@ -298,6 +300,47 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
             .ToList();
 
         return (title, [first, "Valuta", "Nalozi", "Prihod", "Troškovi", "Vozač (udeo)", "Zarada", "Marža", "Troškovi u drugoj valuti"], rows);
+    }
+
+    /// <summary>
+    /// Driving behaviour (W9): speeding episodes per vehicle from its positions (phone and iTrack)
+    /// against the vehicle's own limit + 5 km/h for a minute or more (SpeedingAnalysis).
+    /// Engine idling needs the engine speed sensor, which the iTrack links do not send now.
+    /// </summary>
+    private async Task<(string, string[], List<string[]>)> BehaviourAsync(Guid c, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Type != VehicleType.Trailer).OrderBy(x => x.Registration).ToListAsync(ct);
+        var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        var rows = new List<string[]>();
+        foreach (var vehicle in vehicles)
+        {
+            var points = await db.VehiclePositionEvents.AsNoTracking()
+                .Where(x => x.CompanyId == c && x.VehicleId == vehicle.Id && x.Timestamp >= start && x.Timestamp <= end)
+                .OrderBy(x => x.Timestamp)
+                .Select(x => new { x.Timestamp, x.SpeedKmh, x.Latitude, x.Longitude, x.DriverId })
+                .ToListAsync(ct);
+            if (points.Count == 0) continue;
+
+            var limit = (double)(vehicle.MaxSpeedKmh > 0 ? vehicle.MaxSpeedKmh : 90);
+            var episodes = SpeedingAnalysis.Episodes(points.Select(p => new SpeedPoint(p.Timestamp, p.SpeedKmh, p.Latitude, p.Longitude)), limit);
+            var driverIds = points.Where(p => p.DriverId != null).Select(p => p.DriverId!.Value).Distinct().ToList();
+            var driverNames = driverIds.Count > 0
+                ? string.Join(", ", driverIds.Select(id => drivers.GetValueOrDefault(id, "?")))
+                : vehicle.CurrentDriverId is { } current && drivers.TryGetValue(current, out var name) ? name : "";
+            rows.Add([
+                vehicle.Registration,
+                driverNames,
+                DisplayFormat.Number(limit, 0, "km/h"),
+                episodes.Count.ToString(),
+                DisplayFormat.Number(episodes.Sum(e => e.Duration.TotalMinutes), 0),
+                episodes.Count == 0 ? "—" : DisplayFormat.Number(episodes.Max(e => e.MaxKmh), 0, "km/h"),
+                episodes.Count == 0 ? "—" : DisplayFormat.Number(episodes.Max(e => e.Duration.TotalMinutes), 1, "min"),
+                episodes.Count == 0 ? "—" : DisplayFormat.DateTime(episodes[^1].Start),
+                points.Count.ToString(),
+            ]);
+        }
+
+        return ("Ponašanje u vožnji (prekoračenje brzine)", ["Vozilo", "Vozač", "Ograničenje vozila", "Prekoračenja", "Minuta preko", "Najveća brzina", "Najduže", "Poslednje", "Pozicija u periodu"], rows);
     }
 
     private static string Km(double meters) => DisplayFormat.Number(meters / 1000, 0);
