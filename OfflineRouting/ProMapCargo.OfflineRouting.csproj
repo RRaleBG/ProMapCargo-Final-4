@@ -10,6 +10,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ProMapCargo.OfflineRouting</RootNamespace>
+    <!-- BundleArray reads packages mapped into memory (GraphBundle.Map). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Country borders for Countries.CodeAt (the truck-ban map uses the same file). -->

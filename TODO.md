@@ -35,7 +35,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [x] (2026-12-07) U-turn at the start, part 1: the phone router takes the truck's direction of travel (GPS course, only when the route starts where the truck is) and leaving against it costs 5 min. Probe on serbia: Bulevar kralja Aleksandra heading SE to Terazije no longer turns on the road; it now goes 60 m on and turns at the first junction.
 - [ ] U-turn part 2 (the real cause): the phone graph has one node per junction with no turn cost, so going back the same road is free at every junction (the server router too, outside turn-restriction via nodes). Fix in the bundle builder: split real junctions (3+ roads) like restricted ones and leave "back the same road" out of the exits (format unchanged, older apps read it). Needs a rebuild of every package: do it together with M5 (lanes/exits/limits), once. Then the same rule in `PostGisAStarRouter` (state with the incoming way).
 - [ ] Messages with the app closed arrive within ~15 min only; instant needs push (FCM, an external Google service): developer to decide and give a Firebase project.
-- [ ] Offline graph read whole into memory: memory-map it for 2 GB devices.
+- [x] (2026-12-08) Offline graph memory-mapped on the phone (`GraphBundle.Map`, `BundleArray<T>`): same route, .NET heap 48 MB instead of 336 MB for Srbija (no U-turns), load 26 ms instead of 143 ms; the device-memory check asks for 30 % of the file instead of 150 %. Package format unchanged (rebuilt Srbija identical except the build time).
 - [x] Day map style (2026-12-08, M7). Voice postponed by the developer.
 
 ### 4. Missing features

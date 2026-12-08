@@ -306,7 +306,7 @@ public sealed class OfflineRouter
     }
 
     private ReadOnlySpan<int> DepartNodes(int arcCode)
-        => graph.DepartNodes.AsSpan(graph.DepartOffsets[arcCode], graph.DepartOffsets[arcCode + 1] - graph.DepartOffsets[arcCode]);
+        => graph.DepartNodes.AsSpan().Slice(graph.DepartOffsets[arcCode], graph.DepartOffsets[arcCode + 1] - graph.DepartOffsets[arcCode]);
 
     private int? DirectCost(SnapPoint start, SnapPoint end)
     {

@@ -29,14 +29,21 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// <summary>How long reading the last package took on this phone (diagnostics).</summary>
     public long LastLoadMilliseconds { get; private set; }
 
+    // Closes the mapped package file of the loaded graph (with the gate held).
+    private void Release()
+    {
+        router?.Graph.Dispose();
+        router = null;
+        loadedKey = null;
+    }
+
     /// <summary>Forgets the loaded graph (after a package was deleted or replaced).</summary>
     public async Task UnloadAsync()
     {
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            router = null;
-            loadedKey = null;
+            Release();
             headers.Clear();
             placeIndexes.Clear();
             LoadProblem = null;
@@ -130,24 +137,19 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         try
         {
             // Free the previous graph first: two large graphs may not fit together.
-            router = null;
-            loadedKey = null;
+            Release();
 
-            // The whole graph is held in memory (the file plus the search arrays, about half
-            // as much again). A region too large for the device closed the app on a 2 GB
-            // tablet (Istočna Evropa, 257 MB), so it is refused here and routes come from the server.
-            var needed = (long)(new FileInfo(candidate.Bundle.GraphLocalPath).Length * 1.5);
+            // The package is mapped into memory (GraphBundle.Map): the system pages in only what a
+            // route touches. On the heap stay the names and the search state, about a fifth of the
+            // file (Srbija bez polukružnog: 48 MB of 288 MB). The check keeps a 2 GB tablet safe.
+            var needed = (long)(new FileInfo(candidate.Bundle.GraphLocalPath).Length * 0.3);
             if (!DeviceMemory.CanTake(needed))
             {
                 LoadProblem = $"Uređaj nema dovoljno memorije za offline rute regiona „{candidate.Bundle.DisplayName}“ (treba oko {needed / 1024 / 1024} MB). " +
                               "Rute se računaju na serveru dok ima veze; za rad bez interneta instalirajte manji region.";
                 return false;
             }
-            router = await Task.Run(() =>
-            {
-                using var graphStream = new BufferedStream(File.OpenRead(candidate.Bundle.GraphLocalPath), 1 << 20);
-                return new OfflineRouter(GraphBundle.Read(graphStream));
-            }, cancellationToken).ConfigureAwait(false);
+            router = await Task.Run(() => new OfflineRouter(GraphBundle.Map(candidate.Bundle.GraphLocalPath)), cancellationToken).ConfigureAwait(false);
             loadedKey = candidate.Key;
             LoadProblem = null;
         }

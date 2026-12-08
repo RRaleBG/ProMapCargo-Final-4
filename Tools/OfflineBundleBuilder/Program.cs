@@ -615,13 +615,15 @@ bundle.GridMinLon = minLon;
 bundle.GridCellDegrees = cell;
 bundle.GridRows = rows;
 bundle.GridColumns = cols;
-bundle.GridOffsets = new int[rows * cols + 1];
+var gridOffsets = new int[rows * cols + 1];
 var gridRoads = new List<int>();
 for (var i = 0; i < cells.Length; i++)
 {
     if (cells[i] is { } list) gridRoads.AddRange(list);
-    bundle.GridOffsets[i + 1] = gridRoads.Count;
+    gridOffsets[i + 1] = gridRoads.Count;
 }
+
+bundle.GridOffsets = gridOffsets;
 
 bundle.GridRoads = [.. gridRoads];
 
