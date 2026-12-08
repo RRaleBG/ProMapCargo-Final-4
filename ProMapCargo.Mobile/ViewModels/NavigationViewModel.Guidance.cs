@@ -212,8 +212,8 @@ public partial class NavigationViewModel
         if (CurrentLocation is null)
         {
             var first = RouteManeuvers[0];
-            NextManeuverInstruction = Latin(first.Instruction);
-            NextManeuverDistanceText = "Čeka se GPS";
+            NextManeuverInstruction = Say(first);
+            NextManeuverDistanceText = Localization.Loc.IsEnglish ? "Waiting for GPS" : "Čeka se GPS";
             NextManeuverType = ToManeuverLabel(first.Type);
             NextManeuverSymbol = ToManeuverSymbol(first.Type);
             UpdateGuidanceBanner(RouteManeuvers.Count > 1 ? 1 : 0, null);
@@ -297,10 +297,10 @@ public partial class NavigationViewModel
         }
 
         nextManeuverDistanceMeters = nextDistance;
-        NextManeuverInstruction = Latin(nextManeuver.Instruction);
+        NextManeuverInstruction = Say(nextManeuver);
         NextManeuverDistanceText = nextDistance < 1000
-            ? $"Za {nextDistance:0} m"
-            : $"Za {nextDistance / 1000:0.0} km";
+            ? $"{(Localization.Loc.IsEnglish ? "In" : "Za")} {nextDistance:0} m"
+            : $"{(Localization.Loc.IsEnglish ? "In" : "Za")} {nextDistance / 1000:0.0} km";
         NextManeuverType = ToManeuverLabel(nextManeuver.Type);
         NextManeuverSymbol = ToManeuverSymbol(nextManeuver.Type);
         UpdateGuidanceBanner(nextIndex, nextDistance, progress);
@@ -346,10 +346,15 @@ public partial class NavigationViewModel
             }
         }
 
+        var english = Localization.Loc.IsEnglish;
         var prompt = stage switch
         {
             _ when !double.IsFinite(distance) => NextManeuverInstruction,
             >= 5 => NextManeuverInstruction,
+            0 when english => ProMapCargo.OfflineRouting.ManeuverText.In(Math.Round(distance / 1000) * 1000) + NextManeuverInstruction,
+            1 when english => ProMapCargo.OfflineRouting.ManeuverText.In(2000) + NextManeuverInstruction,
+            2 when english => ProMapCargo.OfflineRouting.ManeuverText.In(1000) + NextManeuverInstruction,
+            _ when english => ProMapCargo.OfflineRouting.ManeuverText.In(PromptDistances[stage - 1]) + NextManeuverInstruction,
             0 => $"Za {distance / 1000:0} kilometara, {NextManeuverInstruction}",
             1 => $"Za 2 kilometra, {NextManeuverInstruction}",
             2 => $"Za 1 kilometar, {NextManeuverInstruction}",
@@ -364,8 +369,10 @@ public partial class NavigationViewModel
         try
         {
             IsSpeakingPrompt = true;
+            // The voice in the app's language (English for foreign drivers, M8b).
+            var language = english ? "en" : "sr";
             serbianLocale ??= (await TextToSpeech.Default.GetLocalesAsync())
-                .FirstOrDefault(locale => locale.Language.StartsWith("sr", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(locale => locale.Language.StartsWith(language, StringComparison.OrdinalIgnoreCase));
             await TextToSpeech.Default.SpeakAsync(prompt, new SpeechOptions { Locale = serbianLocale }, speechCts.Token);
         }
         catch
@@ -538,4 +545,11 @@ public partial class NavigationViewModel
     }
 
     private static string Latin(string? text) => ProMapCargo.OfflineRouting.TextNormalizer.ToSerbianLatin(text);
+
+    // The maneuver in the app's language: the Serbian sentence of the router, or English built
+    // from the maneuver's data (M8b).
+    private static string Say(RouteManeuver maneuver)
+        => Localization.Loc.IsEnglish
+            ? ProMapCargo.OfflineRouting.ManeuverText.English(maneuver.Type, maneuver.RoadName, maneuver.RoadRef, maneuver.Destination, maneuver.RoundaboutExit)
+            : Latin(maneuver.Instruction);
 }
