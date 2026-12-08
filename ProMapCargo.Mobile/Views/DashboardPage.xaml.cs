@@ -111,6 +111,7 @@ public partial class DashboardPage : ContentPage
             "new-trip" => AppNavigation.NewTrip,
             "history" => AppNavigation.History,
             "expenses" => AppNavigation.Expenses,
+            "vehicle-check" => AppNavigation.VehicleCheck,
             "maps" => AppNavigation.InstallMaps,
             "settings" => AppNavigation.Settings,
             _ => null,
@@ -147,6 +148,23 @@ public partial class DashboardPage : ContentPage
 
     private void OnStartTripClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
     {
+        // Once a day the vehicle is checked before leaving (M2); the driver may skip it.
+        var checks = IPlatformApplication.Current?.Services.GetService<VehicleCheckQueue>();
+        if (checks is { CheckedToday: false })
+        {
+            var choice = await DisplayActionSheetAsync("Pre polaska proverite vozilo", "Otkaži", null, "Proveri vozilo", "Započni bez provere");
+            if (choice == "Proveri vozilo")
+            {
+                await AppNavigation.GoToAsync(AppNavigation.VehicleCheck);
+                return;
+            }
+
+            if (choice != "Započni bez provere")
+            {
+                return;
+            }
+        }
+
         if (await DisplayAlertAsync("Započni turu", $"{viewModel.TripTitle}: {viewModel.TripRoute}", "Započni", "Otkaži"))
         {
             await viewModel.StartTripAsync();

@@ -612,6 +612,7 @@ public sealed class DashboardViewModel : ViewModelBase
             actions.Add(new("driving", "Vožnja", drivingTime.Summary, "ic_tab_navigation.svg"));
             actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
             actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
+            actions.Add(new("vehicle-check", "Provera vozila", "Pre polaska", "ic_truck.svg"));
             actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
             actions.Add(new("history", "Istorija", "Ture i zarada", "ic_tab_trip.svg"));
             actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));

@@ -28,6 +28,7 @@ public static class AppNavigation
     public const string History = "history";
     // Driver: photos, signature and recipient of an unloading stop (?stopId=&title=).
     public const string DeliveryProof = "delivery-proof";
+    public const string VehicleCheck = "vehicle-check";
 
     public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 

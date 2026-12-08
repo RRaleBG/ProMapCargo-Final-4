@@ -108,6 +108,34 @@
             }
         </div>
 
+        <div class="pm-vehicle-detail-section" id="vehicleChecks">
+            <h3 class="pm-vehicle-detail-heading">Provere pre polaska</h3>
+            <div class="timeline">
+                @if (Model.Checks.Count == 0)
+                {
+                    <div class="pm-trip-empty">Vozač još nije poslao proveru vozila sa telefona.</div>
+                }
+                @foreach (var check in Model.Checks)
+                {
+                    var problems = check.Items.Where(x => !x.Ok).ToList();
+                    <div class="timeline-item">
+                        <span class="timeline-dot"></span>
+                        <div>
+                            <strong>@DisplayFormat.DateTime(check.At) · @check.DriverName</strong>
+                            <span>@(problems.Count == 0 ? $"Sve u redu ({check.Items.Count} stavki)" : string.Join("; ", problems.Select(p => p.Note is null ? p.Label : $"{p.Label}: {p.Note}")))@(check.OdometerKm is { } checkKm ? " · " + checkKm.ToString("N0", DisplayFormat.Culture) + " km" : "")@(check.Notes is null ? "" : " · " + check.Notes)</span>
+                            <span>
+                                <span class="pm-vehicle-status @(problems.Count == 0 ? "active" : "inactive")"><span class="pm-vehicle-status-dot"></span>@(problems.Count == 0 ? "U redu" : $"Problema: {problems.Count}")</span>
+                                @foreach (var photo in check.PhotoIds)
+                                {
+                                    <text> · </text><a href="/api/files/@photo/inline" target="_blank" rel="noopener">slika</a>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
         @if (Model.Fuel is { } fuel)
         {
             string Liters(decimal? value) => value is { } l ? l.ToString("N0", DisplayFormat.Culture) + " L" : "—";

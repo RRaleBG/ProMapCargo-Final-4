@@ -442,6 +442,31 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             return true;
         }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
 
+    /// <summary>Pre-trip check of the driver's vehicle: items (JSON), note, odometer, damage photos, the phone's time.</summary>
+    public async Task SendVehicleCheckAsync(string itemsJson, string? notes, int? odometerKm, IReadOnlyList<byte[]> photos, DateTimeOffset at, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(itemsJson), "ItemsJson");
+            if (!string.IsNullOrWhiteSpace(notes)) content.Add(new StringContent(notes.Trim()), "Notes");
+            if (odometerKm is > 0) content.Add(new StringContent(odometerKm.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)), "OdometerKm");
+            content.Add(new StringContent(at.ToString("O")), "At");
+            for (var i = 0; i < photos.Count; i++)
+            {
+                var photo = new ByteArrayContent(photos[i]);
+                photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+                content.Add(photo, "Photos", $"vozilo-{i + 1}.jpg");
+            }
+
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri("api/driver/vehicle-check"), content, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            }
+
+            return true;
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+
     /// <summary>Starts the break, or ends it when the trip is paused.</summary>
     public Task TogglePauseAsync(CancellationToken cancellationToken)
         => SendDriverActionAsync("api/driver/pause", null, cancellationToken);

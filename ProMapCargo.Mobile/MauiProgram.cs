@@ -92,6 +92,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<StopActionQueue>();
         builder.Services.AddSingleton<ExpenseQueue>();
         builder.Services.AddSingleton<DeliveryProofQueue>();
+        builder.Services.AddSingleton<VehicleCheckQueue>();
         builder.Services.AddSingleton<TruckProfileProvider>();
         builder.Services.AddSingleton<DriverDataCache>();
         builder.Services.AddSingleton<ErrorReporter>();
@@ -126,6 +127,7 @@ public static class MauiProgram
         builder.Services.AddTransient<CompanyTripsViewModel>();
         builder.Services.AddTransient<ExpenseViewModel>();
         builder.Services.AddSingleton<DeliveryProofViewModel>();
+        builder.Services.AddTransient<VehicleCheckViewModel>();
         builder.Services.AddTransient<ExpensesViewModel>();
         builder.Services.AddTransient<EesViewModel>();
         builder.Services.AddTransient<ManageViewModel>();
@@ -142,6 +144,7 @@ public static class MauiProgram
         builder.Services.AddTransient<TripDetailsPage>();
         builder.Services.AddTransient<ExpensePage>();
         builder.Services.AddTransient<DeliveryProofPage>();
+        builder.Services.AddTransient<VehicleCheckPage>();
         builder.Services.AddTransient<ExpensesPage>();
         builder.Services.AddTransient<EesPage>();
         builder.Services.AddTransient<FleetMapPage>();

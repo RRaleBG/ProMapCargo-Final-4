@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Provera vozila pre polaska: each item OK or a problem with a note, damage photos, odometer.
+  Opened from "Započni turu" (once a day) and from the home tile "Provera vozila".
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.VehicleCheckPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:VehicleCheckViewModel"
+    Title="Provera vozila"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollView>
+            <VerticalStackLayout Padding="20,24,20,24" MaximumWidthRequest="720" Spacing="16">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                    <ImageButton
+                        BackgroundColor="{StaticResource SurfaceOverlay}"
+                        Clicked="OnBackClicked"
+                        SemanticProperties.Description="Nazad"
+                        Source="ic_back.svg"
+                        Style="{StaticResource PmMapFloatingButton}" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="Provera vozila" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Pre polaska: isključite kvačicu za ono što nije u redu." />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Items}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:VehicleCheckItem">
+                            <Border Padding="12,8" Style="{StaticResource PmFieldBorder}">
+                                <VerticalStackLayout Spacing="6">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <CheckBox IsChecked="{Binding Ok}" VerticalOptions="Center" Color="{StaticResource Brand}" />
+                                        <Label
+                                            Grid.Column="1"
+                                            Style="{StaticResource PmRowTitleLabel}"
+                                            Text="{Binding Label}"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                    <Entry
+                                        IsVisible="{Binding HasProblem}"
+                                        MaxLength="200"
+                                        Placeholder="Šta nije u redu?"
+                                        Style="{StaticResource PmEntry}"
+                                        Text="{Binding Note}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource PmSectionCaption}" Text="Slike oštećenja" />
+                    <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding PhotosText}" />
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Photos}" Direction="Row" Wrap="Wrap">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProofPhoto">
+                                <Grid Margin="0,0,8,8" HeightRequest="96" WidthRequest="96">
+                                    <Border StrokeShape="RoundRectangle 10" StrokeThickness="0">
+                                        <Image Aspect="AspectFill" Source="{Binding PreviewPath}" />
+                                    </Border>
+                                    <Button
+                                        Margin="0,4,4,0"
+                                        Padding="0"
+                                        BackgroundColor="#CC000000"
+                                        Clicked="OnRemovePhotoClicked"
+                                        CornerRadius="14"
+                                        HeightRequest="28"
+                                        HorizontalOptions="End"
+                                        SemanticProperties.Description="Ukloni sliku"
+                                        Text="✕"
+                                        TextColor="White"
+                                        VerticalOptions="Start"
+                                        WidthRequest="28" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                    <Button
+                        Clicked="OnCameraClicked"
+                        IsEnabled="{Binding CanAddPhoto}"
+                        Style="{StaticResource PmSecondaryButton}"
+                        Text="Slikaj" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="Kilometraža (nije obavezno)" />
+                    <Border Style="{StaticResource PmFieldBorder}">
+                        <Entry Keyboard="Numeric" MaxLength="9" Placeholder="npr. 1050655" Style="{StaticResource PmEntry}" Text="{Binding Odometer}" />
+                    </Border>
+                </VerticalStackLayout>
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="Napomena" />
+                    <Border Style="{StaticResource PmFieldBorder}">
+                        <Editor
+                            AutoSize="TextChanges"
+                            MaxLength="500"
+                            MinimumHeightRequest="70"
+                            Placeholder="Nije obavezno"
+                            Text="{Binding Notes}"
+                            TextColor="{StaticResource TextPrimary}" />
+                    </Border>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Border
+            Grid.Row="1"
+            Padding="20,12"
+            BackgroundColor="{StaticResource SurfaceElevated}"
+            Stroke="{StaticResource StrokeSubtle}"
+            StrokeThickness="1">
+            <Button
+                Clicked="OnSendClicked"
+                IsEnabled="{Binding CanSend}"
+                Style="{StaticResource PmPrimaryButton}"
+                Text="Pošalji proveru" />
+        </Border>
+    </Grid>
+</ContentPage>

@@ -21,6 +21,7 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(AppNavigation.TripDetails, typeof(TripDetailsPage));
         Routing.RegisterRoute(AppNavigation.Expense, typeof(ExpensePage));
         Routing.RegisterRoute(AppNavigation.DeliveryProof, typeof(DeliveryProofPage));
+        Routing.RegisterRoute(AppNavigation.VehicleCheck, typeof(VehicleCheckPage));
         Routing.RegisterRoute(AppNavigation.Expenses, typeof(ExpensesPage));
         Routing.RegisterRoute(AppNavigation.Ees, typeof(EesPage));
         Routing.RegisterRoute(AppNavigation.FleetMap, typeof(FleetMapPage));
