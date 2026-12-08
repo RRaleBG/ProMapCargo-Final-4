@@ -5,7 +5,7 @@
 <div class="pm-table-wrap">
     <table class="pm-table pm-invoices-table">
         <thead>
-            <tr><th scope="col">Broj</th><th scope="col">Kupac</th><th scope="col">Izdata</th><th scope="col">Rok</th><th scope="col">Iznos</th><th scope="col">Status</th></tr>
+            <tr><th scope="col">Broj</th><th scope="col">Klijent</th><th scope="col">Izdata</th><th scope="col">Rok</th><th scope="col">Iznos</th><th scope="col">Status</th></tr>
         </thead>
         <tbody>
             @if (Model.Board.Rows.Count == 0)
@@ -23,12 +23,16 @@
                     _ => ("Otvorena", "pm-badge--warning"),
                 };
                 <tr>
-                    <td><a href="/invoices/@i.Id"><strong>@i.Number</strong></a></td>
+                    <td>
+                        <a href="/invoices/@i.Id"><strong>@i.Number</strong>  </a>
+                    </td>
+                 
                     <td>@i.CustomerName</td>
                     <td>@i.IssueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
                     <td>@i.DueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
                     <td>@i.TotalAmount.ToString("N2", DisplayFormat.Culture) @i.Currency</td>
                     <td><span class="pm-badge @css">@label</span></td>
+                  
                 </tr>
             }
         </tbody>

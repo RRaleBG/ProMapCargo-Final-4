@@ -1,9 +1,13 @@
 @page "/customers/edit"
+
+
+
 @model ProMapCargo.Api.Pages.Customers.EditModel
+
 @using ProMapCargo.Api.Services.Customers
 @{
-    ViewData["Title"] = Model.IsEdit ? $"{Model.Form.Name} · Izmena kupca" : "Novi kupac";
-    ViewData["Section"] = "Operacije · Kupci";
+    ViewData["Title"] = Model.IsEdit ? $"{Model.Form.Name} · Izmena klijenta" : "Novi klijent";
+    ViewData["Section"] = "Operacije · Klijenti";
 }
 
 <div class="pm-page pm-page--customer-edit" data-module="customer-edit">
@@ -11,11 +15,11 @@
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Podaci kupca za naloge i fakture.</p>
+            <p class="pm-page-subtitle">Podaci klijenta za naloge i fakture.</p>
         </div>
         <div class="pm-header-actions">
-            <a href="/customers" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nazad na kupce</a>
-            <button type="submit" form="customerForm" class="pm-btn pm-btn-primary"><i data-lucide="save" aria-hidden="true"></i> Sačuvaj kupca</button>
+            <a href="/clients" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nazad na klijente</a>
+            <button type="submit" form="customerForm" class="pm-btn pm-btn-primary"><i data-lucide="save" aria-hidden="true"></i> Sačuvaj klijenta</button>
         </div>
     </header>
 
@@ -23,14 +27,13 @@
         <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
 
         <section class="vehicle-card pm-panel">
-            <div class="vehicle-card-header pm-panel-heading">
-                <div>
-                    <div class="vehicle-card-eyebrow">FIRMA</div>
-                    <h2>Osnovni podaci</h2>
-                    <p>Naziv kako ide na nalog i fakturu, PIB i matični broj.</p>
-                </div>
+            <div class="vehicle-card-header pm-panel-heading">               
+                <div class="vehicle-card-eyebrow">FIRMA</div>
+                <h2>Osnovni podaci</h2>
+                <p>Naziv kako ide na nalog i fakturu, PIB i matični broj.</p>               
                 <div class="vehicle-card-icon"><i data-lucide="building-2" aria-hidden="true"></i></div>
             </div>
+
             <div class="vehicle-form-grid">
                 <div class="vehicle-field vehicle-field-wide"><label for="name">Naziv *</label><input id="name" name="Form.Name" value="@Model.Form.Name" maxlength="200" required autocomplete="organization" /></div>
                 <div class="vehicle-field"><label for="taxId">PIB</label><input id="taxId" name="Form.TaxId" value="@Model.Form.TaxId" maxlength="40" inputmode="numeric" placeholder="9 cifara za Srbiju" /></div>
@@ -38,12 +41,14 @@
             </div>
         </section>
 
+        <br />
+
         <section class="vehicle-card pm-panel">
             <div class="vehicle-card-header pm-panel-heading">
-                <div>
+               
                     <div class="vehicle-card-eyebrow">ADRESA I KONTAKT</div>
                     <h2>Adresa i kontakt</h2>
-                </div>
+               
                 <div class="vehicle-card-icon"><i data-lucide="map-pin" aria-hidden="true"></i></div>
             </div>
             <div class="vehicle-form-grid">
@@ -57,12 +62,14 @@
             </div>
         </section>
 
+        <br/>
+
         <section class="vehicle-card pm-panel">
             <div class="vehicle-card-header pm-panel-heading">
                 <div>
                     <div class="vehicle-card-eyebrow">FAKTURISANJE</div>
                     <h2>Valuta i plaćanje</h2>
-                    <p>Valuta se predlaže u novom nalogu za ovog kupca; rok plaćanja ide na fakturu.</p>
+                    <p>Valuta se predlaže u novom nalogu za ovog klijenta; rok plaćanja ide na fakturu.</p>
                 </div>
                 <div class="vehicle-card-icon"><i data-lucide="wallet" aria-hidden="true"></i></div>
             </div>
@@ -79,7 +86,7 @@
                 <div class="vehicle-field"><label for="paymentDays">Rok plaćanja (dana)</label><input id="paymentDays" name="Form.PaymentDays" value="@Model.Form.PaymentDays" type="number" min="0" max="365" /></div>
                 <div class="vehicle-field vehicle-field-wide"><label for="notes">Napomena</label><textarea id="notes" name="Form.Notes" maxlength="2000" rows="3">@Model.Form.Notes</textarea></div>
                 <div class="vehicle-field">
-                    <label for="isActive"><input id="isActive" name="Form.IsActive" type="checkbox" value="true" checked="@Model.Form.IsActive" /> Aktivan kupac</label>
+                    <label for="isActive"><input id="isActive" name="Form.IsActive" type="checkbox" value="true" checked="@Model.Form.IsActive" /> Aktivan klijent</label>
                     <input type="hidden" name="Form.IsActive" value="false" />
                 </div>
             </div>

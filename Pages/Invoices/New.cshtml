@@ -21,7 +21,7 @@
     </header>
 
     <section class="pm-card pm-panel">
-        <header class="pm-card-header"><div><h2 class="pm-card-title">1. Kupac</h2><p class="pm-card-subtitle">Kupci koji imaju isporučene a nefakturisane naloge.</p></div></header>
+        <header class="pm-card-header"><div><h2 class="pm-card-title">1. Klijent</h2><p class="pm-card-subtitle">Klijenti koji imaju isporučene a nefakturisane naloge.</p></div></header>
         <div class="pm-card-body">
             @if (Model.Customers.Count == 0)
             {
@@ -30,9 +30,13 @@
             else
             {
                 <form method="get" class="pm-form-grid pm-form-grid-4">
-                    <label class="pm-field"><span class="pm-label">Kupac</span>
+                    @if (Model.Order is { } orderId)
+                    {
+                        <input type="hidden" name="order" value="@orderId" />
+                    }
+                    <label class="pm-field"><span class="pm-label">Klijent</span>
                         <select class="pm-select" name="customer">
-                            <option value="">Izaberite kupca</option>
+                            <option value="">Izaberite klijenta</option>
                             @foreach (var c in Model.Customers)
                             {
                                 <option value="@c.Id" selected="@(c.Id == Model.Customer)">@c.Name (@DisplayFormat.Count(c.Orders, "nalog", "naloga", "naloga"))</option>
@@ -48,16 +52,20 @@
     @if (Model.Chosen is { } customer)
     {
         <form method="post" asp-route-customer="@customer.Id">
+            @if (Model.Order is { } orderId)
+            {
+                <input type="hidden" asp-for="Order" value="@orderId" />
+            }
             <div asp-validation-summary="ModelOnly" class="pm-text-danger" role="alert"></div>
             <section class="pm-card pm-panel">
-                <header class="pm-card-header"><div><h2 class="pm-card-title">2. Nalozi</h2><p class="pm-card-subtitle">@customer.Name · rok plaćanja @customer.PaymentDays dana@(customer.TaxId is null ? " · PIB kupca nije unet" : " · PIB " + customer.TaxId)</p></div></header>
+                <header class="pm-card-header"><div><h2 class="pm-card-title">2. Nalozi</h2><p class="pm-card-subtitle">@customer.Name · rok plaćanja @customer.PaymentDays dana@(customer.TaxId is null ? " · PIB klijenta nije unet" : " · PIB " + customer.TaxId)</p></div></header>
                 <div class="pm-table-wrap">
                     <table class="pm-table">
                         <thead><tr><th scope="col"></th><th scope="col">Nalog</th><th scope="col">Relacija</th><th scope="col">Završen</th><th scope="col">Cena</th></tr></thead>
                         <tbody>
                             @if (Model.Orders.Count == 0)
                             {
-                                <tr><td colspan="5">Ovaj kupac nema naloga za fakturu.</td></tr>
+                                <tr><td colspan="5">@(Model.Order is null ? "Ovaj klijent nema naloga za fakturu." : "Ovaj nalog nije dostupan za fakturisanje. Proverite da li je isporučen, ima ugovorenu cenu i nije već fakturisan.")</td></tr>
                             }
                             @foreach (var o in Model.Orders)
                             {

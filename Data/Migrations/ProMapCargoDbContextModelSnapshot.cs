@@ -2641,6 +2641,77 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("vehicles", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.VehicleCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("DefectCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("defect_count");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
+                    b.Property<string>("ItemsJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("items_json");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<int?>("OdometerKm")
+                        .HasColumnType("integer")
+                        .HasColumnName("odometer_km");
+
+                    b.Property<string>("PhotoReference")
+                        .HasColumnType("text")
+                        .HasColumnName("photo_reference");
+
+                    b.Property<Guid?>("TripId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trip_id");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vehicle_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_vehicle_checks");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_vehicle_checks_company_id");
+
+                    b.HasIndex("DriverId")
+                        .HasDatabaseName("ix_vehicle_checks_driver_id");
+
+                    b.HasIndex("TripId")
+                        .HasDatabaseName("ix_vehicle_checks_trip_id");
+
+                    b.HasIndex("VehicleId", "At")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_vehicle_checks_vehicle_id_at");
+
+                    b.ToTable("vehicle_checks", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.VehicleFuelSample", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3638,6 +3709,36 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasForeignKey("TrailerId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_vehicles_vehicles_trailer_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.VehicleCheck", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_checks_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Driver", null)
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_checks_drivers_driver_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Trip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_vehicle_checks_trips_trip_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_vehicle_checks_vehicles_vehicle_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.VehicleFuelSample", b =>

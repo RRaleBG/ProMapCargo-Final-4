@@ -1,11 +1,12 @@
 @page "/moderation"
 @model ProMapCargo.Api.Pages.Moderation.IndexModel
+
 @using ProMapCargo.Api.Infrastructure.Web
-@using ProMapCargo.Api.Pages.Moderation
+
 
 @{
-    ViewData["Title"] = "Moderacija";
-    ViewData["Section"] = "Kontrola · Moderacija";
+    ViewData["Title"] = "Zahtevi za proveru";
+    ViewData["Section"] = "Kontrola · Zahtevi za proveru";
     var kpi = Model.Board.Kpi;
 }
 
@@ -15,7 +16,10 @@
 
     <!-- HEADER -->
     <header class="moderation-header pm-page-header pm-header">
-        <div class="moderation-heading pm-page-heading"><partial name="_PageHeading" /></div>
+        <div class="moderation-heading pm-page-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Pregled predloga i prijava vezanih za rute, bezbednost, dispečing ili ETA. Odluka se evidentira u istoriji; odobrenje samo po sebi ne menja rutu ni routing graf.</p>
+        </div>
 
         <div class="moderation-header-actions pm-page-actions">
             <a class="moderation-btn pm-btn pm-btn-secondary" id="refreshModeration" href="/moderation@(Model.Selected is null ? "" : $"?request={Model.Selected.Id}")">
@@ -42,8 +46,7 @@
             </strong>
 
             <span>
-                Promene koje utiču na rutu, ograničenja ili ETA
-                ne treba primeniti bez evidentirane odluke.
+                Ovde se predlog pregleda, odobrava, odbija ili vraća na dopunu. Ova odluka se beleži, ali se ne primenjuje automatski na rutu ili mapu.
             </span>
         </div>
 
@@ -55,14 +58,14 @@
 
 
     <!-- KPI -->
-    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Moderation pregled">
+    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Pregled zahteva za proveru">
         <article class="compliance-kpi compliance-kpi-warning pm-kpi">
             <div class="compliance-kpi-top">
                 <span class="compliance-kpi-label">Čeka odluku</span>
                 <i data-lucide="clock-3" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value" id="kpiPending">@kpi.Pending</strong>
-            <span class="compliance-kpi-meta">aktivna moderation queue</span>
+            <span class="compliance-kpi-meta">otvoreni zahtevi</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-danger pm-kpi">
@@ -170,7 +173,7 @@
 
                 <div>
                     <span class="panel-kicker">
-                        REVIEW QUEUE
+                        PREGLED ZAHTEVA
                     </span>
 
                     <h2>
@@ -241,20 +244,17 @@
             <div>
 
                 <span class="panel-kicker">
-                    APPROVAL POLICY
+                    PRAVILO ODLUČIVANJA
                 </span>
 
                 <h2>
-                    Promene visokog uticaja moraju imati
-                    proverljivu odluku.
+                    Svaka odluka ostavlja proverljiv trag.
                 </h2>
 
                 <p>
-                    Manual routing overrides, restriction exceptions
-                    i high-risk operativne promene zahtevaju identitet
-                    moderatora, timestamp, obrazloženje i audit zapis.
-                    Moderacija ne menja routing graph direktno bez
-                    evidentirane odluke.
+                    Zahtev se odobrava, odbija ili vraća na dopunu; odluka, odgovorno lice i vreme čuvaju se u auditu.
+                    Odbijanje i vraćanje na dopunu zahtevaju obrazloženje, a odobrenje zahteva visokog rizika takođe.
+                    Ovaj ekran ne menja routing graf niti automatski primenjuje predlog.
                 </p>
 
             </div>

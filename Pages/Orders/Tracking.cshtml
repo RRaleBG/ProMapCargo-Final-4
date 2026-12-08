@@ -2,7 +2,7 @@
 @model ProMapCargo.Api.Pages.Orders.TrackingModel
 @using ProMapCargo.Api.Infrastructure.Web
 @{
-    ViewData["Title"] = $"Nalog {Model.Order!.OrderNumber} · Praćenje za kupca";
+    ViewData["Title"] = $"Nalog {Model.Order!.OrderNumber} · Praćenje za klijenta";
     ViewData["Section"] = "Operacije · Transportni nalozi";
 }
 
@@ -10,7 +10,7 @@
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Kupac @Model.Order.CustomerName otvara link bez prijave i vidi status, mesta, poslednju poziciju vozila, procenu dolaska i potvrdu isporuke. Ne vidi cenu, vozača ni druge naloge.</p>
+            <p class="pm-page-subtitle">Klijent @Model.Order.CustomerName otvara link bez prijave i vidi status, mesta, poslednju poziciju vozila, procenu dolaska i potvrdu isporuke. Ne vidi cenu, vozača ni druge naloge.</p>
         </div>
         <div class="pm-header-actions">
             <a href="/orders?order=@Model.Id" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Nalog</a>
@@ -18,7 +18,7 @@
     </header>
 
     <section class="pm-card pm-panel">
-        <header class="pm-card-header"><div><h2 class="pm-card-title">Link za kupca</h2></div></header>
+        <header class="pm-card-header"><div><h2 class="pm-card-title">Link za klijenta</h2></div></header>
         <div class="pm-card-body">
             @if (Model.Link is { } link)
             {
@@ -28,8 +28,8 @@
                 <p class="pm-help">Važi do @DisplayFormat.DateTime(link.ExpiresAt) · otvoren @link.Views puta@(link.LastViewedAt is { } seen ? ", poslednji put " + DisplayFormat.Ago(seen) : "").</p>
                 <div class="pm-page-actions pm-mt-3">
                     <button type="button" class="pm-btn pm-btn-primary" data-copy="#trackingUrl"><i data-lucide="copy" aria-hidden="true"></i> Kopiraj link</button>
-                    <a class="pm-btn pm-btn-secondary" href="@Model.Url" target="_blank" rel="noopener">Otvori kao kupac</a>
-                    <form method="post" asp-page-handler="Revoke" asp-route-id="@Model.Id" data-confirm="Povući link? Kupac ga više neće moći da otvori.">
+                    <a class="pm-btn pm-btn-secondary" href="@Model.Url" target="_blank" rel="noopener">Otvori kao klijent</a>
+                    <form method="post" asp-page-handler="Revoke" asp-route-id="@Model.Id" data-confirm="Povući link? Klijent ga više neće moći da otvori.">
                         <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Povuci link</button>
                     </form>
                 </div>

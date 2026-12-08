@@ -1,8 +1,8 @@
 @page "/customers"
 @model ProMapCargo.Api.Pages.Customers.IndexModel
 @{
-    ViewData["Title"] = "Kupci";
-    ViewData["Section"] = "Operacije · Kupci";
+    ViewData["Title"] = "Klijenti";
+    ViewData["Section"] = "Operacije · Klijenti";
 }
 
 <div class="pm-page pm-page--customers" data-module="customers">
@@ -10,10 +10,10 @@
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Registar kupaca: PIB, adresa, kontakt, valuta i rok plaćanja za naloge i fakture.</p>
+            <p class="pm-page-subtitle">Registar klijenata: PIB, adresa, kontakt, valuta i rok plaćanja za naloge i fakture.</p>
         </div>
         <div class="pm-header-actions">
-            <a href="/customers/edit" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Novi kupac</a>
+            <a href="/clients/edit" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Novi klijent</a>
         </div>
     </header>
 
@@ -21,26 +21,27 @@
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Pretraga</h2>
-                <p class="pm-card-subtitle">Naziv, PIB ili grad; lista se menja dok kucate. Kupac iz novog naloga se dodaje sam, sa nazivom.</p>
+                <p class="pm-card-subtitle">Naziv, PIB ili grad; lista se menja dok kucate. Klijent iz novog naloga se dodaje sam, sa nazivom.</p>
             </div>
         </header>
         <div class="pm-card-body">
             <form id="customerFilters" method="get" class="pm-form-grid pm-form-grid-4"
                   data-live-server data-live-handler="Results" data-live-target="#customerResults">
-                <label class="pm-field"><span class="pm-label">Kupac</span><input class="pm-input" type="search" name="q" value="@Model.Search" placeholder="Naziv, PIB ili grad" autocomplete="off" /></label>
+                <label class="pm-field"><span class="pm-label">Klijent</span><input class="pm-input" type="search" name="q" value="@Model.Search" placeholder="Naziv, PIB ili grad" autocomplete="off" /></label>
                 <label class="pm-field"><span class="pm-label">Prikaz</span>
                     <select class="pm-select" name="inactive">
-                        <option value="false" selected="@(!Model.Inactive)">Aktivni kupci</option>
+                        <option value="false" selected="@(!Model.Inactive)">Aktivni klijenti</option>
                         <option value="true" selected="@Model.Inactive">Svi, i neaktivni</option>
                     </select>
                 </label>
             </form>
         </div>
     </section>
-
+    <i> </i> 
+    <i> </i>
     <section class="pm-card pm-panel">
         <header class="pm-card-header">
-            <div><h2 class="pm-card-title">Kupci</h2></div>
+            <div><h2 class="pm-card-title">Klijenti</h2></div>
         </header>
         <div id="customerResults" aria-live="polite">
             <partial name="_CustomerRows" model="Model" />

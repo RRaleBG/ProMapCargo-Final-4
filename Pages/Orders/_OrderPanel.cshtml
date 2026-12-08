@@ -1,4 +1,5 @@
 @model OrderRow
+@using ProMapCargo.Api.Models
 @{
     var o = Model;
     string At(DateTimeOffset? value) => value is { } v ? DisplayFormat.Local(v).ToString("dd.MM.yyyy. · HH:mm", DisplayFormat.Culture) : "—";
@@ -159,6 +160,29 @@
                 <div class="pm-orders-detail-stat-label">Troškovi</div>
                 <div class="pm-orders-detail-stat-value">@(o.Costs?.Text ?? "—")</div>
             </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Faktura</div>
+                <div class="pm-orders-detail-stat-value">
+                    @if (o.Invoice is { } invoice)
+                    {
+                        var status = invoice.Status switch
+                        {
+                            InvoiceStatus.Paid => "plaćena",
+                            InvoiceStatus.Cancelled => "stornirana",
+                            _ => "izdata",
+                        };
+                        <a href="/invoices/@invoice.Id">@invoice.Number · @status</a>
+                    }
+                    else if (o.Group == "delivered" && o.Status != "Draft" && o.Price is { Amount: > 0 } && o.CustomerId != Guid.Empty)
+                    {
+                        <a href="/invoices/new?customer=@o.CustomerId&order=@o.Id">Spremno za fakturisanje</a>
+                    }
+                    else
+                    {
+                        <text>Nije izdata</text>
+                    }
+                </div>
+            </div>
         </div>
 
     </section>
@@ -174,10 +198,14 @@
             {
                 <a href="/trips/details/@openTripId" class="pm-orders-btn primary pm-btn">Otvori turu</a>
             }
+            @if (o.Invoice is null && o.Group == "delivered" && o.Status != "Draft" && o.Price is { Amount: > 0 } && o.CustomerId != Guid.Empty)
+            {
+                <a href="/invoices/new?customer=@o.CustomerId&order=@o.Id" class="pm-orders-btn primary pm-btn">Izdaj fakturu</a>
+            }
             @* The order form, filled with this order (PUT). *@
             <a href="/orders/new?id=@o.Id" class="pm-orders-btn pm-btn">Izmeni</a>
             <a href="/orders/calculate?order=@o.Id" class="pm-orders-btn pm-btn">Kalkulacija</a>
-            <a href="/orders/tracking?id=@o.Id" class="pm-orders-btn pm-btn">Praćenje za kupca</a>
+            <a href="/orders/tracking?id=@o.Id" class="pm-orders-btn pm-btn">Praćenje za klijenta</a>
         </div>
 
     </section>

@@ -123,8 +123,8 @@
                         <a asp-page="/Trips/Index" class="pm-nav-item @(currentPage == "/Trips/Index" ? "active" : "")">
                             <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Ture</span>
                         </a>
-                        <a asp-page="/Customers/Index" class="pm-nav-item @(currentPage.StartsWith("/Customers/") ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="building-2" aria-hidden="true"></i><span class="pm-nav-label">Kupci</span>
+                        <a href="/clients" class="pm-nav-item @(currentPage.StartsWith("/Customers/") ? "active" : "")">
+                            <i class="pm-nav-icon" data-lucide="building-2" aria-hidden="true"></i><span class="pm-nav-label">Klijenti</span>
                         </a>
                     </div>
                     }
@@ -162,7 +162,7 @@
                         </a>
                         <a asp-page="/Moderation/Index"
                            class="pm-nav-item @(currentPage == "/Moderation/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="shield-check" aria-hidden="true"></i><span class="pm-nav-label">Moderacija</span>
+                            <i class="pm-nav-icon" data-lucide="shield-check" aria-hidden="true"></i><span class="pm-nav-label">Zahtevi za proveru</span>
                         </a>
                         }
                         @if (Can("audit.read"))

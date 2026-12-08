@@ -18,7 +18,7 @@ public sealed record InvoiceRequest
     public string? Note { get; init; }
 }
 
-/// <summary>An order that can go on an invoice: delivered, with a price, not invoiced yet.</summary>
+/// <summary>An order ready to invoice: delivered (or linked to a completed trip), priced and not yet invoiced.</summary>
 public sealed record InvoiceableOrder(Guid Id, string OrderNumber, string Route, decimal Price, string Currency, DateTimeOffset DoneAt);
 
 public sealed record InvoiceRow(Invoice Invoice, bool Overdue, int DaysLate);
@@ -83,19 +83,32 @@ public sealed class InvoiceService(ProMapCargoDbContext context, ICurrentUserCon
             open.Where(x => x.DueDate < today).GroupBy(x => x.Currency).Select(g => new CurrencyTotal(g.Key, g.Sum(x => x.TotalAmount))).ToList());
     }
 
-    /// <summary>The customer's delivered orders with a price that are not on an invoice yet.</summary>
+    /// <summary>The customer's delivered orders (including legacy completed trips) with a price that are not on an invoice yet.</summary>
     public async Task<IReadOnlyList<InvoiceableOrder>> InvoiceableOrdersAsync(Guid customerId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
         RequireFinance();
 
         var invoiced = InvoicedOrderIds(companyId);
+        var completedTripOrderIds = db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Status == TripStatus.Completed)
+            .Select(x => x.TransportOrderId);
         var orders = await db.TransportOrders.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.CustomerId == customerId && Done.Contains(x.Status) && x.TransportPrice > 0 && !invoiced.Contains(x.Id))
+            .Where(x => x.CompanyId == companyId && x.CustomerId == customerId && x.Status != TransportOrderStatus.Draft
+                        && x.Status != TransportOrderStatus.Cancelled
+                        && (Done.Contains(x.Status) || completedTripOrderIds.Contains(x.Id))
+                        && x.TransportPrice > 0 && !invoiced.Contains(x.Id))
             .OrderBy(x => x.UpdatedAt)
             .ToListAsync(ct);
-        var routes = await RoutesAsync(companyId, orders.Select(x => x.Id).ToList(), ct);
-        return orders.Select(x => new InvoiceableOrder(x.Id, x.OrderNumber, routes.GetValueOrDefault(x.Id, ""), x.TransportPrice!.Value, x.Currency, x.UpdatedAt)).ToList();
+        var orderIds = orders.Select(x => x.Id).ToList();
+        var completedAtByOrder = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Status == TripStatus.Completed && orderIds.Contains(x.TransportOrderId))
+            .GroupBy(x => x.TransportOrderId)
+            .Select(group => new { OrderId = group.Key, CompletedAt = group.Max(x => x.CompletedAt) })
+            .ToDictionaryAsync(x => x.OrderId, x => x.CompletedAt, ct);
+        var routes = await RoutesAsync(companyId, orderIds, ct);
+        return orders.Select(x => new InvoiceableOrder(x.Id, x.OrderNumber, routes.GetValueOrDefault(x.Id, ""), x.TransportPrice!.Value, x.Currency,
+            completedAtByOrder.GetValueOrDefault(x.Id) ?? x.UpdatedAt)).ToList();
     }
 
     public async Task<Invoice> CreateAsync(InvoiceRequest request, CancellationToken ct)
@@ -107,12 +120,12 @@ public sealed class InvoiceService(ProMapCargoDbContext context, ICurrentUserCon
         if (!InvoiceMath.VatRates.Contains(request.VatRate)) throw new ValidationException("Stopa PDV-a može biti 20 %, 10 % ili 0 %.");
 
         var customer = await db.Customers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == request.CustomerId, ct)
-                       ?? throw new NotFoundException("NotFound", "Kupac nije pronađen.");
+                       ?? throw new NotFoundException("NotFound", "Klijent nije pronađen.");
         var available = (await InvoiceableOrdersAsync(customer.Id, ct)).ToDictionary(x => x.Id);
         var chosen = request.OrderIds.Distinct().Select(id => available.GetValueOrDefault(id)).ToList();
         if (chosen.Any(x => x is null))
         {
-            throw new ConflictException("Conflict", "Neki od izabranih naloga je već fakturisan, nije isporučen ili nije ovog kupca. Osvežite stranu.");
+            throw new ConflictException("Conflict", "Neki od izabranih naloga je već fakturisan, nije isporučen ili nije ovog klijenta. Osvežite stranu.");
         }
 
         var orders = chosen.Select(x => x!).ToList();
@@ -217,8 +230,14 @@ public sealed class InvoiceService(ProMapCargoDbContext context, ICurrentUserCon
         var companyId = GetRequiredCompanyId();
         RequireFinance();
         var invoiced = InvoicedOrderIds(companyId);
+        var completedTripOrderIds = db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.Status == TripStatus.Completed)
+            .Select(x => x.TransportOrderId);
         var counts = await db.TransportOrders.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.CustomerId != null && Done.Contains(x.Status) && x.TransportPrice > 0 && !invoiced.Contains(x.Id))
+            .Where(x => x.CompanyId == companyId && x.CustomerId != null && x.Status != TransportOrderStatus.Draft
+                        && x.Status != TransportOrderStatus.Cancelled
+                        && (Done.Contains(x.Status) || completedTripOrderIds.Contains(x.Id))
+                        && x.TransportPrice > 0 && !invoiced.Contains(x.Id))
             .GroupBy(x => x.CustomerId!.Value)
             .Select(g => new { Id = g.Key, Count = g.Count() })
             .ToListAsync(ct);

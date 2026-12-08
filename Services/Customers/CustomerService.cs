@@ -7,7 +7,7 @@ using ProMapCargo.OfflineRouting;
 
 namespace ProMapCargo.Api.Services.Customers;
 
-/// <summary>What the customer form sends (Kupci, new and edit).</summary>
+/// <summary>What the client form sends (new and edit).</summary>
 public sealed record CustomerInput
 {
     public string? Name { get; init; }
@@ -26,12 +26,16 @@ public sealed record CustomerInput
     public bool IsActive { get; init; } = true;
 }
 
-/// <summary>A row of the customer list: the customer with its orders and the agreed prices per currency.</summary>
+/// <summary>A row of the client list: the client with its orders and the agreed prices per currency.</summary>
 public sealed record CustomerRow(Customer Customer, int Orders, int OpenOrders, IReadOnlyList<CurrencyTotal> Revenue, DateTimeOffset? LastOrderAt);
 
+public sealed record CustomerDetails(Customer Customer, IReadOnlyList<CustomerOrderDetails> Orders, IReadOnlyList<CustomerInvoiceDetails> Invoices);
+public sealed record CustomerOrderDetails(Guid Id, string Number, TransportOrderStatus Status, DateTimeOffset CreatedAt, decimal? Price, string Currency);
+public sealed record CustomerInvoiceDetails(Guid Id, string Number, InvoiceStatus Status, DateOnly IssueDate, DateOnly DueDate, decimal TotalAmount, string Currency);
+
 /// <summary>
-/// The customer register (W3). An order is linked to its customer by name: a name the company
-/// does not know yet becomes a new customer (only the name; the rest is filled in on Kupci).
+/// The client register (W3). An order is linked to its client by name: a name the company
+/// does not know yet becomes a new client (only the name; the rest is filled in on the register).
 /// </summary>
 public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserContext currentUser, AuditWriter auditWriter)
     : CompanyScopedService(context, currentUser, auditWriter)
@@ -78,6 +82,47 @@ public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserCo
         return await db.Customers.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct);
     }
 
+    public async Task<CustomerDetails?> GetDetailsAsync(Guid id, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage", "finance.manage");
+        var customer = await db.Customers.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct);
+        if (customer is null) return null;
+
+        var orders = await db.TransportOrders.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.CustomerId == id)
+            .OrderByDescending(x => x.CreatedAt)
+            .Take(100)
+            .Select(x => new CustomerOrderDetails(x.Id, x.OrderNumber, x.Status, x.CreatedAt, x.TransportPrice, x.Currency))
+            .ToListAsync(ct);
+        var invoices = await db.Invoices.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.CustomerId == id)
+            .OrderByDescending(x => x.IssueDate)
+            .Take(100)
+            .Select(x => new CustomerInvoiceDetails(x.Id, x.Number, x.Status, x.IssueDate, x.DueDate, x.TotalAmount, x.Currency))
+            .ToListAsync(ct);
+
+        return new CustomerDetails(customer, orders, invoices);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("orders.manage", "dispatch.manage", "finance.manage");
+        var customer = await db.Customers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct)
+                       ?? throw new NotFoundException("NotFound", "Klijent nije pronađen.");
+
+        var hasOrders = await db.TransportOrders.AnyAsync(x => x.CompanyId == companyId && x.CustomerId == id, ct);
+        var hasInvoices = await db.Invoices.AnyAsync(x => x.CompanyId == companyId && x.CustomerId == id, ct);
+        if (hasOrders || hasInvoices)
+            throw new ConflictException("Conflict", "Klijent ima povezane naloge ili fakture. Deaktivirajte ga umesto brisanja da biste sačuvali poslovnu istoriju.");
+
+        audit.Add("Customer.Delete", nameof(Customer), customer.Id, new { customer.Name, customer.TaxId });
+        db.Customers.Remove(customer);
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<Customer> SaveAsync(Guid? id, CustomerInput input, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
@@ -87,13 +132,13 @@ public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserCo
 
         if (await db.Customers.AnyAsync(x => x.CompanyId == companyId && x.NameKey == key && x.Id != id, ct))
         {
-            throw new ConflictException("Conflict", $"Kupac „{name}“ već postoji.");
+            throw new ConflictException("Conflict", $"Klijent „{name}“ već postoji.");
         }
 
         var taxId = Clean(input.TaxId);
         if (taxId is not null && await db.Customers.FirstOrDefaultAsync(x => x.CompanyId == companyId && x.TaxId == taxId && x.Id != id, ct) is { } sameTax)
         {
-            throw new ConflictException("Conflict", $"PIB {taxId} već ima kupac „{sameTax.Name}“.");
+            throw new ConflictException("Conflict", $"PIB {taxId} već pripada klijentu „{sameTax.Name}“.");
         }
 
         Customer customer;
@@ -101,7 +146,7 @@ public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserCo
         if (id is Guid existingId)
         {
             customer = await db.Customers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == existingId, ct)
-                       ?? throw new NotFoundException("NotFound", "Kupac nije pronađen.");
+                       ?? throw new NotFoundException("NotFound", "Klijent nije pronađen.");
             old = new { customer.Name, customer.TaxId, customer.Address, customer.City, customer.Currency, customer.PaymentDays, customer.IsActive };
         }
         else
@@ -177,9 +222,9 @@ public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserCo
     private static string Validate(CustomerInput input)
     {
         var name = input.Name?.Trim();
-        if (string.IsNullOrEmpty(name)) throw new ValidationException("Naziv kupca je obavezan.");
-        if (name.Length > 200) throw new ValidationException("Naziv kupca može imati najviše 200 karaktera.");
-        if (TextNormalizer.Key(name).Length == 0) throw new ValidationException("Naziv kupca mora sadržati slova ili cifre.");
+        if (string.IsNullOrEmpty(name)) throw new ValidationException("Naziv klijenta je obavezan.");
+        if (name.Length > 200) throw new ValidationException("Naziv klijenta može imati najviše 200 karaktera.");
+        if (TextNormalizer.Key(name).Length == 0) throw new ValidationException("Naziv klijenta mora sadržati slova ili cifre.");
         if (input.TaxId?.Trim() is { Length: > 40 }) throw new ValidationException("PIB može imati najviše 40 karaktera.");
         if (input.RegistrationNumber?.Trim() is { Length: > 40 }) throw new ValidationException("Matični broj može imati najviše 40 karaktera.");
         if (input.PaymentDays is < 0 or > 365) throw new ValidationException("Rok plaćanja mora biti između 0 i 365 dana.");
@@ -191,7 +236,7 @@ public sealed class CustomerService(ProMapCargoDbContext context, ICurrentUserCo
             throw new ValidationException("Valuta nije podržana.");
         // A Serbian PIB has 9 digits; a foreign VAT number is free text.
         if ((input.CountryCode?.Trim().ToUpperInvariant() ?? "RS") == "RS" && input.TaxId?.Trim() is { Length: > 0 } pib && !Regex.IsMatch(pib, @"^\d{9}$"))
-            throw new ValidationException("PIB kupca iz Srbije ima 9 cifara.");
+            throw new ValidationException("PIB klijenta iz Srbije ima 9 cifara.");
         return name;
     }
 }

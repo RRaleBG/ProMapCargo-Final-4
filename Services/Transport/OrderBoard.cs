@@ -48,6 +48,7 @@ public sealed record OrderRow(
     Guid Id,
     string Number,
     string Customer,
+    Guid CustomerId,
     // TransportOrderStatus by name, and its Serbian name.
     string Status,
     string StatusLabel,
@@ -80,13 +81,16 @@ public sealed record OrderRow(
     string? Vehicle,
     string? Progress,
     // Values of the date filter the pickup falls in: "today", "tomorrow", "week" (the next 7 days).
-    string When)
+    string When,
+    OrderInvoiceLink? Invoice = null)
 {
     /// <summary>Lower-case text the search box looks in.</summary>
     public string Search => string.Join(' ', new[] { Number, Customer, Cargo, TripNumber, Vehicle, Driver }
         .Concat(Stops.Select(x => x.FullPlace))
         .Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
 }
+
+public sealed record OrderInvoiceLink(Guid Id, string Number, InvoiceStatus Status);
 
 /// <summary>What the board is made of: the company's newest orders and what belongs to them.</summary>
 public sealed record OrderBoardData(
@@ -96,7 +100,8 @@ public sealed record OrderBoardData(
     List<Trip> Trips,
     List<TransportCost> Costs,
     Dictionary<Guid, string> Drivers,
-    Dictionary<Guid, string> Vehicles);
+    Dictionary<Guid, string> Vehicles,
+    Dictionary<Guid, OrderInvoiceLink>? InvoicesByOrder = null);
 
 public static class OrderBoardBuilder
 {
@@ -164,6 +169,7 @@ public static class OrderBoardBuilder
             order.Id,
             order.OrderNumber,
             order.CustomerName,
+            order.CustomerId ?? Guid.Empty,
             order.Status.ToString(),
             OrderLabels.Status(order.Status),
             group,
@@ -191,7 +197,8 @@ public static class OrderBoardBuilder
             order.VehicleId,
             order.VehicleId is { } vehicleId ? data.Vehicles.GetValueOrDefault(vehicleId) : null,
             trip is null ? null : Quantity((decimal)Math.Round(trip.RouteProgressPercent), "%"),
-            When(pickup?.PlannedAt, today));
+            When(pickup?.PlannedAt, today),
+            data.InvoicesByOrder?.GetValueOrDefault(order.Id));
     }
 
     private static OrderStop Stop(TransportStop stop) => new(

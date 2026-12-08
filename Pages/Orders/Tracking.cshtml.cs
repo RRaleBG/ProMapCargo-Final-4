@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
-using ProMapCargo.Api.Services;
-using ProMapCargo.Api.Services.Transport;
 
 namespace ProMapCargo.Api.Pages.Orders;
 
@@ -34,7 +32,7 @@ public sealed class TrackingModel(OrderTrackingService tracking, ProMapCargoDbCo
         try
         {
             await tracking.CreateAsync(Id, Days, ct);
-            TempData["Toast.Success"] = "Link za praćenje je spreman. Kopirajte ga i pošaljite kupcu.";
+            TempData["Toast.Success"] = "Link za praćenje je spreman. Kopirajte ga i pošaljite klijentu.";
         }
         catch (Exception ex) when (ex is NotFoundException or PermissionDeniedException)
         {
@@ -47,7 +45,7 @@ public sealed class TrackingModel(OrderTrackingService tracking, ProMapCargoDbCo
     public async Task<IActionResult> OnPostRevokeAsync(CancellationToken ct)
     {
         await tracking.RevokeAsync(Id, ct);
-        TempData["Toast.Success"] = "Link je povučen; kupac ga više ne može otvoriti.";
+        TempData["Toast.Success"] = "Link je povučen; klijent ga više ne može otvoriti.";
         return Redirect($"/orders/tracking?id={Id}");
     }
 

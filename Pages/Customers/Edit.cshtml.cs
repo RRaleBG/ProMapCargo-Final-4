@@ -1,12 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using ProMapCargo.Api.Services;
 using ProMapCargo.Api.Services.Customers;
 
 namespace ProMapCargo.Api.Pages.Customers;
 
-/// <summary>/customers/edit (and ?id= to change one): the customer form, saved by CustomerService.</summary>
-public sealed class EditModel(CustomerService customers) : PageModel
+/// <summary>/clients/edit (legacy alias /customers/edit): the client form, saved by CustomerService.</summary>
+public class EditModel(CustomerService customers) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -22,8 +21,8 @@ public sealed class EditModel(CustomerService customers) : PageModel
         {
             if (await customers.GetAsync(id, ct) is not { } customer)
             {
-                TempData["Toast.Error"] = "Kupac nije pronađen.";
-                return RedirectToPage("/Customers/Index");
+                TempData["Toast.Error"] = "Klijent nije pronađen.";
+                return Redirect("/clients");
             }
 
             Form = CustomerForm.From(customer);
@@ -37,8 +36,8 @@ public sealed class EditModel(CustomerService customers) : PageModel
         try
         {
             var saved = await customers.SaveAsync(Id, Form.ToInput(), ct);
-            TempData["Toast.Success"] = $"Kupac {saved.Name} je sačuvan.";
-            return Redirect("/customers");
+            TempData["Toast.Success"] = $"Klijent {saved.Name} je sačuvan.";
+            return Redirect("/clients");
         }
         catch (Exception ex) when (ex is ValidationException or ConflictException or NotFoundException or PermissionDeniedException or FormatException)
         {

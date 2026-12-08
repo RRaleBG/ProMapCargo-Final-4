@@ -75,7 +75,7 @@
                         <a class="pm-btn pm-btn-sm" href="/trips/details/@trip.Id">Detalji ture</a>
                     </div>
                     <div class="pm-driver-detail-grid">
-                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Nalog · kupac</div><div class="pm-driver-detail-value">@(trip.OrderNumber ?? "—") · @(trip.CustomerName ?? "—")</div></div>
+                        <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Nalog · klijent</div><div class="pm-driver-detail-value">@(trip.OrderNumber ?? "—") · @(trip.CustomerName ?? "—")</div></div>
                         <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Stanje</div><div class="pm-driver-detail-value">@TripLabels.Status(trip.Status) · @TripLabels.State(trip.ExecutionState)</div></div>
                         <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Troškovi</div><div class="pm-driver-detail-value">@DisplayFormat.Number(trip.SpentAmount, 2, trip.Currency) · na čekanju @DisplayFormat.Number(trip.PendingAmount, 2, trip.Currency)</div></div>
                         <div class="pm-driver-detail-item"><div class="pm-driver-detail-label">Početak</div><div class="pm-driver-detail-value">@DisplayFormat.DateTime(trip.StartedAt ?? trip.PlannedStartAt)</div></div>

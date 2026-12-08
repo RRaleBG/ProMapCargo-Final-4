@@ -362,7 +362,7 @@ public sealed partial class NewTripViewModel : ViewModelBase
         ErrorMessage = null;
         if (string.IsNullOrWhiteSpace(CustomerName))
         {
-            ErrorMessage = "Unesite kupca.";
+            ErrorMessage = "Unesite klijenta.";
             return;
         }
 

@@ -184,7 +184,7 @@
         <article class="pm-trip-detail-panel">
             <div class="pm-trip-detail-list">
                 <div><span>Nalog</span><strong>@(o?.OrderNumber ?? "—")</strong></div>
-                <div><span>Kupac</span><strong>@(o?.CustomerName ?? "—")</strong></div>
+                <div><span>Klijent</span><strong>@(o?.CustomerName ?? "—")</strong></div>
                 <div><span>Teret</span><strong>@(o is null ? "—" : string.Join(" · ", new[] { o.CargoDescription, o.CargoWeightTons is null ? null : DisplayFormat.Number(o.CargoWeightTons, 1, "t"), o.Pallets is null ? null : $"{o.Pallets} pal.", o.Hazmat ? "ADR" : null }.Where(x => !string.IsNullOrWhiteSpace(x))))</strong></div>
                 <div><span>Dispečer</span><strong>@(Model.Dispatcher is { } ds ? $"{ds.DisplayName}{(ds.PhoneNumber is null ? "" : " · " + ds.PhoneNumber)}" : "—")</strong></div>
             </div>

@@ -202,12 +202,12 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         if (string.IsNullOrWhiteSpace(request.CustomerName))
         {
-            throw new ArgumentException("Kupac je obavezan.");
+            throw new ArgumentException("Klijent je obavezan.");
         }
 
         if (request.CustomerName.Trim().Length > 200)
-        {         
-            throw new ArgumentException("Naziv kupca može imati najviše 200 karaktera.");
+        {
+            throw new ArgumentException("Naziv klijenta može imati najviše 200 karaktera.");
         }
 
         if (request.CargoWeightTons is < 0)
@@ -383,10 +383,24 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             .Where(x => x.CompanyId == companyId &&
                         ((x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value)) || (x.TripId != null && tripIds.Contains(x.TripId.Value))))
             .ToListAsync(ct);
+        var invoices = await (from line in db.InvoiceLines.AsNoTracking()
+                              join invoice in db.Invoices.AsNoTracking() on line.InvoiceId equals invoice.Id
+                              where line.CompanyId == companyId && invoice.CompanyId == companyId
+                                    && line.TransportOrderId != null && ids.Contains(line.TransportOrderId.Value)
+                                    && invoice.Status != InvoiceStatus.Cancelled
+                              select new { OrderId = line.TransportOrderId!.Value, invoice.Id, invoice.Number, invoice.Status, invoice.CreatedAt })
+            .ToListAsync(ct);
+        var invoiceLinks = invoices.GroupBy(x => x.OrderId).ToDictionary(
+            group => group.Key,
+            group =>
+            {
+                var invoice = group.OrderByDescending(x => x.CreatedAt).First();
+                return new OrderInvoiceLink(invoice.Id, invoice.Number, invoice.Status);
+            });
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
 
-        return OrderBoardBuilder.Build(new OrderBoardData(orders, stops, trips, costs, drivers, vehicles), DateTimeOffset.UtcNow);
+        return OrderBoardBuilder.Build(new OrderBoardData(orders, stops, trips, costs, drivers, vehicles, invoiceLinks), DateTimeOffset.UtcNow);
     }
 
     public async Task<OrderDetails?> OrderDetailsAsync(Guid orderId, CancellationToken ct)

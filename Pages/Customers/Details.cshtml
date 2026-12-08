@@ -1,0 +1,105 @@
+@page "/customers/details/{id:guid}"
+@model ProMapCargo.Api.Pages.Customers.DetailsModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Models
+@using ProMapCargo.Api.Services.Transport
+@{
+    var details = Model.Details!;
+    var customer = details.Customer;
+    ViewData["Title"] = $"{customer.Name} · Klijent";
+    ViewData["Section"] = "Operacije · Klijenti";
+    string InvoiceStatusLabel(InvoiceStatus status) => status switch
+    {
+        InvoiceStatus.Paid => "Plaćena",
+        InvoiceStatus.Cancelled => "Stornirana",
+        _ => "Izdata",
+    };
+}
+
+<div class="pm-page pm-page--customer-details">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Podaci klijenta, transportni nalozi i fakture.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a class="pm-btn pm-btn-secondary" href="/clients">Nazad na klijente</a>
+            <a class="pm-btn pm-btn-primary" href="/clients/edit?id=@customer.Id">Izmeni klijenta</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-panel" aria-labelledby="clientInfoHeading">
+        <header class="pm-card-header"><h2 class="pm-card-title" id="clientInfoHeading">Podaci klijenta</h2></header>
+        <div class="pm-card-body">
+            <dl class="pm-driver-detail-grid">
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Naziv</dt><dd class="pm-driver-detail-value">@customer.Name</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Status</dt><dd class="pm-driver-detail-value">@(customer.IsActive ? "Aktivan" : "Neaktivan")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">PIB</dt><dd class="pm-driver-detail-value">@(customer.TaxId ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Matični broj</dt><dd class="pm-driver-detail-value">@(customer.RegistrationNumber ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Adresa</dt><dd class="pm-driver-detail-value">@(customer.Address ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Mesto</dt><dd class="pm-driver-detail-value">@string.Join(", ", new[] { customer.PostalCode, customer.City, customer.CountryCode }.Where(x => !string.IsNullOrWhiteSpace(x)))</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Kontakt osoba</dt><dd class="pm-driver-detail-value">@(customer.ContactPerson ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">E-pošta</dt><dd class="pm-driver-detail-value">@(customer.Email ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Telefon</dt><dd class="pm-driver-detail-value">@(customer.Phone ?? "—")</dd></div>
+                <div class="pm-driver-detail-item"><dt class="pm-driver-detail-label">Valuta i rok plaćanja</dt><dd class="pm-driver-detail-value">@customer.Currency · @customer.PaymentDays dana</dd></div>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(customer.Notes))
+            {
+                <p><strong>Napomena:</strong> @customer.Notes</p>
+            }
+        </div>
+    </section>
+
+    <section class="pm-card pm-panel" aria-labelledby="clientOrdersHeading">
+        <header class="pm-card-header">
+            <div><h2 class="pm-card-title" id="clientOrdersHeading">Transportni nalozi</h2><p class="pm-card-subtitle">Poslednjih do 100 naloga; obuhvaćeni su i otkazani radi očuvanja istorije.</p></div>
+        </header>
+        <div class="pm-table-wrap">
+            <table class="pm-table">
+                <thead><tr><th scope="col">Broj</th><th scope="col">Status</th><th scope="col">Kreiran</th><th scope="col">Cena</th></tr></thead>
+                <tbody>
+                    @if (details.Orders.Count == 0)
+                    {
+                        <tr><td colspan="4">Nema povezanih naloga.</td></tr>
+                    }
+                    @foreach (var order in details.Orders)
+                    {
+                        <tr>
+                            <td><a href="/orders?order=@order.Id">@order.Number</a></td>
+                            <td>@OrderLabels.Status(order.Status)</td>
+                            <td>@DisplayFormat.DateTime(order.CreatedAt)</td>
+                            <td>@(order.Price is { } price ? $"{price.ToString("N2", DisplayFormat.Culture)} {order.Currency}" : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="pm-card pm-panel" aria-labelledby="clientInvoicesHeading">
+        <header class="pm-card-header">
+            <div><h2 class="pm-card-title" id="clientInvoicesHeading">Fakture</h2><p class="pm-card-subtitle">Poslednjih do 100 faktura; istorijski finansijski zapisi se ne brišu.</p></div>
+        </header>
+        <div class="pm-table-wrap">
+            <table class="pm-table">
+                <thead><tr><th scope="col">Broj</th><th scope="col">Status</th><th scope="col">Izdata</th><th scope="col">Rok plaćanja</th><th scope="col">Iznos</th></tr></thead>
+                <tbody>
+                    @if (details.Invoices.Count == 0)
+                    {
+                        <tr><td colspan="5">Nema povezanih faktura.</td></tr>
+                    }
+                    @foreach (var invoice in details.Invoices)
+                    {
+                        <tr>
+                            <td><a href="/invoices/@invoice.Id">@invoice.Number</a></td>
+                            <td>@InvoiceStatusLabel(invoice.Status)</td>
+                            <td>@invoice.IssueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
+                            <td>@invoice.DueDate.ToString("dd.MM.yyyy.", DisplayFormat.Culture)</td>
+                            <td>@invoice.TotalAmount.ToString("N2", DisplayFormat.Culture) @invoice.Currency</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

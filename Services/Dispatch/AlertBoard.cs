@@ -86,9 +86,10 @@ public static class AlertBoardBuilder
     // OperationalAlert.Type → category, title, what to do, the page to do it on.
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
-        ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite kupca o novom vremenu dolaska.", "/trips"),
+        ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite klijenta o novom vremenu dolaska.", "/trips"),
         ["OffRoute"] = new("navigation", "Vozilo je van planirane rute", "Otvorite dispečing i proverite poziciju vozila.", "/dispatch"),
         ["GpsLost"] = new("gps", "GPS signal izgubljen", "Proverite poziciju vozila u dispečingu.", "/dispatch"),
+        ["VehicleDefect"] = new("maintenance", "Kvar pri proveri pre polaska", "Pogledajte prijavu vozača i odlučite da li vozilo sme na put.", "/compliance"),
         ["ServiceDue"] = new("maintenance", "Redovni servis", "Zakažite servis; kada je urađen, unesite ga u Usklađenost (Servis i popravke).", "/compliance"),
         ["Maintenance"] = new("maintenance", "Vozilo na servisu", "Proverite servis i raspoloživost vozila.", "/compliance"),
         ["Compliance"] = new("compliance", "Problem sa dokumentacijom", "Otvorite Usklađenost i unesite važeći dokument.", "/compliance"),

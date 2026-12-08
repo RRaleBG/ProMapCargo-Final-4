@@ -76,7 +76,7 @@
                     Pretraga i filteri
                 </div>
                 <div class="pm-orders-filter-subtitle pm-panel-subtitle">
-                    Filtriraj naloge prema kupcu, relaciji, statusu i datumu
+                    Filtriraj naloge prema klijentu, relaciji, statusu i datumu
                 </div>
             </div>
 
@@ -93,15 +93,15 @@
                     Pretraga
                 </label>
                 <input id="orderSearch" data-live-search class="pm-orders-input pm-input" type="search"
-                       placeholder="ID naloga, kupac, referenca..." autocomplete="off" />
+                       placeholder="ID naloga, klijent, referenca..." autocomplete="off" />
             </div>
 
             <div class="pm-orders-field">
                 <label class="pm-orders-label pm-label" for="orderCustomer">
-                    Kupac
+                    Klijent
                 </label>
                 <select id="orderCustomer" data-live-field="customer" class="pm-orders-select pm-select">
-                    <option value="">Svi kupci</option>
+                    <option value="">Svi klijenti</option>
                     @foreach (var customer in b.Customers)
                     {
                         <option value="@customer">@customer</option>
@@ -201,7 +201,7 @@
                     <thead>
                         <tr>
                             <th class="pm-orders-col-order">Nalog</th>
-                            <th class="pm-orders-col-customer">Kupac</th>
+                            <th class="pm-orders-col-customer">Klijent</th>
                             <th class="pm-orders-col-route">Utovar / istovar</th>
                             <th class="pm-orders-col-cargo">Teret</th>
                             <th class="pm-orders-col-date">Termin</th>
@@ -223,7 +223,7 @@
                                     <div class="pm-orders-order-id">@o.Number</div>
                                     <div class="pm-orders-order-ref">@(o.TripNumber is null ? "bez ture" : $"tura {o.TripNumber}")</div>
                                 </td>
-                                <td data-label="Kupac">
+                                <td data-label="Klijent">
                                     <div class="pm-orders-customer">@o.Customer</div>
                                 </td>
                                 <td data-label="Relacija">

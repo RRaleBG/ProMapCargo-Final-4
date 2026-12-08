@@ -71,13 +71,13 @@ else
 
         <section class="decision-panel pm-card">
             <div class="section-heading">
-                <div><span class="panel-kicker">ODLUKA</span><h3>Odluka moderatora</h3></div>
+                <div><span class="panel-kicker">ODLUKA</span><h3>Odluka o zahtevu</h3></div>
                 <span class="decision-identity">@(Model.User.FindFirst("display_name")?.Value ?? Model.User.Identity?.Name ?? "Moderator")</span>
             </div>
             @if (item.IsPending && Model.CanDecide)
             {
                 <form method="post" asp-page-handler="Decide" asp-route-id="@item.Id">
-                    <textarea name="note" maxlength="2000" placeholder="Obrazloženje je obavezno za odbijanje ili vraćanje zahteva..."></textarea>
+                    <textarea name="note" maxlength="2000" placeholder="Obrazloženje je obavezno za odbijanje, vraćanje na dopunu i odobrenje zahteva visokog rizika."></textarea>
                     <div class="decision-actions">
                         <button class="decision-btn decision-approve pm-btn" name="decision" value="approved" type="submit">✓ Odobri</button>
                         <button class="decision-btn decision-changes pm-btn" name="decision" value="changes" type="submit">↺ Traži izmene</button>

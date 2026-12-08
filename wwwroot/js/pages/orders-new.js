@@ -85,7 +85,7 @@
         }
 
         if (!validation()?.required(customerName?.value)) {
-            setFieldError(customerName, "Kupac je obavezan.");
+            setFieldError(customerName, "Klijent je obavezan.");
             valid = false;
         }
 

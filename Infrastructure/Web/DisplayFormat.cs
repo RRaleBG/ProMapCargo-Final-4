@@ -14,7 +14,7 @@ public static class DisplayFormat
 
     public static DateTimeOffset Local(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, Zone);
 
-    /// <summary>Serbian count: Count(1, "kupac", "kupca", "kupaca") = "1 kupac", 3 = "3 kupca", 5 = "5 kupaca".</summary>
+    /// <summary>Serbian count: Count(1, "klijent", "klijenta", "klijenata") = "1 klijent", 3 = "3 klijenta", 5 = "5 klijenata".</summary>
     public static string Count(int n, string one, string few, string many)
     {
         var last = n % 10;

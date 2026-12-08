@@ -113,11 +113,11 @@
                 <Border Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="14">
                         <VerticalStackLayout Spacing="6">
-                            <Label Style="{StaticResource PmCaptionLabel}" Text="Kupac" />
+                            <Label Style="{StaticResource PmCaptionLabel}" Text="Klijent" />
                             <Border Style="{StaticResource PmFieldBorder}">
                                 <Entry
                                     Placeholder="Naziv firme"
-                                    SemanticProperties.Description="Kupac"
+                                    SemanticProperties.Description="Klijent"
                                     Style="{StaticResource PmEntry}"
                                     Text="{Binding CustomerName}" />
                             </Border>

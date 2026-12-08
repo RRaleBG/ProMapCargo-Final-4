@@ -1,36 +1,46 @@
 @model ProMapCargo.Api.Pages.Customers.IndexModel
 @using ProMapCargo.Api.Infrastructure.Web
-@* Result block of /customers: rendered with the page and again by handler Results (live search). *@
-<p class="pm-card-subtitle pm-audit-summary" id="customerSummary">@DisplayFormat.Count(Model.Rows.Count, "kupac", "kupca", "kupaca")@(Model.Rows.Count == 500 ? " (prikazano prvih 500)" : "")</p>
+@* Result block of /clients: rendered with the page and again by handler Results (live search). *@
+<p class="pm-card-subtitle pm-audit-summary" id="customerSummary">@DisplayFormat.Count(Model.Rows.Count, "klijent", "klijenta", "klijenata")@(Model.Rows.Count == 500 ? " (prikazano prvih 500)" : "")</p>
 <div class="pm-table-wrap">
     <table class="pm-table pm-customers-table">
         <thead>
             <tr>
-                <th scope="col">Kupac</th>
+                <th scope="col">Klijent</th>
                 <th scope="col">PIB</th>
                 <th scope="col">Mesto</th>
                 <th scope="col">Kontakt</th>
                 <th scope="col">Valuta · rok</th>
                 <th scope="col">Nalozi</th>
                 <th scope="col">Ugovoreno</th>
+                <th scope="col">Akcije</th>
             </tr>
         </thead>
         <tbody id="customerRows">
             @if (Model.Rows.Count == 0)
             {
-                <tr><td colspan="7">Nema kupaca za ovu pretragu.</td></tr>
+                <tr><td colspan="8">Nema klijenata za ovu pretragu.</td></tr>
             }
             @foreach (var row in Model.Rows)
             {
                 var c = row.Customer;
                 <tr class="@(c.IsActive ? "" : "is-muted")">
-                    <td><a href="/customers/edit?id=@c.Id"><strong>@c.Name</strong></a>@if (!c.IsActive) {<text> <span class="pm-badge">neaktivan</span></text>}</td>
+                    <td><a href="/clients/details/@c.Id"><strong>@c.Name</strong></a>@if (!c.IsActive) {<text> <span class="pm-badge">neaktivan</span></text>}</td>
                     <td>@(c.TaxId ?? "—")</td>
                     <td>@(string.Join(", ", new[] { c.City, c.CountryCode }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } place ? place : "—")</td>
                     <td>@(c.ContactPerson ?? c.Email ?? c.Phone ?? "—")</td>
                     <td>@c.Currency · @c.PaymentDays dana</td>
                     <td>@row.Orders@(row.OpenOrders > 0 ? $" ({row.OpenOrders} u toku)" : "")<br /><small>@(row.LastOrderAt is { } last ? "poslednji " + DisplayFormat.DateTime(last) : "")</small></td>
                     <td>@(row.Revenue.Count == 0 ? "—" : string.Join(" · ", row.Revenue.Select(r => r.Amount.ToString("N2", DisplayFormat.Culture) + " " + r.Currency)))</td>
+                    <td>
+                        <div class="pm-page-actions">
+                            <a class="pm-btn pm-btn-secondary" href="/clients/details/@c.Id">Detalji</a>
+                            <a class="pm-btn pm-btn-secondary" href="/clients/edit?id=@c.Id">Izmeni</a>
+                            <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id" asp-route-q="@Model.Search" asp-route-inactive="@Model.Inactive" data-confirm="Obrisati klijenta @c.Name? Ako ima povezane naloge ili fakture, sistem će sačuvati istoriju i zahtevati deaktivaciju umesto brisanja.">
+                                <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Obriši</button>
+                            </form>
+                        </div>
+                    </td>
                 </tr>
             }
         </tbody>

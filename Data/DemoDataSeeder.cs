@@ -665,11 +665,11 @@ public static class DemoDataSeeder
                 };
 
             db.ModerationRequests.AddRange(
-                Request("MOD-1001", "Promena termina istovara", "Kupac traži istovar sat ranije zbog smene u magacinu.", "eta", "high", "pending", "Marko Petrović", "BG-1234-AB", "TR-2026-00941", "ETA kupcu se pomera za 60 min", 8, null, null),
+                Request("MOD-1001", "Promena termina istovara", "Klijent traži istovar sat ranije zbog smene u magacinu.", "eta", "high", "pending", "Marko Petrović", "BG-1234-AB", "TR-2026-00941", "ETA klijentu se pomera za 60 min", 8, null, null),
                 Request("MOD-1002", "Zamena vozila za ADR turu", "KG-567-CD ima grešku tahografa; predlog zamene vozilom NI-321-GH posle servisa.", "dispatch", "high", "pending", "Nikola Jovanović", "KG-567-CD", "TR-2026-00952", "Polazak kasni do završetka servisa", 21, null, null),
                 Request("MOD-1003", "Dodatna pauza vozača", "Vozač traži produženu pauzu zbog radnog vremena (tahograf).", "safety", "medium", "pending", "Stefan Ilić", "NS-890-EF", "TR-2026-00957", "Dolazak kasni oko 45 min", 50, null, null),
-                Request("MOD-0998", "Izmena redosleda stanica", "Spajanje dva utovara u jedan dolazak.", "dispatch", "low", "approved", "Dispečer", "BG-1234-AB", "TR-2026-00887", "Ušteda 18 km", 60 * 30, 14, "Odobreno, kupac potvrdio."),
-                Request("MOD-0996", "Ručna promena ETA", "Ručno pomeranje ETA bez razloga u sistemu.", "eta", "medium", "rejected", "Dispečer", "NS-890-EF", null, "Netačan ETA kupcu", 60 * 50, 22, "Odbijeno: ETA se računa iz rute."),
+                Request("MOD-0998", "Izmena redosleda stanica", "Spajanje dva utovara u jedan dolazak.", "dispatch", "low", "approved", "Dispečer", "BG-1234-AB", "TR-2026-00887", "Ušteda 18 km", 60 * 30, 14, "Odobreno, klijent potvrdio."),
+                Request("MOD-0996", "Ručna promena ETA", "Ručno pomeranje ETA bez razloga u sistemu.", "eta", "medium", "rejected", "Dispečer", "NS-890-EF", null, "Netačan ETA klijentu", 60 * 50, 22, "Odbijeno: ETA se računa iz rute."),
                 Request("MOD-0994", "Izuzetak od pravila pauze", "Zahtev za skraćenu pauzu radi stizanja na trajekt.", "safety", "high", "rejected", "Milan Đorđević", "NI-321-GH", null, "Kršenje propisa o radnom vremenu", 60 * 80, 9, "Odbijeno: propisi o odmoru se ne krše."));
         }
 

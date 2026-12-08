@@ -13,7 +13,7 @@
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Fakture iz isporučenih naloga, naplata i potraživanja po kupcu.</p>
+            <p class="pm-page-subtitle">Fakture iz isporučenih naloga, naplata i potraživanja po klijentu.</p>
         </div>
         <div class="pm-header-actions">
             <a href="/invoices/new" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Nova faktura</a>
@@ -32,7 +32,7 @@
             <span class="compliance-kpi-meta">posle roka plaćanja</span>
         </article>
         <article class="compliance-kpi compliance-kpi-warning pm-kpi">
-            <div class="compliance-kpi-top"><span class="compliance-kpi-label">Kupci sa dugom</span><i data-lucide="building-2" class="compliance-kpi-icon" aria-hidden="true"></i></div>
+            <div class="compliance-kpi-top"><span class="compliance-kpi-label">Klijenti sa dugom</span><i data-lucide="building-2" class="compliance-kpi-icon" aria-hidden="true"></i></div>
             <strong class="compliance-kpi-value">@Model.Board.Receivables.Select(x => x.CustomerId).Distinct().Count()</strong>
             <span class="compliance-kpi-meta">sa otvorenim fakturama</span>
         </article>
@@ -41,10 +41,10 @@
     @if (Model.Board.Receivables.Count > 0)
     {
         <section class="pm-card pm-panel">
-            <header class="pm-card-header"><div><h2 class="pm-card-title">Potraživanja po kupcu</h2><p class="pm-card-subtitle">Otvorene fakture; dospele su one posle roka plaćanja.</p></div></header>
+            <header class="pm-card-header"><div><h2 class="pm-card-title">Potraživanja po klijentu</h2><p class="pm-card-subtitle">Otvorene fakture; dospele su one posle roka plaćanja.</p></div></header>
             <div class="pm-table-wrap">
                 <table class="pm-table">
-                    <thead><tr><th scope="col">Kupac</th><th scope="col">Faktura</th><th scope="col">Otvoreno</th><th scope="col">Dospelo</th></tr></thead>
+                    <thead><tr><th scope="col">Klijent</th><th scope="col">Faktura</th><th scope="col">Otvoreno</th><th scope="col">Dospelo</th></tr></thead>
                     <tbody>
                         @foreach (var r in Model.Board.Receivables)
                         {
@@ -83,7 +83,7 @@
             </form>
             @if (Model.Customer is not null)
             {
-                <a class="pm-btn pm-btn-ghost pm-mt-3" href="/invoices">Svi kupci</a>
+                <a class="pm-btn pm-btn-ghost pm-mt-3" href="/invoices">Svi klijenti</a>
             }
         </div>
         <div id="invoiceResults" aria-live="polite">

@@ -81,6 +81,18 @@ public sealed class DriverAppService(ProMapCargoDbContext db, ICurrentUserContex
                 trip.ExecutionState = TripExecutionState.Completed;
                 trip.CompletedAt = now;
                 trip.RouteProgressPercent = 100;
+
+                var order = await db.TransportOrders.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == trip.TransportOrderId, ct)
+                            ?? throw new NotFoundException("NotFound", "Transportni nalog ture nije pronađen.");
+                if (order.Status is not (TransportOrderStatus.Delivered or TransportOrderStatus.Closed or TransportOrderStatus.Cancelled))
+                {
+                    var previousStatus = order.Status;
+                    order.Status = TransportOrderStatus.Delivered;
+                    order.UpdatedAt = now;
+                    audit.Add("Order.Delivered", nameof(TransportOrder), order.Id,
+                        new { order.OrderNumber, Status = order.Status.ToString(), trip.TripNumber },
+                        new { Status = previousStatus.ToString() });
+                }
             }
             else
             {

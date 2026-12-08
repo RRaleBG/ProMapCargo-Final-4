@@ -21,7 +21,13 @@ public static class ServiceCollectionExtensions
             options.Filters.Add<ApiAntiforgeryFilter>();
         });
         services.AddAntiforgery(options => options.HeaderName = ApiAntiforgeryFilter.HeaderName);
-        services.AddRazorPages(options => options.Conventions.AddPageRoute("/Account/Register", "/register"));
+        services.AddRazorPages(options =>
+        {
+            options.Conventions.AddPageRoute("/Account/Register", "/register");
+            options.Conventions.AddPageRoute("/Customers/Index", "/clients");
+            options.Conventions.AddPageRoute("/Customers/Edit", "/clients/edit");
+            options.Conventions.AddPageRoute("/Customers/Details", "/clients/details/{id:guid}");
+        });
         // Pages by role (RolePageFilter): a driver typing a fleet address goes to his portal.
         services.Configure<MvcOptions>(options => options.Filters.Add<RolePageFilter>());
         services.AddProblemDetails();
@@ -89,6 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProMapCargo.Api.Services.Invoicing.InvoiceService>();
         services.AddScoped<TripCalculationService>();
         services.AddScoped<OrderTrackingService>();
+        services.AddScoped<ProMapCargo.Api.Services.DriverApp.VehicleCheckService>();
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<IFleetDashboardService, FleetDashboardService>();
         // Read side of the web pages: used by the API controllers and by the Razor pages,

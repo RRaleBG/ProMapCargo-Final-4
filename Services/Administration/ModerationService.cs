@@ -28,6 +28,8 @@ public sealed class ModerationService(ProMapCargoDbContext db, ICurrentUserConte
                    ?? throw new NotFoundException("NotFound", "Zahtev nije pronađen.");
         if (item.Status != "pending")
             throw new ConflictException("Conflict", "O zahtevu je već odlučeno.");
+        if (status == "approved" && item.Risk == "high" && string.IsNullOrWhiteSpace(note))
+            throw new ValidationException("Za odobrenje zahteva visokog rizika unesite obrazloženje.");
 
         item.Status = status;
         item.DecidedAt = DateTimeOffset.UtcNow;

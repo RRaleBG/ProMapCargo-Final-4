@@ -133,6 +133,19 @@ public class OrderBoardTests
     }
 
     [Fact]
+    public void An_order_row_exposes_its_existing_invoice()
+    {
+        var order = Order("N-9", TransportOrderStatus.Delivered, 8600m, "EUR", Now.AddDays(-2), Now.AddDays(-1));
+        var invoice = new OrderInvoiceLink(Guid.NewGuid(), "2026-001", InvoiceStatus.Issued);
+        var data = new OrderBoardData(orders, stops, trips, costs, new() { [driver.Id] = driver.FullName },
+            new() { [truck.Id] = truck.Registration }, new() { [order.Id] = invoice });
+
+        var row = OrderBoardBuilder.Build(data, Now).Rows.Single();
+
+        Assert.Equal(invoice, row.Invoice);
+    }
+
+    [Fact]
     public void A_row_carries_its_labels_places_and_search_text()
     {
         var order = Order("N-7", TransportOrderStatus.Assigned, null, "EUR", Now.AddDays(1), Now.AddDays(2), customer: "Žito d.o.o.");

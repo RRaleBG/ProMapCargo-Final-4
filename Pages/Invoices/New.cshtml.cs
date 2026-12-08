@@ -15,6 +15,9 @@ public sealed class NewModel(InvoiceService invoices, CustomerService customers)
     [BindProperty(SupportsGet = true)]
     public Guid? Customer { get; set; }
 
+    [BindProperty(SupportsGet = true)]
+    public Guid? Order { get; set; }
+
     [BindProperty]
     public List<Guid> OrderIds { get; set; } = [];
 
@@ -80,7 +83,8 @@ public sealed class NewModel(InvoiceService invoices, CustomerService customers)
         if (Customer is Guid id)
         {
             Chosen = await customers.GetAsync(id, ct);
-            Orders = Chosen is null ? [] : await invoices.InvoiceableOrdersAsync(id, ct);
+            var invoiceableOrders = Chosen is null ? [] : await invoices.InvoiceableOrdersAsync(id, ct);
+            Orders = Order is { } orderId ? invoiceableOrders.Where(x => x.Id == orderId).ToList() : invoiceableOrders;
         }
     }
 }

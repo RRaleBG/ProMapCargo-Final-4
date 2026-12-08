@@ -136,7 +136,8 @@
                                     }
                                     else
                                     {
-                                        <span class="pm-vehicle-gps @v.GpsState"><span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
+                                        <span class="pm-vehicle-gps @v.GpsState">
+                                            <span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
                                         <div class="pm-vehicle-cell-sub">@(v.LastGpsAt is null ? "" : DisplayFormat.Ago(v.LastGpsAt))</div>
                                     }
                                 </td>

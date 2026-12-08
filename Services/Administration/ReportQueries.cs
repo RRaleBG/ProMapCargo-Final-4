@@ -111,7 +111,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
         var costs = await db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c && x.TripId != null && x.Status != TransportCostStatus.Rejected
                                                                      && x.Category != TransportCostCategory.Payment && x.Category != TransportCostCategory.Allowance).ToListAsync(ct);
 
-        return ("Profitabilnost ture (budžet i troškovi)", ["Tura", "Nalog", "Kupac", "Status", "Budžet", "Troškovi", "Razlika", "Km planirano"],
+        return ("Profitabilnost ture (budžet i troškovi)", ["Tura", "Nalog", "Klijent", "Status", "Budžet", "Troškovi", "Razlika", "Km planirano"],
             trips.Select(t =>
             {
                 var own = costs.Where(x => x.TripId == t.Id).ToList();
