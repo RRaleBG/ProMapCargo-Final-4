@@ -20,6 +20,20 @@ jobs:
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # An empty PostGIS for the integration tests (the app creates its schema on start).
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: promapcargo
+          POSTGRES_USER: promap
+          POSTGRES_PASSWORD: ci_only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U promap -d promapcargo"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PROMAP_TEST_POSTGRES: Host=localhost;Port=5432;Database=promapcargo;Username=promap;Password=ci_only
     steps:
       - uses: actions/checkout@v4
 

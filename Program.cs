@@ -39,3 +39,6 @@ else
 app.UseProMapPipeline();
 
 app.Run();
+
+// For the integration tests (WebApplicationFactory<Program>).
+public partial class Program;

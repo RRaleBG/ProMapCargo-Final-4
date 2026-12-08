@@ -48,6 +48,22 @@ public static class WebApplicationExtensions
         app.UseRouting();
         app.UseAuthentication();
 
+        // Every log line of a request carries its id, the user and the company (E4), so one
+        // request or one company can be followed through the JSON logs.
+        app.Use(async (context, next) =>
+        {
+            var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Request");
+            using (logger.BeginScope(new Dictionary<string, object?>
+            {
+                ["RequestId"] = context.TraceIdentifier,
+                ["UserId"] = context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+                ["CompanyId"] = context.User.FindFirst("company_id")?.Value,
+            }))
+            {
+                await next();
+            }
+        });
+
         // An account without a role is kept on the waiting page: also on pages that are open
         // to everyone (public home, "Pristup odbijen", sign-out confirmation), whose layout
         // would show him the menu of the system. API calls and hubs answer through the policies.

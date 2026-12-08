@@ -58,7 +58,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [x] CI (GitHub Actions) (2026-12-08, E1).
 - [x] `global.json` and `Directory.Build.props` (2026-12-08, E2).
 - [ ] Tests for authorization (who may call what) and integration tests with a database.
-- [x] Structured (JSON) logs in production (2026-12-08, E4); request id / user / company in every line: still to add as a logging scope.
+- [x] Structured (JSON) logs in production (2026-12-08, E4), with RequestId / UserId / CompanyId in every line of a request (logging scope).
 - [ ] Large files: `promap.css` (~20k lines), `navigation.js` (~5k), `NavigationViewModel` (~2.1k): split by area.
 - [ ] Visual Studio and a command-line build must not run at the same time on ProMapCargo.Mobile; Claude builds the app into `obj/cli`, `bin/cli` with `-nodeReuse:false`.
 
@@ -93,7 +93,7 @@ Engineering:
 - [x] (2026-12-08) E1 CI: `.github/workflows/ci.yml` (server: build, tests, vulnerable packages as a warning, test results; Android: MAUI workload + Debug build on windows-latest, no signing). Runs after the push to GitHub; not run yet.
 - [x] (2026-12-08) E2 `global.json` (SDK 10.0.100 or newer, so the local SDK 11 still builds) and `Directory.Build.props` (nullable, implicit usings, deterministic, CI build, NuGet audit of all packages).
 - [x] (2026-12-08) E4 Structured logs in production: JSON console logs with scopes and UTC times (`docker-compose.prod.yml`), EF Core at Warning.
-- [ ] E3 Authorization and integration tests: need a PostgreSQL for the app to start (DatabaseInitializer); with WebApplicationFactory + the CI's postgres service. Not done.
+- [x] (2026-12-08) E3 Authorization tests through the whole app (`AuthorizationTests`, WebApplicationFactory, "Testing" environment, no background services, no seeding, read only): anonymous API 401/403, pages to sign-in, POST without antiforgery refused, a wrong tracking code 404 + noindex. Run when PROMAP_TEST_POSTGRES is set (locally 15/15 against the dev database); CI starts an empty PostGIS for them (not run yet: the app creating its schema on an empty database is to be seen there). Still to add: the same calls signed in as a driver / dispatcher.
 - [ ] E5 Split the largest files (navigation.js 5.000+ lines, NavigationViewModel, ITrackSyncService, OrderService): not done; a refactor to do with the developer, piece by piece, with the phone tested after each.
 
 ## Archive (history before 2026-12-06)
