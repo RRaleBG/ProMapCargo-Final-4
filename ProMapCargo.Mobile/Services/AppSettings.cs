@@ -7,6 +7,14 @@ public static class AppSettings
     private const string KeepScreenOnKey = "settings.keep_screen_on";
     private const string VoiceGuidanceKey = "settings.voice_guidance";
     private const string MapThemeKey = "settings.map_theme";
+    private const string BiometricLockKey = "settings.biometric_lock";
+
+    /// <summary>The app asks for the fingerprint (or the phone's PIN) when it opens and after 2 minutes away.</summary>
+    public static bool BiometricLock
+    {
+        get => Preferences.Default.Get(BiometricLockKey, false);
+        set => Preferences.Default.Set(BiometricLockKey, value);
+    }
 
     /// <summary>Map colours: "night" (dark, default), "day" (light) or "auto" (day from 7 to 19 h).</summary>
     public static string MapTheme

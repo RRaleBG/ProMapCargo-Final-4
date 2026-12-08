@@ -143,6 +143,22 @@ public sealed class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Fingerprint / face / PIN unlock (only when the phone has one set up).</summary>
+    public bool BiometricLock
+    {
+        get => AppSettings.BiometricLock;
+        set
+        {
+            if (AppSettings.BiometricLock == value) return;
+            AppSettings.BiometricLock = value && Services.BiometricLock.IsAvailable;
+            RaisePropertyChanged();
+        }
+    }
+
+    public string BiometricLockDetail => Services.BiometricLock.IsAvailable
+        ? "Pri otvaranju i posle 2 minuta van aplikacije traži otisak prsta, lice ili PIN telefona."
+        : "Na telefonu nije podešen otisak prsta ni zaključavanje ekrana.";
+
     public IReadOnlyList<string> MapThemes { get; } = ["Noćna (tamna)", "Dnevna (svetla)", "Automatski (dan 7–19 h)"];
 
     /// <summary>The map's colours; the map loads again with them when the navigation opens.</summary>

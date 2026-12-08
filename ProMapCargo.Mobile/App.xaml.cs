@@ -83,6 +83,7 @@ public partial class App : Application
         if (signedIn)
         {
             LiveMessages.Start();
+            SafeUi.Run(() => BiometricLock.LockIfNeededAsync(starting: true));
         }
         SafeUi.Run(async () =>
         {
@@ -97,6 +98,7 @@ public partial class App : Application
     protected override void OnSleep()
     {
         AppLifecycle.Sleep();
+        BiometricLock.Sleep();
         base.OnSleep();
     }
 
@@ -114,6 +116,7 @@ public partial class App : Application
         {
             // Again after the system stopped it (memory) or the app was updated.
             LiveMessages.Start();
+            SafeUi.Run(() => BiometricLock.LockIfNeededAsync(starting: false));
         }
 
         // Messages that came while the app was in the background, and a newer version.

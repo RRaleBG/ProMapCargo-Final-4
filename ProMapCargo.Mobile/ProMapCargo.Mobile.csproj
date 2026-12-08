@@ -130,6 +130,11 @@
 	<!-- Background update check when the app is closed (UpdateCheckWorker): Android only. -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.11.2.1" />
+		<!-- Fingerprint / face / phone PIN unlock of the app (BiometricLock, M8). -->
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
+		<!-- Biometric brings Activity 1.13 / Fragment 1.8.9: the Ktx parts of the same versions (NU1608, duplicate classes otherwise). -->
+		<PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.13.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.8.9.3" />
 		<!-- Same version as the AndroidX.Core WorkManager brings (an older Core.Ktx duplicates its classes). -->
 		<PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.0.1" />
 		<!-- WorkManager brings Lifecycle 2.11 / Collection 1.6 while MAUI pins 2.9 / 1.5 (NU1608):

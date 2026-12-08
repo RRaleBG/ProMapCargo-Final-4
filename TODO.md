@@ -87,7 +87,8 @@ Phone:
 - [ ] M5 Lanes, exit numbers, speed limits on the phones: rebuild the offline packages (data, hours).
 - [x] M6 Fleet live for dispatch: already in the app ("Flota uživo", FleetMapPage: map, list with filter, details in place, every 15 s).
 - [x] (2026-12-08) M7 Day map style: `wwwroot/styles/promap-day.json` made from the dark style by `scripts/make-day-style.py` (run again after the dark style changes); the map scripts take `?theme=day|night|auto` (auto: day 7-19 h) or the browser's choice; phone Podešavanja · "Izgled mape" (Noćna / Dnevna / Automatski). Seen rendered in the browser; on the phone in the next release build. Voice: already on (Podešavanja · Glasovno navođenje).
-- [ ] M8 Fingerprint unlock of the app; languages for foreign drivers (English first).
+- [x] (2026-12-08) M8 Fingerprint unlock: Podešavanja · "Otključavanje otiskom prsta" (fingerprint / face; from Android 11 also the phone's PIN), asked when the app opens signed in and after 2 minutes away; lock page without a way around it (`BiometricLock`, Xamarin.AndroidX.Biometric 1.1.0.33 with Activity/Fragment Ktx pinned to the same versions).
+- [ ] M8b Languages for foreign drivers (English first): all texts are Serbian in XAML and C# (several hundred); needs resource files (AppResources.resx + .en.resx), a language setting and the texts moved page by page. A larger task of its own.
 Engineering:
 - [ ] E1 CI on GitHub (build, tests, vulnerable packages, Android build); E2 global.json + Directory.Build.props; E3 authorization and integration tests; E4 structured logs; E5 split the largest files.
 

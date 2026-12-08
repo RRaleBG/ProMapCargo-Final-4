@@ -137,6 +137,21 @@
                                 TextColor="{StaticResource TextPrimary}"
                                 VerticalOptions="Center" />
                         </Grid>
+                        <BoxView Style="{StaticResource PmDivider}" />
+                        <Grid
+                            Padding="0,12"
+                            ColumnDefinitions="*,Auto"
+                            ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Otključavanje otiskom prsta" />
+                                <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding BiometricLockDetail}" />
+                            </VerticalStackLayout>
+                            <Switch
+                                Grid.Column="1"
+                                IsToggled="{Binding BiometricLock}"
+                                SemanticProperties.Description="Otključavanje otiskom prsta"
+                                VerticalOptions="Center" />
+                        </Grid>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>
