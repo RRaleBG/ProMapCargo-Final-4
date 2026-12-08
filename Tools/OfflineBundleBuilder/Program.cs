@@ -19,6 +19,10 @@ var pbfFiles = new List<string>();
 string? pbfName = null;
 string? title = null;
 var slim = args.Contains("--slim");
+// No U-turn at junctions: every junction of 3+ roads is split like a restricted one and going
+// back the road the truck came by is left out (the node-based graph had no turn cost, so
+// "drive to the next junction and turn round" was free). Bigger package: measured per region.
+var noUturns = args.Contains("--no-uturns");
 for (var i = 1; i < args.Length - 1; i++)
 {
     if (args[i] == "--pbf") pbfFiles.Add(Path.GetFullPath(args[++i]));
@@ -385,9 +389,19 @@ var osmNodeOf = new long[nodeMap.Count];
 foreach (var (osmId, nodeIndex) in nodeMap) osmNodeOf[nodeIndex] = osmId;
 var baseNodeCount = nodeMap.Count;
 var restricted = new HashSet<int>();
+var junctionDegree = new int[baseNodeCount];
+if (noUturns)
+{
+    for (var r = 0; r < roadCount; r++)
+    {
+        junctionDegree[roadFrom[r]]++;
+        junctionDegree[roadTo[r]]++;
+    }
+}
+
 for (var n = 0; n < baseNodeCount; n++)
 {
-    if (rulesByNode.ContainsKey(osmNodeOf[n])) restricted.Add(n);
+    if (rulesByNode.ContainsKey(osmNodeOf[n]) || noUturns && junctionDegree[n] >= 3) restricted.Add(n);
 }
 
 bool TurnAllowed(long fromWay, long toWay, int node)
@@ -441,7 +455,9 @@ for (var code = 0; code < arcCodes; code++)
             var outWay = kept[code / 2].WayId;
             foreach (var (arcIn, copy) in copies)
             {
-                if (TurnAllowed(kept[arcIn / 2].WayId, outWay, from)) departNodes.Add(copy);
+                // Back along the same road segment it arrived on: a U-turn.
+                var uTurn = noUturns && arcIn / 2 == code / 2 && junctionDegree[from] >= 3;
+                if (!uTurn && TurnAllowed(kept[arcIn / 2].WayId, outWay, from)) departNodes.Add(copy);
                 else forbiddenTurns++;
             }
         }

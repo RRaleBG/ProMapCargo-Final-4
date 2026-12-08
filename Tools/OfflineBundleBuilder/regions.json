@@ -3,35 +3,100 @@
   "_server": {
     "_comment": "Countries of the server graph (PostGIS + OSRM), see scripts/build-server-graph.ps1.",
     "name": "srbija-zapadni-balkan",
-    "geofabrik": [ "serbia", "croatia", "bosnia-herzegovina", "montenegro", "macedonia", "albania", "kosovo" ]
+    "geofabrik": [
+      "serbia",
+      "croatia",
+      "bosnia-herzegovina",
+      "montenegro",
+      "macedonia",
+      "albania",
+      "kosovo"
+    ]
   },
   "serbia": {
     "title": "Srbija",
-    "geofabrik": [ "serbia" ],
-    "map": [ "bbox:18.7,42.1,23.1,46.3" ]
+    "geofabrik": [
+      "serbia"
+    ],
+    "map": [
+      "bbox:18.7,42.1,23.1,46.3"
+    ]
   },
   "zapadni-balkan": {
     "title": "Zapadni Balkan",
-    "geofabrik": [ "serbia", "bosnia-herzegovina", "croatia", "montenegro", "macedonia", "slovenia", "albania", "kosovo" ],
-    "map": [ "RS", "BA", "HR", "ME", "MK", "SI", "AL", "Kosovo" ],
+    "geofabrik": [
+      "serbia",
+      "bosnia-herzegovina",
+      "croatia",
+      "montenegro",
+      "macedonia",
+      "slovenia",
+      "albania",
+      "kosovo"
+    ],
+    "map": [
+      "RS",
+      "BA",
+      "HR",
+      "ME",
+      "MK",
+      "SI",
+      "AL",
+      "Kosovo"
+    ],
     "slim": true
   },
   "srednja-evropa": {
     "title": "Srednja Evropa",
-    "geofabrik": [ "hungary", "austria", "slovakia", "czech-republic", "slovenia" ],
-    "map": [ "HU", "AT", "SK", "CZ", "SI" ],
+    "geofabrik": [
+      "hungary",
+      "austria",
+      "slovakia",
+      "czech-republic",
+      "slovenia"
+    ],
+    "map": [
+      "HU",
+      "AT",
+      "SK",
+      "CZ",
+      "SI"
+    ],
     "slim": true
   },
   "koridor-10": {
     "title": "Koridor 10",
-    "geofabrik": [ "serbia", "hungary", "austria", "germany/bayern", "germany/baden-wuerttemberg" ],
-    "map": [ "RS", "HU", "AT", "bbox:7.5,47.2,13.9,50.6" ],
+    "geofabrik": [
+      "serbia",
+      "hungary",
+      "austria",
+      "germany/bayern",
+      "germany/baden-wuerttemberg"
+    ],
+    "map": [
+      "RS",
+      "HU",
+      "AT",
+      "bbox:7.5,47.2,13.9,50.6"
+    ],
     "slim": true
   },
   "istocna-evropa": {
     "title": "Istočna Evropa",
-    "geofabrik": [ "poland", "lithuania", "latvia", "estonia", "finland" ],
-    "map": [ "PL", "LT", "LV", "EE", "FI" ],
+    "geofabrik": [
+      "poland",
+      "lithuania",
+      "latvia",
+      "estonia",
+      "finland"
+    ],
+    "map": [
+      "PL",
+      "LT",
+      "LV",
+      "EE",
+      "FI"
+    ],
     "slim": true
   },
   "skandinavija": {
@@ -58,6 +123,68 @@
     ],
     "map": [
       "bbox:26.5,49.5,45,70"
+    ],
+    "slim": true
+  },
+  "koridor-zapad": {
+    "title": "Koridor Zapad (Balkan – Italija – Francuska – Španija)",
+    "geofabrik": [
+      "serbia",
+      "bosnia-herzegovina",
+      "croatia",
+      "slovenia",
+      "italy",
+      "france",
+      "spain"
+    ],
+    "map": [
+      "RS",
+      "BA",
+      "HR",
+      "SI",
+      "IT",
+      "FR",
+      "ES"
+    ],
+    "slim": true
+  },
+  "zapadna-evropa": {
+    "title": "Zapadna Evropa (Nemačka, Benelux, Francuska)",
+    "geofabrik": [
+      "germany",
+      "netherlands",
+      "belgium",
+      "luxembourg",
+      "france",
+      "switzerland"
+    ],
+    "map": [
+      "DE",
+      "NL",
+      "BE",
+      "LU",
+      "FR",
+      "CH"
+    ],
+    "slim": true
+  },
+  "jugoistok": {
+    "title": "Jugoistok (Bugarska, Rumunija, Grčka, Turska)",
+    "geofabrik": [
+      "serbia",
+      "macedonia",
+      "bulgaria",
+      "romania",
+      "greece",
+      "turkey"
+    ],
+    "map": [
+      "RS",
+      "MK",
+      "BG",
+      "RO",
+      "GR",
+      "TR"
     ],
     "slim": true
   }

@@ -630,12 +630,21 @@ public sealed class PostGisAStarRouter(
                 outgoing ??= [];
             }
 
+            // The edge the best path came by: a truck does not turn round on the road at a
+            // junction (back along the same edge), unless it is a dead end.
+            long? arrivedBy = prev.TryGetValue(state, out var arrival) ? arrival.Traversal.EdgeId : null;
+
             foreach (var (edge, forward) in outgoing)
             {
                 if (!evaluator.Allowed(
                         edge,
                         truck,
                         out _))
+                {
+                    continue;
+                }
+
+                if (arrivedBy == edge.Id && outgoing.Count > 1)
                 {
                     continue;
                 }
