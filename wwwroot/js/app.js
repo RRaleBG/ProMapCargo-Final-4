@@ -180,6 +180,19 @@
                     form.dataset.allowDoubleSubmit === "true"
                 )
                     return;
+                // A disabled button is left out of what the browser posts, so the clicked
+                // button's name=value (Odobri: decision=Approved, status=..., newStatus=...)
+                // goes along as a hidden field before the buttons are disabled.
+                const submitter = event.submitter;
+                if (submitter?.name && !submitter.disabled) {
+                    const carried = document.createElement("input");
+                    carried.type = "hidden";
+                    carried.name = submitter.name;
+                    carried.value = submitter.value;
+                    carried.dataset.submitter = "";
+                    form.querySelectorAll("input[data-submitter]").forEach((old) => old.remove());
+                    form.appendChild(carried);
+                }
                 form
                     .querySelectorAll("button[type='submit'],input[type='submit']")
                     .forEach((button) => {

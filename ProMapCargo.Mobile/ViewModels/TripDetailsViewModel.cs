@@ -190,6 +190,13 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
     // The advance against the business expenses the driver paid himself.
     private static string AdvanceText(DriverPortalFinancial financial)
     {
+        var advances = new[]
+        {
+            AdvanceCurrencyText(financial.AdvanceAmountEur, financial.AdvanceSpentAmountEur, financial.AdvanceBalanceEur, "EUR"),
+            AdvanceCurrencyText(financial.AdvanceAmountRsd, financial.AdvanceSpentAmountRsd, financial.AdvanceBalanceRsd, "RSD"),
+        }.Where(x => x is not null).ToList();
+        if (advances.Count > 0) return string.Join(Environment.NewLine, advances);
+
         if (financial.AdvanceAmount is not decimal advance)
         {
             return $"Bez akontacije · vaši poslovni troškovi {FormatMoney(financial.AdvanceSpentAmount, financial.Currency)}";
@@ -200,6 +207,16 @@ public sealed class TripDetailsViewModel : ViewModelBase, IQueryAttributable
             ? $"vraćate {FormatMoney(balance, financial.Currency)}"
             : balance < 0 ? $"firma vam duguje {FormatMoney(-balance, financial.Currency)}" : "izmireno";
         return $"Akontacija {FormatMoney(advance, financial.Currency)} · opravdano {FormatMoney(financial.AdvanceSpentAmount, financial.Currency)} · {settlement}";
+    }
+
+    private static string? AdvanceCurrencyText(decimal? amount, decimal spent, decimal? balance, string currency)
+    {
+        if (amount is not decimal value) return null;
+        var remaining = balance ?? value - spent;
+        var settlement = remaining > 0
+            ? $"vraćate {FormatMoney(remaining, currency)}"
+            : remaining < 0 ? $"firma vam duguje {FormatMoney(-remaining, currency)}" : "izmireno";
+        return $"Akontacija {FormatMoney(value, currency)} · opravdano {FormatMoney(spent, currency)} · {settlement}";
     }
 
     public string DriverHistorySummary => SummarizeHistory(portal?.DriverHistory, "vozača");

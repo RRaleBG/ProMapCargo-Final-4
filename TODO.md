@@ -105,6 +105,12 @@ Engineering:
 - [x] First load now selects the existing “Svi statusi” filter: clean vehicle checks were mapped to `resolved` and were hidden by the former default “open”. No new UI or API/DB changes.
 - [ ] When a vehicle check reports defects, it may appear beside its `VehicleDefect` operational alert. Decide whether to retain both records or avoid the duplicate in the existing list; current local data has no defective checks to verify the intended presentation.
 
+### 10. Finansije i akontacije po turi (2026-12-09)
+- [x] `/finance` no longer dereferences a missing active trip in the Administrator company view; the former `ActiveTrip.Budget.Amount` caused the page to fail. The breakdown now shows only that selected trip's RSD advance as "Dinarsko zaduženje".
+- [x] Order create/edit accepts separate EUR and RSD advances; migration `TripAdvancesByCurrency` preserves existing amounts in the currency already stored on each order. Finance, order details, trip details and the driver portal carry the separate amounts.
+- [ ] Verify expense approve/reject and the EUR/RSD display with real costs and an Administrator on a running database. Existing TODO note: real cost rows and save/approve were not previously tested; no costs were created for this change.
+- [ ] Complete the requested strict audit of all project code before reporting it as complete. No DeepSeek integration was available in this session; no repository code was sent to an external service.
+
 ## Archive (history before 2026-12-06)
 
 ## Done 2026-12-05 evening (go-ahead "uradi sve što si pronašao"; not committed, API 0/0, 87 tests)

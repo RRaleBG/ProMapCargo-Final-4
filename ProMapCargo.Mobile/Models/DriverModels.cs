@@ -85,6 +85,12 @@ public sealed record DriverPortalFinancial(
     [property: JsonPropertyName("advanceAmount")] decimal? AdvanceAmount = null,
     [property: JsonPropertyName("advanceSpentAmount")] decimal AdvanceSpentAmount = 0,
     [property: JsonPropertyName("advanceBalance")] decimal? AdvanceBalance = null,
+    [property: JsonPropertyName("advanceAmountEur")] decimal? AdvanceAmountEur = null,
+    [property: JsonPropertyName("advanceSpentAmountEur")] decimal AdvanceSpentAmountEur = 0,
+    [property: JsonPropertyName("advanceBalanceEur")] decimal? AdvanceBalanceEur = null,
+    [property: JsonPropertyName("advanceAmountRsd")] decimal? AdvanceAmountRsd = null,
+    [property: JsonPropertyName("advanceSpentAmountRsd")] decimal AdvanceSpentAmountRsd = 0,
+    [property: JsonPropertyName("advanceBalanceRsd")] decimal? AdvanceBalanceRsd = null,
     [property: JsonPropertyName("driverEarningAmount")] decimal? DriverEarningAmount = null,
     [property: JsonPropertyName("transportPrice")] decimal? TransportPrice = null);
 

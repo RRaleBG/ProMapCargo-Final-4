@@ -21,13 +21,19 @@ public sealed record TripFinanceTotals(
     decimal? AdvanceAmount,
     decimal AdvanceSpentAmount,
     decimal? AdvanceBalance,
+    decimal? AdvanceAmountEur,
+    decimal AdvanceSpentAmountEur,
+    decimal? AdvanceBalanceEur,
+    decimal? AdvanceAmountRsd,
+    decimal AdvanceSpentAmountRsd,
+    decimal? AdvanceBalanceRsd,
     IReadOnlyList<CurrencyAmount> OtherCurrencies);
 
 /// <summary>
 /// Rules of the trip money:
-/// - the trip's currency is the order's (the price, share and advance are written there);
-/// - only costs in that currency are added up (no exchange rates in the system); costs in
-///   other currencies are listed per currency instead of being added as if they were the same;
+/// - the trip's currency is the order's (the price and driver's share are written there); advances
+///   are recorded separately in EUR and RSD;
+/// - costs in different currencies are listed separately, without exchange-rate conversion;
 /// - rejected costs count nowhere; allowances (dnevnice) and payouts are not expenses;
 /// - "vozač platio" = the expenses the driver paid himself (cash or his own card), the same
 ///   amount the advance is settled against: balance above zero, the driver returns it; below
@@ -43,7 +49,11 @@ public static class TripFinance
         var expenses = counted.Where(x => x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment)).ToList();
 
         var spent = expenses.Sum(x => x.Amount);
-        var driverPaid = expenses.Where(x => x.PaymentMethod is "cash" or "driver-card").Sum(x => x.Amount);
+        var driverPaidExpenses = valid.Where(x => x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment)
+            && (x.PaymentMethod is "cash" or "driver-card")).ToList();
+        var driverPaid = driverPaidExpenses.Where(x => Normalize(x.Currency) == currency).Sum(x => x.Amount);
+        var driverPaidEur = driverPaidExpenses.Where(x => Normalize(x.Currency) == "EUR").Sum(x => x.Amount);
+        var driverPaidRsd = driverPaidExpenses.Where(x => Normalize(x.Currency) == "RSD").Sum(x => x.Amount);
         var advance = order?.AdvanceAmount;
         var budget = trip?.BudgetAmount;
 
@@ -62,6 +72,12 @@ public static class TripFinance
             advance,
             driverPaid,
             advance is decimal given ? given - driverPaid : null,
+            order?.AdvanceAmountEur,
+            driverPaidEur,
+            order?.AdvanceAmountEur is decimal advanceEur ? advanceEur - driverPaidEur : null,
+            order?.AdvanceAmountRsd,
+            driverPaidRsd,
+            order?.AdvanceAmountRsd is decimal advanceRsd ? advanceRsd - driverPaidRsd : null,
             valid.Where(x => Normalize(x.Currency) != currency)
                 .GroupBy(x => Normalize(x.Currency))
                 .OrderBy(x => x.Key)

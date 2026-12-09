@@ -84,6 +84,8 @@ public sealed record OrderRow(
     string When,
     OrderInvoiceLink? Invoice = null)
 {
+    public Money? AdvanceEur { get; init; }
+    public Money? AdvanceRsd { get; init; }
     public int PendingCostCount { get; init; }
     public Guid? PendingCostId { get; init; }
     public CurrencyTotals? PendingCosts { get; init; }
@@ -207,6 +209,8 @@ public static class OrderBoardBuilder
             PendingCostId = costs.FirstOrDefault(x => x.Status == TransportCostStatus.Pending)?.Id,
             PendingCosts = costs.Any(x => x.Status == TransportCostStatus.Pending)
                 ? CurrencyTotals.Of(costs.Where(x => x.Status == TransportCostStatus.Pending).Select(x => new Money(Code(x.Currency), x.Amount))) : null,
+            AdvanceEur = order.AdvanceAmountEur is { } advanceEur ? new Money("EUR", advanceEur) : null,
+            AdvanceRsd = order.AdvanceAmountRsd is { } advanceRsd ? new Money("RSD", advanceRsd) : null,
         };
     }
 

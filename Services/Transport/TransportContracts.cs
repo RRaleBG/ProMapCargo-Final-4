@@ -25,7 +25,10 @@ public sealed record CreateTransportOrderRequest
     public Guid? DriverId { get; init; }
     public decimal? TransportPrice { get; init; }
     public decimal? DriverEarningPercent { get; init; }
+    /// <summary>Legacy amount in the order currency; retained for older phone clients.</summary>
     public decimal? AdvanceAmount { get; init; }
+    public decimal? AdvanceAmountEur { get; init; }
+    public decimal? AdvanceAmountRsd { get; init; }
     public string? Currency { get; init; }
     public List<CreateTransportStopRequest> Stops { get; init; } = [];
 }
@@ -197,6 +200,12 @@ public sealed record TripFinancialDetails(
     decimal? AdvanceAmount,
     decimal AdvanceSpentAmount,
     decimal? AdvanceBalance,
+    decimal? AdvanceAmountEur,
+    decimal AdvanceSpentAmountEur,
+    decimal? AdvanceBalanceEur,
+    decimal? AdvanceAmountRsd,
+    decimal AdvanceSpentAmountRsd,
+    decimal? AdvanceBalanceRsd,
     // Costs in another currency than the trip's: listed, not added to the totals.
     IReadOnlyList<CurrencyAmount> OtherCurrencies);
 

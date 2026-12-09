@@ -16,6 +16,7 @@
         exportUrl += $"&driverId={selectedDriver.Id}";
     }
     var pendingRows = b.Pending.ToList();
+    var activeRsdAdvance = trip?.AdvanceRsd?.Text;
 
     // 1 trošak, 2 troška, 5 troškova.
     string Count(int n, string one, string few, string many)
@@ -624,14 +625,16 @@
                         <strong>@b.Balance.Receivables.Signed</strong>
                     </div>
 
-                    @* Cash advances are not recorded yet. *@
-                    <div>
-                        <span>
-                            <i class="finance-bullet yellow"></i>
-                            Gotovinska zaduženja
-                        </span>
-                        <strong>—</strong>
-                    </div>
+                    @if (trip is not null)
+                    {
+                        <div>
+                            <span>
+                                <i class="finance-bullet yellow"></i>
+                                Dinarsko zaduženje · tura @trip.Number
+                            </span>
+                            <strong>@(activeRsdAdvance ?? "Nije uneto")</strong>
+                        </div>
+                    }
 
                     <div>
                         <span>

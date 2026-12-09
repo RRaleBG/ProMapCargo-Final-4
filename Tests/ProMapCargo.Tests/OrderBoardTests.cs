@@ -82,7 +82,8 @@ public class OrderBoardTests
     {
         var first = Order("1", TransportOrderStatus.Assigned, 6600m, "EUR", Now.AddDays(2), Now.AddDays(5));
         first.DriverEarningPercent = 16m;
-        first.AdvanceAmount = 250m;
+        first.AdvanceAmountEur = 250m;
+        first.AdvanceAmountRsd = 15000m;
         Order("2", TransportOrderStatus.InTransit, 120000m, "rsd", Now.AddDays(2), Now.AddDays(3));
         Order("3", TransportOrderStatus.Planned, 400m, "EUR", Now.AddDays(2), Now.AddDays(3));
         Order("4", TransportOrderStatus.Cancelled, 9999m, "EUR", Now.AddDays(2), Now.AddDays(3));
@@ -101,6 +102,8 @@ public class OrderBoardTests
         var row = board.Rows[0];
         Assert.Equal("6.600,00 EUR", row.Price!.Text);
         Assert.Equal("250,00 EUR", row.Advance!.Text);
+        Assert.Equal("250,00 EUR", row.AdvanceEur!.Text);
+        Assert.Equal("15.000,00 RSD", row.AdvanceRsd!.Text);
         Assert.Equal("16 %", row.DriverShare);
         Assert.Equal("1.056,00 EUR", row.DriverEarning!.Text);
         // Rejected costs and allowances are not costs of the order.

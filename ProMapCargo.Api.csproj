@@ -71,6 +71,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include=".github\copilot-instructions.md" />
+    <None Include="session-state\files\trip-details-visual-check.mjs" />
     <None Include="wwwroot\maps\pmtiles.exe" />
   </ItemGroup>
   <ItemGroup>

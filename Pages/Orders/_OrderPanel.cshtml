@@ -149,8 +149,12 @@
                 <div class="pm-orders-detail-stat-value">@(o.Price?.Text ?? "—")</div>
             </div>
             <div class="pm-orders-detail-stat">
-                <div class="pm-orders-detail-stat-label">Akontacija</div>
-                <div class="pm-orders-detail-stat-value">@(o.Advance?.Text ?? "—")</div>
+                <div class="pm-orders-detail-stat-label">Akontacija EUR</div>
+                <div class="pm-orders-detail-stat-value">@(o.AdvanceEur?.Text ?? "—")</div>
+            </div>
+            <div class="pm-orders-detail-stat">
+                <div class="pm-orders-detail-stat-label">Akontacija RSD</div>
+                <div class="pm-orders-detail-stat-value">@(o.AdvanceRsd?.Text ?? "—")</div>
             </div>
             <div class="pm-orders-detail-stat">
                 <div class="pm-orders-detail-stat-label">Zarada vozača</div>

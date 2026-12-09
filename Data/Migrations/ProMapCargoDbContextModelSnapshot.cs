@@ -1966,9 +1966,13 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<decimal?>("AdvanceAmount")
+                    b.Property<decimal?>("AdvanceAmountEur")
                         .HasColumnType("numeric")
-                        .HasColumnName("advance_amount");
+                        .HasColumnName("advance_amount_eur");
+
+                    b.Property<decimal?>("AdvanceAmountRsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("advance_amount_rsd");
 
                     b.Property<string>("CargoDescription")
                         .HasColumnType("text")

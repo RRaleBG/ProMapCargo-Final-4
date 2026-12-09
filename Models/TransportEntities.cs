@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace ProMapCargo.Api.Models;
 
 // Orders, stops, trips, their routes and what happens on the road.
@@ -40,7 +42,10 @@ public sealed class TransportOrder
     // advance handed to the driver for business expenses on the road.
     public decimal? TransportPrice { get; set; }
     public decimal? DriverEarningPercent { get; set; }
-    public decimal? AdvanceAmount { get; set; }
+    public decimal? AdvanceAmountEur { get; set; }
+    public decimal? AdvanceAmountRsd { get; set; }
+    [NotMapped]
+    public decimal? AdvanceAmount => string.Equals(Currency, "RSD", StringComparison.OrdinalIgnoreCase) ? AdvanceAmountRsd : AdvanceAmountEur;
     public string Currency { get; set; } = "EUR";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;

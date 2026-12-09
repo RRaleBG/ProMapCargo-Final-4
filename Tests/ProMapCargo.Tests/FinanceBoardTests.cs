@@ -31,7 +31,7 @@ public class FinanceBoardTests
     };
 
     private FinanceBoard Build(params TransportCost[] costs) => FinanceBoardBuilder.Build(
-        new FinanceData([driver], [truck], [trip], [.. costs], [], null, driver, false, true), Now);
+        new FinanceData([driver], [truck], [trip], [], [.. costs], [], null, driver, false, true), Now);
 
     [Fact]
     public void Trip_totals_do_not_include_other_trips_or_unassigned_expenses()
@@ -76,7 +76,7 @@ public class FinanceBoardTests
     {
         var cost = Cost(TransportCostCategory.Fuel, 70m, "EUR", TransportCostStatus.Pending);
         var board = FinanceBoardBuilder.Build(
-            new FinanceData([driver], [truck], [trip], [cost], [], null, driver, true, true), Now);
+            new FinanceData([driver], [truck], [trip], [], [cost], [], null, driver, true, true), Now);
 
         Assert.Null(board.Driver);
         Assert.Null(board.ActiveTrip);
@@ -139,6 +139,21 @@ public class FinanceBoardTests
         Assert.Equal(25m, card.UsedPercent);
         Assert.Equal("34.000,00 RSD", card.OutsideBudget!.Text);
         Assert.Equal("750,00 EUR", board.Kpi.ActiveRemaining!.Text);
+    }
+
+    [Fact]
+    public void Trip_advance_amounts_are_kept_separate_in_euros_and_dinars()
+    {
+        var order = new TransportOrder
+        {
+            Id = trip.TransportOrderId, CompanyId = Company, Currency = "EUR",
+            AdvanceAmountEur = 300m, AdvanceAmountRsd = 12000m,
+        };
+        var board = FinanceBoardBuilder.Build(
+            new FinanceData([driver], [truck], [trip], [order], [], [], null, driver, false, true), Now);
+
+        Assert.Equal("300,00 EUR", board.ActiveTrip!.AdvanceEur!.Text);
+        Assert.Equal("12.000,00 RSD", board.ActiveTrip.AdvanceRsd!.Text);
     }
 
     [Fact]

@@ -302,6 +302,7 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
         var costs = await FinanceAccess.Costs(db, current).AsNoTracking()
             .OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).ToListAsync(ct);
         var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var orders = await db.TransportOrders.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.Id)).ToListAsync(ct).ConfigureAwait(false);
         var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId)).OrderBy(x => x.Sequence).ToListAsync(ct);
 
         // Own view of a driver account; otherwise the chosen driver or the one on an active trip.
@@ -317,7 +318,7 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
         var dispatchMode = me is null && driverId is null;
         var driver = me ?? (driverId is { } selected ? drivers.Single(x => x.Id == selected) : null);
 
-        return new FinanceData(drivers, vehicles, trips, costs, stops, me, driver, dispatchMode,
+        return new FinanceData(drivers, vehicles, trips, orders, costs, stops, me, driver, dispatchMode,
             FinanceAccess.CanReview(current));
     }
 

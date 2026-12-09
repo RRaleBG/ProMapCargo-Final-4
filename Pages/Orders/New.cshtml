@@ -155,10 +155,16 @@
                         </div>
 
                         <div class="pm-field">
-                            <label class="pm-label" for="advanceAmount">Akontacija vozaču</label>
-                            <input id="advanceAmount" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
-                            <div id="advanceAmount-error" class="pm-error" hidden></div>
-                            <div class="pm-help">Za putne troškove; vozač je opravdava poslovnim troškovima u aplikaciji.</div>
+                            <label class="pm-label" for="advanceAmountEur">Devizna akontacija (EUR)</label>
+                            <input id="advanceAmountEur" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
+                            <div id="advanceAmountEur-error" class="pm-error" hidden></div>
+                            <div class="pm-help">Unesite evre predviđene za ovu turu.</div>
+                        </div>
+                        <div class="pm-field">
+                            <label class="pm-label" for="advanceAmountRsd">Dinarska akontacija (RSD)</label>
+                            <input id="advanceAmountRsd" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
+                            <div id="advanceAmountRsd-error" class="pm-error" hidden></div>
+                            <div class="pm-help">Unesite dinare predviđene za ovu turu.</div>
                         </div>
                     </div>
                 </div>
@@ -352,8 +358,12 @@
                         </div>
 
                         <div class="pm-field">
-                            <label class="pm-label" for="reviewAdvance">Akontacija</label>
-                            <input id="reviewAdvance" class="pm-input" readonly />
+                            <label class="pm-label" for="reviewAdvanceEur">Akontacija EUR</label>
+                            <input id="reviewAdvanceEur" class="pm-input" readonly />
+                        </div>
+                        <div class="pm-field">
+                            <label class="pm-label" for="reviewAdvanceRsd">Akontacija RSD</label>
+                            <input id="reviewAdvanceRsd" class="pm-input" readonly />
                         </div>
                     </div>
 

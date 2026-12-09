@@ -15,120 +15,159 @@
     var route = o?.Stops is { Count: > 0 } stops ? $"{stops[0].City ?? stops[0].Name} → {stops[^1].City ?? stops[^1].Name}" : "Ruta nije definisana";
 }
 
-<section class="pm-trip-detail-section">
-    <div class="detail-section-header">
-        <div>
-            <div class="modal-kicker">Tura</div>
-            <h2>Tura @(t.TripNumber ?? t.Id.ToString()[..8].ToUpperInvariant())</h2>
-            <p>@(o is null ? "Kompletan pregled ture, naloga, vozača i troškova." : $"Nalog {o.OrderNumber} · {o.CustomerName}")</p>
-        </div>
-        <div class="compliance-modal-actions">
-            @if (dispatch && o is not null)
-            {
-                <a class="compliance-btn compliance-btn-secondary" href="/orders/new?id=@o.Id">Izmeni nalog</a>
-            }
-            @if (dispatch && v is not null)
-            {
-                <a class="compliance-btn compliance-btn-secondary" href="/dispatch?vehicle=@v.Id">Na mapi</a>
-            }
-        </div>
-    </div>
-    <div class="pm-trip-detail-grid pm-trip-detail-grid--summary">
-        <article class="pm-trip-detail-card"><span>Status</span><strong>@TripLabels.Status(t.Status)</strong><small>@TripLabels.State(t.ExecutionState)@(t.IsOffRoute ? " · van rute" : "")</small></article>
-        <article class="pm-trip-detail-card"><span>Ruta</span><strong>@route</strong><small>@DisplayFormat.DateTime(t.StartedAt ?? t.PlannedStartAt) → @DisplayFormat.DateTime(t.CompletedAt ?? t.PlannedArrivalAt)</small></article>
-        <article class="pm-trip-detail-card"><span>Napredak</span><strong>@DisplayFormat.Number(t.RouteProgressPercent, 0, "%")</strong><small>@DisplayFormat.Distance(t.RouteCoveredMeters > 0 ? t.RouteCoveredMeters : null) / @DisplayFormat.Distance(t.PlannedDistanceMeters > 0 ? t.PlannedDistanceMeters : null)</small></article>
-        @if (dispatch)
-        {
-            <article class="pm-trip-detail-card"><span>Budžet</span><strong>@(t.BudgetAmount is null ? "Nije zadat" : Money(t.BudgetAmount))</strong><small>troškovi @Money(f.SpentAmount)@(t.RemainingBudget is null ? "" : $" · preostalo {Money(t.RemainingBudget)}")</small></article>
-        }
-        <article class="pm-trip-detail-card"><span>Poslednji GPS</span><strong>@DisplayFormat.Ago(t.LastGpsAt)</strong><small>@DisplayFormat.DateTime(t.LastGpsAt)@(t.CurrentSpeedKmh is null ? "" : $" · {DisplayFormat.Number(t.CurrentSpeedKmh, 0, "km/h")}")</small></article>
-    </div>
-</section>
-
-<section class="pm-trip-detail-section">
-    <div class="detail-section-header">
-        <div>
-            <h3>Troškovi i zarada</h3>
-            <p>@(dispatch ? "Cena prevoza, zarada vozača, akontacija i svi troškovi ture." : "Cena ture, vaša zarada, akontacija i troškovi koje opravdavate.")</p>
-        </div>
-    </div>
-    <div class="pm-trip-detail-grid pm-trip-detail-grid--finance">
-        <article class="pm-trip-detail-card"><span>Cena prevoza</span><strong>@(f.TransportPrice is null ? "Nije uneta" : Money(f.TransportPrice))</strong><small>iz transportnog naloga</small></article>
-        <article class="pm-trip-detail-card"><span>Zarada vozača</span><strong>@(f.DriverEarningAmount is null ? "Nije obračunata" : Money(f.DriverEarningAmount))</strong><small>@(f.DriverEarningPercent is null ? "od cene prevoza" : $"{DisplayFormat.Number(f.DriverEarningPercent, 2)} % od cene prevoza")</small></article>
-        <article class="pm-trip-detail-card"><span>Akontacija</span><strong>@(f.AdvanceAmount is null ? "Nije data" : Money(f.AdvanceAmount))</strong><small>opravdano troškovima @Money(f.AdvanceSpentAmount)</small></article>
-        <article class="pm-trip-detail-card">
-            <span>Saldo akontacije</span>
-            @if (f.AdvanceBalance is { } balance)
-            {
-                <strong>@Money(Math.Abs(balance))</strong>
-                <small>@(balance > 0 ? "vozač vraća firmi" : balance < 0 ? "firma duguje vozaču" : "izmireno")</small>
-            }
-            else
-            {
-                <strong>—</strong><small>bez akontacije</small>
-            }
-        </article>
-    </div>
-    <div class="pm-trip-detail-grid pm-trip-detail-grid--finance">
-        <article class="pm-trip-detail-card"><span>Ukupno troškovi</span><strong>@Money(f.SpentAmount)</strong><small>na čekanju @Money(f.PendingAmount)@(f.OtherCurrencies.Count == 0 ? "" : " · posebno " + string.Join(" + ", f.OtherCurrencies.Select(x => DisplayFormat.Number(x.Amount, 2, x.Currency))))</small></article>
-        <article class="pm-trip-detail-card"><span>Vozač platio</span><strong>@Money(f.DriverPaidAmount)</strong><small>gotovinom ili svojom karticom · dnevnice @Money(f.AllowanceAmount)</small></article>
-        @if (dispatch)
-        {
-            <article class="pm-trip-detail-card"><span>Isplaćeno vozaču</span><strong>@Money(f.PaidOutAmount)</strong><small>isplate na turi</small></article>
-        }
-    </div>
-    <div class="pm-trip-cost-table-wrap">
-        <table class="pm-trip-cost-table">
-            <thead>
-                <tr><th>Trošak</th><th>Iznos</th><th>Plaćanje</th><th>Vreme / mesto</th><th>Status</th></tr>
-            </thead>
-            <tbody>
-                @if (f.Costs.Count == 0)
+<section class="pm-trip-details" aria-label="Detalji ture">
+    <header class="pm-orders-detail-head pm-panel-heading">
+        <div class="pm-trip-detail-heading">
+            <div class="pm-orders-detail-kicker">Detalji ture</div>
+            <h2 class="pm-orders-detail-title">Tura @(t.TripNumber ?? t.Id.ToString()[..8].ToUpperInvariant())</h2>
+            <div class="pm-orders-detail-customer">@(o is null ? "Kompletan pregled ture, naloga, vozača i troškova." : $"Nalog {o.OrderNumber} · {o.CustomerName}")</div>
+            <div class="pm-orders-detail-status pm-trip-detail-status" aria-label="Status ture">
+                <span class="pm-status @TripLabels.StatusCss(t.Status)">@TripLabels.Status(t.Status)</span>
+                <span class="pm-trip-detail-state">@TripLabels.State(t.ExecutionState)</span>
+                @if (t.IsOffRoute)
                 {
-                    <tr><td colspan="5" class="pm-trip-empty">Nema troškova.</td></tr>
+                    <span class="pm-trip-detail-offroute">Van rute</span>
                 }
-                @foreach (var cost in f.Costs)
+            </div>
+        </div>
+        @if (dispatch)
+        {
+            <div class="pm-orders-detail-actions pm-trip-detail-actions pm-filter-group">
+                @if (o is not null)
                 {
-                    var (statusLabel, statusCss) = CostLabels.Status(cost.Status);
+                    <a class="pm-orders-btn pm-btn" href="/orders/new?id=@o.Id">Izmeni nalog</a>
+                }
+                @if (v is not null)
+                {
+                    <a class="pm-orders-btn pm-btn" href="/dispatch?vehicle=@v.Id">Na mapi</a>
+                }
+            </div>
+        }
+    </header>
+
+    <div class="pm-orders-detail-body pm-panel-body">
+        <section class="pm-orders-detail-section">
+            <div class="pm-orders-detail-section-title pm-panel-title">Pregled ture</div>
+            <div class="pm-orders-detail-grid pm-trip-detail-summary">
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Ruta</div>
+                    <div class="pm-orders-detail-stat-value">@route</div>
+                    <div class="pm-trip-detail-meta">@DisplayFormat.DateTime(t.StartedAt ?? t.PlannedStartAt) → @DisplayFormat.DateTime(t.CompletedAt ?? t.PlannedArrivalAt)</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Napredak</div>
+                    <div class="pm-orders-detail-stat-value">@DisplayFormat.Number(t.RouteProgressPercent, 0, "%")</div>
+                    <div class="pm-trip-detail-meta">@DisplayFormat.Distance(t.RouteCoveredMeters > 0 ? t.RouteCoveredMeters : null) / @DisplayFormat.Distance(t.PlannedDistanceMeters > 0 ? t.PlannedDistanceMeters : null)</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Poslednji GPS</div>
+                    <div class="pm-orders-detail-stat-value">@DisplayFormat.Ago(t.LastGpsAt)</div>
+                    <div class="pm-trip-detail-meta">@DisplayFormat.DateTime(t.LastGpsAt)@(t.CurrentSpeedKmh is null ? "" : $" · {DisplayFormat.Number(t.CurrentSpeedKmh, 0, "km/h")}")</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="pm-orders-detail-section pm-trip-detail-finance">
+            <div class="pm-orders-detail-section-title pm-panel-title">Finansije ture</div>
+            <p class="pm-trip-detail-description">@(dispatch ? "Cena prevoza, zarada vozača, akontacija i troškovi ture." : "Cena ture, vaša zarada, akontacija i troškovi koje opravdavate.")</p>
+            <div class="pm-orders-detail-grid pm-trip-detail-finance-grid">
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Cena prevoza</div>
+                    <div class="pm-orders-detail-stat-value">@(f.TransportPrice is null ? "Nije uneta" : Money(f.TransportPrice))</div>
+                    <div class="pm-trip-detail-meta">iz transportnog naloga</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Zarada vozača</div>
+                    <div class="pm-orders-detail-stat-value">@(f.DriverEarningAmount is null ? "Nije obračunata" : Money(f.DriverEarningAmount))</div>
+                    <div class="pm-trip-detail-meta">@(f.DriverEarningPercent is null ? "od cene prevoza" : $"{DisplayFormat.Number(f.DriverEarningPercent, 2)} % od cene prevoza")</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Akontacija EUR</div>
+                    <div class="pm-orders-detail-stat-value">@(f.AdvanceAmountEur is null ? "Nije data" : Money(f.AdvanceAmountEur, "EUR"))</div>
+                    <div class="pm-trip-detail-meta">devizna akontacija za ovu turu</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Dinarsko zaduženje</div>
+                    <div class="pm-orders-detail-stat-value">@(f.AdvanceAmountRsd is null ? "Nije uneto" : Money(f.AdvanceAmountRsd, "RSD"))</div>
+                    <div class="pm-trip-detail-meta">dinarska akontacija za ovu turu</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Ukupno troškovi</div>
+                    <div class="pm-orders-detail-stat-value">@Money(f.SpentAmount)</div>
+                    <div class="pm-trip-detail-meta">na čekanju @Money(f.PendingAmount)@(f.OtherCurrencies.Count == 0 ? "" : " · posebno " + string.Join(" + ", f.OtherCurrencies.Select(x => DisplayFormat.Number(x.Amount, 2, x.Currency))))</div>
+                </div>
+                <div class="pm-orders-detail-stat">
+                    <div class="pm-orders-detail-stat-label">Vozač platio</div>
+                    <div class="pm-orders-detail-stat-value">@Money(f.DriverPaidAmount)</div>
+                    <div class="pm-trip-detail-meta">gotovinom ili svojom karticom · dnevnice @Money(f.AllowanceAmount)</div>
+                </div>
+                @if (dispatch)
+                {
+                    <div class="pm-orders-detail-stat">
+                        <div class="pm-orders-detail-stat-label">Isplaćeno vozaču</div>
+                        <div class="pm-orders-detail-stat-value">@Money(f.PaidOutAmount)</div>
+                        <div class="pm-trip-detail-meta">isplate na turi</div>
+                    </div>
+                }
+            </div>
+            <div class="pm-trip-cost-table-head">
+                <h4 class="pm-orders-detail-section-title">Evidencija troškova</h4>
+                <span>Ukupno troškova: @f.Costs.Count</span>
+            </div>
+
+            <div class="pm-trip-cost-table-wrap">
+            <table class="pm-trip-cost-table">
+                <thead>
                     <tr>
-                        <td>
-                            <div class="pm-trip-primary pm-trip-primary--medium">@CostLabels.Category(cost.Category)</div>
-                            <div class="pm-trip-secondary">@(cost.Notes ?? "Bez napomene")</div>
-                        </td>
-                        <td>@DisplayFormat.Number(cost.Amount, 2, cost.Currency)</td>
-                        <td>@CostLabels.Payment(cost.PaymentMethod)@(cost.CardLabel is null ? "" : $" · {cost.CardLabel}")</td>
-                        <td>
-                            <div class="pm-trip-secondary">@DisplayFormat.DateTime(cost.At)</div>
-                            <div class="pm-trip-secondary">@(string.Join(" · ", new[] { cost.Location, cost.CountryCode }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } where ? where : "—")</div>
-                        </td>
-                        <td>
-                            <span class="pm-status @statusCss">@statusLabel</span>
-                            @if (dispatch && cost.Status == "Pending")
-                            {
-                                <a class="pm-trip-secondary" href="/moderation?cost=@cost.Id#cost-@cost.Id">Otvori proveru troška</a>
-                            }
-                            @if (cost.ReceiptFileId is { } receipt)
-                            {
-                                <a class="pm-trip-secondary" href="/api/files/@receipt" target="_blank" rel="noopener">račun</a>
-                            }
-                        </td>
+                        <th scope="col">Trošak</th>
+                        <th scope="col">Iznos</th>
+                        <th scope="col">Plaćanje</th>
+                        <th scope="col">Vreme / mesto</th>
+                        <th scope="col">Status</th>
                     </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</section>
-
-<section class="pm-trip-detail-section">
-    <div class="detail-section-header">
-        <div>
-            <h3>Vozač i vozilo</h3>
-            <p>Dodela, kontakt i istorija povezanih tura.</p>
+                </thead>
+                <tbody>
+                    @if (f.Costs.Count == 0)
+                    {
+                        <tr><td colspan="5" class="pm-trip-empty">Nema troškova.</td></tr>
+                    }
+                    @foreach (var cost in f.Costs)
+                    {
+                        var (statusLabel, statusCss) = CostLabels.Status(cost.Status);
+                        <tr>
+                            <td data-label="Trošak">
+                                <div class="pm-trip-primary pm-trip-primary--medium">@CostLabels.Category(cost.Category)</div>
+                                <div class="pm-trip-secondary">@(cost.Notes ?? "Bez napomene")</div>
+                            </td>
+                            <td data-label="Iznos">@DisplayFormat.Number(cost.Amount, 2, cost.Currency)</td>
+                            <td data-label="Plaćanje">@CostLabels.Payment(cost.PaymentMethod)@(cost.CardLabel is null ? "" : $" · {cost.CardLabel}")</td>
+                            <td data-label="Vreme / mesto">
+                                <div class="pm-trip-secondary">@DisplayFormat.DateTime(cost.At)</div>
+                                <div class="pm-trip-secondary">@(string.Join(" · ", new[] { cost.Location, cost.CountryCode }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } where ? where : "—")</div>
+                            </td>
+                            <td data-label="Status">
+                                <span class="pm-status @statusCss">@statusLabel</span>
+                                @if (dispatch && cost.Status == "Pending")
+                                {
+                                    <a class="pm-trip-secondary" href="/moderation?cost=@cost.Id#cost-@cost.Id">Otvori proveru troška</a>
+                                }
+                                @if (cost.ReceiptFileId is { } receipt)
+                                {
+                                    <a class="pm-trip-secondary" href="/api/files/@receipt" target="_blank" rel="noopener">račun</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         </div>
-    </div>
-    <div class="pm-trip-detail-two-column">
-        <article class="pm-trip-detail-panel">
-            <h4>Vozač</h4>
+    </section>
+
+<section class="pm-orders-detail-section">
+    <div class="pm-orders-detail-section-title pm-panel-title">Vozač i vozilo</div>
+    <div class="pm-trip-detail-people">
+        <article class="pm-trip-detail-person">
+            <h4 class="pm-orders-detail-section-title">Vozač</h4>
             @if (d is null)
             {
                 <div class="pm-trip-empty">Vozač nije dodeljen.</div>
@@ -146,14 +185,14 @@
                 </div>
                 @if (dispatch)
                 {
-                    <div class="pm-filter-group"><a class="pm-btn pm-btn-sm" href="/drivers?driver=@d.Id">Otvori vozača</a></div>
+                    <div class="pm-trip-detail-person-actions"><a class="pm-btn pm-btn-sm" href="/drivers?driver=@d.Id">Otvori vozača</a></div>
                 }
-                <h5>Istorija vozača</h5>
+                <h5 class="pm-orders-detail-section-title">Istorija vozača</h5>
                 <partial name="_TripHistory" model="d.TripHistory" />
             }
         </article>
-        <article class="pm-trip-detail-panel">
-            <h4>Vozilo</h4>
+        <article class="pm-trip-detail-person">
+            <h4 class="pm-orders-detail-section-title">Vozilo</h4>
             @if (v is null)
             {
                 <div class="pm-trip-empty">Vozilo nije dodeljeno.</div>
@@ -168,8 +207,8 @@
                 </div>
                 @if (dispatch)
                 {
-                    <div class="pm-filter-group"><a class="pm-btn pm-btn-sm" href="/vehicles/details/@v.Id">Otvori vozilo</a></div>
-                    <h5>Istorija vozila</h5>
+                    <div class="pm-trip-detail-person-actions"><a class="pm-btn pm-btn-sm" href="/vehicles/details/@v.Id">Otvori vozilo</a></div>
+                    <h5 class="pm-orders-detail-section-title">Istorija vozila</h5>
                     <partial name="_TripHistory" model="v.TripHistory" />
                 }
             }
@@ -177,68 +216,67 @@
     </div>
 </section>
 
-<section class="pm-trip-detail-section">
-    <div class="detail-section-header">
-        <div>
-            <h3>Nalog i stanice</h3>
-            <p>Teret, napomene za vozača i redosled stanica.</p>
-        </div>
-    </div>
-    <div class="pm-trip-detail-two-column">
-        <article class="pm-trip-detail-panel">
-            <div class="pm-trip-detail-list">
-                <div><span>Nalog</span><strong>@(o?.OrderNumber ?? "—")</strong></div>
-                <div><span>Klijent</span><strong>@(o?.CustomerName ?? "—")</strong></div>
-                <div><span>Teret</span><strong>@(o is null ? "—" : string.Join(" · ", new[] { o.CargoDescription, o.CargoWeightTons is null ? null : DisplayFormat.Number(o.CargoWeightTons, 1, "t"), o.Pallets is null ? null : $"{o.Pallets} pal.", o.Hazmat ? "ADR" : null }.Where(x => !string.IsNullOrWhiteSpace(x))))</strong></div>
-                <div><span>Dispečer</span><strong>@(Model.Dispatcher is { } ds ? $"{ds.DisplayName}{(ds.PhoneNumber is null ? "" : " · " + ds.PhoneNumber)}" : "—")</strong></div>
-            </div>
-            <div class="pm-trip-note-box">
-                <span>NAPOMENE</span>
-                <strong>@(string.IsNullOrWhiteSpace(o?.Notes) ? "Bez posebnih napomena za vozača." : o!.Notes)</strong>
-            </div>
-        </article>
-        <article class="pm-trip-detail-panel">
-            <h4>Stanice</h4>
-            <div class="timeline">
-                @if (o is null || o.Stops.Count == 0)
-                {
-                    <div class="pm-trip-empty">Stanice nisu dostupne.</div>
-                }
-                else
-                {
-                    foreach (var stop in o.Stops)
-                    {
-                        <div class="timeline-item">
-                            <span class="timeline-dot"></span>
-                            <div>
-                                <strong>@stop.Sequence. @stop.Name</strong>
-                                <span>@TripLabels.StopType(stop.Type) · @TripLabels.StopStatus(stop.Status)@(stop.City is null ? "" : $" · {stop.City}")@(stop.CountryCode is null ? "" : $" · {stop.CountryCode}")</span>
-                                <span>plan @DisplayFormat.DateTime(stop.PlannedAt)@(stop.ArrivedAt is null ? "" : $" · stigao {DisplayFormat.DateTime(stop.ArrivedAt)}")@(stop.Notes is null ? "" : $" · {stop.Notes}")</span>
-                                @if (stop.Proof is { } proof)
-                                {
-                                    <div class="pm-trip-proof">
-                                        <span class="pm-trip-proof-head"><i data-lucide="file-check-2" aria-hidden="true"></i> Dokaz isporuke · @DisplayFormat.DateTime(proof.ConfirmedAt)@(string.IsNullOrWhiteSpace(proof.RecipientName) ? "" : $" · primio {proof.RecipientName}")</span>
-                                        @if (!string.IsNullOrWhiteSpace(proof.Notes))
+        <section class="pm-orders-detail-section">
+            <div class="pm-orders-detail-section-title pm-panel-title">Nalog i stanice</div>
+            <p class="pm-trip-detail-description">Teret, napomene za vozača i redosled stanica.</p>
+            <div class="pm-trip-detail-people">
+                <article class="pm-trip-detail-person">
+                    <h4 class="pm-orders-detail-section-title">Podaci naloga</h4>
+                    <div class="pm-trip-detail-list">
+                        <div><span>Nalog</span><strong>@(o?.OrderNumber ?? "—")</strong></div>
+                        <div><span>Klijent</span><strong>@(o?.CustomerName ?? "—")</strong></div>
+                        <div><span>Teret</span><strong>@(o is null ? "—" : string.Join(" · ", new[] { o.CargoDescription, o.CargoWeightTons is null ? null : DisplayFormat.Number(o.CargoWeightTons, 1, "t"), o.Pallets is null ? null : $"{o.Pallets} pal.", o.Hazmat ? "ADR" : null }.Where(x => !string.IsNullOrWhiteSpace(x))))</strong></div>
+                        <div><span>Dispečer</span><strong>@(Model.Dispatcher is { } ds ? $"{ds.DisplayName}{(ds.PhoneNumber is null ? "" : " · " + ds.PhoneNumber)}" : "—")</strong></div>
+                    </div>
+                    <div class="pm-orders-detail-stat pm-trip-detail-note">
+                        <div class="pm-orders-detail-stat-label">Napomene za vozača</div>
+                        <div class="pm-orders-detail-stat-value">@(string.IsNullOrWhiteSpace(o?.Notes) ? "Bez posebnih napomena za vozača." : o!.Notes)</div>
+                    </div>
+                </article>
+                <article class="pm-trip-detail-person">
+                    <h4 class="pm-orders-detail-section-title">Stanice</h4>
+                    <div class="timeline">
+                        @if (o is null || o.Stops.Count == 0)
+                        {
+                            <div class="pm-trip-empty">Stanice nisu dostupne.</div>
+                        }
+                        else
+                        {
+                            foreach (var stop in o.Stops)
+                            {
+                                <div class="timeline-item">
+                                    <span class="timeline-dot"></span>
+                                    <div>
+                                        <strong>@stop.Sequence. @stop.Name</strong>
+                                        <span>@TripLabels.StopType(stop.Type) · @TripLabels.StopStatus(stop.Status)@(stop.City is null ? "" : $" · {stop.City}")@(stop.CountryCode is null ? "" : $" · {stop.CountryCode}")</span>
+                                        <span>plan @DisplayFormat.DateTime(stop.PlannedAt)@(stop.ArrivedAt is null ? "" : $" · stigao {DisplayFormat.DateTime(stop.ArrivedAt)}")@(stop.Notes is null ? "" : $" · {stop.Notes}")</span>
+                                        @if (stop.Proof is { } proof)
                                         {
-                                            <span>@proof.Notes</span>
+                                            <div class="pm-trip-proof">
+                                                <span class="pm-trip-proof-head"><i data-lucide="file-check-2" aria-hidden="true"></i> Dokaz isporuke · @DisplayFormat.DateTime(proof.ConfirmedAt)@(string.IsNullOrWhiteSpace(proof.RecipientName) ? "" : $" · primio {proof.RecipientName}")</span>
+                                                @if (!string.IsNullOrWhiteSpace(proof.Notes))
+                                                {
+                                                    <span>@proof.Notes</span>
+                                                }
+                                                <span class="pm-trip-proof-files">
+                                                    @foreach (var photo in proof.PhotoFileIds)
+                                                    {
+                                                        <a href="/api/files/@photo/inline" target="_blank" rel="noopener" title="Slika dokumenta"><img src="/api/files/@photo/inline" alt="Slika dokumenta" loading="lazy" /></a>
+                                                    }
+                                                    @if (proof.SignatureFileId is { } signature)
+                                                    {
+                                                        <a href="/api/files/@signature/inline" target="_blank" rel="noopener" title="Potpis primaoca" class="pm-trip-proof-signature"><img src="/api/files/@signature/inline" alt="Potpis primaoca" loading="lazy" /></a>
+                                                    }
+                                                </span>
+                                            </div>
                                         }
-                                        <span class="pm-trip-proof-files">
-                                            @foreach (var photo in proof.PhotoFileIds)
-                                            {
-                                                <a href="/api/files/@photo/inline" target="_blank" rel="noopener" title="Slika dokumenta"><img src="/api/files/@photo/inline" alt="Slika dokumenta" loading="lazy" /></a>
-                                            }
-                                            @if (proof.SignatureFileId is { } signature)
-                                            {
-                                                <a href="/api/files/@signature/inline" target="_blank" rel="noopener" title="Potpis primaoca" class="pm-trip-proof-signature"><img src="/api/files/@signature/inline" alt="Potpis primaoca" loading="lazy" /></a>
-                                            }
-                                        </span>
                                     </div>
-                                }
-                            </div>
-                        </div>
-                    }
-                }
+                                </div>
+                            }
+                        }
+                    </div>
+                </article>
             </div>
-        </article>
+        </section>
     </div>
 </section>

@@ -129,7 +129,11 @@ public sealed record FinanceTripCard(
     CurrencyTotals Fuel,
     CurrencyTotals Toll,
     CurrencyTotals Parking,
-    CurrencyTotals Other);
+    CurrencyTotals Other)
+{
+    public CurrencyAmount? AdvanceEur { get; init; }
+    public CurrencyAmount? AdvanceRsd { get; init; }
+}
 
 /// <summary>The fuel card of the vehicle and the fuel bought on the active trip.</summary>
 public sealed record FinanceFuelCard(
@@ -208,6 +212,7 @@ public sealed record FinanceData(
     List<Vehicle> Vehicles,
     // Newest first.
     List<Trip> Trips,
+    List<TransportOrder> Orders,
     // Newest first, at most 1000.
     List<TransportCost> Costs,
     List<TransportStop> Stops,
@@ -228,6 +233,7 @@ public static class FinanceBoardBuilder
         var drivers = data.Drivers.ToDictionary(x => x.Id);
         var vehicles = data.Vehicles.ToDictionary(x => x.Id);
         var trips = data.Trips.ToDictionary(x => x.Id);
+        var orders = data.Orders.ToDictionary(x => x.Id);
 
         var driverTrips = data.Trips.Where(t => driver is not null && t.DriverId == driver.Id).ToList();
         var activeTrip = driverTrips.FirstOrDefault(t => t.Status is TripStatus.Active or TripStatus.Paused)
@@ -252,8 +258,8 @@ public static class FinanceBoardBuilder
         CurrencyTotals Balance(Func<TransportCost, bool> filter) => CurrencyTotals.Of(
             receivables.Where(filter).Select(Money).Concat(payments.Where(filter).Select(x => new CurrencyAmount(Code(x.Currency), -x.Amount))));
 
-        var active = activeTrip is null ? null : TripCard(activeTrip, data, drivers, vehicles);
-        var previous = previousTrip is null ? null : TripCard(previousTrip, data, drivers, vehicles);
+        var active = activeTrip is null ? null : TripCard(activeTrip, data, drivers, vehicles, orders);
+        var previous = previousTrip is null ? null : TripCard(previousTrip, data, drivers, vehicles, orders);
 
         var vehicle = (activeTrip?.VehicleId ?? driver?.CurrentVehicleId) is { } vehicleId ? vehicles.GetValueOrDefault(vehicleId) : null;
         var fuel = activeCosts.Where(x => x.Category == TransportCostCategory.Fuel).ToList();
@@ -294,9 +300,11 @@ public static class FinanceBoardBuilder
         };
     }
 
-    private static FinanceTripCard TripCard(Trip trip, FinanceData data, Dictionary<Guid, Driver> drivers, Dictionary<Guid, Vehicle> vehicles)
+    private static FinanceTripCard TripCard(Trip trip, FinanceData data, Dictionary<Guid, Driver> drivers,
+        Dictionary<Guid, Vehicle> vehicles, Dictionary<Guid, TransportOrder> orders)
     {
         var currency = Code(trip.Currency);
+        var order = orders.GetValueOrDefault(trip.TransportOrderId);
         // Costs of the trip from every driver; allowances and payouts are not trip costs.
         var costs = data.Costs
             .Where(x => (x.TripId is not null ? x.TripId == trip.Id : x.TransportOrderId == trip.TransportOrderId)
@@ -327,7 +335,11 @@ public static class FinanceBoardBuilder
             Group("fuel"),
             Group("toll"),
             Group("parking"),
-            Group("other"));
+            Group("other"))
+        {
+            AdvanceEur = order?.AdvanceAmountEur is { } advanceEur ? new CurrencyAmount("EUR", advanceEur) : null,
+            AdvanceRsd = order?.AdvanceAmountRsd is { } advanceRsd ? new CurrencyAmount("RSD", advanceRsd) : null,
+        };
     }
 
     private static FinanceFuelCard FuelCard(Vehicle vehicle, Driver? driver, List<TransportCost> fuel)

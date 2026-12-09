@@ -19788,92 +19788,126 @@ a.pm-orders-action {
 }
 
 .pm-trip-detail-body {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+.pm-trip-details {
+  min-width: 0;
+}
+
+.pm-trip-details .pm-orders-detail-head {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 18px;
+}
+
+.pm-trip-detail-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-trip-detail-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+}
+
+.pm-trip-detail-state {
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-xs);
+}
+
+.pm-trip-detail-offroute {
+  padding: 3px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--pm-warning);
+  font-size: var(--pm-font-2xs);
+  font-weight: 600;
+}
+
+.pm-trip-details .pm-orders-detail-actions {
+  display: flex;
+  grid-template-columns: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 0;
+}
+
+.pm-trip-details .pm-orders-detail-actions .pm-orders-btn {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 12px;
+}
+
+.pm-trip-details .pm-orders-detail-body {
+  display: block;
+  padding: 16px 18px 18px;
+}
+
+.pm-trip-details .pm-orders-detail-section-title {
+  color: var(--pm-text-muted);
+  font-weight: 700;
+}
+
+.pm-trip-detail-description {
+  margin: -4px 0 12px;
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-xs);
+}
+
+.pm-trip-detail-summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pm-trip-detail-finance-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pm-trip-details .pm-orders-detail-stat-value {
+  color: var(--pm-text);
+  font-size: var(--pm-font-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pm-trip-detail-meta {
+  margin-top: 5px;
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-2xs);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pm-trip-cost-table-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 18px;
 }
 
-.pm-trip-detail-section {
-  padding: 16px;
-  border: 1px solid var(--pm-border);
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.12);
+.pm-trip-cost-table-head .pm-orders-detail-section-title {
+  margin: 0;
 }
 
-.pm-trip-detail-grid {
-  display: grid;
-  gap: 12px;
-}
-
-.pm-trip-detail-grid--summary,
-.pm-trip-detail-grid--finance {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.pm-trip-detail-two-column {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.pm-trip-detail-card,
-.pm-trip-detail-panel {
-  padding: 14px;
-  border: 1px solid var(--pm-border-soft);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.pm-trip-detail-card span,
-.pm-trip-detail-panel span,
-.pm-trip-note-box span,
-.pm-trip-detail-list span {
-  display: block;
-  color: var(--pm-text-dim);
-  font-size: var(--pm-font-2xs);
-}
-
-.pm-trip-detail-card strong,
-.pm-trip-detail-panel strong,
-.pm-trip-note-box strong,
-.pm-trip-detail-list strong {
-  display: block;
-  margin-top: 4px;
-  color: var(--pm-text);
-  font-size: var(--pm-font-sm);
-}
-
-.pm-trip-detail-card small,
-.pm-trip-detail-panel small {
-  display: block;
-  margin-top: 4px;
+.pm-trip-cost-table-head > span {
   color: var(--pm-text-muted);
   font-size: var(--pm-font-2xs);
 }
 
-.pm-trip-detail-panel h4,
-.pm-trip-detail-panel h5 {
-  margin: 0 0 12px;
-  color: var(--pm-text-soft);
-}
-
-.pm-trip-detail-list {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.pm-trip-note-box {
-  padding: 14px;
-  border: 1px solid rgba(45, 212, 191, 0.18);
-  border-radius: 12px;
-  background: rgba(16, 185, 129, 0.06);
-}
-
 .pm-trip-cost-table-wrap {
-  margin-top: 14px;
-  overflow: auto;
+  margin-top: 9px;
+  overflow-x: auto;
+  border: 1px solid var(--pm-border-soft);
+  border-radius: 9px;
 }
 
 .pm-trip-cost-table {
@@ -19883,7 +19917,7 @@ a.pm-orders-action {
 
 .pm-trip-cost-table th,
 .pm-trip-cost-table td {
-  padding: 12px 10px;
+  padding: 11px 10px;
   border-top: 1px solid var(--pm-border-soft);
   text-align: left;
   vertical-align: top;
@@ -19893,15 +19927,163 @@ a.pm-orders-action {
   color: var(--pm-text-muted);
   font-size: var(--pm-font-2xs);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
 }
 
+.pm-trip-cost-table tbody tr:hover {
+  background: rgba(16, 185, 129, 0.04);
+}
+
+.pm-trip-detail-people {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pm-trip-detail-person {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(45, 212, 191, 0.08);
+  border-radius: 9px;
+  background: rgba(4, 31, 26, 0.5);
+}
+
+.pm-trip-detail-person > .pm-orders-detail-section-title {
+  margin: 0 0 10px;
+}
+
+.pm-trip-detail-person .pm-trip-detail-list {
+  display: grid;
+  gap: 0;
+  margin: 0 0 12px;
+}
+
+.pm-trip-detail-person .pm-trip-detail-list > div {
+  display: grid;
+  grid-template-columns: minmax(78px, 0.38fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(45, 212, 191, 0.08);
+}
+
+.pm-trip-detail-person .pm-trip-detail-list span {
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-2xs);
+  font-weight: 700;
+}
+
+.pm-trip-detail-person .pm-trip-detail-list strong {
+  min-width: 0;
+  color: var(--pm-text);
+  font-size: var(--pm-font-xs);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pm-trip-detail-person-actions {
+  margin: 0 0 14px;
+}
+
+.pm-trip-detail-person-actions .pm-btn {
+  min-height: 44px;
+}
+
+.pm-trip-detail-person h5.pm-orders-detail-section-title {
+  margin: 16px 0 10px;
+}
+
+.pm-trip-detail-note {
+  margin-top: 10px;
+}
+
+.pm-trip-details .timeline-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 900px) {
-  .pm-trip-detail-grid--summary,
-  .pm-trip-detail-grid--finance,
-  .pm-trip-detail-two-column {
+  .pm-trip-detail-summary,
+  .pm-trip-detail-finance-grid,
+  .pm-trip-detail-people {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .pm-trip-details .pm-orders-detail-head {
+    display: block;
+  }
+
+  .pm-trip-details .pm-orders-detail-actions {
+    justify-content: flex-start;
+    margin-top: 12px;
+  }
+
+  .pm-trip-details .pm-orders-detail-actions .pm-orders-btn {
+    flex: 1 1 0;
+  }
+
+  .pm-trip-detail-summary,
+  .pm-trip-detail-finance-grid,
+  .pm-trip-detail-people {
     grid-template-columns: 1fr;
+  }
+
+  .pm-trip-cost-table-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .pm-trip-cost-table,
+  .pm-trip-cost-table tbody,
+  .pm-trip-cost-table tr,
+  .pm-trip-cost-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .pm-trip-cost-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .pm-trip-cost-table td {
+    display: grid;
+    grid-template-columns: minmax(84px, 0.38fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 9px 10px;
+  }
+
+  .pm-trip-cost-table td::before {
+    grid-column: 1;
+    grid-row: 1;
+    content: attr(data-label);
+    color: var(--pm-text-muted);
+    font-size: var(--pm-font-2xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .pm-trip-cost-table td > * {
+    grid-column: 2;
+  }
+
+  .pm-trip-cost-table td[colspan] {
+    display: block;
+  }
+
+  .pm-trip-cost-table td[colspan]::before {
+    content: none;
   }
 }
 

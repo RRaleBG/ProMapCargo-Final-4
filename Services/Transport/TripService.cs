@@ -258,6 +258,12 @@ public sealed class TripService(ProMapCargoDbContext context, ICurrentUserContex
                 money.AdvanceAmount,
                 money.AdvanceSpentAmount,
                 money.AdvanceBalance,
+                money.AdvanceAmountEur,
+                money.AdvanceSpentAmountEur,
+                money.AdvanceBalanceEur,
+                money.AdvanceAmountRsd,
+                money.AdvanceSpentAmountRsd,
+                money.AdvanceBalanceRsd,
                 money.OtherCurrencies),
             new TripComplianceDetails(
                 countrySegments.Select(x => new TripCountrySegmentDetails(x.Sequence, x.CountryCode, x.DistanceMeters, x.DurationSeconds, x.EstimatedEntry, x.EstimatedExit)).ToList(),

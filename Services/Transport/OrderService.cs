@@ -10,6 +10,18 @@ namespace ProMapCargo.Api.Services.Transport;
 public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserContext currentUser, AuditWriter auditWriter)
     : CompanyScopedService(context, currentUser, auditWriter), IOrderService
 {
+    private static (decimal? Eur, decimal? Rsd) AdvanceAmounts(CreateTransportOrderRequest request)
+    {
+        if (request.AdvanceAmountEur is not null || request.AdvanceAmountRsd is not null)
+        {
+            return (request.AdvanceAmountEur, request.AdvanceAmountRsd);
+        }
+
+        return NormalizeCurrency(request.Currency) == "RSD"
+            ? (null, request.AdvanceAmount)
+            : (request.AdvanceAmount, null);
+    }
+
     public Task<List<TransportOrder>> OrdersAsync(CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
@@ -45,6 +57,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         var now = DateTimeOffset.UtcNow;
         var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
+        var (advanceEur, advanceRsd) = AdvanceAmounts(request);
 
         await using var transaction =
             await db.Database.BeginTransactionAsync(ct);
@@ -71,7 +84,8 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             VehicleId = driver?.CurrentVehicleId,
             TransportPrice = request.TransportPrice,
             DriverEarningPercent = request.DriverEarningPercent,
-            AdvanceAmount = request.AdvanceAmount,
+            AdvanceAmountEur = advanceEur,
+            AdvanceAmountRsd = advanceRsd,
             Currency = NormalizeCurrency(request.Currency),
 
             CreatedAt = now,
@@ -235,7 +249,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             throw new ArgumentException("Zarada vozača mora biti između 0 i 100 %.");
         }
 
-        if (request.AdvanceAmount is < 0)
+        if (request.AdvanceAmount is < 0 || request.AdvanceAmountEur is < 0 || request.AdvanceAmountRsd is < 0)
         {
             throw new ArgumentException("Akontacija ne može biti negativna.");
         }
@@ -437,7 +451,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
 
-        var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount };
+        var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmountEur, order.AdvanceAmountRsd };
         order.OrderNumber = orderNumber;
         order.CustomerName = request.CustomerName.Trim();
         order.CustomerId = (await Customers.CustomerService.ForOrderAsync(db, companyId, request.CustomerName, request.Currency, ct)).Id;
@@ -459,7 +473,9 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         }
         order.TransportPrice = request.TransportPrice;
         order.DriverEarningPercent = request.DriverEarningPercent;
-        order.AdvanceAmount = request.AdvanceAmount;
+        var (advanceEur, advanceRsd) = AdvanceAmounts(request);
+        order.AdvanceAmountEur = advanceEur;
+        order.AdvanceAmountRsd = advanceRsd;
         order.Currency = NormalizeCurrency(request.Currency);
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -510,7 +526,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         }
         ApplyOrderToTrip(order, newStops, trip);
 
-        audit.Add("Order.Update", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount }, old);
+        audit.Add("Order.Update", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmountEur, order.AdvanceAmountRsd }, old);
         await db.SaveChangesAsync(ct);
         return order;
     }

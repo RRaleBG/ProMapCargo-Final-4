@@ -92,7 +92,8 @@
         [
             [$("transportPrice"), "Cena ne može biti negativna.", 0, Infinity],
             [$("driverEarningPercent"), "Zarada vozača mora biti između 0 i 100 %.", 0, 100],
-            [$("advanceAmount"), "Akontacija ne može biti negativna.", 0, Infinity]
+            [$("advanceAmountEur"), "Akontacija ne može biti negativna.", 0, Infinity],
+            [$("advanceAmountRsd"), "Akontacija ne može biti negativna.", 0, Infinity]
         ].forEach(([input, message, min, max]) => {
             if (!input?.value.trim()) {
                 return;
@@ -602,8 +603,10 @@
         $("reviewPrice").value = price === null
             ? "—"
             : `${formatMoney(price, currency)}${earning === null ? "" : ` · vozač ${formatMoney(earning, currency)}`}`;
-        const advance = nullableNumber("advanceAmount");
-        $("reviewAdvance").value = advance === null ? "—" : formatMoney(advance, currency);
+        const advanceEur = nullableNumber("advanceAmountEur");
+        const advanceRsd = nullableNumber("advanceAmountRsd");
+        $("reviewAdvanceEur").value = advanceEur === null ? "—" : formatMoney(advanceEur, "EUR");
+        $("reviewAdvanceRsd").value = advanceRsd === null ? "—" : formatMoney(advanceRsd, "RSD");
 
         const reviewStops = $("reviewStops");
         if (!reviewStops) return;
@@ -658,7 +661,8 @@
             driverId: $("driverId")?.value || null,
             transportPrice: nullableNumber("transportPrice"),
             driverEarningPercent: nullableNumber("driverEarningPercent"),
-            advanceAmount: nullableNumber("advanceAmount"),
+            advanceAmountEur: nullableNumber("advanceAmountEur"),
+            advanceAmountRsd: nullableNumber("advanceAmountRsd"),
             currency: $("currency")?.value || "EUR",
             stops: collectStops()
         };
@@ -834,7 +838,8 @@
             "transportPrice",
             "currency",
             "driverEarningPercent",
-            "advanceAmount"
+            "advanceAmountEur",
+            "advanceAmountRsd"
         ].forEach(id => {
             $(id)?.addEventListener("input", updateReview);
             $(id)?.addEventListener("change", updateReview);
@@ -903,7 +908,8 @@
             $("hazmat").checked = order.hazmat === true;
             $("transportPrice").value = order.transportPrice ?? "";
             $("driverEarningPercent").value = order.driverEarningPercent ?? "";
-            $("advanceAmount").value = order.advanceAmount ?? "";
+            $("advanceAmountEur").value = order.advanceAmountEur ?? (order.currency === "RSD" ? "" : order.advanceAmount ?? "");
+            $("advanceAmountRsd").value = order.advanceAmountRsd ?? (order.currency === "RSD" ? order.advanceAmount ?? "" : "");
             $("currency").value = order.currency || "EUR";
             updateEarningHint();
 
