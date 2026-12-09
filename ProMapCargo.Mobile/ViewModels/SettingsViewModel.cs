@@ -171,6 +171,13 @@ public sealed class SettingsViewModel : ViewModelBase
             if (Localization.Loc.Language == language) return;
             Localization.Loc.Language = language;
             RaisePropertyChanged();
+            // The pages read their texts when they are created: start the app again in the new language.
+            SafeUi.Run(async () =>
+            {
+                await notifier.ShowInfoAsync(language == "en" ? "Restarting in English…" : "Ponovno pokretanje na srpskom…");
+                await Task.Delay(1200);
+                Localization.AppRestart.Restart();
+            });
         }
     }
 
