@@ -10,6 +10,11 @@
     var fuel = b.FuelCard;
     var self = b.DispatchMode ? "/finance?mode=dispatch" : "/finance";
     var exportUrl = "/finance?handler=Export" + (b.DispatchMode ? "&mode=dispatch" : "");
+    if (!b.IsDriverAccount && b.Driver is { } selectedDriver)
+    {
+        self = $"/finance?driverId={selectedDriver.Id}";
+        exportUrl += $"&driverId={selectedDriver.Id}";
+    }
     var pendingRows = b.Pending.ToList();
 
     // 1 trošak, 2 troška, 5 troškova.
@@ -19,7 +24,7 @@
     // One line per currency.
     (string Label, IEnumerable<string> Value, string Meta, string Css, string Icon)[] cards =
     [
-        ("Apsolutni saldo", k.Balance.Items.Select(x => x.Signed), $"{k.MonthDelta.Signed} ovaj mesec · Vozač", "compliance-kpi-total", "wallet"),
+        (b.DispatchMode ? "Saldo prema vozačima" : "Apsolutni saldo", k.Balance.Items.Select(x => x.Signed), $"{k.MonthDelta.Signed} ovaj mesec · {(b.DispatchMode ? "Svi dostupni vozači" : "Vozač")}", "compliance-kpi-total", "wallet"),
         ("Aktivna tura", [k.ActiveRemaining?.Text ?? "—"], $"{k.ActiveTripNumber ?? "Nema ture"} · {(trip is { Budget: null } ? "Budžet nije unet" : "Preostalo")}", "compliance-kpi-info", "route"),
         ("Prethodna tura", [k.PreviousNet?.Signed ?? "—"], $"Obračunata · {k.PreviousTripNumber ?? "—"}", "compliance-kpi-good", "circle-check"),
         ("Troškovi ture", k.TripCosts.Items.Select(x => x.Text), $"{Count(k.TripCostCount, "transakcija", "transakcije", "transakcija")} · Aktivna tura", "compliance-kpi-neutral", "receipt"),
@@ -57,40 +62,45 @@
         </div>
     </section>
 
-    <!-- =========================================================
-         CONTEXT BAR
-    ========================================================== -->
-    <section class="finance-context-bar finance-reveal finance-delay-1 pm-panel pm-reveal">
 
-        <div class="finance-context-main">
-            <div class="finance-context-icon">@(b.DispatchMode ? "D" : b.Driver?.Initials ?? "—")</div>
-
-            <div class="finance-context-copy">
-                <span>Finansijski kontekst</span>
-                <strong>@(b.DispatchMode ? "Dispečing · svi vozači" : b.Driver?.FullName ?? "Nema vozača")</strong>
-
-                <div class="finance-context-meta">
-                    <a href="@(b.Driver is null ? "/drivers" : $"/drivers/details/{b.Driver.Id}")" class="finance-context-link"><span>@(b.Driver is null ? "—" : $"Vozač {b.Driver.EmployeeNumber}".Trim())</span></a>
-                    <i></i>
-                    <a href="@(trip is null ? "/trips" : $"/trips/details/{trip.Id}")" class="finance-context-link"><span>@(trip is null ? "Nema aktivne ture" : $"Aktivna tura {trip.Number}")</span></a>
-                    <i></i>
-                    <a href="@(trip?.VehicleId is { } contextVehicle ? $"/vehicles/details/{contextVehicle}" : "/vehicles")" class="finance-context-link"><span>@(trip?.Vehicle ?? fuel?.Vehicle ?? "—")</span></a>
-                </div>
-            </div>
-        </div>
-
-        @* A driver account sees only its own overview. *@
-        <div class="finance-mode-switch" role="group">
-            <a class="finance-mode-button @(b.DispatchMode ? "" : "active")" href="/finance">Moj pregled</a>
-            @if (!b.IsDriverAccount)
+    @if (!b.IsDriverAccount)
+    {
+        <section class="pm-card pm-panel" aria-label="Finansije po vozaču">
+            <header class="finance-card-header">
+                <div><h2>Finansije po vozaču</h2><p>@(User.IsInRole("Accountant") ? "Svi detalji troškova svih vozača kompanije." : "Pregled i troškovi dostupnih vozača.")</p></div>
+            </header>
+            <form method="get" class="pm-toolbar">
+                <label for="financeDriver">Vozač</label>
+                <select name="driverId" id="financeDriver" class="pm-select" onchange="this.form.submit()">
+                    <option value="">Svi dostupni vozači</option>
+                    @foreach (var driver in b.DriverOptions)
+                    {
+                        <option value="@driver.Id" selected="@driver.Selected">@driver.Label</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="pm-btn">Prikaži</button></noscript>
+            </form>
+            @if (b.DispatchMode)
             {
-                <a class="finance-mode-button @(b.DispatchMode ? "active" : "")" href="/finance?mode=dispatch">Dispečing</a>
+                <div class="pm-table-wrap">
+                    <table class="pm-table">
+                        <thead><tr><th>Vozač</th><th>Stavke</th><th>Odobreno / isplaćeno</th><th>Na čekanju</th></tr></thead>
+                        <tbody>
+                            @foreach (var driver in b.DriverSummaries)
+                            {
+                                <tr>
+                                    <td>@if (driver.DriverId is { } id) { <a href="/finance?driverId=@id">@driver.Driver</a> } else { @driver.Driver }</td>
+                                    <td>@driver.Count</td><td>@driver.Approved.Text</td><td>@driver.Pending.Text · @driver.PendingCount stavki</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             }
-        </div>
+        </section>
+    }
 
-    </section>
-
-    @if (b.CompanySummary is { } company)
+    @if (b.DispatchMode && b.CompanySummary is { } company)
     {
         <section class="finance-company-overview pm-card pm-panel" aria-labelledby="financeCompanyTitle">
             <header class="finance-card-header">
@@ -140,8 +150,8 @@
     <!-- =========================================================
          KPI
     ========================================================== -->
-    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--5 finance-reveal finance-delay-2 pm-reveal" aria-label="Finansije pregled">
-        @foreach (var card in cards)
+    <section class="moderation-kpi-grid pm-kpi-grid @(b.DispatchMode ? "pm-kpi-grid--2" : "pm-kpi-grid--5") finance-reveal finance-delay-2 pm-reveal" aria-label="Finansije pregled">
+        @foreach (var card in cards.Where((_, index) => !b.DispatchMode || index == 0 || index == 4))
         {
             <article class="compliance-kpi @card.Css pm-kpi">
                 <div class="compliance-kpi-top">
@@ -169,6 +179,8 @@
         ====================================================== -->
         <div class="finance-main-column">
 
+            @if (!b.DispatchMode)
+            {
             <!-- CURRENT TRIP -->
             <article class="finance-card finance-trip-card finance-reveal finance-delay-3 pm-panel pm-card pm-reveal">
 
@@ -414,6 +426,8 @@
 
             </article>
 
+            }
+
             <!-- TRANSACTIONS -->
             <article class="finance-card finance-reveal pm-card pm-reveal">
 
@@ -426,7 +440,7 @@
                         <h2>Finansijske transakcije</h2>
 
                         <p>
-                            Najnovijih do 1.000 transakcija; zbirni pregled iznad obuhvata sve evidentirane stavke.
+                            Sve evidentirane stavke izabranog pregleda, od najnovije. Iznosi su odvojeni po valuti.
                         </p>
                     </div>
 
@@ -489,12 +503,20 @@
                             {
                                 var search = string.Join(' ', new[] { row.Title, row.CategoryLabel, row.PaymentLabel, row.TripNumber, row.Vehicle, row.Driver, row.Notes, row.StatusLabel }.Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
                                 var at = DisplayFormat.Local(row.At);
-                                <tr data-cost-id="@row.Id" data-category="@row.CategoryGroup" data-status="@row.Status" data-search="@search">
+                                <tr id="cost-@row.Id" data-cost-id="@row.Id" data-category="@row.CategoryGroup" data-status="@row.Status" data-search="@search">
                                     <td>
                                         <div class="finance-table-transaction">
                                             <span class="finance-transaction-icon @row.IconCss">@row.Icon</span>
                                             <div>
                                                 <strong>@row.Title</strong>
+                                                @if (!string.IsNullOrWhiteSpace(row.Notes)) { <div class="finance-table-sub">@row.Notes</div> }
+                                                <details>
+                                                    <summary>Detalji troška</summary>
+                                                    <div class="finance-table-sub">Količina: @DisplayFormat.Number(row.Quantity, 2, row.Unit ?? "") · Cena: @DisplayFormat.Number(row.UnitPrice, 3, row.Amount.Currency)</div>
+                                                    <div class="finance-table-sub">Plaćanje: @(row.PaymentMethodLabel ?? "—") · Kartica: @(row.CardLabel ?? "—")</div>
+                                                    <div class="finance-table-sub">Država: @(row.CountryCode ?? "—") · Kilometraža: @(row.OdometerKm?.ToString() ?? "—")</div>
+                                                    <div class="finance-table-sub">Primljeno: @DisplayFormat.DateTime(row.CreatedAt)</div>
+                                                </details>
                                                 <span>
                                                     @row.Detail
                                                     @if (b.DispatchMode && row.Driver is not null)
@@ -536,6 +558,10 @@
                                     </td>
                                     <td>
                                         <span class="finance-status @row.StatusCss">@row.StatusLabel</span>
+                                        @if (row.Status == "Pending" && !b.IsDriverAccount)
+                                        {
+                                            <a class="finance-table-sub" href="/moderation?cost=@row.Id#cost-@row.Id">Otvori proveru</a>
+                                        }
                                         @if (b.CanReview && row.Status == "Pending")
                                         {
                                             <div class="finance-table-sub">
@@ -576,14 +602,14 @@
 
                 <div class="finance-balance-ring">
                     <div class="finance-balance-ring-inner">
-                        <span>Apsolutni saldo</span>
+                        <span>@(b.DispatchMode ? "Saldo prema vozačima" : "Apsolutni saldo")</span>
                         <strong>
                             @foreach (var amount in b.Balance.Total.Items)
                             {
                                 <span class="finance-money-line">@amount.Signed</span>
                             }
                         </strong>
-                        <small>@(b.Balance.Total.AnyNegative ? "dug vozača" : "u korist vozača")</small>
+                        <small>@(b.DispatchMode ? "svi dostupni vozači" : b.Balance.Total.AnyNegative ? "dug vozača" : "u korist vozača")</small>
                     </div>
                 </div>
 
@@ -630,6 +656,8 @@
 
             </article>
 
+            @if (!b.DispatchMode)
+            {
             <!-- PREVIOUS TRIP -->
             <article class="finance-card finance-reveal finance-delay-4 pm-panel pm-card pm-reveal">
 
@@ -673,6 +701,8 @@
                 }
 
             </article>
+
+            }
 
             <!-- PENDING -->
             <article class="finance-card finance-reveal pm-card pm-reveal">

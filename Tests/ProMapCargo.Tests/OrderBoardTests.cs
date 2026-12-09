@@ -38,6 +38,23 @@ public class OrderBoardTests
         new OrderBoardData(orders, stops, trips, costs, new() { [driver.Id] = driver.FullName }, new() { [truck.Id] = truck.Registration }), Now);
 
     [Fact]
+    public void A_pending_cost_belongs_only_to_its_explicit_trip_and_review()
+    {
+        var first = Order("1", TransportOrderStatus.Assigned, 100m, "EUR", Now, Now);
+        var second = Order("2", TransportOrderStatus.Assigned, 100m, "EUR", Now, Now);
+        var cost = new TransportCost { Id = Guid.NewGuid(), TripId = trips[0].Id, TransportOrderId = second.Id,
+            Category = TransportCostCategory.Fuel, Amount = 25, Currency = "EUR", Status = TransportCostStatus.Pending };
+        costs.Add(cost);
+        var rows = Build().Rows;
+        Assert.Equal(25m, rows.Single(x => x.Id == first.Id).PendingCosts!.In("EUR"));
+        Assert.Equal(cost.Id, rows.Single(x => x.Id == first.Id).PendingCostId);
+        Assert.Null(rows.Single(x => x.Id == second.Id).Costs);
+        cost.Status = TransportCostStatus.Approved;
+        Assert.Equal(0, Build().Rows.Single(x => x.Id == first.Id).PendingCostCount);
+        Assert.Equal(25m, Build().Rows.Single(x => x.Id == first.Id).Costs!.In("EUR"));
+    }
+
+    [Fact]
     public void A_running_trip_decides_the_group_of_an_order_still_marked_assigned()
     {
         var driving = Order("1", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));

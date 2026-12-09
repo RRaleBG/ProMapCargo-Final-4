@@ -39,8 +39,9 @@ public sealed record VehicleInput
     public VehicleStatus? Status { get; init; }
     public string? Department { get; init; }
     public string? FuelCard { get; init; }
+    public IReadOnlyList<string>? PaymentCards { get; init; }
     public string? Notes { get; init; }
-    public DateOnly? TechnicalInspectionExpiry { get; init; }
+    public DateOnly? TechnicalInspectionExpiry { get; init;}
     public DateOnly? TirExpiry { get; init; }
     public DateOnly? EuroConfirmationExpiry { get; init; }
     public DateOnly? TachographCalibrationExpiry { get; init; }

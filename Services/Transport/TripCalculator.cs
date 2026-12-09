@@ -18,6 +18,7 @@ public sealed record TripCalculationInput
     /// <summary>Loading, unloading, border: hours of work besides driving.</summary>
     public double OtherWorkHours { get; init; } = 3;
     public decimal OtherCosts { get; init; }
+    public decimal ReportedCosts { get; init; }
     /// <summary>The price offered by the customer (null: only the costs and the suggested price).</summary>
     public decimal? Price { get; init; }
     /// <summary>Margin wanted on the costs, for the suggested price (percent).</summary>
@@ -80,6 +81,10 @@ public static class TripCalculator
         if (input.OtherCosts > 0)
         {
             lines.Add(new("Ostali troškovi", Money(input.OtherCosts)));
+        }
+        if (input.ReportedCosts > 0)
+        {
+            lines.Add(new("Već prijavljeni troškovi", Money(input.ReportedCosts), "Evidentirani troškovi naloga u EUR"));
         }
 
         var total = lines.Sum(x => x.Amount);

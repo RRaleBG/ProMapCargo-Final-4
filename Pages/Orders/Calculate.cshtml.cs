@@ -27,6 +27,8 @@ public sealed class CalculateModel(ProMapCargoDbContext db, ICurrentUserContext 
 
     public string? OrderNumber { get; private set; }
 
+    public Guid? OrderId { get; private set; }
+
     public decimal FuelPrice => configuration.GetValue("TripCalculation:FuelPricePerLiter", 1.45m);
 
     public decimal DriverCostPerDay => configuration.GetValue("TripCalculation:DriverCostPerDay", 80m);
@@ -47,6 +49,7 @@ public sealed class CalculateModel(ProMapCargoDbContext db, ICurrentUserContext 
 
         if (order is Guid orderId && await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == orderId, ct) is { } found)
         {
+            OrderId = found.Id;
             OrderNumber = found.OrderNumber;
             Price = found.Currency == "EUR" ? found.TransportPrice : null;
             var stops = await db.TransportStops.AsNoTracking().Where(x => x.TransportOrderId == orderId).OrderBy(x => x.Sequence).ToListAsync(ct);

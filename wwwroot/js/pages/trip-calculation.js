@@ -4,6 +4,7 @@
     "use strict";
 
     const $ = id => document.getElementById(id);
+    const root = document.querySelector('[data-module="trip-calculation"]');
     const money = value => `${new Intl.NumberFormat("sr-Latn-RS", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} €`;
     const number = (value, digits = 0) => new Intl.NumberFormat("sr-Latn-RS", { maximumFractionDigits: digits }).format(value);
     const hours = h => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")} min`;
@@ -126,13 +127,26 @@
             body.append(row);
         });
         const total = el("tr", "pm-calc-total");
-        total.append(el("td", "", "Ukupni troškovi"), el("td", "pm-help", `${number(c.costPerKm, 3)} €/km`), el("td", "pm-calc-amount", money(c.totalCost)));
+        total.append(el("td", "", "Ukupni procenjeni troškovi"), el("td", "pm-help", `${number(c.costPerKm, 3)} €/km`), el("td", "pm-calc-amount", money(c.totalCost)));
         body.append(total);
         const suggested = el("tr");
         suggested.append(el("td", "", "Predložena cena"), el("td", "pm-help", `troškovi + ${$("margin").value || 0} %`), el("td", "pm-calc-amount", money(c.suggestedPrice)));
         body.append(suggested);
         table.append(body);
         nodes.push(table);
+
+        const reportedCosts = response.reportedCosts || [];
+        if (reportedCosts.length) {
+            nodes.push(el("p", "pm-help", `Evidentirani troškovi ovog naloga / ture: ${reportedCosts.map(item => `${number(item.amount, 2)} ${item.currency}`).join(" · ")}. Prikazani su odvojeno od procene, bez ponovnog sabiranja i bez konverzije valuta.`));
+        }
+
+        if (response.pendingCostId) {
+            const pending = el("p", "pm-help", `Od toga na čekanju: ${(response.pendingCosts || []).map(item => `${number(item.amount, 2)} ${item.currency}`).join(" · ")}. `);
+            const review = el("a", "", "Otvori proveru troška");
+            review.href = `/moderation?cost=${encodeURIComponent(response.pendingCostId)}#cost-${encodeURIComponent(response.pendingCostId)}`;
+            pending.append(review);
+            nodes.push(pending);
+        }
 
         if (c.profit !== null && c.profit !== undefined) {
             const good = c.profit >= 0;
@@ -188,6 +202,7 @@
                     distanceMeters: route.distance,
                     durationSeconds: route.duration,
                     vehicleId: $("vehicle").value || null,
+                    orderId: root?.dataset.orderId || null,
                     consumptionLPer100Km: optional("consumption"),
                     fuelPricePerLiter: optional("fuelPrice"),
                     driverCostPerDay: optional("driverCost"),

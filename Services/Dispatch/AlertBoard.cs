@@ -86,6 +86,7 @@ public static class AlertBoardBuilder
     // OperationalAlert.Type → category, title, what to do, the page to do it on.
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
+        [PendingExpenseAlerts.AlertType] = new("finance", "Trošak na čekanju", "Pregledajte račun i podatke ture, pa odobrite ili odbijte trošak u Zahtevima za proveru.", "/moderation"),
         ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite klijenta o novom vremenu dolaska.", "/trips"),
         ["OffRoute"] = new("navigation", "Vozilo je van planirane rute", "Otvorite dispečing i proverite poziciju vozila.", "/dispatch"),
         ["GpsLost"] = new("gps", "GPS signal izgubljen", "Proverite poziciju vozila u dispečingu.", "/dispatch"),
@@ -267,8 +268,8 @@ public static class AlertBoardBuilder
             ContextMain: context.FirstOrDefault() ?? position ?? "Sistem",
             ContextSub: string.Join(" · ", context.Skip(1)),
             kind.Advice,
-            kind.Url,
-            ActionsOf(status),
+            x.Type == PendingExpenseAlerts.AlertType ? $"/moderation?cost={x.Id}#cost-{x.Id}" : kind.Url,
+            x.Type == PendingExpenseAlerts.AlertType ? [] : ActionsOf(status),
             Search: string.Join(' ', new[] { kind.Title, x.Message, vehicle, driver, trip?.TripNumber, source, category.Label, severityLabel, statusLabel }
                 .Where(s => !string.IsNullOrWhiteSpace(s))).ToLower(DisplayFormat.Culture));
     }

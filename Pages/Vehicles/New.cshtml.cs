@@ -90,8 +90,8 @@ public sealed class VehicleForm
     public string? MaxSpeed { get; set; }
     public string? VehicleStatus { get; set; }
     public string? Department { get; set; }
-    public string? FuelCard { get; set; }
-    public string? VehicleNotes { get; set; }
+    public string? PaymentCards { get; set; }
+    public string? VehicleNotes { get; set;}
     public string? TechnicalInspection { get; set; }
     public string? TirExpiry { get; set; }
     public string? EuroConfirmation { get; set; }
@@ -127,7 +127,8 @@ public sealed class VehicleForm
         MaxSpeedKmh = Number(MaxSpeed, "najveća brzina"),
         Status = Enum<VehicleStatus>(VehicleStatus, "status"),
         Department = Text(Department),
-        FuelCard = Text(FuelCard),
+        PaymentCards = (PaymentCards ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         Notes = Text(VehicleNotes),
         TechnicalInspectionExpiry = Date(TechnicalInspection, "tehnički pregled"),
         TirExpiry = Date(TirExpiry, "TIR"),
@@ -165,7 +166,7 @@ public sealed class VehicleForm
         MaxSpeed = Invariant(v.MaxSpeedKmh),
         VehicleStatus = v.Status.ToString(),
         Department = v.Department,
-        FuelCard = v.FuelCard,
+        PaymentCards = string.Join(Environment.NewLine, v.PaymentCards.Count > 0 ? v.PaymentCards : v.FuelCard is { Length: > 0 } legacy ? [legacy] : []),
         VehicleNotes = v.Notes,
         TechnicalInspection = Iso(v.TechnicalInspectionExpiry),
         TirExpiry = Iso(v.TirExpiry),

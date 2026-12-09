@@ -16,7 +16,7 @@ public sealed class IndexModel(AlertQueries alerts) : PageModel
     public AlertRow? Panel { get; private set; }
 
     // The filters the page opens with (the address keeps them over a reload): "" is "all".
-    public string Status { get; private set; } = "open";
+    public string Status { get; private set; } = "";
     public string Severity { get; private set; } = "";
     public string Category { get; private set; } = "";
     public string Query { get; private set; } = "";
@@ -25,8 +25,8 @@ public sealed class IndexModel(AlertQueries alerts) : PageModel
     {
         Board = await alerts.BoardAsync(ct);
         Panel = Board.Rows.FirstOrDefault(x => x.Id == alert);
-        Status = status == "all" ? "" : Board.Statuses.Any(x => x.Value == status) ? status! : "open";
-        Severity = Board.Severities.Any(x => x.Value == severity) ? severity! : "";
+        Status = string.IsNullOrEmpty(status) || status == "all" ? "" : Board.Statuses.Any(x => x.Value == status) ? status! : "open";
+        Severity = severity == "medium" || Board.Severities.Any(x => x.Value == severity) ? severity! : "";
         Category = Board.Categories.Any(x => x.Value == category) ? category! : "";
         Query = (q ?? "").Trim();
     }
@@ -44,4 +44,5 @@ public sealed class IndexModel(AlertQueries alerts) : PageModel
         && (Severity == "" || row.Severity == Severity)
         && (Category == "" || row.Category == Category)
         && (Query == "" || row.Search.Contains(Query.ToLower(DisplayFormat.Culture)));
+
 }

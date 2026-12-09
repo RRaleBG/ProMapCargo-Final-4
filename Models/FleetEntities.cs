@@ -97,8 +97,9 @@ public sealed class Vehicle
     public decimal? EmptyWeightTons { get; set; }
     public string? Department { get; set; }
     public string? FuelCard { get; set; }
+    public List<string> PaymentCards { get; set; } = [];
     public string? Notes { get; set; }
-    public Guid? TrailerId { get; set; }
+    public Guid? TrailerId { get; set;}
     public DateOnly? TechnicalInspectionExpiry { get; set; }
     public DateOnly? TirExpiry { get; set; }
     public DateOnly? EuroConfirmationExpiry { get; set; }

@@ -37,7 +37,8 @@ public sealed record DriverPortalTrip(
     [property: JsonPropertyName("vehicle")] string? Vehicle,
     [property: JsonPropertyName("vehicleId")] Guid? VehicleId,
     [property: JsonPropertyName("truckProfile")] DriverTruckProfile? TruckProfile = null,
-    [property: JsonPropertyName("trailer")] string? Trailer = null);
+    [property: JsonPropertyName("trailer")] string? Trailer = null,
+    [property: JsonPropertyName("paymentCards")] IReadOnlyList<string>? PaymentCards = null);
 
 /// <summary>Dimensions of the trip's vehicle (fleet record).</summary>
 public sealed record DriverTruckProfile(

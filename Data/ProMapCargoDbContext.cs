@@ -81,6 +81,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         }
 
         b.Entity<Vehicle>().HasIndex(x => new { x.CompanyId, x.Registration }).IsUnique();
+        b.Entity<Vehicle>().Property(x => x.PaymentCards).HasColumnType("text[]").HasDefaultValueSql("ARRAY[]::text[]");
         b.Entity<TransportOrder>().HasIndex(x => new { x.CompanyId, x.OrderNumber }).IsUnique();
         b.Entity<ComplianceDocument>().HasIndex(x => x.VehicleId);
         b.Entity<VehicleLogEntry>().HasIndex(x => x.VehicleId);

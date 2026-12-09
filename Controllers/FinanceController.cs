@@ -27,7 +27,7 @@ public sealed class FinanceController(IFinanceService finance, FinanceQueries qu
         Ok(await finance.AddCostAsync(form, ct));
 
     [HttpPost("costs/{id:guid}/status")]
-    [Authorize(Roles = "Administrator,Dispatcher")]
+    [Authorize(Roles = "Administrator,Dispatcher,Accountant")]
     public async Task<IActionResult> SetStatus(Guid id, [FromBody] CostStatusRequest request, CancellationToken ct) =>
         Ok(await finance.SetStatusAsync(id, request, ct));
 

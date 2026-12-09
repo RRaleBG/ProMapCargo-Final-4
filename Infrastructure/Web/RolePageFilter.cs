@@ -21,8 +21,8 @@ public sealed class RolePageFilter : IAsyncPageFilter
         ("/Messages/", Dispatch),
         ("/Vehicles/", ["vehicles.manage", "dispatch.manage", "trips.manage"]),
         ("/Drivers/", ["drivers.manage", "dispatch.manage", "trips.manage"]),
-        ("/Alerts/", ["alerts.manage", "dispatch.manage", "compliance.manage"]),
-        ("/Moderation/", ["alerts.manage", "dispatch.manage", "compliance.manage"]),
+        ("/Alerts/", ["alerts.manage", "dispatch.manage", "compliance.manage", "finance.manage"]),
+        ("/Moderation/", ["alerts.manage", "dispatch.manage", "compliance.manage", "finance.manage"]),
         ("/Audit/", ["audit.read"]),
         ("/Compliance/", ["compliance.manage", "vehicles.manage", "dispatch.manage"]),
         ("/Reports/", ["finance.manage", "dispatch.manage", "audit.read"]),
@@ -39,6 +39,7 @@ public sealed class RolePageFilter : IAsyncPageFilter
         if (area.Folder is not null &&
             user.Identity?.IsAuthenticated == true &&
             !user.IsInRole("Administrator") &&
+            !(user.IsInRole("Accountant") && (page.StartsWith("/Alerts/") || page.StartsWith("/Moderation/"))) &&
             !area.AnyOf.Any(permission => user.HasClaim("permission", permission)))
         {
             context.Result = user.IsInRole("Driver")

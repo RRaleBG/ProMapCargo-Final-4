@@ -1,10 +1,11 @@
 @model ProMapCargo.Api.Pages.Moderation.IndexModel
 @using ProMapCargo.Api.Infrastructure.Web
-@using ProMapCargo.Api.Pages.Moderation
+
 @* The chosen request: rendered with the page and by handler Panel when another one is picked. *@
 @{
     var item = Model.Selected;
 }
+
 @if (item is null)
 {
     <div class="detail-header">
@@ -14,6 +15,7 @@
             <span>Kad stigne zahtev za odluku, pojaviće se ovde.</span>
         </div>
     </div>
+
 }
 else
 {

@@ -23,11 +23,11 @@
 
     const chosen = () => panel.querySelector("[data-panel-alert]")?.dataset.panelAlert || "";
 
-    // The page with the chosen alert and the filters; "Otvorena" is the status the page opens with.
+    // The page with the chosen alert and the filters; an empty status means all statuses.
     function address() {
         const query = new URLSearchParams();
         if (chosen()) query.set("alert", chosen());
-        if (status.value !== "open") query.set("status", status.value || "all");
+        if (status.value && status.value !== "open") query.set("status", status.value);
         if (severity.value) query.set("severity", severity.value);
         if (category.value) query.set("category", category.value);
         if (search.value.trim()) query.set("q", search.value.trim());

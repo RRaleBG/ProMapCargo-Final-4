@@ -47,7 +47,7 @@ public partial class ExpensePage : ContentPage, IQueryAttributable
 
     private void OnCategoryClicked(object? sender, EventArgs e)
     {
-        if ((sender as BindableObject)?.BindingContext is ExpenseCategoryOption option)
+        if (sender is BindableObject { BindingContext: ExpenseCategoryOption option })
         {
             viewModel.SelectCategoryCommand.Execute(option);
         }

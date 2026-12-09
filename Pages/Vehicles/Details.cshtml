@@ -20,30 +20,47 @@
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ExpiryDate).First().Id);
 }
 
-<div class="pm-page pm-page--vehicles">
+<main class="pm-page pm-page--vehicles pm-vehicle-record" id="vehicleDetailsPage">
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Kompletan pregled vozila, vozača, ture, usklađenosti i servisne istorije.</p>
+            <p class="pm-page-subtitle">Osnovni podaci, operativno stanje i istorija vozila na jednom mestu.</p>
         </div>
         <div class="pm-header-actions">
             <a href="/vehicles" class="pm-btn">Nazad na vozila</a>
         </div>
     </header>
 
-    <section class="pm-vehicles-card pm-vehicle-details pm-panel pm-card" id="vehicleDetailsPage">
-        <div class="pm-vehicle-profile">
-            <div class="pm-vehicle-profile-top">
-                <div class="pm-vehicle-profile-icon"><i data-lucide="@(isTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
-                <div>
-                    <h2 class="pm-vehicle-profile-registration" id="detailRegistration">@(string.IsNullOrWhiteSpace(d.Registration) ? "Bez registracije" : d.Registration)</h2>
-                    <div class="pm-vehicle-profile-meta" id="detailVehicleName">@(description.Length == 0 ? typeLabel : $"{description} · {typeLabel}")</div>
-                    <div class="pm-vehicle-profile-status" id="detailStatus"><span class="pm-vehicle-status @statusCss"><span class="pm-vehicle-status-dot"></span>@statusLabel</span></div>
-                </div>
+    <header class="pm-vehicle-record-hero pm-card">
+        <div class="pm-vehicle-profile-top">
+            <div class="pm-vehicle-profile-icon"><i data-lucide="@(isTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
+            <div class="pm-vehicle-record-heading">
+                <h2 class="pm-vehicle-profile-registration" id="detailRegistration">@(string.IsNullOrWhiteSpace(d.Registration) ? "Bez registracije" : d.Registration)</h2>
+                <div class="pm-vehicle-profile-meta" id="detailVehicleName">@(description.Length == 0 ? typeLabel : $"{description} · {typeLabel}")</div>
+                <div class="pm-vehicle-profile-status" id="detailStatus"><span class="pm-vehicle-status @statusCss"><span class="pm-vehicle-status-dot"></span>@statusLabel</span></div>
             </div>
         </div>
+        <div class="pm-vehicle-record-actions">
+            <a class="pm-btn pm-btn-primary" href="/vehicles/new?id=@d.Id"><i data-lucide="pencil" aria-hidden="true"></i>Izmeni vozilo</a>
+            <a class="pm-btn" href="/compliance?vehicle=@d.Id">Usklađenost</a>
+        </div>
+    </header>
 
-        <div class="pm-vehicle-detail-section">
+    <nav class="pm-vehicle-record-nav" aria-label="Sadržaj kartona vozila">
+        <a href="#vehicleIdentity">Osnovno</a>
+        <a href="#vehicleOperational">Operativa</a>
+        <a href="#vehicleService">Servis</a>
+        <a href="#vehicleChecks">Provere</a>
+        @if (Model.Fuel is not null)
+        {
+            <a href="#vehicleFuel">Gorivo</a>
+        }
+        <a href="#vehicleDocuments">Dokumenta</a>
+        <a href="#vehicleTripHistory">Istorija tura</a>
+    </nav>
+
+    <div class="pm-vehicle-record-grid">
+        <div class="pm-vehicle-detail-section" id="vehicleIdentity">
             <h3 class="pm-vehicle-detail-heading">Identifikacija</h3>
             <div class="pm-vehicle-detail-grid">
                 <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Registracija</div><div class="pm-vehicle-detail-value" id="detailRegistrationValue">@Or(d.Registration)</div></div>
@@ -53,7 +70,7 @@
             </div>
         </div>
 
-        <div class="pm-vehicle-detail-section">
+        <div class="pm-vehicle-detail-section" id="vehicleOperational">
             <h3 class="pm-vehicle-detail-heading">Operativni status</h3>
             <div class="pm-vehicle-operational">
                 <div class="pm-vehicle-operation-row"><div class="pm-vehicle-operation-label">Vozač</div><div class="pm-vehicle-operation-value" id="detailDriver">@(d.Driver?.FullName ?? "Nije dodeljen")</div></div>
@@ -66,7 +83,7 @@
             </div>
         </div>
 
-        <div class="pm-vehicle-detail-section">
+        <div class="pm-vehicle-detail-section" id="vehicleTechnical">
             <h3 class="pm-vehicle-detail-heading">Tehnički podaci</h3>
             <div class="pm-vehicle-detail-grid">
                 <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Godina</div><div class="pm-vehicle-detail-value" id="detailYear">@(d.Year?.ToString() ?? "—")</div></div>
@@ -177,10 +194,10 @@
             </div>
         }
 
-        <div class="pm-vehicle-detail-section">
-            <h3 class="pm-vehicle-detail-heading">Dokumenta, servis i ture</h3>
-            <h4 class="pm-vehicle-detail-subheading">Dokumenta</h4>
-            <div id="vehicleDocuments" class="timeline">
+        <section class="pm-vehicle-detail-section pm-vehicle-record-history">
+            <h3 class="pm-vehicle-detail-heading">Dokumenta i istorija</h3>
+            <h4 class="pm-vehicle-detail-subheading" id="vehicleDocuments">Dokumenta</h4>
+            <div class="timeline">
                 @if (d.Documents.Count == 0)
                 {
                     <div class="pm-trip-empty">Nema dokumenata za vozilo.</div>
@@ -220,8 +237,8 @@
                     </div>
                 }
             </div>
-            <h4 class="pm-vehicle-detail-subheading">Istorija tura</h4>
-            <div id="vehicleTripHistory" class="timeline">
+            <h4 class="pm-vehicle-detail-subheading" id="vehicleTripHistory">Istorija tura</h4>
+            <div class="timeline">
                 @if (d.TripHistory.Count == 0)
                 {
                     <div class="pm-trip-empty">Nema istorije tura za ovo vozilo.</div>
@@ -238,6 +255,6 @@
                     </div>
                 }
             </div>
-        </div>
-    </section>
-</div>
+        </section>
+    </div>
+</main>

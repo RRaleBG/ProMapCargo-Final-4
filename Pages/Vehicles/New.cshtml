@@ -401,12 +401,13 @@
                             <input id="department" name="Form.Department" value="@Model.Form.Department" type="text" placeholder="Transport" />
                         </div>
 
-                        <div class="vehicle-field">
-                            <label for="fuelCard">
-                                Primarna fuel kartica
+                        <div class="vehicle-field vehicle-field-wide">
+                            <label for="paymentCards">
+                                Platne kartice vozila
                             </label>
 
-                            <input id="fuelCard" name="Form.FuelCard" value="@Model.Form.FuelCard" type="text" placeholder="FC-0001" />
+                            <textarea id="paymentCards" name="Form.PaymentCards" rows="3" placeholder="Jedan naziv kartice po redu">@Model.Form.PaymentCards</textarea>
+                            <small>Unesite naziv ili oznaku kartice, bez punog broja kartice. Prvi unos je primarna kartica.</small>
                         </div>
 
                         <div class="vehicle-field vehicle-field-wide">

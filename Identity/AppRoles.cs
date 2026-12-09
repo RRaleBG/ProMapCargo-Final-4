@@ -13,6 +13,7 @@ public static class AppRoles
     public const string Administrator = "Administrator";
     public const string Dispatcher = "Dispatcher";
     public const string Driver = "Driver";
+    public const string Accountant = "Accountant";
 
     /// <summary>Policy: signed in, with or without a role. Only the waiting page and sign-out use it.</summary>
     public const string SignedInPolicy = "SignedIn";
@@ -21,7 +22,7 @@ public static class AppRoles
     public const string PendingPath = "/Account/Pending";
 
     /// <summary>The roles an administrator chooses from when approving an account, lowest first.</summary>
-    public static readonly IReadOnlyList<string> Assignable = [Driver, Dispatcher, Administrator, Master];
+    public static readonly IReadOnlyList<string> Assignable = [Driver, Dispatcher, Accountant, Administrator, Master];
 
     public static string Label(string role) => role switch
     {
@@ -29,6 +30,7 @@ public static class AppRoles
         Administrator => "Administrator",
         Dispatcher => "Dispečer",
         Driver => "Vozač",
+        Accountant => "Računovođa",
         "Moderator" => "Moderator",
         _ => role,
     };

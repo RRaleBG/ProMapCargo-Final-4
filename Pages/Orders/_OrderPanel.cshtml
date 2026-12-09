@@ -159,6 +159,10 @@
             <div class="pm-orders-detail-stat">
                 <div class="pm-orders-detail-stat-label">Troškovi</div>
                 <div class="pm-orders-detail-stat-value">@(o.Costs?.Text ?? "—")</div>
+                @if (o.PendingCostId is { } pendingCost)
+                {
+                    <a href="/moderation?cost=@pendingCost#cost-@pendingCost">Na čekanju: @o.PendingCostCount · @o.PendingCosts?.Text</a>
+                }
             </div>
             <div class="pm-orders-detail-stat">
                 <div class="pm-orders-detail-stat-label">Faktura</div>

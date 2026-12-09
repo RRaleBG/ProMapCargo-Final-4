@@ -42,8 +42,9 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             .OrderBy(x => x.Sequence)
             .ToListAsync(ct);
         var next = stops.FirstOrDefault(x => x.Status is TransportStopStatus.Planned or TransportStopStatus.Arrived or TransportStopStatus.InService);
-        var vehicle = trip?.VehicleId is { } vehicleId ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.Id == vehicleId, ct) : null;
-        var trailer = vehicle?.TrailerId is { } trailerId ? await db.Vehicles.AsNoTracking().Where(x => x.Id == trailerId).Select(x => x.Registration).FirstOrDefaultAsync(ct) : null;
+        var vehicle = trip?.VehicleId is { } vehicleId ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == vehicleId, ct) : null;
+        var paymentCards = vehicle is null ? new List<string>() : vehicle.PaymentCards.Count > 0 ? vehicle.PaymentCards : vehicle.FuelCard is { Length: > 0 } legacy ? [legacy] : [];
+        var trailer = vehicle?.TrailerId is { } trailerId ? await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Id == trailerId).Select(x => x.Registration).FirstOrDefaultAsync(ct) : null;
         var phone = await db.Companies.AsNoTracking().Where(x => x.Id == c).Select(x => x.DispatchPhone).FirstOrDefaultAsync(ct);
         var costs = trip is null
             ? []
@@ -134,6 +135,7 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                     // The speed shown on the navigation screen turns red above it.
                     vehicle.MaxSpeedKmh,
                 },
+                PaymentCards = paymentCards,
             },
             Stops = stops.Select(x => new
             {

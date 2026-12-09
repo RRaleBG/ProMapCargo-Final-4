@@ -31,11 +31,14 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
                          ?? driverTrips.FirstOrDefault(t => t.Status == TripStatus.Planned);
         var previousTrip = driverTrips.Where(t => t.Status == TripStatus.Completed).OrderByDescending(t => t.CompletedAt).FirstOrDefault();
 
-        var scoped = dispatchMode ? costs : costs.Where(x => driver is not null && x.DriverId == driver.Id).ToList();
+        var scoped = dispatchMode ? costs : costs.Where(x => driver is not null &&
+            (x.DriverId == driver.Id || (x.DriverId is null && trips.Any(t => t.DriverId == driver.Id
+                && (x.TripId is not null ? t.Id == x.TripId : t.TransportOrderId == x.TransportOrderId))))).ToList();
         var counted = scoped.Where(x => x.Status != TransportCostStatus.Rejected).ToList();
 
         decimal Spent(Trip? trip) => trip is null ? 0 : costs
-            .Where(x => x.TripId == trip.Id && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
+            .Where(x => (x.TripId is not null ? x.TripId == trip.Id : x.TransportOrderId == trip.TransportOrderId)
+                && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
             .Sum(x => x.Amount);
 
         decimal Balance(IEnumerable<TransportCost> items) => items.Sum(x =>
@@ -45,7 +48,9 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
 
         var settled = counted.Where(x => x.Status is TransportCostStatus.Approved or TransportCostStatus.Paid).ToList();
         var monthStart = new DateTimeOffset(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero);
-        var activeCosts = activeTrip is null ? [] : counted.Where(x => x.TripId == activeTrip.Id).ToList();
+        var activeCosts = activeTrip is null ? [] : costs.Where(x =>
+            (x.TripId is not null ? x.TripId == activeTrip.Id : x.TransportOrderId == activeTrip.TransportOrderId)
+            && x.Status != TransportCostStatus.Rejected).ToList();
 
         object? TripCard(Trip? trip) => trip is null ? null : new
         {
@@ -63,7 +68,8 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
             Spent = Spent(trip),
             Remaining = (trip.BudgetAmount ?? 0) - Spent(trip),
             ByCategory = costs
-                .Where(x => x.TripId == trip.Id && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
+                .Where(x => (x.TripId is not null ? x.TripId == trip.Id : x.TransportOrderId == trip.TransportOrderId)
+                    && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
                 .GroupBy(x => x.Category switch
                 {
                     TransportCostCategory.Fuel or TransportCostCategory.AdBlue => "fuel",
@@ -81,7 +87,7 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
         {
             Mode = dispatchMode ? "dispatch" : "driver",
             IsDriverAccount = me is not null,
-            CanReview = current.IsInRole("Administrator") || current.IsInRole("Dispatcher"),
+            CanReview = FinanceAccess.CanReview(current),
             Driver = driver is null ? null : new { driver.Id, driver.FullName, driver.EmployeeNumber },
             Drivers = drivers.Select(d => new { d.Id, d.FullName }),
             Kpi = new
@@ -145,8 +151,9 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
                 Trips = trips.Where(t => dispatchMode || driver is null || t.DriverId == driver.Id)
                     .Select(t => new { t.Id, t.TripNumber, t.VehicleId, Status = t.Status.ToString() }),
                 Vehicles = vehicles.Where(v => v.Type != VehicleType.Trailer).OrderBy(v => v.Registration).Select(v => new { v.Id, v.Registration, v.OdometerKm }),
-                Cards = vehicles.Where(v => !string.IsNullOrWhiteSpace(v.FuelCard)).OrderBy(v => v.FuelCard)
-                    .Select(v => new { Label = v.FuelCard, Vehicle = v.Registration, Active = v.Status != VehicleStatus.OutOfService }),
+                Cards = vehicles.OrderBy(v => v.Registration)
+                    .SelectMany(v => (v.PaymentCards.Count > 0 ? v.PaymentCards : v.FuelCard is { Length: > 0 } legacy ? [legacy] : [])
+                        .Select(label => new { Label = label, Vehicle = v.Registration, Active = v.Status != VehicleStatus.OutOfService })),
             },
         });
     }
@@ -155,10 +162,10 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
     /// The /finance page built on the server (Pages/Finance): the same data and the same choice of
     /// driver and trips as OverviewAsync, with totals per currency and every label resolved.
     /// </summary>
-    public async Task<FinanceBoard> BoardAsync(string? mode, CancellationToken ct)
+    public async Task<FinanceBoard> BoardAsync(string? mode, CancellationToken ct, Guid? driverId = null)
     {
         var c = current.CompanyId ?? throw new UnauthorizedAccessException();
-        var data = await LoadAsync(c, null, mode ?? "driver", ct).ConfigureAwait(false);
+        var data = await LoadAsync(c, driverId, mode ?? "", ct).ConfigureAwait(false);
         var companySummary = current.IsAdministrator ? await CompanySummaryAsync(c, ct).ConfigureAwait(false) : null;
         return FinanceBoardBuilder.Build(data, DateTimeOffset.UtcNow, companySummary);
     }
@@ -273,7 +280,7 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
     /// <summary>What both the overview and the board are made of: rows of the company the user may see, and whose view it is.</summary>
     private async Task<FinanceData> LoadAsync(Guid c, Guid? driverId, string mode, CancellationToken ct)
     {
-        HashSet<Guid>? dispatcherDriverIds = current.IsAdministrator || !current.IsInRole("Dispatcher")
+        HashSet<Guid>? dispatcherDriverIds = !FinanceAccess.AssignedOnly(current)
             ? null
             : await db.Drivers.AsNoTracking().Where(x => x.CompanyId == c && x.DispatcherUserId == current.UserId)
                 .Select(x => x.Id).ToHashSetAsync(ct).ConfigureAwait(false);
@@ -292,34 +299,26 @@ public sealed class FinanceQueries(ProMapCargoDbContext db, ICurrentUserContext 
         }
 
         var trips = await tripsQuery.OrderByDescending(x => x.CreatedAt).ToListAsync(ct);
-        var costsQuery = db.TransportCosts.AsNoTracking().Where(x => x.CompanyId == c);
-        if (dispatcherDriverIds is not null)
-        {
-            costsQuery = costsQuery.Where(x =>
-                (x.DriverId != null && dispatcherDriverIds.Contains(x.DriverId.Value)) ||
-                (x.DriverId == null && x.TripId != null && db.Trips.Any(t => t.CompanyId == c && t.Id == x.TripId && t.DriverId != null && dispatcherDriverIds.Contains(t.DriverId.Value))));
-        }
-
-        var costs = await costsQuery.OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).Take(1000).ToListAsync(ct);
+        var costs = await FinanceAccess.Costs(db, current).AsNoTracking()
+            .OrderByDescending(x => x.IncurredAt ?? x.CreatedAt).ToListAsync(ct);
         var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
         var stops = await db.TransportStops.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.TransportOrderId)).OrderBy(x => x.Sequence).ToListAsync(ct);
 
         // Own view of a driver account; otherwise the chosen driver or the one on an active trip.
-        var me = drivers.FirstOrDefault(x => x.UserId == current.UserId);
+        var me = FinanceAccess.IsStaff(current) ? null : drivers.FirstOrDefault(x => x.UserId == current.UserId);
         // Someone else's costs only with a finance or dispatch permission.
-        if (me is null && !current.Can("finance.manage") && !current.Can("dispatch.manage"))
+        if (me is null && !FinanceAccess.IsStaff(current))
         {
             throw new PermissionDeniedException();
         }
 
-        var driver = me
-                     ?? drivers.FirstOrDefault(x => x.Id == driverId)
-                     ?? drivers.FirstOrDefault(x => trips.Any(t => t.DriverId == x.Id && t.Status == TripStatus.Active))
-                     ?? drivers.FirstOrDefault();
-        var dispatchMode = me is null && string.Equals(mode, "dispatch", StringComparison.OrdinalIgnoreCase);
+        if (driverId is not null && (me is not null ? me.Id != driverId : !drivers.Any(x => x.Id == driverId)))
+            throw new PermissionDeniedException();
+        var dispatchMode = me is null && driverId is null;
+        var driver = me ?? (driverId is { } selected ? drivers.Single(x => x.Id == selected) : null);
 
         return new FinanceData(drivers, vehicles, trips, costs, stops, me, driver, dispatchMode,
-            current.IsInRole("Administrator") || current.IsInRole("Dispatcher"));
+            FinanceAccess.CanReview(current));
     }
 
 }

@@ -103,6 +103,10 @@
                         </td>
                         <td>
                             <span class="pm-status @statusCss">@statusLabel</span>
+                            @if (dispatch && cost.Status == "Pending")
+                            {
+                                <a class="pm-trip-secondary" href="/moderation?cost=@cost.Id#cost-@cost.Id">Otvori proveru troška</a>
+                            }
                             @if (cost.ReceiptFileId is { } receipt)
                             {
                                 <a class="pm-trip-secondary" href="/api/files/@receipt" target="_blank" rel="noopener">račun</a>

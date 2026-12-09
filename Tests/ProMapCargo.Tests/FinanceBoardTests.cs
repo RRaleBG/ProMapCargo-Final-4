@@ -34,6 +34,79 @@ public class FinanceBoardTests
         new FinanceData([driver], [truck], [trip], [.. costs], [], null, driver, false, true), Now);
 
     [Fact]
+    public void Trip_totals_do_not_include_other_trips_or_unassigned_expenses()
+    {
+        var own = Cost(TransportCostCategory.Fuel, 50m, "EUR", TransportCostStatus.Approved, quantity: 25);
+        var other = Cost(TransportCostCategory.Fuel, 900m, "EUR", TransportCostStatus.Approved, quantity: 450);
+        other.TripId = Guid.NewGuid();
+        // Even a stale order reference must not override the explicit trip.
+        other.TransportOrderId = trip.TransportOrderId;
+        var unassigned = Cost(TransportCostCategory.Fuel, 100m, "EUR", TransportCostStatus.Approved, onTrip: false);
+
+        var board = Build(own, other, unassigned);
+
+        Assert.Equal(3, board.Rows.Count);
+        Assert.Equal(50m, board.ActiveTrip!.Spent.In("EUR"));
+        Assert.Equal(950m, board.ActiveTrip.Remaining!.Amount);
+        Assert.Equal(1, board.Kpi.TripCostCount);
+        Assert.Equal(25m, board.FuelCard!.Liters);
+        Assert.Single(board.FuelCard.Transactions);
+    }
+
+    [Fact]
+    public void Order_expenses_and_expenses_from_another_driver_stay_with_their_trip()
+    {
+        var orderCost = Cost(TransportCostCategory.Toll, 30m, "EUR", TransportCostStatus.Approved, onTrip: false);
+        orderCost.TransportOrderId = trip.TransportOrderId;
+        var fuel = Cost(TransportCostCategory.Fuel, 70m, "EUR", TransportCostStatus.Approved, quantity: 35);
+        fuel.DriverId = Guid.NewGuid();
+        var otherOrder = Cost(TransportCostCategory.Toll, 400m, "EUR", TransportCostStatus.Approved, onTrip: false);
+        otherOrder.TransportOrderId = Guid.NewGuid();
+
+        var board = Build(orderCost, fuel, otherOrder);
+
+        Assert.Equal(100m, board.Kpi.TripCosts.In("EUR"));
+        Assert.Equal(2, board.Kpi.TripCostCount);
+        Assert.Equal(70m, board.ActiveTrip!.Fuel.In("EUR"));
+        Assert.Equal(35m, board.FuelCard!.Liters);
+    }
+
+    [Fact]
+    public void Dispatch_summary_does_not_present_one_drivers_trip_as_the_company_trip()
+    {
+        var cost = Cost(TransportCostCategory.Fuel, 70m, "EUR", TransportCostStatus.Pending);
+        var board = FinanceBoardBuilder.Build(
+            new FinanceData([driver], [truck], [trip], [cost], [], null, driver, true, true), Now);
+
+        Assert.Null(board.Driver);
+        Assert.Null(board.ActiveTrip);
+        Assert.Null(board.PreviousTrip);
+        Assert.Null(board.FuelCard);
+        Assert.Single(board.Rows);
+        Assert.Equal(70m, board.Kpi.PendingAmount.In("EUR"));
+        Assert.DoesNotContain(board.TripOptions, option => option.Selected);
+    }
+
+    [Fact]
+    public void Selected_driver_ledger_contains_costs_linked_through_the_trip_and_all_details()
+    {
+        var cost = Cost(TransportCostCategory.Fuel, 42m, "EUR", TransportCostStatus.Pending, quantity: 20);
+        cost.DriverId = null;
+        cost.Notes = "Račun sa pumpe";
+        cost.OdometerKm = 123456;
+        cost.CountryCode = "RS";
+        var board = Build(cost);
+        var row = Assert.Single(board.Rows);
+        Assert.Equal(driver.Id, row.DriverId);
+        Assert.Equal(trip.Id, row.TripId);
+        Assert.Equal(cost.Notes, row.Notes);
+        Assert.Equal(123456, row.OdometerKm);
+        Assert.Equal("RS", row.CountryCode);
+        Assert.Equal(42m, board.DriverSummaries.Single().Pending.In("EUR"));
+        Assert.Single(board.DriverOptions);
+    }
+
+    [Fact]
     public void Totals_are_kept_apart_per_currency()
     {
         var board = Build(

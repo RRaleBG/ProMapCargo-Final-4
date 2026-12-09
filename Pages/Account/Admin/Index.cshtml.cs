@@ -55,6 +55,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     public IReadOnlyList<AccountAdminDispatcherOption> Dispatchers { get; private set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; private set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; private set; } = [];
+    public IReadOnlyDictionary<Guid, string> AuditCities { get; private set; } = new Dictionary<Guid, string>();
     public AccountAdminPager Pager { get; private set; } = new();
 
     [BindProperty]
@@ -168,7 +169,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         var dashboard = await accountAdminService
-            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize, AuditUser), cancellationToken)
+            .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize, AuditUser, Tab == "audit"), cancellationToken)
             .ConfigureAwait(false);
 
 
@@ -182,6 +183,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
         Dispatchers = dashboard.Dispatchers;
         RolePermissions = dashboard.RolePermissions;
         RecentAuditLogs = dashboard.RecentAuditLogs;
+        AuditCities = dashboard.AuditCities;
         Pager = dashboard.Pager;
 
         PageNumber = Pager.Page;

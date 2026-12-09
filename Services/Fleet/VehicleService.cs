@@ -268,6 +268,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
 
         var (registration, vin) = ValidateVehicle(input);
+        var paymentCards = NormalizePaymentCards(input);
         if (await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration, ct))
         {
             throw new ConflictException("Conflict", $"Vozilo sa registracijom '{registration}' već postoji.");
@@ -304,7 +305,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             MaxSpeedKmh = input.MaxSpeedKmh ?? 90,
             Status = input.Status ?? VehicleStatus.Active,
             Department = Clean(input.Department),
-            FuelCard = Clean(input.FuelCard),
+            FuelCard = paymentCards.FirstOrDefault(),
+            PaymentCards = paymentCards,
             Notes = Clean(input.Notes),
             TechnicalInspectionExpiry = input.TechnicalInspectionExpiry,
             TirExpiry = input.TirExpiry,
@@ -341,6 +343,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)
                       ?? throw new KeyNotFoundException("Vozilo nije pronađeno.");
         var (registration, vin) = ValidateVehicle(input);
+        var paymentCards = NormalizePaymentCards(input);
         if (registration != vehicle.Registration &&
             await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration && x.Id != vehicleId, ct))
         {
@@ -379,7 +382,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         vehicle.MaxSpeedKmh = input.MaxSpeedKmh ?? vehicle.MaxSpeedKmh;
         vehicle.Status = input.Status ?? vehicle.Status;
         vehicle.Department = Clean(input.Department);
-        vehicle.FuelCard = Clean(input.FuelCard);
+        vehicle.FuelCard = paymentCards.FirstOrDefault();
+        vehicle.PaymentCards = paymentCards;
         vehicle.Notes = Clean(input.Notes);
         vehicle.TechnicalInspectionExpiry = input.TechnicalInspectionExpiry;
         vehicle.TirExpiry = input.TirExpiry;
@@ -544,6 +548,19 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         audit.Add("Vehicle.Assign", nameof(Vehicle), vehicle.Id, new { vehicle.Registration, vehicle.CurrentDriverId, vehicle.TrailerId }, old);
         await db.SaveChangesAsync(ct);
         return vehicle;
+    }
+
+    private static List<string> NormalizePaymentCards(VehicleInput input)
+    {
+        var cards = input.PaymentCards ?? (Clean(input.FuelCard) is { } legacy ? [legacy] : []);
+        var normalized = cards.Select(Clean).Where(x => x is not null).Select(x => x!)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (normalized.Count > 20 || normalized.Any(x => x.Length > 100))
+        {
+            throw new ValidationException("Unesite najviše 20 naziva kartica, do 100 znakova po kartici.");
+        }
+
+        return normalized;
     }
 
     // ---- Drivers ("Novi vozač") ----

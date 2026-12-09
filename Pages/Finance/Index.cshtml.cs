@@ -14,14 +14,14 @@ public sealed class IndexModel(FinanceQueries finance) : PageModel
 {
     public FinanceBoard Board { get; private set; } = null!;
 
-    public async Task OnGetAsync(string? mode, CancellationToken ct)
+    public async Task OnGetAsync(string? mode, CancellationToken ct, Guid? driverId = null)
     {
-        Board = await finance.BoardAsync(mode, ct);
+        Board = await finance.BoardAsync(mode, ct, driverId);
     }
 
-    public async Task<IActionResult> OnGetExportAsync(string? mode, CancellationToken ct)
+    public async Task<IActionResult> OnGetExportAsync(string? mode, CancellationToken ct, Guid? driverId = null)
     {
-        var board = await finance.BoardAsync(mode, ct);
+        var board = await finance.BoardAsync(mode, ct, driverId);
         var csv = new StringBuilder();
         csv.AppendLine(Line("Datum", "Kategorija", "Lokacija", "Tura", "Vozilo", "Vozač", "Plaćanje", "Kartica", "Status", "Iznos", "Valuta"));
         foreach (var row in board.Rows)

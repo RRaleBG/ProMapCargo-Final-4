@@ -23,6 +23,7 @@ public static class DemoDataSeeder
     {
         ["Dispatcher"] = ["dispatch.manage", "trips.manage", "drivers.manage", "vehicles.manage", "orders.manage", "navigation.live", "alerts.manage", "finance.manage"],
         ["Moderator"] = ["users.read", "alerts.manage", "compliance.manage", "audit.read"],
+        ["Accountant"] = ["finance.manage"],
         // A driver sees only his own trip, costs and messages (no company-wide permissions).
         ["Driver"] = ["navigation.live"],
     };

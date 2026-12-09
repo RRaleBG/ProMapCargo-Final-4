@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
+using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Services.Fleet;
 
 namespace ProMapCargo.Api.Services.Transport;
@@ -12,6 +13,7 @@ public sealed record TripCalculationRequest
     public double DistanceMeters { get; init; }
     public double DurationSeconds { get; init; }
     public Guid? VehicleId { get; init; }
+    public Guid? OrderId { get; init; }
     public double? ConsumptionLPer100Km { get; init; }
     public decimal? FuelPricePerLiter { get; init; }
     public decimal? DriverCostPerDay { get; init; }
@@ -29,7 +31,12 @@ public sealed record TripCalculationResponse(
     IReadOnlyDictionary<string, double> CountryKm,
     IReadOnlyDictionary<string, decimal> TollPerKm,
     double ConsumptionLPer100Km,
-    string ConsumptionSource);
+    string ConsumptionSource,
+    IReadOnlyList<CurrencyAmount> ReportedCosts)
+{
+    public IReadOnlyList<CurrencyAmount> PendingCosts { get; init; } = [];
+    public Guid? PendingCostId { get; init; }
+}
 
 /// <summary>
 /// Trip calculation (W6): the km per country of the route, the vehicle's own consumption from
@@ -81,6 +88,7 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
         var countryKm = TripCalculator.CountryKm(points, distanceKm);
 
         var (consumption, source) = await ConsumptionAsync(companyId, request, ct);
+        var (reportedCosts, pendingCosts, pendingCostId) = await ReportedCostsAsync(companyId, request.OrderId, ct);
         var tolls = new Dictionary<string, decimal>(Tolls());
         foreach (var (code, rate) in request.TollPerKm ?? new Dictionary<string, decimal>())
         {
@@ -98,12 +106,41 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
             DriverCostPerDay = request.DriverCostPerDay ?? configuration.GetValue("TripCalculation:DriverCostPerDay", 80m),
             OtherWorkHours = request.OtherWorkHours ?? 3,
             OtherCosts = request.OtherCosts ?? 0,
+            // Recorded expenses are returned separately; adding them to the full estimate
+            // would count fuel, tolls and other expenses twice.
             Price = request.Price,
             TargetMarginPercent = request.TargetMarginPercent ?? 15,
             EmptyReturnKm = request.EmptyReturnKm ?? 0,
         });
 
-        return new TripCalculationResponse(calculation, countryKm, countryKm.Keys.ToDictionary(k => k, k => tolls.GetValueOrDefault(k)), consumption, source);
+        return new TripCalculationResponse(calculation, countryKm, countryKm.Keys.ToDictionary(k => k, k => tolls.GetValueOrDefault(k)), consumption, source, reportedCosts)
+        { PendingCosts = pendingCosts, PendingCostId = pendingCostId };
+    }
+
+    private async Task<(IReadOnlyList<CurrencyAmount> Totals, IReadOnlyList<CurrencyAmount> Pending, Guid? PendingId)> ReportedCostsAsync(Guid companyId, Guid? orderId, CancellationToken ct)
+    {
+        if (orderId is null) return ([], [], null);
+        if (!await db.TransportOrders.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Id == orderId, ct))
+            throw new ValidationException("Transportni nalog nije pronađen.");
+
+        var tripIds = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId && x.TransportOrderId == orderId)
+            .Select(x => x.Id).ToListAsync(ct);
+        var costs = await db.TransportCosts.AsNoTracking()
+            .Where(x => x.CompanyId == companyId &&
+                        (x.TripId != null ? tripIds.Contains(x.TripId.Value) : x.TransportOrderId == orderId) &&
+                        x.Status != TransportCostStatus.Rejected &&
+                        x.Category != TransportCostCategory.Allowance && x.Category != TransportCostCategory.Payment)
+            .Select(x => new { x.Id, x.Status, x.Currency, x.Amount })
+            .ToListAsync(ct);
+
+        var totals = costs.GroupBy(x => string.IsNullOrWhiteSpace(x.Currency) ? "EUR" : x.Currency.Trim().ToUpperInvariant())
+            .OrderBy(x => x.Key == "EUR" ? 0 : 1).ThenBy(x => x.Key, StringComparer.Ordinal)
+            .Select(group => new CurrencyAmount(group.Key, group.Sum(x => x.Amount))).ToList();
+        var pending = costs.Where(x => x.Status == TransportCostStatus.Pending).ToList();
+        var pendingTotals = pending.GroupBy(x => string.IsNullOrWhiteSpace(x.Currency) ? "EUR" : x.Currency.Trim().ToUpperInvariant())
+            .OrderBy(x => x.Key == "EUR" ? 0 : 1).ThenBy(x => x.Key, StringComparer.Ordinal)
+            .Select(group => new CurrencyAmount(group.Key, group.Sum(x => x.Amount))).ToList();
+        return (totals, pendingTotals, pending.FirstOrDefault()?.Id);
     }
 
     private async Task<(double Consumption, string Source)> ConsumptionAsync(Guid companyId, TripCalculationRequest request, CancellationToken ct)

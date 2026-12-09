@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinanceQueries>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<ModerationQueries>();
+        services.AddScoped<DriverReportQueries>();
         services.AddScoped<ComplianceQueries>();
         services.AddScoped<IComplianceService, ComplianceService>();
         services.AddScoped<ReportQueries>();

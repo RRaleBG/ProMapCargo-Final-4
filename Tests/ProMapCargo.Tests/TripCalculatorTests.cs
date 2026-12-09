@@ -47,6 +47,17 @@ public class TripCalculatorTests
     }
 
     [Fact]
+    public void Reported_trip_costs_are_included_in_total_and_profit()
+    {
+        var result = TripCalculator.Calculate(Belgrade_Zagreb(600) with { ReportedCosts = 20 });
+
+        Assert.Equal(20m, result.Lines.Single(line => line.Label == "Već prijavljeni troškovi").Amount);
+        Assert.Equal(374m, result.TotalCost);
+        Assert.Equal(226m, result.Profit);
+        Assert.Equal(430.10m, result.SuggestedPrice);
+    }
+
+    [Fact]
     public void A_long_trip_takes_days_by_the_9_hour_rule_with_rests()
     {
         var result = TripCalculator.Calculate(new TripCalculationInput { DistanceKm = 1500, DrivingHours = 20, OtherWorkHours = 3 });

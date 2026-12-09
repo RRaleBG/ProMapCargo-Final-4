@@ -156,7 +156,7 @@ public sealed class ExpensesViewModel : ViewModelBase
         Load();
         try
         {
-            await queue.FlushAsync().ConfigureAwait(false);
+            await queue.FlushAsync(force: true).ConfigureAwait(false);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
             if (session.CurrentSession?.User.Id is { } userId &&
                 await apiClient.GetDriverPortalAsync(timeout.Token).ConfigureAwait(false) is { } portal)
@@ -164,15 +164,21 @@ public sealed class ExpensesViewModel : ViewModelBase
                 portalStore.Save(portal, userId);
             }
 
-            await MainThread.InvokeOnMainThreadAsync(() => StatusText = $"Osveženo {DateTime.Now:HH:mm}");
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = queue.PendingCount > 0
+                ? queue.LastFailureMessage ?? "Trošak čeka potvrdu servera; pokušajte ponovo."
+                : $"Osveženo {DateTime.Now:HH:mm}");
         }
         catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
         {
-            await MainThread.InvokeOnMainThreadAsync(() => StatusText = "Nalog nije povezan sa vozačem: troškove unosi vozač.");
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = queue.PendingCount > 0
+                ? queue.LastFailureMessage ?? ApiClient.DescribeError(ex)
+                : "Nalog nije povezan sa vozačem: troškove unosi vozač.");
         }
         catch (Exception)
         {
-            await MainThread.InvokeOnMainThreadAsync(() => StatusText = "Bez veze · prikazani su sačuvani troškovi");
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = queue.PendingCount > 0
+                ? queue.LastFailureMessage ?? "Trošak čeka slanje; server nije potvrdio prijem."
+                : "Bez veze · prikazani su sačuvani troškovi");
         }
 
         await MainThread.InvokeOnMainThreadAsync(Load);

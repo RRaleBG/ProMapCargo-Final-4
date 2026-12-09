@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-12-06. The list below is the only open list: on 2026-12-06 every open item of the
+Last review: 2026-12-09. The list below is the only open list: on 2026-12-06 every open item of the
 older sections was checked and either found done or moved here (the sections under "Archive" are
 history; their unchecked lines are no longer tracked there). Developer's go-ahead 2026-12-06:
 "ok. prihvatam sve" for the whole plan below.
@@ -95,6 +95,15 @@ Engineering:
 - [x] (2026-12-08) E4 Structured logs in production: JSON console logs with scopes and UTC times (`docker-compose.prod.yml`), EF Core at Warning.
 - [x] (2026-12-08) E3 Authorization tests through the whole app (`AuthorizationTests`, WebApplicationFactory, "Testing" environment, no background services, no seeding, read only): anonymous API 401/403, pages to sign-in, POST without antiforgery refused, a wrong tracking code 404 + noindex. Run when PROMAP_TEST_POSTGRES is set (locally 15/15 against the dev database); CI starts an empty PostGIS for them (not run yet: the app creating its schema on an empty database is to be seen there). Still to add: the same calls signed in as a driver / dispatcher.
 - [ ] E5 Split the largest files (navigation.js 5.000+ lines, NavigationViewModel, ITrackSyncService, OrderService): not done; a refactor to do with the developer, piece by piece, with the phone tested after each.
+
+### 8. Admin page (2026-12-09)
+- [x] User actions now open separate dialogs outside the scrollable table; icon hit areas are 44 px.
+- [x] Role and user permissions use Serbian labels and checkboxes; audit IPs resolve to city through the existing IP location service. New account-admin audit entries now record the request IP; older records without an IP cannot be resolved. Shared CGNAT range (100.64.0.0/10) is treated as non-geolocatable.
+
+### 9. Alerts page (2026-12-09)
+- [x] `Pages/Alerts/Index.cshtml` already combines operational alerts and driver costs/checks in one newest-first list; search, category and status filters apply to both. Costs link to `/finance`; checks link to the vehicle's existing `#vehicleChecks` details. `_AlertPanel.cshtml` is only for operational alerts and is not a second report panel.
+- [x] First load now selects the existing “Svi statusi” filter: clean vehicle checks were mapped to `resolved` and were hidden by the former default “open”. No new UI or API/DB changes.
+- [ ] When a vehicle check reports defects, it may appear beside its `VehicleDefect` operational alert. Decide whether to retain both records or avoid the duplicate in the existing list; current local data has no defective checks to verify the intended presentation.
 
 ## Archive (history before 2026-12-06)
 

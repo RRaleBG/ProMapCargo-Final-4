@@ -31,6 +31,27 @@ public class AlertBoardTests
         Now);
 
     [Fact]
+    public void Pending_expense_is_counted_and_links_to_its_review_not_generic_resolution()
+    {
+        var cost = new TransportCost
+        {
+            Id = Guid.NewGuid(), Category = TransportCostCategory.Fuel, Amount = 123m, Currency = "EUR",
+            Status = TransportCostStatus.Pending, TripId = trip, DriverId = driver, VehicleId = truck, CreatedAt = Now,
+        };
+        alerts.Add(ProMapCargo.Api.Services.Finance.PendingExpenseAlerts.FromCost(cost));
+        var board = Build();
+        var row = Assert.Single(board.Rows);
+        Assert.Equal(cost.Id, row.Id);
+        Assert.Equal("finance", row.Category);
+        Assert.Equal("open", row.Status);
+        Assert.Equal(1, board.Kpi.Open);
+        Assert.Equal(1, board.Sources.Single(x => x.Label == "Finansije").Count);
+        Assert.Contains($"cost={cost.Id}", row.ModuleUrl);
+        Assert.Contains("123,00 EUR", row.Message);
+        Assert.Empty(row.Actions);
+    }
+
+    [Fact]
     public void Counters_count_open_alerts_and_today_is_the_Belgrade_day()
     {
         Alert("Compliance", "Critical", "Open");

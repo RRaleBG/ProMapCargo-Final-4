@@ -84,6 +84,9 @@ public sealed record OrderRow(
     string When,
     OrderInvoiceLink? Invoice = null)
 {
+    public int PendingCostCount { get; init; }
+    public Guid? PendingCostId { get; init; }
+    public CurrencyTotals? PendingCosts { get; init; }
     /// <summary>Lower-case text the search box looks in.</summary>
     public string Search => string.Join(' ', new[] { Number, Customer, Cargo, TripNumber, Vehicle, Driver }
         .Concat(Stops.Select(x => x.FullPlace))
@@ -116,7 +119,7 @@ public static class OrderBoardBuilder
         var tripOrders = data.Trips.ToDictionary(x => x.Id, x => x.TransportOrderId);
         var costs = data.Costs
             .Where(x => x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
-            .ToLookup(x => x.TransportOrderId ?? (x.TripId is { } tripId && tripOrders.TryGetValue(tripId, out var orderId) ? orderId : Guid.Empty));
+            .ToLookup(x => x.TripId is { } tripId ? tripOrders.GetValueOrDefault(tripId) : x.TransportOrderId ?? Guid.Empty);
 
         var rows = data.Orders.Select(order => Row(order, stops[order.Id].ToList(), trips[order.Id].FirstOrDefault(), costs[order.Id], data, now, today)).ToList();
 
@@ -198,7 +201,13 @@ public static class OrderBoardBuilder
             order.VehicleId is { } vehicleId ? data.Vehicles.GetValueOrDefault(vehicleId) : null,
             trip is null ? null : Quantity((decimal)Math.Round(trip.RouteProgressPercent), "%"),
             When(pickup?.PlannedAt, today),
-            data.InvoicesByOrder?.GetValueOrDefault(order.Id));
+            data.InvoicesByOrder?.GetValueOrDefault(order.Id))
+        {
+            PendingCostCount = costs.Count(x => x.Status == TransportCostStatus.Pending),
+            PendingCostId = costs.FirstOrDefault(x => x.Status == TransportCostStatus.Pending)?.Id,
+            PendingCosts = costs.Any(x => x.Status == TransportCostStatus.Pending)
+                ? CurrencyTotals.Of(costs.Where(x => x.Status == TransportCostStatus.Pending).Select(x => new Money(Code(x.Currency), x.Amount))) : null,
+        };
     }
 
     private static OrderStop Stop(TransportStop stop) => new(

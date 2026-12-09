@@ -22,7 +22,9 @@ public sealed class RequirePermissionAttribute(params string[] anyOf) : Attribut
             return;
         }
 
-        if (user.IsInRole("Administrator") || AnyOf.Any(permission => user.HasClaim("permission", permission)))
+        if (user.IsInRole("Administrator")
+            || (user.IsInRole("Accountant") && AnyOf.Contains("finance.manage"))
+            || AnyOf.Any(permission => user.HasClaim("permission", permission)))
         {
             return;
         }

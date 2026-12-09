@@ -29,6 +29,7 @@ public sealed class AccountAdminService(
     ICurrentUserContext currentUser,
     UserPresenceTracker presenceTracker,
     IIPAddressLocationService ipAddressLocationService,
+    IHttpContextAccessor httpContextAccessor,
     FileStorageService files,
     ILogger<AccountAdminService> logger) : IAccountAdminService
 {
@@ -216,9 +217,10 @@ public sealed class AccountAdminService(
             .Take(normalizedQuery.PageSize)
             .ToList();
 
-        // Audit of accounts, roles and permissions: all of it, or what one user did and what was done to him.
+        // Audit of accounts, roles and permissions is limited to this company.
         var auditQuery = db.AuditLogs
             .AsNoTracking()
+            .Where(x => x.CompanyId == currentUser.CompanyId)
             .Where(x => x.Action.StartsWith("User.") || x.Action.StartsWith("Role."));
         if (normalizedQuery.AuditUserId is Guid auditUser && userRows.Any(x => x.Id == auditUser))
         {
@@ -231,6 +233,34 @@ public sealed class AccountAdminService(
             .Take(normalizedQuery.AuditUserId is null ? 30 : 100)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        var auditCities = new Dictionary<Guid, string>();
+        if (normalizedQuery.IncludeAuditLocations)
+        {
+            var auditCityByIp = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var auditIps = auditLogs
+                .Select(x => x.IpAddress)
+                .Where(ip => !string.IsNullOrWhiteSpace(ip))
+                .Select(ip => ip!)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var ipBatch in auditIps.Chunk(4))
+            {
+                var locations = await Task.WhenAll(ipBatch.Select(async ip =>
+                    (Ip: ip, Location: await ipAddressLocationService.ResolveAsync(ip, cancellationToken).ConfigureAwait(false))))
+                    .ConfigureAwait(false);
+                foreach (var (ip, location) in locations)
+                {
+                    if (!string.IsNullOrWhiteSpace(location?.City))
+                    {
+                        auditCityByIp[ip] = location.City.Trim();
+                    }
+                }
+            }
+
+            auditCities = auditLogs
+                .Where(log => !string.IsNullOrWhiteSpace(log.IpAddress) && auditCityByIp.ContainsKey(log.IpAddress))
+                .ToDictionary(log => log.Id, log => auditCityByIp[log.IpAddress!]);
+        }
 
         // Permissions each user has: through his roles, and given to him directly.
         var userIds = userRows.Select(x => x.Id).ToList();
@@ -287,6 +317,7 @@ public sealed class AccountAdminService(
                 })
                 .ToList(),
             RecentAuditLogs = auditLogs,
+            AuditCities = auditCities,
             UserPermissions = userPermissions,
             UserNames = userRows.ToDictionary(x => x.Id, x => x.DisplayName),
             Pager = new AccountAdminPager
@@ -932,7 +963,7 @@ public sealed class AccountAdminService(
             EntityType = entityType,
             EntityId = entityId,
             NewValueJson = JsonSerializer.Serialize(payload),
-            IpAddress = null,
+            IpAddress = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString(),
             Source = "Web"
         });
 
@@ -948,7 +979,7 @@ public sealed class AccountAdminService(
     }
 }
 
-public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize, Guid? AuditUserId = null);
+public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize, Guid? AuditUserId = null, bool IncludeAuditLocations = false);
 
 public sealed class AccountAdminUserPermissions
 {
@@ -978,6 +1009,7 @@ public sealed class AccountAdminDashboard
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; set; } = [];
+    public IReadOnlyDictionary<Guid, string> AuditCities { get; set; } = new Dictionary<Guid, string>();
 
     /// <summary>Every listed user with the permissions his roles give and those given to him directly.</summary>
     public IReadOnlyList<AccountAdminUserPermissions> UserPermissions { get; set; } = [];

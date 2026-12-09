@@ -107,10 +107,10 @@ public sealed class NotificationFeed(ProMapCargoDbContext db, ICurrentUserContex
             items.AddRange(fromDrivers.Select(x => new UserNotification($"message:{x.Id}", "message", $"Poruka: {x.SenderName ?? "vozač"}", Short(x.Text), x.CreatedAt)));
         }
 
-        if (current.Can("finance.manage") || current.Can("dispatch.manage"))
+        if (FinanceAccess.IsStaff(current))
         {
-            var costs = await db.TransportCosts.AsNoTracking()
-                .Where(x => x.CompanyId == company && x.Status == TransportCostStatus.Pending && x.CreatedAt > since)
+            var costs = await FinanceAccess.Costs(db, current).AsNoTracking()
+                .Where(x => x.Status == TransportCostStatus.Pending && x.CreatedAt > since)
                 .OrderByDescending(x => x.CreatedAt).Take(MaxPerKind).ToListAsync(ct);
             items.AddRange(costs.Select(x => new UserNotification($"cost:{x.Id}", "cost", "Trošak čeka odobrenje", $"{CostLabels.Category(x.Category.ToString())}: {DisplayFormat.Number(x.Amount, 2, x.Currency)}", x.CreatedAt)));
         }

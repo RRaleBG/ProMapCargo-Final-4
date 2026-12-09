@@ -105,7 +105,7 @@ public partial class MainPage : ContentPage
             // In the background: the navigation page for dead zones, positions queued offline.
             _ = Task.Run(webCache.WarmUpNavigationAsync);
             _ = Task.Run(telemetry.FlushAsync);
-            _ = Task.Run(expenses.FlushAsync);
+            _ = Task.Run(() => expenses.FlushAsync());
             _ = Task.Run(errors.FlushAsync);
         }
 

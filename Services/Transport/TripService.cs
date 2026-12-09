@@ -125,7 +125,7 @@ public sealed class TripService(ProMapCargoDbContext context, ICurrentUserContex
                 .ToListAsync(ct)
             : [];
         var costs = await db.TransportCosts.AsNoTracking()
-            .Where(x => x.CompanyId == companyId && x.TripId == trip.Id)
+            .Where(x => x.CompanyId == companyId && (x.TripId != null ? x.TripId == trip.Id : x.TransportOrderId == trip.TransportOrderId))
             .OrderByDescending(x => x.IncurredAt ?? x.CreatedAt)
             .ToListAsync(ct);
         var historyVehicleId = trip.VehicleId;

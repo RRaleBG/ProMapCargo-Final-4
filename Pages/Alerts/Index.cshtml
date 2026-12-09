@@ -1,5 +1,6 @@
 @page "/alerts"
 @model ProMapCargo.Api.Pages.Alerts.IndexModel
+@using ProMapCargo.Api.Services.Dispatch
 @{
     ViewData["Title"] = "Upozorenja";
     ViewData["Section"] = "Kontrola · Upozorenja";
@@ -20,7 +21,7 @@
 @* Rendered by the server (AlertQueries.BoardAsync); alerts-index.js only filters the rows,
    loads another alert's panel (?handler=Panel) and sends the status buttons to /api/alerts. *@
 <div class="pm-page pm-page--alerts" data-module="alerts"
-     data-live-list data-live-rows=".pm-alert-row[data-alert-id]" data-live-count="#alertsResultCount" data-live-count-text="{shown} od {total}">
+     data-live-list data-live-rows=".pm-alert-row[data-search]" data-live-count="#alertsResultCount" data-live-count-text="{shown} od {total}">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
@@ -61,6 +62,8 @@
 
     <section class="pm-alerts-workspace">
         <div class="pm-alerts-main">
+
+
             <section class="pm-alerts-card pm-card">
                 <div class="pm-alerts-card-header">
                     <div>
@@ -108,28 +111,28 @@
                 <div class="pm-alerts-list" id="alertsList">
                     @foreach (var row in board.Rows)
                     {
-                        <div class="pm-alert-row @row.Severity @(row.Id == selected ? "selected" : "")" role="button" tabindex="0" aria-pressed="@(row.Id == selected ? "true" : "false")"
-                             data-alert-id="@row.Id" data-severity="@row.Severity" data-category="@row.Category" data-status="@row.Status" data-search="@row.Search" hidden="@(!Model.Shows(row))">
-                            <div class="pm-alert-severity-line"></div>
-                            <div class="pm-alert-row-icon"><i data-lucide="@row.Icon" aria-hidden="true"></i></div>
-                            <div class="pm-alert-row-content">
-                                <div class="pm-alert-row-title">@row.Title</div>
-                                <div class="pm-alert-row-message">@row.Message</div>
-                                <div class="pm-alert-row-meta">@row.CategoryLabel · @row.Created · @DisplayFormat.Ago(row.CreatedAt)</div>
-                            </div>
-                            <div class="pm-alert-row-context">
-                                <div class="pm-alert-context-main">@row.ContextMain</div>
-                                <div class="pm-alert-context-sub">@row.ContextSub</div>
-                            </div>
-                            <div class="pm-alert-row-status">
-                                <div>
-                                    <span class="pm-alert-severity-badge @row.Severity">@row.SeverityLabel</span>
-                                    <br />
-                                    <span class="pm-alert-status @row.Status">@row.StatusLabel</span>
+                            <div class="pm-alert-row @row.Severity @(row.Id == selected ? "selected" : "")" role="button" tabindex="0" aria-pressed="@(row.Id == selected ? "true" : "false")"
+                                 data-alert-id="@row.Id" data-severity="@row.Severity" data-category="@row.Category" data-status="@row.Status" data-search="@row.Search" hidden="@(!Model.Shows(row))">
+                                <div class="pm-alert-severity-line"></div>
+                                <div class="pm-alert-row-icon"><i data-lucide="@row.Icon" aria-hidden="true"></i></div>
+                                <div class="pm-alert-row-content">
+                                    <div class="pm-alert-row-title">@row.Title</div>
+                                    <div class="pm-alert-row-message">@row.Message</div>
+                                    <div class="pm-alert-row-meta">@row.CategoryLabel · @row.Created · @DisplayFormat.Ago(row.CreatedAt)</div>
                                 </div>
+                                <div class="pm-alert-row-context">
+                                    <div class="pm-alert-context-main">@row.ContextMain</div>
+                                    <div class="pm-alert-context-sub">@row.ContextSub</div>
+                                </div>
+                                <div class="pm-alert-row-status">
+                                    <div>
+                                        <span class="pm-alert-severity-badge @row.Severity">@row.SeverityLabel</span>
+                                        <br />
+                                        <span class="pm-alert-status @row.Status">@row.StatusLabel</span>
+                                    </div>
+                                </div>
+                                <div class="pm-alert-row-action" aria-hidden="true">›</div>
                             </div>
-                            <div class="pm-alert-row-action" aria-hidden="true">›</div>
-                        </div>
                     }
                 </div>
 

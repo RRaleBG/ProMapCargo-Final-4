@@ -22,6 +22,9 @@
         document.querySelectorAll("[data-dialog-open]").forEach(button => button.addEventListener("click", () => {
             document.querySelector(button.getAttribute("data-dialog-open"))?.showModal();
         }));
+        document.querySelectorAll("[data-submit-on-change]").forEach(input => input.addEventListener("change", () => {
+            input.form?.requestSubmit();
+        }));
         document.querySelectorAll("dialog").forEach(dialog => {
             dialog.querySelectorAll("[data-dialog-close]").forEach(close => close.addEventListener("click", () => dialog.close()));
             // A click on the backdrop closes it.

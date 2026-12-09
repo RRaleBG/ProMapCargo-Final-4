@@ -1,8 +1,8 @@
+using ProMapCargo.Mobile.Models;
+using ProMapCargo.Mobile.Services;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
-using ProMapCargo.Mobile.Models;
-using ProMapCargo.Mobile.Services;
 
 namespace ProMapCargo.Mobile.ViewModels;
 
@@ -38,9 +38,23 @@ public sealed class ExpenseViewModel : ViewModelBase
 
     private static readonly Dictionary<string, string> CountryCurrency = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["RS"] = "RSD", ["HU"] = "HUF", ["RO"] = "RON", ["BG"] = "BGN", ["MK"] = "MKD", ["BA"] = "BAM",
-        ["AL"] = "ALL", ["CZ"] = "CZK", ["PL"] = "PLN", ["CH"] = "CHF", ["GB"] = "GBP", ["SE"] = "SEK",
-        ["DK"] = "DKK", ["NO"] = "NOK", ["TR"] = "TRY", ["UA"] = "UAH", ["MD"] = "MDL",
+        ["RS"] = "RSD",
+        ["HU"] = "HUF",
+        ["RO"] = "RON",
+        ["BG"] = "BGN",
+        ["MK"] = "MKD",
+        ["BA"] = "BAM",
+        ["AL"] = "ALL",
+        ["CZ"] = "CZK",
+        ["PL"] = "PLN",
+        ["CH"] = "CHF",
+        ["GB"] = "GBP",
+        ["SE"] = "SEK",
+        ["DK"] = "DKK",
+        ["NO"] = "NOK",
+        ["TR"] = "TRY",
+        ["UA"] = "UAH",
+        ["MD"] = "MDL",
     };
 
     private readonly ExpenseQueue queue;
@@ -247,6 +261,10 @@ public sealed class ExpenseViewModel : ViewModelBase
         Currency = country is not null && CountryCurrency.TryGetValue(country, out var local)
             ? local
             : Preferences.Default.Get(LastCurrencyKey, "EUR");
+        if (string.IsNullOrWhiteSpace(CardLabel) && portal?.Trip?.PaymentCards?.FirstOrDefault() is { } card)
+        {
+            CardLabel = card;
+        }
         RaisePropertyChanged(nameof(TripText));
         RaisePropertyChanged(nameof(PendingCount));
         RaisePropertyChanged(nameof(HasPending));
@@ -373,7 +391,7 @@ public sealed class ExpenseViewModel : ViewModelBase
             var sent = await queue.SubmitAsync(draft, timeout.Token).ConfigureAwait(false);
             await (sent
                 ? notifier.ShowSuccessAsync("Trošak je poslat dispečeru na proveru.")
-                : notifier.ShowInfoAsync("Nema veze: trošak je sačuvan i biće poslat kad se veza vrati.")).ConfigureAwait(false);
+                : notifier.ShowInfoAsync(queue.LastFailureMessage ?? "Trošak je sačuvan na telefonu i čeka potvrdu servera.")).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(() => Saved?.Invoke(this, EventArgs.Empty));
         }
         catch (Exception ex)
