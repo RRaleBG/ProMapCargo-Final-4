@@ -1,0 +1,45 @@
+# DeepSeek reviews every pull request and posts the review as a comment.
+# Needs the repository secret DEEPSEEK_API_KEY (Settings -> Secrets and variables -> Actions);
+# without it the job is skipped. Optional repository variable DEEPSEEK_MODEL (default deepseek-chat).
+name: DeepSeek review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Review
+        if: env.DEEPSEEK_API_KEY != ''
+        shell: pwsh
+        run: |
+          $base = if ("${{ github.base_ref }}") { "origin/${{ github.base_ref }}" } else { "origin/main" }
+          ./scripts/deepseek-review.ps1 -Base $base
+          $file = Get-ChildItem reviews/deepseek-*.md | Sort-Object LastWriteTime | Select-Object -Last 1
+          "REVIEW_FILE=$($file.FullName)" >> $env:GITHUB_ENV
+
+      - name: Comment on the pull request
+        if: env.REVIEW_FILE != '' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment ${{ github.event.pull_request.number }} --body-file "$REVIEW_FILE"
+
+      - name: No key
+        if: env.DEEPSEEK_API_KEY == ''
+        run: echo "::notice::DEEPSEEK_API_KEY is not set; DeepSeek review skipped."

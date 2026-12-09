@@ -297,3 +297,6 @@ App_Data/
 /apm.yml
 /apm.lock.yaml
 /skills-lock.json
+
+# DeepSeek reviews (scripts/deepseek-review.ps1)
+/reviews/
