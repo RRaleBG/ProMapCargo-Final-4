@@ -89,6 +89,26 @@ public sealed class IndexModel(ModerationQueries queries, IModerationService mod
 
     // ---- Display ----
 
+    /// <summary>The banner: what waits for a decision, e.g. "Na čekanju: 2 zahteva i 1 trošak".</summary>
+    public string PendingTitle
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (Board.Kpi.Pending > 0) parts.Add(Count(Board.Kpi.Pending, "zahtev", "zahteva", "zahteva"));
+            if (PendingCosts.Count > 0) parts.Add(Count(PendingCosts.Count, "trošak", "troška", "troškova"));
+            return parts.Count == 0 ? "Nema stavki na čekanju" : "Na čekanju: " + string.Join(" i ", parts);
+        }
+    }
+
+    /// <summary>A number with the Serbian form of the noun (1 trošak, 2 troška, 5 troškova, 21 trošak).</summary>
+    public static string Count(int n, string one, string few, string many)
+    {
+        var (last, lastTwo) = (n % 10, n % 100);
+        var word = last == 1 && lastTwo != 11 ? one : last is >= 2 and <= 4 && lastTwo is < 12 or > 14 ? few : many;
+        return $"{n} {word}";
+    }
+
     public static string DomainLabel(string domain) => domain switch
     {
         "routing" => "Routing",
