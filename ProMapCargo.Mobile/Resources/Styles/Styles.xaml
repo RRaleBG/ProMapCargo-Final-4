@@ -442,6 +442,12 @@
     <Style x:Key="PmCardBorder" TargetType="Border">
         <Setter Property="Padding" Value="16" />
         <Setter Property="BackgroundColor" Value="{StaticResource SurfaceOverlay}" />
+        <Setter Property="Background">
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" Color="{StaticResource SurfaceElevated}" />
+                <GradientStop Offset="1" Color="{StaticResource SurfaceInset}" />
+            </LinearGradientBrush>
+        </Setter>
         <Setter Property="Stroke" Value="{StaticResource StrokeSubtle}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 20" />
         <Setter Property="StrokeThickness" Value="1" />
@@ -457,7 +463,7 @@
 
     <Style x:Key="PmHeroBorder" TargetType="Border">
         <Setter Property="Padding" Value="20" />
-        <Setter Property="Stroke" Value="{StaticResource StrokeStrong}" />
+        <Setter Property="Stroke" Value="{StaticResource StrokeSubtle}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 24" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="Background">
@@ -873,7 +879,7 @@
         <Setter Property="Shell.DisabledColor" Value="{StaticResource Gray500}" />
         <Setter Property="Shell.UnselectedColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
-        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource SurfaceElevated}" />
+        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource SurfaceInset}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{StaticResource Brand}" />
         <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource Brand}" />
         <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextTertiary}" />

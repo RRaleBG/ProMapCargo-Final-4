@@ -9,7 +9,7 @@
 
   <color name="colorBackground">#080F12</color>
   <color name="colorSurface">#102126</color>
-  <color name="colorSurfaceVariant">#172B31</color>
+  <color name="colorSurfaceVariant">#102126</color>
 
   <color name="colorTextPrimary">#EAF3F1</color>
   <color name="colorTextSecondary">#9BAEAD</color>

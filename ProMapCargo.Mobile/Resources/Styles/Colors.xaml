@@ -15,8 +15,8 @@
 
     <Color x:Key="SurfaceBase">#080F12</Color>
     <Color x:Key="SurfaceElevated">#102126</Color>
-    <Color x:Key="SurfaceOverlay">#172B31</Color>
-    <Color x:Key="SurfaceGlass">#1E343B</Color>
+    <Color x:Key="SurfaceOverlay">#102126</Color>
+    <Color x:Key="SurfaceGlass">#172B31</Color>
     <Color x:Key="StrokeStrong">#58757B</Color>
 
     <Color x:Key="White">#EAF3F1</Color>
@@ -44,7 +44,7 @@
     <Color x:Key="TextAccent">#5EEAD4</Color>
     <Color x:Key="SurfaceInset">#0B171B</Color>
     <Color x:Key="SurfaceScrim">#D9080F12</Color>
-    <Color x:Key="StrokeSubtle">#30474D</Color>
+    <Color x:Key="StrokeSubtle">#23383E</Color>
     <Color x:Key="StatusSuccess">#34D399</Color>
     <Color x:Key="StatusSuccessBg">#1F10B981</Color>
     <Color x:Key="StatusWarning">#FBBF24</Color>
@@ -57,7 +57,7 @@
     <!--  Map control surfaces and dashboard hero; route colors are independent  -->
     <Color x:Key="MapGlass">#E6102126</Color>
     <Color x:Key="MapSheet">#F20B171B</Color>
-    <Color x:Key="HeroStart">#193C3D</Color>
+    <Color x:Key="HeroStart">#10292B</Color>
 
     <!--  Contrast fixes: 4.5:1 text in the hero, 3:1 input borders  -->
     <Color x:Key="StatusInfoStrong">#7DD3FC</Color>
