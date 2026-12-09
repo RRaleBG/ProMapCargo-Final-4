@@ -67,6 +67,10 @@ public sealed class IndexModel(AlertQueries alerts, IAlertService service, ICurr
             {
                 TempData["Toast.Error"] = ex.Message;
             }
+            catch (UnauthorizedAccessException)
+            {
+                TempData["Toast.Error"] = "Nalog nije povezan sa firmom.";
+            }
         }
 
         return RedirectToPage(new
