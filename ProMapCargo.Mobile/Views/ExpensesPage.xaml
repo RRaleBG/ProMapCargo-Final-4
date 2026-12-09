@@ -87,6 +87,11 @@
                                             Grid.Column="1"
                                             Spacing="8">
                                             <Button
+                                                Clicked="OnEditClicked"
+                                                IsVisible="{Binding CanEdit}"
+                                                Style="{StaticResource PmGhostButton}"
+                                                Text="{loc:T Text='Izmeni'}" />
+                                            <Button
                                                 Clicked="OnReceiptClicked"
                                                 IsVisible="{Binding HasReceipt}"
                                                 Style="{StaticResource PmGhostButton}"

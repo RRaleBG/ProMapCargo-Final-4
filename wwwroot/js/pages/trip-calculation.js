@@ -8,6 +8,7 @@
     const money = value => `${new Intl.NumberFormat("sr-Latn-RS", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} €`;
     const number = (value, digits = 0) => new Intl.NumberFormat("sr-Latn-RS", { maximumFractionDigits: digits }).format(value);
     const hours = h => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")} min`;
+    const dateTime = value => new Intl.DateTimeFormat("sr-Latn-RS", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
     const optional = id => { const v = $(id)?.value.trim(); return v === "" || v === undefined ? null : Number(v); };
 
     function el(tag, className, text) {
@@ -112,6 +113,8 @@
             ["Ukupno vreme", `${number(c.totalHours, 1)} h`],
             ["Gorivo", `${number(c.fuelLiters)} L (${number(response.consumptionLPer100Km, 1)} L/100 km, ${response.consumptionSource})`],
             ["Po državama", Object.entries(response.countryKm).map(([k, v]) => `${k} ${number(v)} km`).join(" · ")],
+            ["Polazak", response.departureAt ? dateTime(response.departureAt) : "nije uneto"],
+            ["Dolazak (procena)", response.arrivalAt ? dateTime(response.arrivalAt) : "nije uneto"],
         ].forEach(([label, value], index, all) => {
             const item = el("div", index >= all.length - 2 ? "pm-calc-fact is-wide" : "pm-calc-fact");
             item.append(el("span", "pm-label", label), el("strong", "", value));
@@ -135,9 +138,8 @@
         table.append(body);
         nodes.push(table);
 
-        const reportedCosts = response.reportedCosts || [];
-        if (reportedCosts.length) {
-            nodes.push(el("p", "pm-help", `Evidentirani troškovi ovog naloga / ture: ${reportedCosts.map(item => `${number(item.amount, 2)} ${item.currency}`).join(" · ")}. Prikazani su odvojeno od procene, bez ponovnog sabiranja i bez konverzije valuta.`));
+        if (!response.departureAt) {
+            nodes.push(el("p", "pm-help", "Polazak nije unet: dolazak i zabrane vožnje nisu provereni. Upišite datum ili ga unesite u nalogu."));
         }
 
         if (response.pendingCostId) {

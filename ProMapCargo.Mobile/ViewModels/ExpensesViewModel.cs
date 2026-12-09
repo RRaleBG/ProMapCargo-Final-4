@@ -19,6 +19,12 @@ public sealed record ExpenseListItem(
     Guid? ReceiptFileId)
 {
     public bool HasReceipt => ReceiptFileId is not null;
+
+    /// <summary>The server's id of the cost; null while it is only a draft on the phone.</summary>
+    public Guid? CostId { get; init; }
+
+    /// <summary>A pending or rejected cost may be corrected by its driver.</summary>
+    public bool CanEdit { get; init; }
 }
 
 /// <summary>
@@ -128,7 +134,11 @@ public sealed class ExpensesViewModel : ViewModelBase
                 false,
                 cost.Status is "Approved" or "Paid",
                 cost.Status == "Rejected",
-                cost.ReceiptFileId));
+                cost.ReceiptFileId)
+            {
+                CostId = cost.Id,
+                CanEdit = cost.Status is "Pending" or "Rejected",
+            });
         }
 
         Expenses.Clear();

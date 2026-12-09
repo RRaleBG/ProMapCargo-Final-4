@@ -30,7 +30,7 @@ public class TripCalculatorTests
         Assert.Equal(180m, result.Lines.Single(l => l.Label == "Gorivo").Amount);
         Assert.Equal(56m, result.Lines.Single(l => l.Label == "Putarina Hrvatska").Amount);
         Assert.Equal(18m, result.Lines.Single(l => l.Label == "Putarina Srbija").Amount);
-        Assert.Equal(80m, result.Lines.Single(l => l.Label == "Vozač").Amount);
+        Assert.Equal(80m, result.Lines.Single(l => l.Label == "Vozač (dnevnice)").Amount);
         Assert.Equal(354m, result.TotalCost);
         Assert.Equal(407.10m, result.SuggestedPrice);
         Assert.Null(result.Profit);
@@ -55,6 +55,39 @@ public class TripCalculatorTests
         Assert.Equal(374m, result.TotalCost);
         Assert.Equal(226m, result.Profit);
         Assert.Equal(430.10m, result.SuggestedPrice);
+    }
+
+    [Fact]
+    public void The_drivers_share_of_the_price_is_the_cost_when_the_order_has_a_percent()
+    {
+        // 16 % of 8.600 € is the driver's pay, not a day rate.
+        var result = TripCalculator.Calculate(Belgrade_Zagreb(8600) with
+        {
+            DriverEarning = 1376m,
+            DriverEarningPercent = 16m,
+            DriverCostPerDay = 0m,
+        });
+
+        var share = result.Lines.Single(line => line.Label == "Zarada vozača");
+        Assert.Equal(1376m, share.Amount);
+        Assert.Equal("16 % od 8.600,00 €", share.Detail);
+        Assert.DoesNotContain(result.Lines, line => line.Label == "Vozač (dnevnice)");
+        Assert.Equal(1650m, result.TotalCost);
+        Assert.Equal(6950m, result.Profit);
+    }
+
+    [Fact]
+    public void A_per_diem_entered_on_top_of_the_share_is_added_separately()
+    {
+        var result = TripCalculator.Calculate(Belgrade_Zagreb(8600) with
+        {
+            DriverEarning = 1376m,
+            DriverEarningPercent = 16m,
+            DriverCostPerDay = 80m,
+        });
+
+        Assert.Equal(80m, result.Lines.Single(line => line.Label == "Dnevnice").Amount);
+        Assert.Equal(1730m, result.TotalCost);
     }
 
     [Fact]

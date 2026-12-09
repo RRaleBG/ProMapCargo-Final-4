@@ -15,6 +15,10 @@ public sealed record TripCalculationInput
     /// <summary>Toll per km in each country (EUR); a country not listed has none.</summary>
     public IReadOnlyDictionary<string, decimal> TollPerKm { get; init; } = new Dictionary<string, decimal>();
     public decimal DriverCostPerDay { get; init; } = 80m;
+    /// <summary>The driver's share of the price from the order (16 % of 8.600 € = 1.376 €).</summary>
+    public decimal? DriverEarning { get; init; }
+    /// <summary>The percent behind <see cref="DriverEarning"/>, for the detail line.</summary>
+    public decimal? DriverEarningPercent { get; init; }
     /// <summary>Loading, unloading, border: hours of work besides driving.</summary>
     public double OtherWorkHours { get; init; } = 3;
     public decimal OtherCosts { get; init; }
@@ -77,7 +81,24 @@ public static class TripCalculator
             }
         }
 
-        lines.Add(new("Vozač", Money(days * input.DriverCostPerDay), F($"{days} {(days == 1 ? "dan" : "dana")} × {input.DriverCostPerDay:0} €")));
+        // The driver is paid a share of the price (the order says 16 %): that is the real cost of
+        // the trip. A daily rate is only an estimate used when the order has no share, or an
+        // extra per-diem the company pays on top of the share.
+        if (input.DriverEarning is decimal earning && earning > 0)
+        {
+            lines.Add(new("Zarada vozača", Money(earning),
+                input.DriverEarningPercent is decimal percent && input.Price is decimal orderPrice
+                    ? F($"{percent:0.#} % od {DisplayFormat.Number(orderPrice, 2, "€")}")
+                    : "iz naloga"));
+        }
+
+        if (input.DriverCostPerDay > 0)
+        {
+            lines.Add(new(input.DriverEarning is > 0 ? "Dnevnice" : "Vozač (dnevnice)",
+                Money(days * input.DriverCostPerDay),
+                F($"{days} {(days == 1 ? "dan" : "dana")} × {input.DriverCostPerDay:0} €")));
+        }
+
         if (input.OtherCosts > 0)
         {
             lines.Add(new("Ostali troškovi", Money(input.OtherCosts)));

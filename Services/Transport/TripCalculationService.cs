@@ -22,6 +22,8 @@ public sealed record TripCalculationRequest
     public decimal? Price { get; init; }
     public decimal? TargetMarginPercent { get; init; }
     public double? EmptyReturnKm { get; init; }
+    /// <summary>When the truck leaves; the arrival is the departure plus the whole trip time.</summary>
+    public DateTimeOffset? DepartureAt { get; init; }
     /// <summary>Toll rates typed on the page (EUR/km per country); the rest from the settings.</summary>
     public IReadOnlyDictionary<string, decimal>? TollPerKm { get; init; }
 }
@@ -36,6 +38,13 @@ public sealed record TripCalculationResponse(
 {
     public IReadOnlyList<CurrencyAmount> PendingCosts { get; init; } = [];
     public Guid? PendingCostId { get; init; }
+
+    /// <summary>The driver's share of the order's price (EUR orders only), the real cost of the trip.</summary>
+    public decimal? DriverEarning { get; init; }
+    public decimal? DriverEarningPercent { get; init; }
+    public decimal? OrderPrice { get; init; }
+    public DateTimeOffset? DepartureAt { get; init; }
+    public DateTimeOffset? ArrivalAt { get; init; }
 }
 
 /// <summary>
@@ -87,8 +96,20 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
         var distanceKm = request.DistanceMeters / 1000;
         var countryKm = TripCalculator.CountryKm(points, distanceKm);
 
+        var order = request.OrderId is Guid orderId
+            ? await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == orderId, ct)
+              ?? throw new ValidationException("Transportni nalog nije pronađen.")
+            : null;
+
+        // The calculation is in EUR: an order in another currency has no price here, and its
+        // driver's share cannot be added to EUR costs without an exchange rate.
+        var inEur = order is not null && string.Equals(order.Currency, "EUR", StringComparison.OrdinalIgnoreCase);
+        var earning = inEur ? TripFinance.DriverEarning(order!) : null;
+        var earningPercent = inEur ? order!.DriverEarningPercent : null;
+        var orderPrice = inEur ? order!.TransportPrice : null;
+
         var (consumption, source) = await ConsumptionAsync(companyId, request, ct);
-        var (reportedCosts, pendingCosts, pendingCostId) = await ReportedCostsAsync(companyId, request.OrderId, ct);
+        var (reportedCosts, pendingCosts, pendingCostId) = await ReportedCostsAsync(companyId, order, ct);
         var tolls = new Dictionary<string, decimal>(Tolls());
         foreach (var (code, rate) in request.TollPerKm ?? new Dictionary<string, decimal>())
         {
@@ -103,7 +124,12 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
             ConsumptionLPer100Km = consumption,
             FuelPricePerLiter = request.FuelPricePerLiter ?? configuration.GetValue("TripCalculation:FuelPricePerLiter", 1.45m),
             TollPerKm = tolls,
-            DriverCostPerDay = request.DriverCostPerDay ?? configuration.GetValue("TripCalculation:DriverCostPerDay", 80m),
+            // With a share in the order, the day rate is only an extra per-diem, so it starts at
+            // zero; without a share it stays the estimate for the driver's cost.
+            DriverCostPerDay = request.DriverCostPerDay
+                ?? (earning is > 0 ? 0m : configuration.GetValue("TripCalculation:DriverCostPerDay", 80m)),
+            DriverEarning = earning,
+            DriverEarningPercent = earningPercent,
             OtherWorkHours = request.OtherWorkHours ?? 3,
             OtherCosts = request.OtherCosts ?? 0,
             // Recorded expenses are returned separately; adding them to the full estimate
@@ -113,16 +139,26 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
             EmptyReturnKm = request.EmptyReturnKm ?? 0,
         });
 
+        var departure = request.DepartureAt;
+        var arrival = departure is { } leavesAt ? leavesAt.AddHours(calculation.TotalHours) : (DateTimeOffset?)null;
+
         return new TripCalculationResponse(calculation, countryKm, countryKm.Keys.ToDictionary(k => k, k => tolls.GetValueOrDefault(k)), consumption, source, reportedCosts)
-        { PendingCosts = pendingCosts, PendingCostId = pendingCostId };
+        {
+            PendingCosts = pendingCosts,
+            PendingCostId = pendingCostId,
+            DriverEarning = earning,
+            DriverEarningPercent = earningPercent,
+            OrderPrice = orderPrice,
+            DepartureAt = departure,
+            ArrivalAt = arrival,
+        };
     }
 
-    private async Task<(IReadOnlyList<CurrencyAmount> Totals, IReadOnlyList<CurrencyAmount> Pending, Guid? PendingId)> ReportedCostsAsync(Guid companyId, Guid? orderId, CancellationToken ct)
+    private async Task<(IReadOnlyList<CurrencyAmount> Totals, IReadOnlyList<CurrencyAmount> Pending, Guid? PendingId)> ReportedCostsAsync(Guid companyId, TransportOrder? order, CancellationToken ct)
     {
-        if (orderId is null) return ([], [], null);
-        if (!await db.TransportOrders.AsNoTracking().AnyAsync(x => x.CompanyId == companyId && x.Id == orderId, ct))
-            throw new ValidationException("Transportni nalog nije pronađen.");
+        if (order is null) return ([], [], null);
 
+        var orderId = order.Id;
         var tripIds = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId && x.TransportOrderId == orderId)
             .Select(x => x.Id).ToListAsync(ct);
         var costs = await db.TransportCosts.AsNoTracking()

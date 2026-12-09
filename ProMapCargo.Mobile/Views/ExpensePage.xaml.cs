@@ -6,6 +6,7 @@ namespace ProMapCargo.Mobile.Views;
 public partial class ExpensePage : ContentPage, IQueryAttributable
 {
     private bool scanOnOpen;
+    private Guid? editCostId;
 
     // Accepted by the server (FileStorageService): JPG, PNG and PDF.
     private static readonly FilePickerFileType ReceiptImages = new(new Dictionary<DevicePlatform, IEnumerable<string>>
@@ -29,13 +30,22 @@ public partial class ExpensePage : ContentPage, IQueryAttributable
     }
 
     // expense?scan=1 (Troškovi → Skeniraj račun): start with the camera.
+    // expense?cost=<id> (Troškovi → Izmeni): the same form, filled with that cost.
     public void ApplyQueryAttributes(IDictionary<string, object> query)
-        => scanOnOpen = query.TryGetValue("scan", out var value) && Convert.ToString(value) == "1";
+    {
+        scanOnOpen = query.TryGetValue("scan", out var value) && Convert.ToString(value) == "1";
+        editCostId = query.TryGetValue("cost", out var cost) && Guid.TryParse(Convert.ToString(cost), out var id) ? id : null;
+    }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
         viewModel.Prepare();
+        if (editCostId is { } costId)
+        {
+            editCostId = null;
+            viewModel.BeginEdit(costId);
+        }
         if (scanOnOpen)
         {
             scanOnOpen = false;

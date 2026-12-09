@@ -198,7 +198,28 @@ public sealed record FinanceRow(
     public decimal UnitPrice { get; init; }
     public int? OdometerKm { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>The fields the "Novi trošak" form needs to open this row for correction.</summary>
+    public FinanceRowEdit? Edit { get; init; }
 }
+
+/// <summary>One recorded cost as the edit form receives it (raw values, not labels).</summary>
+public sealed record FinanceRowEdit(
+    Guid Id,
+    string Category,
+    decimal Amount,
+    string Currency,
+    string? PaymentMethod,
+    string? CardLabel,
+    string? Notes,
+    string? Location,
+    DateTimeOffset IncurredAt,
+    Guid? TripId,
+    Guid? VehicleId,
+    decimal Quantity,
+    decimal UnitPrice,
+    int? OdometerKm,
+    string Status);
 
 /// <summary>A payment card written on a vehicle.</summary>
 public sealed record FinancePaymentCard(string Label, string Logo, string LogoCss, string Kind, string Vehicle, bool Active);
@@ -409,6 +430,9 @@ public static class FinanceBoardBuilder
         {
             CountryCode = x.CountryCode, Quantity = x.Quantity, Unit = x.Unit,
             UnitPrice = x.UnitPrice, OdometerKm = x.OdometerKm, CreatedAt = x.CreatedAt,
+            Edit = new FinanceRowEdit(x.Id, category, x.Amount, Code(x.Currency), Clean(x.PaymentMethod), card,
+                Clean(x.Notes), Clean(x.Location), x.IncurredAt ?? x.CreatedAt, x.TripId ?? trip?.Id, x.VehicleId ?? trip?.VehicleId,
+                x.Quantity, x.UnitPrice, x.OdometerKm, x.Status.ToString()),
         };
     }
 

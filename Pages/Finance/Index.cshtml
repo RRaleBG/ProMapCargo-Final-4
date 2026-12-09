@@ -572,6 +572,26 @@
                                                 <button type="submit" name="status" value="Rejected" class="finance-btn finance-btn-small">Odbij</button>
                                             </form>
                                         }
+                                        @if (row.Edit is { } edit && (b.CanReview || (b.IsDriverAccount && row.Status is "Pending" or "Rejected")))
+                                        {
+                                            <button type="button" class="finance-btn finance-btn-small"
+                                                    data-edit-cost
+                                                    data-edit-id="@edit.Id"
+                                                    data-edit-category="@edit.Category"
+                                                    data-edit-amount="@edit.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-edit-currency="@edit.Currency"
+                                                    data-edit-payment="@edit.PaymentMethod"
+                                                    data-edit-card="@edit.CardLabel"
+                                                    data-edit-notes="@edit.Notes"
+                                                    data-edit-location="@edit.Location"
+                                                    data-edit-at="@edit.IncurredAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-edit-trip="@edit.TripId"
+                                                    data-edit-vehicle="@edit.VehicleId"
+                                                    data-edit-quantity="@edit.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-edit-unit-price="@edit.UnitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                    data-edit-odometer="@edit.OdometerKm"
+                                                    data-edit-status="@edit.Status">Izmeni</button>
+                                        }
                                     </td>
                                     <td class="align-right">
                                         <strong class="@(row.Positive ? "finance-positive" : "finance-negative")">@row.AmountText</strong>
@@ -800,9 +820,9 @@
                         TROŠAK TURE
                     </div>
 
-                    <h2>Novi putni trošak</h2>
+                    <h2 id="expenseModalTitle">Novi putni trošak</h2>
 
-                    <p>
+                    <p id="expenseModalSubtitle">
                         Evidentiraj trošak aktivne ture.
                     </p>
                 </div>
@@ -817,6 +837,9 @@
 
             @* Posted to this page's handler Cost (IndexModel.NewCost = CostForm, with the receipt). *@
             <form id="expenseForm" method="post" enctype="multipart/form-data" asp-page-handler="Cost" asp-route-mode="@Request.Query["mode"]" asp-route-driverId="@Request.Query["driverId"]">
+
+                @* Set by the "Izmeni" button of a ledger row; empty means a new cost. *@
+                <input type="hidden" name="NewCost.Id" id="expenseId" value="" />
 
                 <div class="finance-form-grid">
 
@@ -982,7 +1005,8 @@
                     </button>
 
                     <button type="submit"
-                            class="finance-btn finance-btn-primary pm-btn">
+                            class="finance-btn finance-btn-primary pm-btn"
+                            id="expenseSubmit">
                         Sačuvaj trošak
                     </button>
 

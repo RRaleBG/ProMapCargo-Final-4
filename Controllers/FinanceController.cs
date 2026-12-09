@@ -26,6 +26,12 @@ public sealed class FinanceController(IFinanceService finance, FinanceQueries qu
     public async Task<ActionResult<object>> AddCost([FromForm] CostForm form, CancellationToken ct) =>
         Ok(await finance.AddCostAsync(form, ct));
 
+    /// <summary>Corrects a recorded cost (driver: own pending; dispatch: any); back to review.</summary>
+    [HttpPost("costs/{id:guid}")]
+    [RequestSizeLimit(FileStorageService.MaxBytes + 1024 * 1024)]
+    public async Task<ActionResult<object>> UpdateCost(Guid id, [FromForm] CostForm form, CancellationToken ct) =>
+        Ok(await finance.UpdateCostAsync(id, form, ct));
+
     [HttpPost("costs/{id:guid}/status")]
     [Authorize(Roles = "Administrator,Dispatcher,Accountant")]
     public async Task<IActionResult> SetStatus(Guid id, [FromBody] CostStatusRequest request, CancellationToken ct) =>

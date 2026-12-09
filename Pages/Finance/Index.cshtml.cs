@@ -40,8 +40,16 @@ public sealed class IndexModel(FinanceQueries finance, IFinanceService costs) : 
                 NewCost.CardLabel = null;
             }
 
-            await costs.AddCostAsync(NewCost, ct);
-            TempData["Toast.Success"] = "Trošak je sačuvan.";
+            if (NewCost.Id is Guid editId)
+            {
+                await costs.UpdateCostAsync(editId, NewCost, ct);
+                TempData["Toast.Success"] = "Trošak je izmenjen i vraćen na proveru.";
+            }
+            else
+            {
+                await costs.AddCostAsync(NewCost, ct);
+                TempData["Toast.Success"] = "Trošak je sačuvan.";
+            }
         }
         catch (Exception ex) when (ex is ValidationException or PermissionDeniedException or NotFoundException)
         {

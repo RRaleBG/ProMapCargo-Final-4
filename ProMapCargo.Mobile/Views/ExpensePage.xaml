@@ -33,7 +33,7 @@
                         Grid.Column="1"
                         Spacing="0"
                         VerticalOptions="Center">
-                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Novi trošak'}" />
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{Binding PageTitle}" />
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding TripText}" />
                     </VerticalStackLayout>
                 </Grid>

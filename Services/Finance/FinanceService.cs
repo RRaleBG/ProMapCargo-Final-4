@@ -9,6 +9,9 @@ public interface IFinanceService
 {
     Task<object> AddCostAsync(CostForm form, CancellationToken ct);
 
+    /// <summary>Corrects a recorded cost; every edit goes back to "on review".</summary>
+    Task<object> UpdateCostAsync(Guid id, CostForm form, CancellationToken ct);
+
     Task<object> SetStatusAsync(Guid id, CostStatusRequest request, CancellationToken ct);
 }
 
@@ -108,6 +111,68 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
         return new { cost.Id };
     }
 
+    public async Task<object> UpdateCostAsync(Guid id, CostForm form, CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+
+        if (!Enum.TryParse<TransportCostCategory>(form.Category, true, out var category))
+            throw new ValidationException("Kategorija troška nije ispravna.");
+        if (form.Amount is not > 0)
+            throw new ValidationException("Iznos mora biti veći od nule.");
+
+        var cost = await FinanceAccess.Costs(db, current).SingleOrDefaultAsync(x => x.Id == id, ct)
+                   ?? throw new NotFoundException("NotFound", "Trošak nije pronađen.");
+
+        var ownDriverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        var staff = FinanceAccess.IsStaff(current);
+        var owner = ownDriverId is not null && cost.DriverId == ownDriverId;
+        if (!staff && !owner)
+        {
+            throw new PermissionDeniedException("Trošak možete izmeniti samo svoj.");
+        }
+
+        // A driver corrects only what dispatch has not approved yet; an approved cost is a
+        // matter for dispatch. Every change goes back to the review queue.
+        if (!staff && cost.Status is not (TransportCostStatus.Pending or TransportCostStatus.Rejected))
+        {
+            throw new ValidationException("Odobren trošak ne možete menjati; javite dispečingu.");
+        }
+
+        var old = new { Category = cost.Category.ToString(), cost.Amount, cost.Currency, cost.PaymentMethod, Status = cost.Status.ToString() };
+        cost.Category = category;
+        cost.Amount = form.Amount.Value;
+        cost.Currency = NormalizeCurrency(form.Currency);
+        cost.PaymentMethod = Clean(form.PaymentMethod);
+        cost.CardLabel = cost.PaymentMethod is "cash" ? null : Clean(form.CardLabel);
+        cost.Notes = Clean(form.Notes);
+        cost.Location = Clean(form.Location);
+        if (form.IncurredAt is { } at) cost.IncurredAt = at.ToUniversalTime();
+        if (form.Quantity is > 0) cost.Quantity = form.Quantity.Value;
+        if (form.UnitPrice is > 0) cost.UnitPrice = form.UnitPrice.Value;
+        if (form.OdometerKm is { } km) cost.OdometerKm = km;
+        if (form.Receipt is not null)
+        {
+            try
+            {
+                if (await files.SaveAsync(form.Receipt, c, ct) is { } receipt)
+                {
+                    cost.ReceiptFileId = receipt.Id;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ValidationException(ex.Message);
+            }
+        }
+
+        cost.Status = TransportCostStatus.Pending;
+        audit.Add("Cost.Update", nameof(TransportCost), cost.Id,
+            new { Category = cost.Category.ToString(), cost.Amount, cost.Currency, cost.PaymentMethod, cost.Notes, Status = cost.Status.ToString() },
+            old);
+        await db.SaveChangesAsync(ct);
+        return new { cost.Id, Status = cost.Status.ToString() };
+    }
+
     public async Task<object> SetStatusAsync(Guid id, CostStatusRequest request, CancellationToken ct)
     {
         if (!FinanceAccess.CanReview(current)) throw new PermissionDeniedException();
@@ -135,6 +200,8 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
 
 public sealed class CostForm
 {
+    /// <summary>Set when an existing cost is corrected instead of a new one recorded.</summary>
+    public Guid? Id { get; set; }
     public string? Category { get; set; }
     public Guid? TripId { get; set; }
     public decimal? Amount { get; set; }

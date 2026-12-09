@@ -36,6 +36,51 @@
         document.body.style.overflow = "hidden";
     }
 
+    // "Novi trošak": an empty form, not the values left from a correction.
+    function resetForm() {
+        form.reset();
+        $("expenseId").value = "";
+        $("expenseDate").value = "";
+        $("expenseReceiptName").textContent = "Dodaj račun ili dokument";
+        $("expenseModalTitle").textContent = "Novi putni trošak";
+        $("expenseModalSubtitle").textContent = "Evidentiraj trošak aktivne ture.";
+        $("expenseSubmit").textContent = "Sačuvaj trošak";
+        updateFields();
+    }
+
+    // Belgrade wall time for the datetime-local field (the server reads it as company time).
+    function belgradeLocal(iso) {
+        const parts = new Intl.DateTimeFormat("sv-SE", {
+            timeZone: "Europe/Belgrade", year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", hour12: false,
+        }).format(new Date(iso));
+        return parts.replace(" ", "T");
+    }
+
+    function editCost(button) {
+        resetForm();
+        const data = button.dataset;
+        $("expenseId").value = data.editId;
+        field("Category").value = data.editCategory || "Other";
+        field("Amount").value = data.editAmount || "";
+        field("Currency").value = data.editCurrency || "EUR";
+        field("PaymentMethod").value = data.editPayment || "";
+        field("CardLabel").value = data.editCard || "";
+        field("Notes").value = data.editNotes || "";
+        field("Location").value = data.editLocation || "";
+        field("Quantity").value = data.editQuantity || "";
+        field("UnitPrice").value = data.editUnitPrice || "";
+        field("OdometerKm").value = data.editOdometer || "";
+        field("VehicleId").value = data.editVehicle || "";
+        field("TripId").value = data.editTrip || "";
+        if (data.editAt) $("expenseDate").value = belgradeLocal(data.editAt);
+        $("expenseModalTitle").textContent = "Izmena troška";
+        $("expenseModalSubtitle").textContent = "Ispravite iznos, kategoriju ili način plaćanja. Izmenjen trošak se vraća na proveru.";
+        $("expenseSubmit").textContent = "Sačuvaj izmenu";
+        updateFields();
+        openModal();
+    }
+
     function closeModal() {
         modal.classList.remove("open");
         modal.setAttribute("aria-hidden", "true");
@@ -60,10 +105,14 @@
             return;
         }
 
+        // "Izmeni" in a ledger row: the same form, filled with that cost.
+        const edit = event.target.closest("[data-edit-cost]");
+        if (edit) { editCost(edit); return; }
+
         if (event.target.closest("[data-close-expense-modal]")) closeModal();
     });
 
-    $("openExpenseModal")?.addEventListener("click", openModal);
+    $("openExpenseModal")?.addEventListener("click", () => { resetForm(); openModal(); });
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && modal.classList.contains("open")) closeModal();
     });

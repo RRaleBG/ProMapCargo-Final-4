@@ -20,6 +20,46 @@
         </div>
     </header>
 
+    @if (Model.OrderId is { } orderId)
+    {
+        <section class="pm-card pm-panel pm-calc-order" aria-label="Podaci naloga">
+            <header class="pm-card-header">
+                <div>
+                    <h2 class="pm-card-title">Nalog @Model.OrderNumber@(Model.TripNumber is { } tripNumber ? $" · tura {tripNumber}" : "")</h2>
+                    <p class="pm-card-subtitle">Ovo je ono što nalog već zna; kalkulacija ispod koristi iste iznose i datume.</p>
+                </div>
+                <a class="pm-btn pm-btn-secondary" href="/orders/new?id=@orderId">Otvori nalog</a>
+            </header>
+            <div class="pm-card-body pm-calc-order-facts">
+                <div class="pm-calc-fact">
+                    <span class="pm-label">Cena prevoza</span>
+                    <strong>@(Model.Price is { } price ? DisplayFormat.Number(price, 2, "EUR") : "Nije uneta (ili nije u EUR)")</strong>
+                </div>
+                <div class="pm-calc-fact">
+                    <span class="pm-label">Zarada vozača</span>
+                    @if (Model.DriverEarning is { } earning)
+                    {
+                        <strong>@DisplayFormat.Number(earning, 2, "EUR")</strong>
+                        <span class="pm-help">@DisplayFormat.Number(Model.DriverEarningPercent, 2) % od cene prevoza</span>
+                    }
+                    else
+                    {
+                        <strong>Nije zadata</strong>
+                        <span class="pm-help">Bez procenta u nalogu kalkulacija koristi dnevnicu ispod</span>
+                    }
+                </div>
+                <div class="pm-calc-fact">
+                    <span class="pm-label">Planirani utovar</span>
+                    <strong>@(Model.PlannedDeparture is { } departure ? DisplayFormat.DateTime(departure) : "Nije uneto")</strong>
+                </div>
+                <div class="pm-calc-fact">
+                    <span class="pm-label">Planirani istovar</span>
+                    <strong>@(Model.PlannedArrival is { } arrival ? DisplayFormat.DateTime(arrival) : "Nije uneto")</strong>
+                </div>
+            </div>
+        </section>
+    }
+
     <div class="pm-calc-layout">
         <form id="calcForm" class="pm-card pm-panel" novalidate>
             <header class="pm-card-header"><div><h2 class="pm-card-title">Relacija i troškovi</h2></div></header>
@@ -43,11 +83,15 @@
                         }
                     </select>
                 </label>
-                <label class="pm-field"><span class="pm-label">Polazak</span><input id="departure" class="pm-input" type="datetime-local" /></label>
+                <label class="pm-field"><span class="pm-label">Polazak</span><input id="departure" class="pm-input" type="datetime-local" value="@Model.DepartureValue" />
+                    <span class="pm-help">@(Model.PlannedDeparture is null ? "Nije uneto: dolazak i zabrane vožnje neće biti provereni." : "Preuzeto iz naloga; možete promeniti.")</span>
+                </label>
                 <div class="pm-form-grid pm-form-grid-2">
                     <label class="pm-field"><span class="pm-label">Potrošnja L/100 km</span><input id="consumption" class="pm-input" type="number" min="5" max="100" step="0.1" placeholder="iz vozila" /></label>
                     <label class="pm-field"><span class="pm-label">Gorivo €/L</span><input id="fuelPrice" class="pm-input" type="number" min="0" step="0.01" value="@Inv(Model.FuelPrice)" /></label>
-                    <label class="pm-field"><span class="pm-label">Vozač €/dan</span><input id="driverCost" class="pm-input" type="number" min="0" step="1" value="@Inv(Model.DriverCostPerDay)" /></label>
+                    <label class="pm-field"><span class="pm-label">Dnevnice €/dan</span><input id="driverCost" class="pm-input" type="number" min="0" step="1" value="@Inv(Model.DriverCostPerDay)" />
+                        <span class="pm-help">@(Model.DriverEarning is > 0 ? "Zarada vozača je već uračunata iz naloga; ovde ide samo dodatna dnevnica, ako je ima." : "Koristi se kada nalog nema procenat zarade vozača.")</span>
+                    </label>
                     <label class="pm-field"><span class="pm-label">Ostali troškovi €</span><input id="otherCosts" class="pm-input" type="number" min="0" step="1" value="0" /></label>
                     <label class="pm-field"><span class="pm-label">Utovar/istovar/granica h</span><input id="workHours" class="pm-input" type="number" min="0" step="0.5" value="3" /></label>
                     <label class="pm-field"><span class="pm-label">Prazan povratak km</span><input id="emptyKm" class="pm-input" type="number" min="0" step="10" value="0" /></label>
@@ -68,6 +112,70 @@
             <div class="pm-card-body" id="calcBody"></div>
         </section>
     </div>
+
+    @if (Model.OrderId is not null)
+    {
+        <section class="pm-card pm-panel pm-calc-costs" aria-label="Evidencija troškova naloga">
+            <header class="pm-card-header">
+                <div>
+                    <h2 class="pm-card-title">Evidencija troškova</h2>
+                    <p class="pm-card-subtitle">@Model.Costs.Count troškova na nalogu; iste redove vidite i u detaljima ture. U saldo akontacije ulaze samo gotovina i vozačeva kartica.</p>
+                </div>
+                <a class="pm-btn pm-btn-secondary" href="/finance">Finansije</a>
+            </header>
+            <div class="pm-card-body">
+                @if (Model.Costs.Count == 0)
+                {
+                    <p class="pm-help">Nema evidentiranih troškova za ovaj nalog.</p>
+                }
+                else
+                {
+                    <div class="pm-table-wrap">
+                        <table class="pm-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Trošak</th>
+                                    <th scope="col">Iznos</th>
+                                    <th scope="col">Plaćanje</th>
+                                    <th scope="col">Vreme</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Račun</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var cost in Model.Costs)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@cost.Category</strong>
+                                            @if (!string.IsNullOrWhiteSpace(cost.Notes))
+                                            {
+                                                <div class="pm-help">@cost.Notes</div>
+                                            }
+                                        </td>
+                                        <td>@cost.Amount</td>
+                                        <td>@cost.Payment</td>
+                                        <td>@DisplayFormat.DateTime(cost.At)</td>
+                                        <td><span class="pm-status @cost.StatusCss">@cost.Status</span></td>
+                                        <td>
+                                            @if (cost.ReceiptFileId is { } receipt)
+                                            {
+                                                <a href="/api/files/@receipt" target="_blank" rel="noopener">račun</a>
+                                            }
+                                            else
+                                            {
+                                                <span class="pm-help">—</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    }
 </div>
 
 @section Scripts {
