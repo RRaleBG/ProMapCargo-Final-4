@@ -83,11 +83,18 @@ public partial class App : Application
         if (signedIn)
         {
             LiveMessages.Start();
-            SafeUi.Run(() => BiometricLock.LockIfNeededAsync(starting: true));
         }
         SafeUi.Run(async () =>
         {
             await AppNavigation.GoToAsync(StartRoute(signedIn));
+            // The fingerprint lock only after the shell shows its first page: a modal pushed while the
+            // shell was still being set up threw "FragmentManager is already executing transactions"
+            // (build 29, 08.12.2026).
+            if (signedIn)
+            {
+                await Task.Delay(400);
+                await BiometricLock.LockIfNeededAsync(starting: true);
+            }
             // GPS ready from the first start (permissions, location on), then a newer app version.
             await services.GetRequiredService<GpsSetup>().EnsureReadyAsync();
             await services.GetRequiredService<AppUpdateService>().CheckAsync();

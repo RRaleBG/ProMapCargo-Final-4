@@ -23,14 +23,22 @@
     ViewData["Section"] = "Sistem · Administracija";
 }
 
-<div class="pm-page pm-page--account-admin" data-module="account-admin">
-    <header class="pm-header pm-page-header">
+<div class="pm-page" data-module="account-admin">
+
+    <header class="pm-header pm-page-header pm-admin-hero">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Nalozi, uloge i dozvole korisnika firme.</p>
+            <h1 class="pm-page-title">Korisnici i pristup</h1>
+            <p class="pm-page-subtitle">Nalozi, uloge, dozvole i prijava u dva koraka za sve korisnike firme.</p>
+        </div>
+        <div class="pm-header-actions">
+            <a class="pm-btn pm-btn-ghost" href="/audit"><i data-lucide="scan-line" aria-hidden="true"></i> Revizija</a>
+            <button type="button" class="pm-btn pm-btn-primary" data-dialog-open="#createUserDialog"><i data-lucide="user-plus" aria-hidden="true"></i> Novi korisnik</button>
         </div>
     </header>
+
     <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--4" aria-label="Pregled naloga">
+
         <article class="compliance-kpi compliance-kpi-total pm-kpi">
             <div class="compliance-kpi-top">
                 <span class="compliance-kpi-label">Ukupno korisnika</span>
@@ -66,116 +74,126 @@
             <strong class="compliance-kpi-value">@Model.Summary.RolesCount</strong>
             <span class="compliance-kpi-meta">konfigurisane role</span>
         </article>
+
     </section>
 
     <section class="pm-card pm-panel pm-account-admin-tabs-shell">
+
         <div class="pm-account-admin-tabs pm-filter-group" role="tablist" aria-label="Admin sekcije">
             <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "users" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "users" ? "true" : "false")" data-tab-target="users">Korisnici</button>
             <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "roles" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "roles" ? "true" : "false")" data-tab-target="roles">Role i dozvole</button>
             <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "audit" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "audit" ? "true" : "false")" data-tab-target="audit">Audit</button>
         </div>
 
-        <section class="pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users">
-            <header class="pm-card-header">
-                <div>
-                    <h2 class="pm-card-title">Korisnici i pristup</h2>
-                    <p class="pm-card-subtitle">Status naloga, online prisustvo, poslednja poseta i administratorske operacije.</p>
+    </section>
+
+    @* "Novi korisnik": the form in a dialog; it opens by itself when the last try was refused. *@
+    <dialog id="createUserDialog" class="pm-admin-dialog" @(TempData["Admin.OpenCreate"] is true ? "data-open-on-load" : "")>
+            <form method="post" enctype="multipart/form-data" asp-page-handler="CreateUser" class="pm-account-admin-form-card pm-account-admin-create-user-form">
+                <header class="pm-admin-dialog-head">
+                    <div>
+                        <h2 class="pm-card-title">Novi korisnik</h2>
+                        <p class="pm-card-subtitle">Nalog za prijavu na web i telefon. Za vozača se odmah pravi i profil vozača.</p>
+                    </div>
+                    <button type="button" class="pm-btn pm-btn-ghost pm-btn-sm" data-dialog-close aria-label="Zatvori"><i data-lucide="x" aria-hidden="true"></i></button>
+                </header>
+
+                <div class="pm-form-grid pm-form-grid--2 pm-account-admin-create-user-grid">
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Ime i prezime</span>
+                        <input asp-for="CreateUser.DisplayName" class="pm-input" autocomplete="name" />
+                    </label>
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Email</span>
+                        <input asp-for="CreateUser.Email" class="pm-input" autocomplete="email" />
+                    </label>
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Lozinka</span>
+                        <input asp-for="CreateUser.Password" class="pm-input" type="password" autocomplete="new-password" />
+                    </label>
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Telefon</span>
+                        <input asp-for="CreateUser.PhoneNumber" class="pm-input" autocomplete="tel" />
+                    </label>
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Dispečer vozača (opciono)</span>
+                        <select asp-for="CreateUser.DispatcherUserId" class="pm-select">
+                            <option value="">Bez dodele</option>
+                            @foreach (var dispatcher in Model.Dispatchers)
+                            {
+                                <option value="@dispatcher.Id">@dispatcher.DisplayName</option>
+                            }
+                        </select>
+                        <small>Primeniće se ako izaberete rolu Vozač. Dispečer ima uvid u celu flotu.</small>
+                    </label>
+                    <div class="pm-field pm-account-admin-create-user-field">                          
+                        <p class="pm-account-admin-driver-note">Za rolu Vozač osnovni profil se kreira zajedno sa nalogom. Dozvole i dokumenta dopunite u <a href="/drivers">Vozači</a>.</p>
+                    </div>
+                    <label class="pm-field pm-account-admin-create-user-field">
+                        <span>Slika korisnika (nije obavezno)</span>
+                        <span class="pm-file-drop">
+                            <input asp-for="CreateUser.ProfileImage" type="file" accept="image/png,image/jpeg,image/webp" data-file-label />
+                            <i data-lucide="image-up" aria-hidden="true"></i>
+                            <span data-file-name>Izaberite sliku · PNG, JPG ili WebP</span>
+                        </span>
+                    </label>
                 </div>
-            </header>
-
-            <div class="pm-account-admin-user-forms">
-                <form method="post" enctype="multipart/form-data" asp-page-handler="CreateUser" class="pm-card pm-panel pm-account-admin-form-card pm-account-admin-create-user-form">
-                    <h3 class="pm-card-title">Kreiraj korisnika / vozača</h3>
-                    <div class="pm-form-grid pm-form-grid--2 pm-account-admin-create-user-grid">
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Ime i prezime</span>
-                            <input asp-for="CreateUser.DisplayName" class="pm-input" autocomplete="name" />
-                        </label>
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Email</span>
-                            <input asp-for="CreateUser.Email" class="pm-input" autocomplete="email" />
-                        </label>
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Lozinka</span>
-                            <input asp-for="CreateUser.Password" class="pm-input" type="password" autocomplete="new-password" />
-                        </label>
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Telefon</span>
-                            <input asp-for="CreateUser.PhoneNumber" class="pm-input" autocomplete="tel" />
-                        </label>
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Dispečer vozača (opciono)</span>
-                            <select asp-for="CreateUser.DispatcherUserId" class="pm-select">
-                                <option value="">Bez dodele</option>
-                                @foreach (var dispatcher in Model.Dispatchers)
-                                {
-                                    <option value="@dispatcher.Id">@dispatcher.DisplayName</option>
-                                }
-                            </select>
-                            <small>Primeniće se ako izaberete rolu Vozač. Dispečer ima uvid u celu flotu.</small>
-                        </label>
-                        <div class="pm-field pm-account-admin-create-user-field">
-                            <span>Profil vozača</span>
-                            <p class="pm-account-admin-driver-note">Za rolu Vozač osnovni profil se kreira zajedno sa nalogom. Dozvole i dokumenta dopunite u <a href="/drivers">Vozači</a>.</p>
-                        </div>
-                        <label class="pm-field pm-account-admin-create-user-field">
-                            <span>Slika korisnika</span>
-                            <input asp-for="CreateUser.ProfileImage" class="pm-input" type="file" accept="image/png,image/jpeg,image/webp" />
-                        </label>
-                    </div>
-                    <fieldset class="pm-account-admin-role-picks pm-account-admin-create-user-roles">
-                        <legend>Role korisnika</legend>
-                        @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
-                        {
-                            <label class="pm-account-admin-check">
-                                <input type="checkbox" name="CreateUser.RoleNames" value="@role.Name" />
-                                <span>@RoleLabel(role.Name)</span>
-                            </label>
-                        }
-                    </fieldset>
-                    <div class="pm-account-admin-create-user-actions">
-                        <button type="submit" class="pm-btn pm-btn-primary">Kreiraj korisnika</button>
-                    </div>
-                </form>
-            </div>
-
-            @* Registered accounts without a role see nothing of the system: approve them here. *@
-            @if (Model.PendingUsers.Count > 0)
-            {
-                var isMaster = User.IsInRole(AppRoles.Master);
-                <section class="pm-account-admin-pending" aria-label="Nalozi koji čekaju odobrenje">
-                    <h3>Čekaju odobrenje (@Model.PendingUsers.Count)</h3>
-                    <p>Registrovani nalozi bez uloge nemaju nikakav uvid u sistem. Dodelom uloge nalog ulazi u vašu firmu.</p>
-                    @foreach (var pending in Model.PendingUsers)
+                <fieldset class="pm-account-admin-role-picks pm-account-admin-create-user-roles">
+                    <legend>Role korisnika</legend>
+                    @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                     {
-                        <div class="pm-account-admin-pending-row">
-                            <div>
-                                <strong>@pending.DisplayName</strong>
-                                <span>@pending.Email · registrovan @DisplayFormat.DateTime(pending.CreatedAt)</span>
-                            </div>
-                            <div class="pm-account-admin-pending-actions">
-                                @foreach (var role in AppRoles.Assignable.Where(role => isMaster || role != AppRoles.Master))
-                                {
-                                    <form method="post" asp-page-handler="SetRole">
-                                        <input type="hidden" name="userId" value="@pending.Id" />
-                                        <input type="hidden" name="roleName" value="@role" />
-                                        <input type="hidden" name="assign" value="true" />
-                                        <button class="pm-btn pm-btn-sm @(role == AppRoles.Driver ? "pm-btn-primary" : "pm-btn-secondary")" type="submit">Odobri kao @AppRoles.Label(role)</button>
-                                    </form>
-                                }
-                                <form method="post" asp-page-handler="ToggleActive">
-                                    <input type="hidden" name="userId" value="@pending.Id" />
-                                    <button class="pm-btn pm-btn-sm pm-btn-ghost" type="submit">@(pending.IsActive ? "Odbij (deaktiviraj)" : "Aktiviraj")</button>
-                                </form>
-                            </div>
-                        </div>
+                        <label class="pm-account-admin-check">
+                            <input type="checkbox" name="CreateUser.RoleNames" value="@role.Name" />
+                            <span>@RoleLabel(role.Name)</span>
+                        </label>
                     }
-                </section>
-            }
+                </fieldset>
+                <div class="pm-account-admin-create-user-actions">
+                    <button type="button" class="pm-btn pm-btn-ghost" data-dialog-close>Otkaži</button>
+                    <button type="submit" class="pm-btn pm-btn-primary"><i data-lucide="user-plus" aria-hidden="true"></i> Kreiraj korisnika</button>
+                </div>
+            </form>
+    </dialog>
 
-            <form method="get" class="pm-account-admin-toolbar pm-toolbar">
-                <input type="search" name="Search" value="@Model.Search" placeholder="Pretraga korisnika (ime/email)" class="pm-input" />
-                <select name="Status" class="pm-select">
+    @* Registered accounts without a role see nothing of the system: approve them here. *@
+    @if (Model.PendingUsers.Count > 0)
+    {
+        var isMaster = User.IsInRole(AppRoles.Master);
+        <section class="pm-card pm-panel pm-account-admin-pending pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Nalozi koji čekaju odobrenje">
+            <h3>Čekaju odobrenje (@Model.PendingUsers.Count)</h3>
+            <p>Registrovani nalozi bez uloge nemaju nikakav uvid u sistem. Dodelom uloge nalog ulazi u vašu firmu.</p>
+            @foreach (var pending in Model.PendingUsers)
+            {
+                <div class="pm-account-admin-pending-row">
+                    <div>
+                        <strong>@pending.DisplayName</strong>
+                        <span>@pending.Email · registrovan @DisplayFormat.DateTime(pending.CreatedAt)</span>
+                    </div>
+                    <div class="pm-account-admin-pending-actions">
+                        @foreach (var role in AppRoles.Assignable.Where(role => isMaster || role != AppRoles.Master))
+                        {
+                            <form method="post" asp-page-handler="SetRole">
+                                <input type="hidden" name="userId" value="@pending.Id" />
+                                <input type="hidden" name="roleName" value="@role" />
+                                <input type="hidden" name="assign" value="true" />
+                                <button class="pm-btn pm-btn-sm @(role == AppRoles.Driver ? "pm-btn-primary" : "pm-btn-secondary")" type="submit">Odobri kao @AppRoles.Label(role)</button>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="ToggleActive">
+                            <input type="hidden" name="userId" value="@pending.Id" />
+                            <button class="pm-btn pm-btn-sm pm-btn-ghost" type="submit">@(pending.IsActive ? "Odbij (deaktiviraj)" : "Aktiviraj")</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Pretraga korisnika">
+        <form method="get" class="pm-toolbar moderation-toolbar pm-account-admin-search">
+                <input type="hidden" name="Tab" value="users" />
+                <input type="search" name="Search" value="@Model.Search" placeholder="Pretraga korisnika (ime/email)" class="pm-input" aria-label="Pretraga po imenu ili email adresi" />
+                <select name="Status" class="pm-select" aria-label="Status naloga">
                     <option value="all" selected="@(Model.Status == "all")">Svi statusi</option>
                     <option value="active" selected="@(Model.Status == "active")">Aktivni</option>
                     <option value="inactive" selected="@(Model.Status == "inactive")">Neaktivni</option>
@@ -183,14 +201,14 @@
                     <option value="online" selected="@(Model.Status == "online")">Online</option>
                     <option value="pending" selected="@(Model.Status == "pending")">Čekaju odobrenje</option>
                 </select>
-                <select name="Role" class="pm-select">
+                <select name="Role" class="pm-select" aria-label="Uloga korisnika">
                     <option value="all" selected="@(Model.Role == "all")">Sve role</option>
                     @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                     {
                         <option value="@role.Name" selected="@(string.Equals(Model.Role, role.Name, StringComparison.OrdinalIgnoreCase))">@RoleLabel(role.Name)</option>
                     }
                 </select>
-                <select name="PageSize" class="pm-select">
+                <select name="PageSize" class="pm-select" aria-label="Broj korisnika po strani">
                     <option value="10" selected="@(Model.PageSize == 10)">10</option>
                     <option value="20" selected="@(Model.PageSize == 20)">20</option>
                     <option value="50" selected="@(Model.PageSize == 50)">50</option>
@@ -198,19 +216,39 @@
                 <button type="submit" class="pm-btn pm-btn-primary">Primeni</button>
             </form>
 
-            <div class="pm-table-wrap">
+    </section>
+
+    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Lista korisnika">
+            <header class="pm-card-header">
+                <div>
+                    <h2 class="pm-card-title">Korisnici</h2>
+                    <p class="pm-card-subtitle">Kontakt podaci, pristup sistemu i aktivnost naloga.</p>
+                </div>
+                <span class="pm-badge">@Model.Pager.TotalItems korisnika</span>
+            </header>
+            <div class="pm-table-wrap pm-account-admin-users-scroll" tabindex="0" role="region" aria-label="Tabela korisnika — pomerajte za pregled svih kolona">
                 <table class="pm-table pm-account-admin-users">
+                    <caption class="pm-sr-only">Korisnici sa kontaktima, ulogama, statusom naloga, podacima sesije i administratorskim akcijama.</caption>
                     <thead>
                         <tr>
                             <th scope="col">Korisnik</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Role</th>
+                            <th scope="col">Uloge</th>
                             <th scope="col">Nalog</th>
-                            <th scope="col">Session state</th>
-                            <th scope="col">Akcije</th>
+                            <th scope="col">Prisustvo</th>
+                            <th scope="col" class="pm-admin-col-actions">Akcije</th>
                         </tr>
                     </thead>
                     <tbody>
+                        @if (!Model.Users.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="pm-account-admin-empty">
+                                    <i data-lucide="search" aria-hidden="true"></i>
+                                    <strong>Nema korisnika za izabrane filtere</strong>
+                                    <span>Promenite pretragu, status ili ulogu i pokušajte ponovo.</span>
+                                </td>
+                            </tr>
+                        }
                         @foreach (var user in Model.Users)
                         {
                             <tr>
@@ -218,94 +256,97 @@
                                     <div class="pm-account-admin-user-title">
                                         @if (!string.IsNullOrWhiteSpace(user.ProfileImageUrl))
                                         {
-                                            <img src="@user.ProfileImageUrl" alt="@user.DisplayName" class="pm-account-admin-avatar" style="width: 65px; height: 65px; border-radius: 50%;" />
+                                            <img src="@user.ProfileImageUrl" alt="" class="pm-account-admin-avatar" />
                                         }
-                                        <div>
-                                            <div>@user.DisplayName</div>
-                                            @if (!string.IsNullOrWhiteSpace(user.DriverName))
-                                            {
-                                                <small>Profil vozača: @user.DriverName</small>
-                                                <small>Dispečer: @(user.DispatcherName ?? "Nije dodeljen")</small>
-                                            }
-                                            else if (user.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
+                                        else
+                                        {
+                                            var initials = string.Concat((user.DisplayName ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => part[..1])).ToUpperInvariant();
+                                            <span class="pm-account-admin-avatar-fallback" style="--avatar-hue: @(Math.Abs(user.Id.GetHashCode()) % 360)" aria-hidden="true">@initials</span>
+                                        }
+                                        <div class="pm-admin-person">
+                                            <strong>@user.DisplayName</strong>
+                                            <span>@user.Email</span>
+                                            <small>@(string.IsNullOrWhiteSpace(user.PhoneNumber) ? "bez telefona" : user.PhoneNumber)@if (!string.IsNullOrWhiteSpace(user.DriverName)) {<text> · dispečer: @(user.DispatcherName ?? "nije dodeljen")</text>}</small>
+                                            @if (string.IsNullOrWhiteSpace(user.DriverName) && user.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
                                             {
                                                 <small class="pm-account-admin-driver-missing">Nema profila vozača · <a href="/drivers/new?userId=@user.Id">Kreiraj</a></small>
-                                            }
-                                            else
-                                            {
-                                                <small>Nije vozač</small>
                                             }
                                         </div>
                                     </div>
                                 </td>
                                 <td>
-                                    <div>@user.Email</div>
-                                    <small>@(string.IsNullOrWhiteSpace(user.PhoneNumber) ? "—" : user.PhoneNumber)</small>
-                                </td>
-                                <td>
                                     <div class="pm-account-admin-role-list">
                                         @if (user.Roles.Count == 0)
                                         {
-                                            <span class="pm-badge">Bez role</span>
+                                            <span class="pm-admin-chip is-warning">Bez uloge</span>
                                         }
-                                        else
+                                        @foreach (var role in user.Roles)
                                         {
-                                            @foreach (var role in user.Roles)
-                                            {
-                                                <span class="pm-badge">@RoleLabel(role)</span>
-                                            }
+                                            <span class="pm-admin-chip role-@role.ToLowerInvariant()">@RoleLabel(role)</span>
                                         }
                                     </div>
                                 </td>
                                 <td>
-                                    @if (user.IsLocked)
-                                    {
-                                        <span class="pm-badge pm-badge--danger">Zaključan</span>
-                                    }
-                                    else if (user.IsActive)
-                                    {
-                                        <span class="pm-badge pm-badge--success">Aktivan</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="pm-badge">Neaktivan</span>
-                                    }
-                                </td>
-                                <td>
-                                    <div class="pm-account-admin-session">
-                                        @if (user.IsOnline)
+                                    <div class="pm-admin-account">
+                                        @if (user.IsLocked)
                                         {
-                                            <span class="pm-badge pm-badge--success">Aktivan</span>
+                                            <span class="pm-admin-status is-danger"><i data-lucide="lock" aria-hidden="true"></i> Zaključan</span>
+                                        }
+                                        else if (user.IsActive)
+                                        {
+                                            <span class="pm-admin-status is-good"><i data-lucide="circle-check" aria-hidden="true"></i> Aktivan</span>
                                         }
                                         else
                                         {
-                                            <span class="pm-badge pm-badge--danger">Neaktivan</span>
+                                            <span class="pm-admin-status is-muted"><i data-lucide="circle-pause" aria-hidden="true"></i> Neaktivan</span>
                                         }
-                                        <small>IP: @(string.IsNullOrWhiteSpace(user.LastIpAddress) ? "—" : user.LastIpAddress)</small>
-                                        <small>Lokacija: @(string.IsNullOrWhiteSpace(user.LastLocation) ? "—" : user.LastLocation)</small>
-                                        <small>Poseta: @(user.LastConnectedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "—")</small>
-                                        <small>Odlazak: @(user.LastDisconnectedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "—")</small>
-                                        <small>Last seen: @(user.LastSeenAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "—")</small>
+                                        @if (user.TwoFactorEnabled)
+                                        {
+                                            <span class="pm-admin-status is-good" title="Prijava u dva koraka je uključena"><i data-lucide="shield-check" aria-hidden="true"></i> 2FA</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="pm-admin-status is-muted" title="Prijava u dva koraka nije uključena"><i data-lucide="shield-off" aria-hidden="true"></i> bez 2FA</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    @{
+                                        var sessionDetails = string.Join("\n", new[]
+                                        {
+                                            $"IP: {(string.IsNullOrWhiteSpace(user.LastIpAddress) ? "—" : user.LastIpAddress)}",
+                                            $"Lokacija: {(string.IsNullOrWhiteSpace(user.LastLocation) ? "—" : user.LastLocation)}",
+                                            $"Poslednja poseta: {DisplayFormat.DateTime(user.LastConnectedAt)}",
+                                            $"Odlazak: {DisplayFormat.DateTime(user.LastDisconnectedAt)}",
+                                            $"Poslednja aktivnost: {DisplayFormat.DateTime(user.LastSeenAt)}",
+                                        });
+                                    }
+                                    <div class="pm-admin-presence" title="@sessionDetails">
+                                        <span class="pm-admin-dot @(user.IsOnline ? "is-online" : "")" aria-hidden="true"></span>
+                                        <div>
+                                            <strong>@(user.IsOnline ? "Online sada" : user.LastSeenAt is null ? "Nikad prijavljen" : "Viđen " + DisplayFormat.Ago(user.LastSeenAt))</strong>
+                                            <small>@(string.IsNullOrWhiteSpace(user.LastLocation) ? (user.LastIpAddress ?? "—") : user.LastLocation)</small>
+                                        </div>
                                     </div>
                                 </td>
                                 <td>
                                     <div class="pm-account-admin-actions">
                                         <form method="post" asp-page-handler="ToggleActive">
                                             <input type="hidden" name="userId" value="@user.Id" />
-                                            <button class="pm-btn pm-btn-sm @(user.IsActive ? "pm-btn-secondary" : "pm-btn-primary")" type="submit">
-                                                @(user.IsActive ? "Deaktiviraj" : "Aktiviraj")
+                                            <button class="pm-btn pm-btn-sm pm-account-admin-icon-action @(user.IsActive ? "pm-btn-secondary" : "pm-btn-primary")" type="submit" title="@(user.IsActive ? "Deaktiviraj" : "Aktiviraj")" aria-label="@(user.IsActive ? "Deaktiviraj" : "Aktiviraj")">
+                                                <i data-lucide="@(user.IsActive ? "user-x" : "user-check")" aria-hidden="true"></i>
                                             </button>
                                         </form>
 
                                         <form method="post" asp-page-handler="ToggleLock">
                                             <input type="hidden" name="userId" value="@user.Id" />
-                                            <button class="pm-btn pm-btn-sm @(user.IsLocked ? "pm-btn-secondary" : "pm-btn-danger")" type="submit">
-                                                @(user.IsLocked ? "Otključaj" : "Zaključaj")
+                                            <button class="pm-btn pm-btn-sm pm-account-admin-icon-action @(user.IsLocked ? "pm-btn-secondary" : "pm-btn-danger")" type="submit" title="@(user.IsLocked ? "Otključaj" : "Zaključaj")" aria-label="@(user.IsLocked ? "Otključaj" : "Zaključaj")">
+                                                <i data-lucide="@(user.IsLocked ? "lock-open" : "lock")" aria-hidden="true"></i>
                                             </button>
                                         </form>
 
                                         <details class="pm-account-admin-role-editor">
-                                            <summary class="pm-btn pm-btn-sm">Role</summary>
+                                            <summary class="pm-btn pm-btn-sm pm-account-admin-icon-action" title="Role" aria-label="Role"><i data-lucide="shield-check" aria-hidden="true"></i></summary>
                                             <div class="pm-account-admin-role-editor-body">
                                                 @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
                                                 {
@@ -323,7 +364,7 @@
                                         </details>
 
                                         <details class="pm-account-admin-role-editor">
-                                            <summary class="pm-btn pm-btn-sm">Izmeni</summary>
+                                            <summary class="pm-btn pm-btn-sm pm-account-admin-icon-action" title="Izmeni" aria-label="Izmeni"><i data-lucide="pencil" aria-hidden="true"></i></summary>
                                             <div class="pm-account-admin-role-editor-body">
                                                 <form method="post" enctype="multipart/form-data" asp-page-handler="UpdateUser" class="pm-account-admin-edit-form">
                                                     <input type="hidden" name="EditUser.UserId" value="@user.Id" />
@@ -333,13 +374,17 @@
                                                     <input type="password" name="EditUser.Password" class="pm-input" placeholder="Nova lozinka (opciono)" autocomplete="new-password" />
                                                     @if (user.DriverId is not null)
                                                     {
-                                                        <p class="pm-account-admin-driver-note">Profil vozača: <strong>@user.DriverName</strong> (ime i email prate nalog)</p>
+                                                        <p class="pm-account-admin-driver-note"><strong>@user.DriverName</strong> (ime i email prate nalog)</p>
                                                     }
                                                     else if (user.Roles.Contains("Driver", StringComparer.OrdinalIgnoreCase))
                                                     {
                                                         <p class="pm-account-admin-driver-note">Nema profila vozača. <a href="/drivers/new?userId=@user.Id">Kreiraj profil vozača</a></p>
                                                     }
-                                                    <input type="file" name="EditUser.ProfileImage" class="pm-input" accept="image/png,image/jpeg,image/webp" />
+                                                    <label class="pm-file-drop">
+                                                        <input type="file" name="EditUser.ProfileImage" accept="image/png,image/jpeg,image/webp" data-file-label />
+                                                        <i data-lucide="image-up" aria-hidden="true"></i>
+                                                        <span data-file-name>Nova slika (nije obavezno)</span>
+                                                    </label>
                                                     <fieldset class="pm-account-admin-role-picks">
                                                         <legend class="pm-sr-only">Role korisnika</legend>
                                                         @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
@@ -383,199 +428,184 @@
                     }
                 </div>
             </div>
-        </section>
+    </section>
 
-        <section class="pm-account-admin-tab-panel @(Model.Tab == "roles" ? "is-active" : "")" data-tab-panel="roles">
-            <header class="pm-card-header">
-                <div>
-                    <h2 class="pm-card-title">Role i dozvole</h2>
-                    <p class="pm-card-subtitle">Dozvole se daju ulozi (svi sa tom ulogom) ili jednom korisniku lično.</p>
-                </div>
-            </header>
+    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "roles" ? "is-active" : "")" data-tab-panel="roles">
+        <header class="pm-card-header">
+            <div>
+                <h2 class="pm-card-title">Role i dozvole</h2>
+                <p class="pm-card-subtitle">Dozvole se daju ulozi (svi sa tom ulogom) ili jednom korisniku lično.</p>
+            </div>
+        </header>
 
-            @{
-                var chosenUser = Model.UserPermissions.FirstOrDefault(x => x.UserId == Model.PermUser);
+        @{
+            var chosenUser = Model.UserPermissions.FirstOrDefault(x => x.UserId == Model.PermUser);
+        }
+        <article class="pm-account-admin-role-card pm-account-admin-user-permissions" id="userPermissions">
+            <h3>Dozvole po korisniku</h3>
+            <form method="get" class="pm-account-admin-user-pick">
+                <input type="hidden" name="Tab" value="roles" />
+                <label for="permUser">Korisnik</label>
+                <select id="permUser" name="PermUser" class="pm-select" onchange="this.form.submit()">
+                    <option value="">Izaberite korisnika…</option>
+                    @foreach (var candidate in Model.UserPermissions)
+                    {
+                        <option value="@candidate.UserId" selected="@(candidate.UserId == Model.PermUser)">@candidate.DisplayName · @candidate.Email · @(candidate.Roles.Count == 0 ? "bez uloge" : string.Join(", ", candidate.Roles.Select(RoleLabel)))</option>
+                    }
+                </select>
+                <noscript><button type="submit" class="pm-btn pm-btn-sm">Prikaži</button></noscript>
+            </form>
+
+            @if (chosenUser is null)
+            {
+                <p class="pm-account-admin-user-note">Izaberite korisnika da vidite sve dozvole sa spiska i dodelite mu one koje njegova uloga ne daje.</p>
             }
-            <article class="pm-account-admin-role-card pm-account-admin-user-permissions" id="userPermissions">
-                <h3>Dozvole po korisniku</h3>
-                <form method="get" class="pm-account-admin-user-pick">
-                    <input type="hidden" name="Tab" value="roles" />
-                    <label for="permUser">Korisnik</label>
-                    <select id="permUser" name="PermUser" class="pm-select" onchange="this.form.submit()">
-                        <option value="">Izaberite korisnika…</option>
-                        @foreach (var candidate in Model.UserPermissions)
-                        {
-                            <option value="@candidate.UserId" selected="@(candidate.UserId == Model.PermUser)">@candidate.DisplayName · @candidate.Email · @(candidate.Roles.Count == 0 ? "bez uloge" : string.Join(", ", candidate.Roles.Select(RoleLabel)))</option>
-                        }
-                    </select>
-                    <noscript><button type="submit" class="pm-btn pm-btn-sm">Prikaži</button></noscript>
-                </form>
+            else if (chosenUser.HasAllPermissions)
+            {
+                <p class="pm-account-admin-user-note"><strong>@chosenUser.DisplayName</strong> je @string.Join(", ", chosenUser.Roles.Select(RoleLabel)): ima sve dozvole, nema šta da se dodeli.</p>
+            }
+            else if (chosenUser.Roles.Count == 0)
+            {
+                <p class="pm-account-admin-user-note"><strong>@chosenUser.DisplayName</strong> još nema ulogu. Prvo odobrite nalog na kartici Korisnici.</p>
+            }
+            else
+            {
+                <p class="pm-account-admin-user-note">
+                    <strong>@chosenUser.DisplayName</strong> (@string.Join(", ", chosenUser.Roles.Select(RoleLabel))).
+                    Zelena tačka: dozvola je uključena. „Preko uloge“ se menja kod uloge, niže na ovoj kartici; ostale se uključuju i isključuju ovde, samo za ovog korisnika.
+                </p>
+                @foreach (var group in AccountAdminService.PermissionCatalog.GroupBy(p => p.Split('.')[0], StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
+                {
+                    <div class="pm-account-admin-permission-group">
+                        <h4>@group.Key</h4>
+                        <div class="pm-account-admin-permission-grid">
+                            @foreach (var permission in group)
+                            {
+                                var viaRole = chosenUser.FromRoles.TryGetValue(permission, out var roleNames);
+                                var direct = chosenUser.Direct.Contains(permission);
+                                if (viaRole && !direct)
+                                {
+                                    <span class="pm-account-admin-permission-chip is-enabled is-locked" title="Preko uloge @roleNames">
+                                        <span class="state-dot" aria-hidden="true"></span>
+                                        <span>@permission · preko uloge @roleNames</span>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <form method="post" asp-page-handler="ToggleUserPermission" class="pm-account-admin-permission-form">
+                                        <input type="hidden" name="userId" value="@chosenUser.UserId" />
+                                        <input type="hidden" name="permission" value="@permission" />
+                                        <input type="hidden" name="grant" value="@(direct ? "false" : "true")" />
+                                        <button class="pm-account-admin-permission-chip @(direct ? "is-enabled" : "")" type="submit" title="@(direct ? "Ukloni ličnu dozvolu" : "Dodeli ovu dozvolu korisniku")">
+                                            <span class="state-dot" aria-hidden="true"></span>
+                                            <span>@permission@(direct ? " · lično" : "")</span>
+                                        </button>
+                                    </form>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </article>
 
-                @if (chosenUser is null)
-                {
-                    <p class="pm-account-admin-user-note">Izaberite korisnika da vidite sve dozvole sa spiska i dodelite mu one koje njegova uloga ne daje.</p>
-                }
-                else if (chosenUser.HasAllPermissions)
-                {
-                    <p class="pm-account-admin-user-note"><strong>@chosenUser.DisplayName</strong> je @string.Join(", ", chosenUser.Roles.Select(RoleLabel)): ima sve dozvole, nema šta da se dodeli.</p>
-                }
-                else if (chosenUser.Roles.Count == 0)
-                {
-                    <p class="pm-account-admin-user-note"><strong>@chosenUser.DisplayName</strong> još nema ulogu. Prvo odobrite nalog na kartici Korisnici.</p>
-                }
-                else
-                {
-                    <p class="pm-account-admin-user-note">
-                        <strong>@chosenUser.DisplayName</strong> (@string.Join(", ", chosenUser.Roles.Select(RoleLabel))).
-                        Zelena tačka: dozvola je uključena. „Preko uloge“ se menja kod uloge, niže na ovoj kartici; ostale se uključuju i isključuju ovde, samo za ovog korisnika.
-                    </p>
-                    @foreach (var group in AccountAdminService.PermissionCatalog.GroupBy(p => p.Split('.')[0], StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
+        <div class="pm-account-admin-permissions">
+            @foreach (var role in Model.RolePermissions)
+            {
+                <article class="pm-account-admin-role-card">
+                    <h3>Uloga: @RoleLabel(role.RoleName)</h3>
+                    @foreach (var group in role.AllPermissions.GroupBy(p => p.Split('.')[0], StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
                     {
                         <div class="pm-account-admin-permission-group">
                             <h4>@group.Key</h4>
                             <div class="pm-account-admin-permission-grid">
                                 @foreach (var permission in group)
                                 {
-                                    var viaRole = chosenUser.FromRoles.TryGetValue(permission, out var roleNames);
-                                    var direct = chosenUser.Direct.Contains(permission);
-                                    if (viaRole && !direct)
-                                    {
-                                        <span class="pm-account-admin-permission-chip is-enabled is-locked" title="Preko uloge @roleNames">
+                                    var hasPermission = role.AssignedPermissions.Contains(permission, StringComparer.OrdinalIgnoreCase);
+                                    <form method="post" asp-page-handler="TogglePermission" class="pm-account-admin-permission-form">
+                                        <input type="hidden" name="roleId" value="@role.RoleId" />
+                                        <input type="hidden" name="permission" value="@permission" />
+                                        <input type="hidden" name="grant" value="@(hasPermission ? "false" : "true")" />
+                                        <button class="pm-account-admin-permission-chip @(hasPermission ? "is-enabled" : "")" type="submit">
                                             <span class="state-dot" aria-hidden="true"></span>
-                                            <span>@permission · preko uloge @roleNames</span>
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <form method="post" asp-page-handler="ToggleUserPermission" class="pm-account-admin-permission-form">
-                                            <input type="hidden" name="userId" value="@chosenUser.UserId" />
-                                            <input type="hidden" name="permission" value="@permission" />
-                                            <input type="hidden" name="grant" value="@(direct ? "false" : "true")" />
-                                            <button class="pm-account-admin-permission-chip @(direct ? "is-enabled" : "")" type="submit" title="@(direct ? "Ukloni ličnu dozvolu" : "Dodeli ovu dozvolu korisniku")">
-                                                <span class="state-dot" aria-hidden="true"></span>
-                                                <span>@permission@(direct ? " · lično" : "")</span>
-                                            </button>
-                                        </form>
-                                    }
+                                            <span>@permission</span>
+                                        </button>
+                                    </form>
                                 }
                             </div>
                         </div>
                     }
-                }
-            </article>
-
-            <div class="pm-account-admin-permissions">
-                @foreach (var role in Model.RolePermissions)
-                {
-                    <article class="pm-account-admin-role-card">
-                        <h3>Uloga: @RoleLabel(role.RoleName)</h3>
-                        @foreach (var group in role.AllPermissions.GroupBy(p => p.Split('.')[0], StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
-                        {
-                            <div class="pm-account-admin-permission-group">
-                                <h4>@group.Key</h4>
-                                <div class="pm-account-admin-permission-grid">
-                                    @foreach (var permission in group)
-                                    {
-                                        var hasPermission = role.AssignedPermissions.Contains(permission, StringComparer.OrdinalIgnoreCase);
-                                        <form method="post" asp-page-handler="TogglePermission" class="pm-account-admin-permission-form">
-                                            <input type="hidden" name="roleId" value="@role.RoleId" />
-                                            <input type="hidden" name="permission" value="@permission" />
-                                            <input type="hidden" name="grant" value="@(hasPermission ? "false" : "true")" />
-                                            <button class="pm-account-admin-permission-chip @(hasPermission ? "is-enabled" : "")" type="submit">
-                                                <span class="state-dot" aria-hidden="true"></span>
-                                                <span>@permission</span>
-                                            </button>
-                                        </form>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </article>
-                }
-            </div>
-        </section>
-
-        <section class="pm-account-admin-tab-panel @(Model.Tab == "audit" ? "is-active" : "")" data-tab-panel="audit">
-            <header class="pm-card-header">
-                <div>
-                    <h2 class="pm-card-title">Poslednje administratorske aktivnosti</h2>
-                    <p class="pm-card-subtitle">Promene korisnika, uloga i dozvola, sa vremenom i IP adresom.</p>
-                </div>
-            </header>
-            <form method="get" class="pm-account-admin-user-pick">
-                <input type="hidden" name="Tab" value="audit" />
-                <label for="auditUser">Korisnik</label>
-                <select id="auditUser" name="AuditUser" class="pm-select" onchange="this.form.submit()">
-                    <option value="">Svi korisnici (poslednjih 30 promena)</option>
-                    @foreach (var candidate in Model.UserPermissions)
-                    {
-                        <option value="@candidate.UserId" selected="@(candidate.UserId == Model.AuditUser)">@candidate.DisplayName · @candidate.Email</option>
-                    }
-                </select>
-                @if (Model.AuditUser is { } auditedUser)
-                {
-                    <a class="pm-btn pm-btn-sm" href="/Account/Admin/Index?Tab=roles&PermUser=@auditedUser#userPermissions">Dozvole ovog korisnika</a>
-                }
-                <noscript><button type="submit" class="pm-btn pm-btn-sm">Prikaži</button></noscript>
-            </form>
-            <div class="pm-table-wrap">
-                <table class="pm-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Vreme</th>
-                            <th scope="col">Akcija</th>
-                            <th scope="col">Entitet</th>
-                            <th scope="col">Korisnik</th>
-                            <th scope="col">IP</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.RecentAuditLogs.Count == 0)
-                        {
-                            <tr><td colspan="5">Nema zabeleženih promena.</td></tr>
-                        }
-                        @foreach (var log in Model.RecentAuditLogs)
-                        {
-                            var target = log.EntityType == "ApplicationUser" && Guid.TryParse(log.EntityId, out var targetId) && Model.UserNames.TryGetValue(targetId, out var targetName)
-                                ? targetName
-                                : $"{ProMapCargo.Api.Services.Administration.AuditLabels.Entity(log.EntityType)} {(log.EntityId.Length > 8 ? log.EntityId[..8] : log.EntityId)}";
-                            <tr>
-                                <td>@DisplayFormat.Local(log.CreatedAt).ToString("dd.MM.yyyy. HH:mm:ss")</td>
-                                <td>@AuditLabel(log.Action)<small class="pm-account-admin-audit-detail">@ProMapCargo.Api.Services.Administration.AuditLabels.Details(log.NewValueJson, log.EntityType)</small></td>
-                                <td>@target</td>
-                                <td>@(log.UserId is { } actor ? (Model.UserNames.TryGetValue(actor, out var actorName) ? actorName : actor.ToString()) : "Sistem")</td>
-                                <td>@(string.IsNullOrWhiteSpace(log.IpAddress) ? "—" : log.IpAddress)</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                </article>
+            }
+        </div>
     </section>
+
+    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "audit" ? "is-active" : "")" data-tab-panel="audit">
+        <header class="pm-card-header">
+            <div>
+                <h2 class="pm-card-title">Poslednje administratorske aktivnosti</h2>
+                <p class="pm-card-subtitle">Promene korisnika, uloga i dozvola, sa vremenom i IP adresom.</p>
+            </div>
+        </header>
+        <form method="get" class="pm-account-admin-user-pick">
+            <input type="hidden" name="Tab" value="audit" />
+            <label for="auditUser">Korisnik</label>
+            <select id="auditUser" name="AuditUser" class="pm-select" onchange="this.form.submit()">
+                <option value="">Svi korisnici (poslednjih 30 promena)</option>
+                @foreach (var candidate in Model.UserPermissions)
+                {
+                    <option value="@candidate.UserId" selected="@(candidate.UserId == Model.AuditUser)">@candidate.DisplayName · @candidate.Email</option>
+                }
+            </select>
+            @if (Model.AuditUser is { } auditedUser)
+            {
+                <a class="pm-btn pm-btn-sm" href="/Account/Admin/Index?Tab=roles&PermUser=@auditedUser#userPermissions">Dozvole ovog korisnika</a>
+            }
+            <noscript><button type="submit" class="pm-btn pm-btn-sm">Prikaži</button></noscript>
+        </form>
+
+        <div class="pm-table-wrap">
+            <table class="pm-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Vreme</th>
+                        <th scope="col">Akcija</th>
+                        <th scope="col">Entitet</th>
+                        <th scope="col">Korisnik</th>
+                        <th scope="col">IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.RecentAuditLogs.Count == 0)
+                    {
+                        <tr><td colspan="5">Nema zabeleženih promena.</td></tr>
+                    }
+                    @foreach (var log in Model.RecentAuditLogs)
+                    {
+                        var target = log.EntityType == "ApplicationUser" && Guid.TryParse(log.EntityId, out var targetId) && Model.UserNames.TryGetValue(targetId, out var targetName)
+                            ? targetName
+                            : $"{ProMapCargo.Api.Services.Administration.AuditLabels.Entity(log.EntityType)} {(log.EntityId.Length > 8 ? log.EntityId[..8] : log.EntityId)}";
+                        <tr>
+                            <td>@DisplayFormat.Local(log.CreatedAt).ToString("dd.MM.yyyy. HH:mm:ss")</td>
+                            <td>@AuditLabel(log.Action)<small class="pm-account-admin-audit-detail">@ProMapCargo.Api.Services.Administration.AuditLabels.Details(log.NewValueJson, log.EntityType)</small></td>
+                            <td>@target</td>
+                            <td>@(log.UserId is { } actor ? (Model.UserNames.TryGetValue(actor, out var actorName) ? actorName : actor.ToString()) : "Sistem")</td>
+                            <td>@(string.IsNullOrWhiteSpace(log.IpAddress) ? "—" : log.IpAddress)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
 </div>
 
 
+
+@section Head {
+    <link rel="stylesheet" href="~/css/account-admin.css" asp-append-version="true" />
+}
+
 @section Scripts {
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const tabs = Array.from(document.querySelectorAll("[data-tab-target]"));
-            const panels = Array.from(document.querySelectorAll("[data-tab-panel]"));
-
-            tabs.forEach(function (tab) {
-                tab.addEventListener("click", function () {
-                    const target = tab.getAttribute("data-tab-target");
-
-                    tabs.forEach(function (item) {
-                        const active = item === tab;
-                        item.classList.toggle("is-active", active);
-                        item.setAttribute("aria-selected", active ? "true" : "false");
-                    });
-
-                    panels.forEach(function (panel) {
-                        panel.classList.toggle("is-active", panel.getAttribute("data-tab-panel") === target);
-                    });
-                });
-            });
-        });
-    </script>
+    <script src="~/js/pages/account-admin.js" asp-append-version="true" defer></script>
 }

@@ -36,7 +36,7 @@
                 <span class="compliance-kpi-label">Poslednje preuzimanje</span>
                 <i data-lucide="refresh-cw" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value">@(Model.LastSyncUtc?.ToLocalTime().ToString("dd.MM. HH:mm") ?? "—")</strong>
+            <strong class="compliance-kpi-value">@(Model.LastSyncUtc is { } lastSync ? ProMapCargo.Api.Infrastructure.Web.DisplayFormat.Local(lastSync).ToString("dd.MM. HH:mm") : "—")</strong>
             <span class="compliance-kpi-meta">@(Model.LastSync is null ? "truckban.eu, jednom dnevno" : Model.LastSync.Error ?? $"{Model.LastSync.Bans} zabrana, {Model.LastSync.Days} dana")</span>
         </article>
     </section>

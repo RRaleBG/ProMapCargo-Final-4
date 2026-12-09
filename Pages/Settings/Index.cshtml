@@ -1,110 +1,87 @@
 @page "/settings"
 @model ProMapCargo.Api.Pages.Settings.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using Microsoft.AspNetCore.Html
 @{
     ViewData["Title"] = "Podešavanja";
-    ViewData["Section"] = "Sistem · Podešavanja";
+    ViewData["Section"] = "Sistem · Administracija";
+
+    // One tile: icon, title, the figure that matters, its state (ok / warn / bad / info), a line, a link.
+    IHtmlContent Tile(string icon, string title, string value, string state, string line, string href, string action)
+        => new HtmlString($@"<{(href.Length == 0 ? "div" : "a")} class=""pm-hub-tile is-{state}"" {(href.Length == 0 ? "" : $@"href=""{href}""")}>
+    <span class=""pm-hub-icon""><i data-lucide=""{icon}"" aria-hidden=""true""></i></span>
+    <span class=""pm-hub-body"">
+        <span class=""pm-hub-title"">{System.Net.WebUtility.HtmlEncode(title)}</span>
+        <strong class=""pm-hub-value{(value.Length > 14 ? " is-long" : "")}"">{System.Net.WebUtility.HtmlEncode(value)}</strong>
+        <span class=""pm-hub-line"">{System.Net.WebUtility.HtmlEncode(line)}</span>
+    </span>
+    {(href.Length == 0 ? "" : $@"<span class=""pm-hub-action"">{System.Net.WebUtility.HtmlEncode(action)} <i data-lucide=""arrow-right"" aria-hidden=""true""></i></span>")}
+</{(href.Length == 0 ? "div" : "a")}>");
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/css/settings-hub.css" asp-append-version="true" />
 }
 
 <div class="pm-page pm-page--settings" data-module="settings">
     <header class="pm-page-header pm-header">
         <div class="pm-page-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Pregled platforme, korisničkog naloga, navigacije i operativnih kontrola.</p>
+            <h1 class="pm-page-title">Podešavanja i administracija</h1>
+            <p class="pm-page-subtitle">Šta traži pažnju sada, i sve administratorske stranice na jednom mestu.</p>
         </div>
         <div class="pm-page-actions">
-            <a class="pm-btn pm-btn-primary" asp-page="/Account/Manage/Index">Moj profil</a>
+            <a class="pm-btn pm-btn-ghost" href="/Account/TwoFactor"><i data-lucide="shield-check" aria-hidden="true"></i> Prijava u dva koraka</a>
+            <a class="pm-btn pm-btn-primary" asp-page="/Account/Manage/Index"><i data-lucide="user-round" aria-hidden="true"></i> Moj profil</a>
         </div>
     </header>
 
-    <div class="pm-grid pm-grid-2">
-        <section class="pm-card">
-            <header class="pm-card-header">
-                <div>
-                    <h2 class="pm-card-title">Nalog i pristup</h2>
-                    <p class="pm-card-subtitle">Upravljaj profilom i administrativnim pristupom.</p>
-                </div>
-                <span class="pm-badge pm-badge--success">Identity</span>
-            </header>
-            <div class="pm-card-body">
-                <p class="pm-text-muted">Lični podaci i bezbednosne opcije uređuju se u profilu. Administratorske uloge
-                    i kompanijski pristup dostupni su administratorima.</p>
-                    <div class="pm-page-actions pm-mt-3">
-                        <a class="pm-btn pm-btn-secondary" asp-page="/Account/Manage/Index">Otvori profil</a>
-                        @if (Model.IsAdministrator)
-                        {
-                            <a class="pm-btn pm-btn-ghost" asp-page="/Account/Admin/Index">Administracija</a>
-                        }
-                    </div>
-                </div>
-            </section>
+    @if (Model.CanUsers)
+    {
+        <h2 class="pm-hub-heading">Korisnici i bezbednost</h2>
+        <section class="pm-hub-grid">
+            @Tile("users", "Korisnici i pristup", $"{Model.Users}", Model.PendingUsers > 0 ? "warn" : "ok",
+                Model.PendingUsers > 0 ? $"{Model.PendingUsers} čeka odobrenje" : "svi nalozi imaju ulogu", "/Account/Admin/Index", "Upravljaj")
+            @Tile("shield-check", "Prijava u dva koraka", Model.UsersWithout2Fa == 0 ? "Svi" : $"{Model.UsersWithout2Fa} bez 2FA",
+                Model.UsersWithout2Fa == 0 ? "ok" : "warn", "aktivni nalozi bez koda iz aplikacije", "/Account/Admin/Index", "Pogledaj")
+            @Tile("bug", "Greške sa telefona", $"{Model.PhoneErrors24h}", Model.PhoneErrors24h > 0 ? "bad" : "ok",
+                "u poslednja 24 sata", "/mobile-errors", "Otvori")
+            @Tile("scan-line", "Revizija", "Dnevnik", "info", "ko je šta promenio i kada", "/audit", "Otvori")
+        </section>
+    }
 
-            <section class="pm-card">
-                <header class="pm-card-header">
-                    <div>
-                        <h2 class="pm-card-title">Navigacija i mape</h2>
-                        <p class="pm-card-subtitle">Lokalne karte i truck-aware planiranje ruta.</p>
-                    </div>
-                    <span class="pm-badge pm-badge--info">OSM · PostGIS</span>
-                </header>
-                <div class="pm-card-body">
-                    <div class="pm-list">
-                        <div class="pm-list-row"><span>Osnovna karta</span><strong>Europe · PMTiles</strong></div>
-                        <div class="pm-list-row"><span>Primarni routing</span><strong>PostGIS · OSM</strong></div>
-                        <div class="pm-list-row"><span>Rezervni routing</span><strong>OSRM</strong></div>
-                    </div>
-                    <div class="pm-page-actions pm-mt-3">
-                        <a class="pm-btn pm-btn-primary" asp-page="/Dispatch/Index">Otvori dispečing</a>
-                        <a class="pm-btn pm-btn-ghost" asp-page="/Trips/Index">Pregled tura</a>
-                    </div>
-                </div>
-            </section>
+    @if (Model.CanFleet)
+    {
+        <h2 class="pm-hub-heading">Flota, podaci i mape</h2>
+        <section class="pm-hub-grid">
+            @Tile("radio-tower", "iTrack linkovi", $"{Model.TelematicsLinks}", Model.TelematicsErrors > 0 ? "bad" : Model.TelematicsLinks == 0 ? "warn" : "ok",
+                Model.TelematicsErrors > 0 ? $"{Model.TelematicsErrors} sa greškom" : Model.TelematicsLastSync is { } sync ? $"očitano {DisplayFormat.Ago(sync)}" : "još nije očitano",
+                "/vehicles/itrack", "Linkovi")
+            @Tile("map", "Offline paketi za telefone", $"{Model.Packages}", Model.Packages > 0 ? "ok" : "warn",
+                Model.PackagesBuilt is { } built ? $"{Model.PackagesGb:0.#} GB · izgrađeni {DisplayFormat.Local(new DateTimeOffset(built, TimeSpan.Zero)):dd.MM.yyyy.}" : "nijedan paket",
+                "", "")
+            @Tile("ban", "Zabrane vožnje", "Kalendar", "info", "zabrane po državama, odobravanje", "/truck-bans", "Otvori")
+            @Tile("triangle-alert", "Upozorenja", $"{Model.OpenAlerts}", Model.OpenAlerts > 0 ? "warn" : "ok", "otvorena upozorenja", "/alerts", "Otvori")
+        </section>
+    }
 
-            <section class="pm-card">
-                <header class="pm-card-header">
-                    <div>
-                        <h2 class="pm-card-title">Operativni nadzor</h2>
-                        <p class="pm-card-subtitle">Aktivna upozorenja i zdravlje sistema.</p>
-                    </div>
-                </header>
-                <div class="pm-card-body">
-                    <p class="pm-text-muted">Praćenje voznog parka, GPS telemetrije i operativnih upozorenja dostupno je
-                        kroz dispečing i alert centar.</p>
-                        <div class="pm-page-actions pm-mt-3">
-                            <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Index">Dispečing</a>
-                            <a class="pm-btn pm-btn-ghost" asp-page="/Alerts/Index">Alert centar</a>
-                        </div>
-                    </div>
-                </section>
+    @if (Model.CanFinance)
+    {
+        <h2 class="pm-hub-heading">Firma i fakturisanje</h2>
+        <section class="pm-hub-grid">
+            @Tile("building", "Podaci firme", string.IsNullOrWhiteSpace(Model.CompanyName) ? "—" : Model.CompanyName, Model.CompanyComplete ? "ok" : "warn",
+                Model.CompanyComplete ? "PIB, adresa i račun su uneti" : "dopunite PIB, adresu i tekući račun za fakture", "/settings/company", "Izmeni")
+            @Tile("receipt", "Fakture", "Potraživanja", "info", "izdavanje, naplata, dospele", "/invoices", "Otvori")
+            @Tile("building-2", "Klijenti", "Registar", "info", "PIB, valuta, rok plaćanja", "/customers", "Otvori")
+            @Tile("chart-no-axes-column-increasing", "Izveštaji", "Excel", "info", "zarada, ponašanje u vožnji, flota", "/reports", "Otvori")
+        </section>
+    }
 
-                <section class="pm-card">
-                    <header class="pm-card-header">
-                        <div>
-                            <h2 class="pm-card-title">Firma i fakture</h2>
-                            <p class="pm-card-subtitle">Naziv, PIB, adresa i tekući račun koji idu na fakture.</p>
-                        </div>
-                    </header>
-                    <div class="pm-card-body">
-                        <div class="pm-page-actions">
-                            <a class="pm-btn pm-btn-primary" href="/settings/company">Podaci firme</a>
-                            <a class="pm-btn pm-btn-ghost" href="/invoices">Fakture</a>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="pm-card">
-                    <header class="pm-card-header">
-                        <div>
-                            <h2 class="pm-card-title">Platforma</h2>
-                            <p class="pm-card-subtitle">Osnovne komponente ovog okruženja.</p>
-                        </div>
-                        <span class="pm-badge">ProMap Cargo</span>
-                    </header>
-                    <div class="pm-card-body pm-list">
-                        <div class="pm-list-row"><span>Prostorna baza</span><strong>PostgreSQL · PostGIS</strong></div>
-                        <div class="pm-list-row"><span>Podaci o putevima</span><strong>OpenStreetMap</strong></div>
-                        <div class="pm-list-row"><span>Map tiles</span><strong>Lokalni PMTiles</strong></div>
-                        <div class="pm-list-row"><span>Telemetrija</span><strong>SignalR</strong></div>
-                    </div>
-                </section>
-            </div>
-        </div>
+    <h2 class="pm-hub-heading">Platforma</h2>
+    <section class="pm-hub-facts">
+        <div><span>Mapa</span><strong>OpenStreetMap · PMTiles (lokalno)</strong></div>
+        <div><span>Rutiranje na serveru</span><strong>PostGIS A* · OSRM rezerva</strong></div>
+        <div><span>Rutiranje na telefonu</span><strong>Offline paketi (CH), bez interneta</strong></div>
+        <div><span>Uživo</span><strong>SignalR · iTrack svakih 15 s</strong></div>
+    </section>
+</div>

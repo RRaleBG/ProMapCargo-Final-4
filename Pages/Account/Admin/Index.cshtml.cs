@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using ProMapCargo.Api.Models;
-using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Pages.Account.Admin;
 
@@ -143,6 +142,8 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
             CreateUser.ProfileImage,
             CreateUser.DispatcherUserId), cancellationToken).ConfigureAwait(false);
         TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        // Refused: the "Novi korisnik" dialog opens again with the reason in the toast.
+        if (!result.Success) TempData["Admin.OpenCreate"] = true;
         return RedirectWithFilters();
     }
 
@@ -169,6 +170,7 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
         var dashboard = await accountAdminService
             .GetDashboardAsync(new AccountAdminQuery(Search, Status, Role, PageNumber, PageSize, AuditUser), cancellationToken)
             .ConfigureAwait(false);
+
 
         Summary = dashboard.Summary;
         Users = dashboard.Users;
