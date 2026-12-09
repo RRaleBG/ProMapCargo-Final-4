@@ -76,7 +76,7 @@ public sealed class IndexModel(ModerationQueries queries, IModerationService mod
             {
                 "approved" => "Zahtev je odobren.",
                 "rejected" => "Zahtev je odbijen.",
-                _ => "Zatražene su izmene.",
+                _ => "Zahtev je vraćen na dopunu.",
             };
         }
         catch (Exception ex) when (ex is ValidationException or NotFoundException or ConflictException)
@@ -130,8 +130,8 @@ public sealed class IndexModel(ModerationQueries queries, IModerationService mod
     {
         "approved" => ("status-approved", "Odobreno"),
         "rejected" => ("status-rejected", "Odbijeno"),
-        "changes" => ("status-rejected", "Izmene"),
-        _ => ("", status),
+        "changes" => ("status-rejected", "Vraćeno na dopunu"),
+        _ => ("", "Na čekanju"),
     };
 
     public static string Average(int minutes) => minutes < 60 ? $"{minutes} min" : $"{Math.Round(minutes / 60.0)} h";
