@@ -301,3 +301,6 @@ App_Data/
 # Local review artifacts
 /review/
 /reviews/
+
+# Scratch files of assistant sessions
+/session-state/

@@ -34,6 +34,10 @@
     <Compile Remove="OfflineRouting\**\*.cs" />
     <Compile Remove="Tools\**\*.cs" />
     <Compile Remove="Tests\**\*.cs" />
+    <!-- Scratch files of assistant sessions (never part of the app). -->
+    <Compile Remove="session-state\**" />
+    <Content Remove="session-state\**" />
+    <None Remove="session-state\**" />
     <EmbeddedResource Remove="ProMapCargo.Mobile\**" />
     <EmbeddedResource Remove="Importer\**" />
     <EmbeddedResource Remove="OfflineRouting\**" />
