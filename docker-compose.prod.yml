@@ -21,6 +21,7 @@ services:
       PROMAP_POSTGRES: Host=postgres;Port=5432;Database=promapcargo;Username=promap;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       MobileAuth__SigningKey: ${MOBILE_AUTH_SIGNING_KEY:?set MOBILE_AUTH_SIGNING_KEY}
       Cors__Origins__0: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
+      App__PublicOrigin: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
       Cors__Origins__1: ""
       Cors__Origins__2: ""
       Seed__Enabled: "false"

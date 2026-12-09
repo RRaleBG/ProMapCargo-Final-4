@@ -68,6 +68,8 @@ services:
       MobileAuth__Audience: ProMapCargo.Mobile
       MobileAuth__SigningKey: promapcargo-mobile-change-this-signing-key-2026
       Seed__Enabled: "true"
+      # Links sent outside (client tracking): the public address, from .env (PUBLIC_ORIGIN).
+      App__PublicOrigin: ${PUBLIC_ORIGIN:-}
       DOTNET_gcServer: "1"
       DOTNET_GCHeapHardLimitPercent: "75"
       DOTNET_ThreadPool_MinThreads: "8"
