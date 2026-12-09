@@ -67,7 +67,7 @@
                                 <td><a asp-page="./Index" asp-route-Device="@device.DeviceId">@device.Device</a></td>
                                 <td>@(device.User ?? "nije prijavljen")</td>
                                 <td>@device.Count</td>
-                                <td>@device.Last.ToLocalTime().ToString("dd.MM. HH:mm")</td>
+                                <td>@ProMapCargo.Api.Infrastructure.Web.DisplayFormat.Local(device.Last).ToString("dd.MM. HH:mm")</td>
                             </tr>
                         }
                     </tbody>
@@ -117,7 +117,7 @@
                     @foreach (var row in Model.Rows)
                     {
                         <tr>
-                            <td>@row.At.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")</td>
+                            <td>@ProMapCargo.Api.Infrastructure.Web.DisplayFormat.Local(row.At).ToString("dd.MM.yyyy. HH:mm")</td>
                             <td>
                                 @row.Device
                                 @if (!string.IsNullOrWhiteSpace(row.OsVersion))

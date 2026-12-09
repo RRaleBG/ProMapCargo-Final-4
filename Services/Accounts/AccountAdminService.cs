@@ -169,6 +169,7 @@ public sealed class AccountAdminService(
                 IsActive = user.IsActive,
                 IsLocked = isLocked,
                 IsOnline = presenceTracker.IsOnline(user.Id),
+                TwoFactorEnabled = user.TwoFactorEnabled,
                 LastSeenAt = presence?.LastSeenAt,
                 LastConnectedAt = presence?.LastConnectedAt,
                 LastDisconnectedAt = presence?.LastDisconnectedAt,
@@ -1009,6 +1010,8 @@ public sealed class AccountAdminUserRow
     public bool IsActive { get; set; }
     public bool IsLocked { get; set; }
     public bool IsOnline { get; set; }
+    /// <summary>Two-step sign-in (authenticator app) is on.</summary>
+    public bool TwoFactorEnabled { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
     public DateTimeOffset? LastConnectedAt { get; set; }
     public DateTimeOffset? LastDisconnectedAt { get; set; }

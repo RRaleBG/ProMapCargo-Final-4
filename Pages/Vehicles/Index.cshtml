@@ -101,7 +101,8 @@
                                 <td colspan="6">
                                     <div class="pm-vehicle-empty">
                                         <div class="pm-vehicle-state-title">Nema vozila</div>
-                                        <div class="pm-vehicle-state-text"><a href="/vehicles/new">Dodajte prvo vozilo</a> ili ga povežite preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
+                                        <div class="pm-vehicle-state-text">
+                                            <a href="/vehicles/new">Dodajte prvo vozilo</a> ili ga povežite preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
                                     </div>
                                 </td>
                             </tr>
@@ -122,7 +123,8 @@
                                         <div class="pm-vehicle-icon"><i data-lucide="@(v.IsTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
                                         <div>
                                             <div class="pm-vehicle-registration">@v.Registration</div>
-                                            <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
+                                            @* <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div> *@
+                                                <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
                                         </div>
                                     </div>
                                 </td>
