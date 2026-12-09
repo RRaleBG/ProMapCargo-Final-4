@@ -40,6 +40,12 @@ $secure = if (Test-Path $passwordFile) {
 } else {
     Read-Host "Lozinka ključa" -AsSecureString
 }
+# The incremental Release build keeps the generated AndroidManifest, so a -Version or
+# -Build passed on the command line would be ignored: start those builds clean.
+if ($Version -or $Build) {
+    Remove-Item -Recurse -Force (Join-Path $repo "ProMapCargo.Mobile/obj/Release") -ErrorAction SilentlyContinue
+}
+
 $env:PROMAP_KEYSTORE_PASS = [System.Net.NetworkCredential]::new("", $secure).Password
 try {
     $arguments = @("publish", $project, "-f", "net10.0-android", "-c", "Release", "-nologo", "-v", "q",
