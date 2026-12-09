@@ -35,6 +35,42 @@ public sealed class TripFinanceTests
         Assert.Equal(190m, result.AdvanceBalance);
     }
 
+    [Fact]
+    public void Trip_in_another_currency_never_settles_its_advances_against_its_own_money()
+    {
+        // A BAM trip may carry EUR and RSD advances, but it has no advance in BAM itself: the
+        // legacy trio stays empty and the EUR/RSD balances count only EUR and RSD expenses.
+        var order = new TransportOrder
+        {
+            Id = Guid.NewGuid(),
+            Currency = "BAM",
+            AdvanceAmountEur = 250m,
+            AdvanceAmountRsd = 15000m,
+        };
+        var trip = new Trip { Id = Guid.NewGuid(), TransportOrderId = order.Id, Currency = "BAM" };
+        var costs = new[]
+        {
+            Cost("BAM", 400m, "cash", TransportCostStatus.Approved),
+            Cost("EUR", 60m, "cash", TransportCostStatus.Approved),
+            Cost("RSD", 4000m, "driver-card", TransportCostStatus.Approved),
+        };
+
+        var result = TripFinance.Calculate(trip, order, costs);
+
+        Assert.Null(result.AdvanceAmount);
+        Assert.Equal(0m, result.AdvanceSpentAmount);
+        Assert.Null(result.AdvanceBalance);
+
+        Assert.Equal(60m, result.AdvanceSpentAmountEur);
+        Assert.Equal(190m, result.AdvanceBalanceEur);
+        Assert.Equal(4000m, result.AdvanceSpentAmountRsd);
+        Assert.Equal(11000m, result.AdvanceBalanceRsd);
+
+        // The BAM money of the trip is still its own spending and what the driver paid.
+        Assert.Equal(400m, result.SpentAmount);
+        Assert.Equal(400m, result.DriverPaidAmount);
+    }
+
     private static TransportCost Cost(string currency, decimal amount, string paymentMethod, TransportCostStatus status) => new()
     {
         Id = Guid.NewGuid(),

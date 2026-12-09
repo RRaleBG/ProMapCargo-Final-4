@@ -114,6 +114,23 @@ public class OrderBoardTests
     }
 
     [Fact]
+    public void Advance_of_an_order_in_another_currency_is_not_relabelled()
+    {
+        // The advance is EUR or RSD money even when the order is in BAM: the legacy "advance in
+        // the order's currency" is empty, and the two real amounts keep their own currency.
+        var order = Order("9", TransportOrderStatus.Assigned, 5000m, "BAM", Now.AddDays(2), Now.AddDays(3));
+        order.AdvanceAmountEur = 250m;
+        order.AdvanceAmountRsd = 15000m;
+
+        var row = Build().Rows.Single();
+
+        Assert.Equal("5.000,00 BAM", row.Price!.Text);
+        Assert.Null(row.Advance);
+        Assert.Equal("250,00 EUR", row.AdvanceEur!.Text);
+        Assert.Equal("15.000,00 RSD", row.AdvanceRsd!.Text);
+    }
+
+    [Fact]
     public void A_late_order_is_delayed_until_it_is_delivered_or_cancelled()
     {
         Order("late", TransportOrderStatus.InTransit, null, "EUR", Now.AddHours(-2), Now.AddDays(1));

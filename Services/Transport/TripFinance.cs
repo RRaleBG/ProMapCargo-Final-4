@@ -54,7 +54,13 @@ public static class TripFinance
         var driverPaid = driverPaidExpenses.Where(x => Normalize(x.Currency) == currency).Sum(x => x.Amount);
         var driverPaidEur = driverPaidExpenses.Where(x => Normalize(x.Currency) == "EUR").Sum(x => x.Amount);
         var driverPaidRsd = driverPaidExpenses.Where(x => Normalize(x.Currency) == "RSD").Sum(x => x.Amount);
-        var advance = order?.AdvanceAmount;
+
+        // The legacy "advance in the trip's currency" trio exists only for EUR and RSD trips:
+        // an advance is money in EUR or RSD, so a BAM trip has no advance of its own and is
+        // settled through the EUR/RSD columns below, never by subtracting a foreign amount.
+        var advanceInTripCurrency = currency is OrderAdvances.Euro or OrderAdvances.Dinar;
+        var advance = advanceInTripCurrency ? order?.AdvanceAmount : null;
+        var advanceSpent = advanceInTripCurrency ? driverPaid : 0m;
         var budget = trip?.BudgetAmount;
 
         return new TripFinanceTotals(
@@ -70,8 +76,8 @@ public static class TripFinance
             order?.DriverEarningPercent,
             order is null ? null : DriverEarning(order),
             advance,
-            driverPaid,
-            advance is decimal given ? given - driverPaid : null,
+            advanceSpent,
+            advance is decimal given ? given - advanceSpent : null,
             order?.AdvanceAmountEur,
             driverPaidEur,
             order?.AdvanceAmountEur is decimal advanceEur ? advanceEur - driverPaidEur : null,

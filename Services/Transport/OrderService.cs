@@ -10,17 +10,14 @@ namespace ProMapCargo.Api.Services.Transport;
 public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserContext currentUser, AuditWriter auditWriter)
     : CompanyScopedService(context, currentUser, auditWriter), IOrderService
 {
+    // The advance is money in EUR or RSD (never in the order's currency): the two columns are
+    // filled from the explicit fields, and the legacy single amount only on an EUR/RSD order.
     private static (decimal? Eur, decimal? Rsd) AdvanceAmounts(CreateTransportOrderRequest request)
-    {
-        if (request.AdvanceAmountEur is not null || request.AdvanceAmountRsd is not null)
-        {
-            return (request.AdvanceAmountEur, request.AdvanceAmountRsd);
-        }
-
-        return NormalizeCurrency(request.Currency) == "RSD"
-            ? (null, request.AdvanceAmount)
-            : (request.AdvanceAmount, null);
-    }
+        => OrderAdvances.Resolve(
+            request.Currency,
+            request.AdvanceAmount,
+            request.AdvanceAmountEur,
+            request.AdvanceAmountRsd);
 
     public Task<List<TransportOrder>> OrdersAsync(CancellationToken ct)
     {
@@ -254,6 +251,13 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             throw new ArgumentException("Akontacija ne može biti negativna.");
         }
 
+        // The old single amount meant "in the order's currency"; an advance is only EUR or RSD,
+        // so for any other order currency it is refused instead of being relabelled.
+        if (request.AdvanceAmount is not null && !OrderAdvances.InOrderCurrency(request.Currency))
+        {
+            throw new ArgumentException(OrderAdvances.CurrencyRule);
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Currency) && request.Currency.Trim().Length != 3)
         {
             throw new ArgumentException("Valuta mora imati 3 slova (npr. EUR, RSD).");
@@ -451,6 +455,27 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
 
+        var newCurrency = NormalizeCurrency(request.Currency);
+        if (!string.Equals(newCurrency, order.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            // There are no exchange rates: changing the currency of an order that already holds
+            // money would keep the numbers and change their meaning (1.000 EUR -> 1.000 RSD).
+            var currentTrip = await db.Trips
+                .Where(x => x.CompanyId == companyId && x.TransportOrderId == order.Id)
+                .OrderByDescending(x => x.CreatedAt)
+                .FirstOrDefaultAsync(ct);
+
+            var hasCosts = await db.TransportCosts
+                .AnyAsync(x => x.CompanyId == companyId && x.TransportOrderId == order.Id, ct);
+            var hasInvoice = await db.InvoiceLines
+                .AnyAsync(x => x.CompanyId == companyId && x.TransportOrderId == order.Id, ct);
+
+            if (!OrderCurrencyChange.CanChange(order, currentTrip, hasCosts, hasInvoice))
+            {
+                throw new ArgumentException(OrderCurrencyChange.Message);
+            }
+        }
+
         var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmountEur, order.AdvanceAmountRsd };
         order.OrderNumber = orderNumber;
         order.CustomerName = request.CustomerName.Trim();
@@ -476,7 +501,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         var (advanceEur, advanceRsd) = AdvanceAmounts(request);
         order.AdvanceAmountEur = advanceEur;
         order.AdvanceAmountRsd = advanceRsd;
-        order.Currency = NormalizeCurrency(request.Currency);
+        order.Currency = newCurrency;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
         // Stops are replaced by the edited list; progress already recorded on a stop that

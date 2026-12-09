@@ -39,13 +39,26 @@ public sealed class TransportOrder
     { get; set; }
 
     // Price agreed with the customer, the driver's share of it (percent) and the cash
-    // advance handed to the driver for business expenses on the road.
+    // advance handed to the driver for business expenses on the road. The advance is always
+    // money in EUR or RSD, each in its own column; the order's currency decides only the price
+    // and the share (see OrderAdvances).
     public decimal? TransportPrice { get; set; }
     public decimal? DriverEarningPercent { get; set; }
     public decimal? AdvanceAmountEur { get; set; }
     public decimal? AdvanceAmountRsd { get; set; }
+
+    /// <summary>
+    /// Legacy reading of the advance in the order's currency, for older phone clients. Only an
+    /// EUR or RSD order has one: an order in BAM, MKD and the like can still carry an advance,
+    /// but it is money in EUR or RSD and is read from the two fields above.
+    /// </summary>
     [NotMapped]
-    public decimal? AdvanceAmount => string.Equals(Currency, "RSD", StringComparison.OrdinalIgnoreCase) ? AdvanceAmountRsd : AdvanceAmountEur;
+    public decimal? AdvanceAmount => Currency?.Trim().ToUpperInvariant() switch
+    {
+        "EUR" => AdvanceAmountEur,
+        "RSD" => AdvanceAmountRsd,
+        _ => null,
+    };
     public string Currency { get; set; } = "EUR";
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
