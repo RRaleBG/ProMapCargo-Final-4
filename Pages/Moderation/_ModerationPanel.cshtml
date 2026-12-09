@@ -16,18 +16,6 @@
         </div>
     </div>
 
-    @if (Model.PendingCosts.Count > 0)
-    {
-        @* Nothing to decide here, but drivers' costs wait above the queue. *@
-        <section class="decision-panel pm-card">
-            <div class="section-heading">
-                <div><span class="panel-kicker">TROŠKOVI</span><h3>@IndexModel.Count(Model.PendingCosts.Count, "trošak čeka", "troška čekaju", "troškova čeka") odluku</h3></div>
-            </div>
-            <p class="pm-muted">Računi vozača se odobravaju ili odbijaju u tabeli „Troškovi na čekanju“ iznad liste zahteva.</p>
-            <a class="pm-btn" href="#pendingCostsHeading">Idi na troškove</a>
-        </section>
-    }
-
 }
 else
 {
@@ -39,15 +27,7 @@ else
                 <h2 id="detailTitle">@item.Number · @item.Title</h2>
                 <span id="detailSubtitle">@string.Join(" · ", new[] { item.Vehicle, item.Trip, IndexModel.DomainLabel(item.Domain) }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
             </div>
-            @* As in the queue: a pending request shows its risk, a decided one its decision. *@
-            @if (item.IsPending)
-            {
-                <span class="risk-badge risk-@item.Risk" id="detailRisk">@IndexModel.RiskLabel(item.Risk) rizik</span>
-            }
-            else
-            {
-                <span class="status-badge @decisionCss" id="detailRisk">@decisionLabel</span>
-            }
+            <span class="risk-badge risk-@item.Risk" id="detailRisk">@IndexModel.RiskLabel(item.Risk) rizik</span>
         </div>
 
         @if (item.Risk == "high" && item.IsPending)
@@ -74,7 +54,7 @@ else
                 <span class="change-label">PRE → POSLE</span>
             </div>
             <div class="change-comparison">
-                <div><span>Trenutno</span><strong>Važeći plan</strong><small>ostaje dok se predlog ne primeni</small></div>
+                <div><span>Trenutno</span><strong>Bez izmene</strong><small>važeći plan</small></div>
                 <div class="change-arrow">→</div>
                 <div class="after"><span>Predloženo</span><strong>@item.Title</strong><small>@(item.ImpactSummary ?? "—")</small></div>
             </div>
@@ -102,7 +82,7 @@ else
                     <textarea name="note" maxlength="2000" placeholder="Obrazloženje je obavezno za odbijanje, vraćanje na dopunu i odobrenje zahteva visokog rizika."></textarea>
                     <div class="decision-actions">
                         <button class="decision-btn decision-approve pm-btn" name="decision" value="approved" type="submit">✓ Odobri</button>
-                        <button class="decision-btn decision-changes pm-btn" name="decision" value="changes" type="submit">↺ Vrati na dopunu</button>
+                        <button class="decision-btn decision-changes pm-btn" name="decision" value="changes" type="submit">↺ Traži izmene</button>
                         <button class="decision-btn decision-reject pm-btn" name="decision" value="rejected" type="submit">× Odbij</button>
                     </div>
                 </form>
@@ -126,23 +106,11 @@ else
                 <div class="audit-item"><i></i><div><strong>Zahtev kreiran</strong><span>@(item.RequestedByName ?? "—") · @DisplayFormat.DateTime(item.CreatedAt)</span></div></div>
                 @if (item.IsPending)
                 {
-                    <div class="audit-item">
-                        <i class="audit-current"></i>
-                        <div>
-                            <strong>Čeka odluku</strong>
-                            <span>@DisplayFormat.Ago(item.CreatedAt)</span>
-                        </div>
-                     </div>
+                    <div class="audit-item"><i class="audit-current"></i><div><strong>Čeka odluku moderatora</strong><span>@DisplayFormat.Ago(item.CreatedAt)</span></div></div>
                 }
                 else
                 {
-                    <div class="audit-item">
-                        <i class="audit-current"></i>
-                        <div>
-                            <strong>@decisionLabel@(item.DecisionNote is null ? "" : ": " + item.DecisionNote)</strong>
-                            <span>@(item.DecidedByName ?? "—") · @DisplayFormat.DateTime(item.DecidedAt)</span>
-                        </div>
-                    </div>
+                    <div class="audit-item"><i class="audit-current"></i><div><strong>@decisionLabel@(item.DecisionNote is null ? "" : ": " + item.DecisionNote)</strong><span>@(item.DecidedByName ?? "—") · @DisplayFormat.DateTime(item.DecidedAt)</span></div></div>
                 }
             </div>
         </section>
