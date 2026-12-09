@@ -1,26 +1,110 @@
 @model ProMapCargo.Api.Pages.Moderation.IndexModel
 @using ProMapCargo.Api.Infrastructure.Web
 
-@* The chosen request: rendered with the page and by handler Panel when another one is picked. *@
+@* The chosen item of the queue, a change request or a driver's cost: rendered with the page and
+   by handler Panel when another one is picked. *@
 @{
     var item = Model.Selected;
+    var cost = Model.SelectedCost;
 }
 
-@if (item is null)
+@if (cost is not null)
+{
+    var trip = cost.TripNumber is null ? null : $"Tura {cost.TripNumber}";
+    <div data-panel-request="@cost.Id" data-panel-kind="cost">
+        <div class="detail-header">
+            <div>
+                <span class="panel-kicker">TROŠAK VOZAČA</span>
+                <h2 id="detailTitle">@cost.CategoryLabel · @cost.Title</h2>
+                <span id="detailSubtitle">@string.Join(" · ", new[] { cost.Driver, cost.Vehicle, trip }.Where(x => !string.IsNullOrWhiteSpace(x)))</span>
+            </div>
+            <span class="risk-badge risk-@(cost.ReceiptFileId is null ? "medium" : "low")" id="detailRisk">@(cost.ReceiptFileId is null ? "Srednji" : "Nizak") rizik</span>
+        </div>
+
+        <div class="detail-grid">
+            <div class="detail-card"><span>Vozač</span><strong>@(cost.Driver ?? "—")</strong><small>uneo trošak</small></div>
+            <div class="detail-card"><span>Nastao</span><strong>@DisplayFormat.Time(cost.At)</strong><small>@DisplayFormat.Local(cost.At).ToString("dd.MM.yyyy.", DisplayFormat.Culture)</small></div>
+            <div class="detail-card"><span>Iznos</span><strong>@cost.Amount.Text</strong><small>@cost.PaymentLabel@(cost.CardLabel is null ? "" : " · " + cost.CardLabel)</small></div>
+            <div class="detail-card"><span>Tura</span><strong>@(trip ?? "—")</strong><small>@(cost.Vehicle ?? "bez vozila")</small></div>
+        </div>
+
+        <section class="change-section pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">TROŠAK</span><h3>Šta se odobrava</h3></div>
+                @if (cost.ReceiptFileId is { } receipt)
+                {
+                    <a class="change-label" href="/api/files/@receipt" target="_blank" rel="noopener">Otvori račun ↗</a>
+                }
+            </div>
+            <div class="change-comparison">
+                <div><span>Kategorija</span><strong>@cost.CategoryLabel</strong><small>@cost.Title</small></div>
+                <div class="change-arrow">→</div>
+                <div class="after"><span>Iznos</span><strong>@cost.Amount.Text</strong><small>@cost.PaymentLabel</small></div>
+            </div>
+            <div class="reason-box"><span>Napomena vozača</span><p>@(string.IsNullOrWhiteSpace(cost.Notes) ? "—" : cost.Notes)</p></div>
+        </section>
+
+        <section class="policy-checks pm-card">
+            <div class="section-heading"><div><span class="panel-kicker">PROVERE</span><h3>Provere pre odluke</h3></div></div>
+            <div>
+                <label><span class="@(cost.Driver is null ? "check-warn" : "check-ok")">@(cost.Driver is null ? "!" : "✓")</span>@(cost.Driver is null ? "Trošak nije vezan za vozača" : "Vozač je evidentiran")</label>
+                <label><span class="@(cost.TripId is null ? "check-warn" : "check-ok")">@(cost.TripId is null ? "!" : "✓")</span>@(cost.TripId is null ? "Trošak nije vezan za turu" : "Trošak je vezan za turu")</label>
+                <label><span class="@(cost.ReceiptFileId is null ? "check-warn" : "check-ok")">@(cost.ReceiptFileId is null ? "!" : "✓")</span>@(cost.ReceiptFileId is null ? "Račun nije priložen" : "Račun je priložen")</label>
+                <label><span class="check-ok">✓</span>Plaćanje: @cost.PaymentLabel</label>
+            </div>
+        </section>
+
+        <section class="decision-panel pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">ODLUKA</span><h3>Odluka o trošku</h3></div>
+                <span class="decision-identity">@(Model.User.FindFirst("display_name")?.Value ?? Model.User.Identity?.Name ?? "Moderator")</span>
+            </div>
+            @if (Model.CanReviewCosts)
+            {
+                <form method="post" asp-page-handler="ReviewCost" asp-route-id="@cost.Id">
+                    <div class="decision-actions">
+                        <button class="decision-btn decision-approve pm-btn" name="decision" value="Approved" type="submit">✓ Odobri</button>
+                        <button class="decision-btn decision-reject pm-btn" name="decision" value="Rejected" type="submit">× Odbij</button>
+                    </div>
+                </form>
+                <p class="pm-muted">Odluka važi i u turi, nalogu i Finansijama.</p>
+            }
+            else
+            {
+                <p class="pm-muted">Troškove odobrava dispečer, knjigovođa ili administrator.</p>
+            }
+        </section>
+
+        <section class="audit-preview pm-card">
+            <div class="section-heading">
+                <div><span class="panel-kicker">VEZE</span><h3>Gde se trošak vidi</h3></div>
+                <a href="/finance?driverId=@cost.DriverId#cost-@cost.Id">Finansije →</a>
+            </div>
+            <div>
+                <div class="audit-item"><i></i><div><strong>Trošak unet</strong><span>@(cost.Driver ?? "—") · @DisplayFormat.DateTime(cost.At)</span></div></div>
+                <div class="audit-item"><i class="audit-current"></i><div><strong>Čeka odobrenje</strong><span>@DisplayFormat.Ago(cost.At)</span></div></div>
+                @if (cost.TripId is { } tripId)
+                {
+                    <div class="audit-item"><i></i><div><strong><a href="/trips/details/@tripId">@trip</a></strong><span>@(cost.Vehicle ?? "—")</span></div></div>
+                }
+            </div>
+        </section>
+    </div>
+}
+else if (item is null)
 {
     <div class="detail-header">
         <div>
-            <span class="panel-kicker">IZABRANI ZAHTEV</span>
-            <h2>Nema zahteva</h2>
-            <span>Kad stigne zahtev za odluku, pojaviće se ovde.</span>
+            <span class="panel-kicker">IZABRANA STAVKA</span>
+            <h2>Nema stavki</h2>
+            <span>Kad stigne zahtev ili trošak za odluku, pojaviće se ovde.</span>
         </div>
     </div>
-
 }
 else
 {
     var (decisionCss, decisionLabel) = IndexModel.Decision(item.Status);
-    <div data-panel-request="@item.Id">
+    <div data-panel-request="@item.Id" data-panel-kind="request">
         <div class="detail-header">
             <div>
                 <span class="panel-kicker">IZABRANI ZAHTEV</span>
