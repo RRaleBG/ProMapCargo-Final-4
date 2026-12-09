@@ -32,8 +32,9 @@
     ];
 }
 
-@* Rendered by the server (FinanceQueries.BoardAsync), totals per currency; finance-index.js only
-   filters the ledger, runs the "Novi trošak" form and sends approve/reject, then reloads. *@
+@* Rendered by the server (FinanceQueries.BoardAsync), totals per currency. "Novi trošak" and
+   Odobri / Odbij are forms of this page (IndexModel handlers Cost and Review); finance-index.js
+   only opens the form, shows the fuel fields and filters the ledger. *@
 <div class="pm-page pm-page--finance @(b.DispatchMode ? "finance-dispatch-mode" : "")" data-module="finance" data-self="@self"
      data-live-list data-live-rows="tr[data-cost-id]">
 
@@ -564,10 +565,11 @@
                                         }
                                         @if (b.CanReview && row.Status == "Pending")
                                         {
-                                            <div class="finance-table-sub">
-                                                <button type="button" class="finance-btn finance-btn-small" data-review="Approved" data-id="@row.Id">Odobri</button>
-                                                <button type="button" class="finance-btn finance-btn-small" data-review="Rejected" data-id="@row.Id">Odbij</button>
-                                            </div>
+                                            <form method="post" asp-page-handler="Review" asp-route-mode="@Request.Query["mode"]" asp-route-driverId="@Request.Query["driverId"]" class="finance-table-sub">
+                                                <input type="hidden" name="id" value="@row.Id" />
+                                                <button type="submit" name="status" value="Approved" class="finance-btn finance-btn-small">Odobri</button>
+                                                <button type="submit" name="status" value="Rejected" class="finance-btn finance-btn-small">Odbij</button>
+                                            </form>
                                         }
                                     </td>
                                     <td class="align-right">
@@ -810,15 +812,15 @@
                 </button>
             </div>
 
-            @* Sent as multipart form data to POST /api/finance/costs (CostForm): the names are its fields. *@
-            <form id="expenseForm" novalidate>
+            @* Posted to this page's handler Cost (IndexModel.NewCost = CostForm, with the receipt). *@
+            <form id="expenseForm" method="post" enctype="multipart/form-data" asp-page-handler="Cost" asp-route-mode="@Request.Query["mode"]" asp-route-driverId="@Request.Query["driverId"]">
 
                 <div class="finance-form-grid">
 
                     <label class="finance-field">
                         <span>Kategorija</span>
 
-                        <select id="expenseCategory" name="category" required>
+                        <select id="expenseCategory" name="NewCost.Category" required>
                             @foreach (var category in new[] { "Fuel", "Toll", "Parking", "Ferry", "Maintenance", "AdBlue", "Food", "Accommodation", "Other" })
                             {
                                 <option value="@category">@CostLabels.Category(category)</option>
@@ -828,7 +830,7 @@
 
                     <label class="finance-field">
                         <span>Tura</span>
-                        <select id="expenseTrip" name="tripId">
+                        <select id="expenseTrip" name="NewCost.TripId">
                             <option value="">Bez ture</option>
                             @foreach (var option in b.TripOptions)
                             {
@@ -841,10 +843,10 @@
                         <span>Iznos</span>
 
                         <div class="finance-money-input finance-money-input--currency">
-                            <input type="number" id="expenseAmount" name="amount" min="0.01" step="0.01" placeholder="0.00" required />
+                            <input type="number" id="expenseAmount" name="NewCost.Amount" min="0.01" step="0.01" placeholder="0.00" required />
 
                             @* Stored as written (transport_costs.currency); the server takes any ISO 4217 code. *@
-                            <select id="expenseCurrency" name="currency" aria-label="Valuta">
+                            <select id="expenseCurrency" name="NewCost.Currency" aria-label="Valuta">
                                 @foreach (var currency in new[] { "EUR", "RSD", "BAM", "MKD", "ALL", "HUF", "RON", "BGN", "CZK", "PLN", "CHF" })
                                 {
                                     <option value="@currency">@currency</option>
@@ -856,19 +858,19 @@
                     <label class="finance-field">
                         <span>Datum</span>
 
-                        <input type="datetime-local" id="expenseDate" />
+                        <input type="datetime-local" id="expenseDate" name="NewCostAt" />
                     </label>
 
                     <label class="finance-field finance-field-wide">
                         <span>Lokacija / prodajno mesto</span>
 
-                        <input type="text" id="expenseLocation" name="location" placeholder="npr. OMV Budapest" />
+                        <input type="text" id="expenseLocation" name="NewCost.Location" placeholder="npr. OMV Budapest" />
                     </label>
 
                     <label class="finance-field">
                         <span>Način plaćanja</span>
 
-                        <select id="expensePaymentMethod" name="paymentMethod">
+                        <select id="expensePaymentMethod" name="NewCost.PaymentMethod">
                             @foreach (var method in new[] { "fuel-card", "company-card", "cash", "driver-card" })
                             {
                                 <option value="@method">@CostLabels.Payment(method)</option>
@@ -880,7 +882,7 @@
                            id="expenseCardField">
                         <span>Korišćena kartica</span>
 
-                        <select id="expenseCard" name="cardLabel">
+                        <select id="expenseCard" name="NewCost.CardLabel">
                             @foreach (var card in b.Cards)
                             {
                                 <option value="@card.Label">@card.Label</option>
@@ -903,7 +905,7 @@
                             <span>Količina</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseQuantity" name="quantity" min="0" step="0.01" placeholder="0.00" />
+                                <input type="number" id="expenseQuantity" name="NewCost.Quantity" min="0" step="0.01" placeholder="0.00" />
 
                                 <span>L</span>
                             </div>
@@ -913,7 +915,7 @@
                             <span>Cena po litru</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseUnitPrice" name="unitPrice" min="0" step="0.001" placeholder="0.000" />
+                                <input type="number" id="expenseUnitPrice" name="NewCost.UnitPrice" min="0" step="0.001" placeholder="0.000" />
 
                                 <span>/L</span>
                             </div>
@@ -923,7 +925,7 @@
                             <span>Kilometraža vozila</span>
 
                             <div class="finance-money-input">
-                                <input type="number" id="expenseOdometer" name="odometerKm" min="0" placeholder="684320" />
+                                <input type="number" id="expenseOdometer" name="NewCost.OdometerKm" min="0" placeholder="684320" />
 
                                 <span>km</span>
                             </div>
@@ -931,7 +933,7 @@
 
                         <label class="finance-field">
                             <span>Vozilo</span>
-                            <select id="expenseVehicle" name="vehicleId">
+                            <select id="expenseVehicle" name="NewCost.VehicleId">
                                 <option value="">Vozilo ture</option>
                                 @foreach (var option in b.VehicleOptions)
                                 {
@@ -947,7 +949,7 @@
                 <label class="finance-field finance-field-block">
                     <span>Napomena</span>
 
-                    <textarea rows="3" id="expenseNotes" name="notes" placeholder="Dodatna napomena uz trošak..."></textarea>
+                    <textarea rows="3" id="expenseNotes" name="NewCost.Notes" placeholder="Dodatna napomena uz trošak..."></textarea>
                 </label>
 
                 <div class="finance-upload">
@@ -965,7 +967,7 @@
                     <button type="button" class="finance-btn finance-btn-small pm-btn" id="expenseReceiptButton">
                         Izaberi fajl
                     </button>
-                    <input type="file" id="expenseReceipt" name="receipt" accept=".pdf,.jpg,.jpeg,.png" hidden />
+                    <input type="file" id="expenseReceipt" name="NewCost.Receipt" accept=".pdf,.jpg,.jpeg,.png" hidden />
                 </div>
 
                 <div class="finance-modal-footer">

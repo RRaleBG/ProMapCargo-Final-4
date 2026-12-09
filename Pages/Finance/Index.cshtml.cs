@@ -1,18 +1,88 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Pages.Finance;
 
 /// <summary>
 /// Finansije: the server renders the counters, the active and the previous trip, the fuel card,
 /// the balance and the cost ledger (FinanceQueries.BoardAsync), in the driver's view or, with
-/// ?mode=dispatch, for all drivers. The page script only filters the ledger, runs the
-/// "Novi trošak" form and sends approve/reject; handler Export downloads the ledger as CSV.
+/// ?mode=dispatch, for all drivers. Everything goes through this model: "Novi trošak" is a form
+/// posted to handler Cost (with the receipt), Odobri / Odbij to handler Review, the ledger as CSV
+/// from handler Export; after a change the page is rendered again with a message. The page
+/// script only opens the form, shows the fuel fields and filters the ledger.
 /// </summary>
-public sealed class IndexModel(FinanceQueries finance) : PageModel
+public sealed class IndexModel(FinanceQueries finance, IFinanceService costs) : PageModel
 {
     public FinanceBoard Board { get; private set; } = null!;
+
+    /// <summary>"Novi trošak": the fields of CostForm, the date as typed (Belgrade time).</summary>
+    [BindProperty]
+    public CostForm NewCost { get; set; } = new();
+
+    [BindProperty]
+    public string? NewCostAt { get; set; }
+
+    public async Task<IActionResult> OnPostCostAsync(string? mode, Guid? driverId, CancellationToken ct)
+    {
+        try
+        {
+            NewCost.IncurredAt = LocalTime(NewCostAt);
+            if (!string.Equals(NewCost.Category, "Fuel", StringComparison.OrdinalIgnoreCase))
+            {
+                (NewCost.Quantity, NewCost.UnitPrice, NewCost.OdometerKm, NewCost.VehicleId) = (null, null, null, null);
+            }
+
+            if (string.Equals(NewCost.PaymentMethod, "cash", StringComparison.OrdinalIgnoreCase))
+            {
+                NewCost.CardLabel = null;
+            }
+
+            await costs.AddCostAsync(NewCost, ct);
+            TempData["Toast.Success"] = "Trošak je sačuvan.";
+        }
+        catch (Exception ex) when (ex is ValidationException or PermissionDeniedException or NotFoundException)
+        {
+            TempData["Toast.Error"] = $"Trošak nije sačuvan: {ex.Message}";
+        }
+
+        return RedirectToPage(new { mode, driverId });
+    }
+
+    /// <summary>Odobri / Odbij of a cost in the ledger or the "Za proveru" list.</summary>
+    public async Task<IActionResult> OnPostReviewAsync(Guid id, string status, string? mode, Guid? driverId, CancellationToken ct)
+    {
+        try
+        {
+            await costs.SetStatusAsync(id, new CostStatusRequest(status), ct);
+            TempData["Toast.Success"] = status == "Approved" ? "Trošak je odobren." : status == "Rejected" ? "Trošak je odbijen." : "Status troška je promenjen.";
+        }
+        catch (PermissionDeniedException)
+        {
+            TempData["Toast.Error"] = "Odobravanje troškova je dozvoljeno dispečeru, knjigovođi i administratoru.";
+        }
+        catch (Exception ex) when (ex is ValidationException or NotFoundException)
+        {
+            TempData["Toast.Error"] = $"Status troška nije promenjen: {ex.Message}";
+        }
+
+        return RedirectToPage(new { mode, driverId });
+    }
+
+    // The date field is in Belgrade time (the company's), whatever the server's own time zone.
+    private static DateTimeOffset? LocalTime(string? value)
+    {
+        if (!DateTime.TryParseExact(value, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        {
+            return null;
+        }
+
+        var belgrade = DisplayFormat.Local(DateTimeOffset.UtcNow).Offset;
+        var at = new DateTimeOffset(local, DisplayFormat.Local(new DateTimeOffset(local, belgrade)).Offset);
+        return at > DateTimeOffset.UtcNow ? DateTimeOffset.UtcNow : at;
+    }
 
     public async Task OnGetAsync(string? mode, CancellationToken ct, Guid? driverId = null)
     {

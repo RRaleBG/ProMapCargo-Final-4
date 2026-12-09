@@ -48,15 +48,20 @@
         <p>@a.Advice</p>
     </div>
 
-    <div class="pm-alert-detail-actions">
+    <form method="post" asp-page="/Alerts/Index" asp-page-handler="Status" asp-route-id="@a.Id" class="pm-alert-detail-actions" data-alert-status-form>
+        @* The list's filters go along (filled by the page script), so the page comes back the same. *@
+        <input type="hidden" name="status" />
+        <input type="hidden" name="severity" />
+        <input type="hidden" name="category" />
+        <input type="hidden" name="q" />
         @foreach (var action in a.Actions)
         {
-            <button type="button" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" data-alert-status="@action.Status" data-alert-hours="@action.Hours">@action.Label</button>
+            <button type="submit" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" name="newStatus" value="@action.Status" formaction="@Url.Page("/Alerts/Index", "Status", new { id = a.Id, hours = action.Hours })">@action.Label</button>
         }
         @if (a.ModuleUrl is not null)
         {
             <a class="pm-alert-detail-btn pm-btn" href="@a.ModuleUrl">Otvori modul</a>
         }
-    </div>
+    </form>
 
 </div>

@@ -1,14 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ProMapCargo.Api.Services;
+using ProMapCargo.Api.Services.Dispatch;
 
 namespace ProMapCargo.Api.Pages.Alerts;
 
 /// <summary>
 /// Upozorenja: the server renders the counters, the list and the chosen alert's panel
 /// (AlertQueries.BoardAsync). The page script only filters the rows, asks for the panel of
-/// another alert (handler Panel) and sends the status buttons to /api/alerts.
+/// another alert (handler Panel); the panel's status buttons post to handler Status.
 /// </summary>
-public sealed class IndexModel(AlertQueries alerts) : PageModel
+public sealed class IndexModel(AlertQueries alerts, IAlertService service, ICurrentUserContext current) : PageModel
 {
     public AlertBoard Board { get; private set; } = null!;
 
@@ -36,6 +38,45 @@ public sealed class IndexModel(AlertQueries alerts) : PageModel
         var board = await alerts.BoardAsync(ct);
         var chosen = board.Rows.FirstOrDefault(x => x.Id == id);
         return chosen is null ? NotFound() : Partial("_AlertPanel", chosen);
+    }
+
+    /// <summary>
+    /// A status button of the panel (Potvrdi, Odloži, Reši, Ponovo otvori). The same rule as the API:
+    /// alerts.manage, dispatch.manage or compliance.manage. Comes back to the same alert and filters.
+    /// </summary>
+    public async Task<IActionResult> OnPostStatusAsync(Guid id, string newStatus, int? hours, string? status, string? severity, string? category, string? q, CancellationToken ct)
+    {
+        if (!(current.Can("alerts.manage") || current.Can("dispatch.manage") || current.Can("compliance.manage")))
+        {
+            TempData["Toast.Error"] = "Status upozorenja menja dispečer ili administrator.";
+        }
+        else
+        {
+            try
+            {
+                await service.SetStatusAsync(id, new AlertStatusRequest(newStatus, hours), ct);
+                TempData["Toast.Success"] = newStatus switch
+                {
+                    "Acknowledged" => "Upozorenje je potvrđeno.",
+                    "Snoozed" => "Upozorenje je odloženo.",
+                    "Resolved" => "Upozorenje je rešeno.",
+                    _ => "Upozorenje je ponovo otvoreno.",
+                };
+            }
+            catch (Exception ex) when (ex is ValidationException or NotFoundException)
+            {
+                TempData["Toast.Error"] = ex.Message;
+            }
+        }
+
+        return RedirectToPage(new
+        {
+            alert = id,
+            status = string.IsNullOrEmpty(status) ? null : status,
+            severity = string.IsNullOrEmpty(severity) ? null : severity,
+            category = string.IsNullOrEmpty(category) ? null : category,
+            q = string.IsNullOrWhiteSpace(q) ? null : q.Trim(),
+        });
     }
 
     /// <summary>Whether the list shows the row with the filters the page opens with (the script filters the same way afterwards).</summary>
