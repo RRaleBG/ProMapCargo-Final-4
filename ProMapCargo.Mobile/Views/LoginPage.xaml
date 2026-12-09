@@ -18,9 +18,9 @@
     <Grid>
         <Grid.Background>
             <RadialGradientBrush Center="0.5,0.12" Radius="1">
-                <GradientStop Offset="0" Color="#0A2A23" />
-                <GradientStop Offset="0.5" Color="#031712" />
-                <GradientStop Offset="1" Color="#010D0B" />
+                <GradientStop Offset="0" Color="{StaticResource SurfaceOverlay}" />
+                <GradientStop Offset="0.5" Color="{StaticResource SurfaceBase}" />
+                <GradientStop Offset="1" Color="{StaticResource PrimaryDark}" />
             </RadialGradientBrush>
         </Grid.Background>
 

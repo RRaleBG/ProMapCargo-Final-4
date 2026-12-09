@@ -44,6 +44,17 @@ public sealed class AppUpdateService(ApiClient apiClient, IMobileNotifier notifi
             return;
         }
 
+#if PLAY_STORE
+        // Google Play updates the app itself; "Proveri ažuriranje" opens the app's Play page.
+        if (userAsked)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => Launcher.Default.OpenAsync(
+                new Uri($"https://play.google.com/store/apps/details?id={AppInfo.Current.PackageName}"))).ConfigureAwait(false);
+        }
+
+        return;
+#endif
+
         if (!await gate.WaitAsync(0).ConfigureAwait(false))
         {
             return;

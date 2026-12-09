@@ -4,12 +4,15 @@
 #   pwsh Tools/release/build-release.ps1                    # APK in ProMapCargo.Mobile/bin/release-publish
 #   pwsh Tools/release/build-release.ps1 -Install           # also install via adb
 #   pwsh Tools/release/build-release.ps1 -Version 1.1 -Build 2
-#   pwsh Tools/release/build-release.ps1 -Aab               # .aab for Google Play
+#   pwsh Tools/release/build-release.ps1 -Aab -Build 35 -ServerUrl https://server.example
+#                                                           # .aab for Google Play (implies -PlayStore)
+#   pwsh Tools/release/build-release.ps1 -PlayStore -ServerUrl https://... -Install
+#                                                           # the Play variant as an APK, to test it on a phone
 #   pwsh Tools/release/build-release.ps1 -Version 1.1 -Build 2 -Publish -Notes "Šta je novo"
 #                                                           # the server offers it to the phones
 #
-# The password is asked for and only passed to this build through an environment
-# variable; it is not stored anywhere.
+# The password is decrypted only for this build and passed via a restricted temporary
+# file (the Android AAB signer does not support the env: MSBuild password prefix).
 param(
     [string]$KeystorePath = (Join-Path $env:USERPROFILE ".promap\promapcargo-release.keystore"),
     [string]$Version,
@@ -20,10 +23,24 @@ param(
     # Copies the APK to app-releases/ on this server: the phones see the new version
     # (api/mobile/app/latest) and offer the update. -Build must be higher than the installed one.
     [switch]$Publish,
-    [string]$Notes
+    [string]$Notes,
+    # Google Play variant: no self-update from the company server (Play forbids it) and
+    # -ServerUrl, the public HTTPS address of the API, as the app's default server.
+    [switch]$PlayStore,
+    [string]$ServerUrl
 )
 
 $ErrorActionPreference = "Stop"
+# An app bundle only ever goes to Google Play.
+if ($Aab) { $PlayStore = [switch]::new($true) }
+if ($PlayStore) {
+    if (-not $ServerUrl -or -not $ServerUrl.StartsWith("https://")) {
+        throw "Play verzija traži javnu HTTPS adresu servera: -ServerUrl https://..."
+    }
+    if ($Publish) {
+        throw "-Publish je za ažuriranje sa firminog servera; Play verziju ažurira Google Play."
+    }
+}
 if (-not (Test-Path $KeystorePath)) {
     throw "Ključ ne postoji ($KeystorePath). Prvo: pwsh Tools/release/create-signing-key.ps1"
 }
@@ -41,22 +58,44 @@ $secure = if (Test-Path $passwordFile) {
     Read-Host "Lozinka ključa" -AsSecureString
 }
 # The incremental Release build keeps the generated AndroidManifest, so a -Version or
-# -Build passed on the command line would be ignored: start those builds clean.
-if ($Version -or $Build) {
-    Remove-Item -Recurse -Force (Join-Path $repo "ProMapCargo.Mobile/obj/Release") -ErrorAction SilentlyContinue
+# -Build and a switch between the Play and the company variant would be ignored:
+# every release build starts clean.
+$releaseIntermediate = [IO.Path]::GetFullPath((Join-Path $repo "ProMapCargo.Mobile/obj/device-release"))
+if (-not $releaseIntermediate.StartsWith(([string]$repo + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Release intermediate directory must be inside the repository."
 }
+Remove-Item -LiteralPath $releaseIntermediate -Recurse -Force -ErrorAction SilentlyContinue
 
-$env:PROMAP_KEYSTORE_PASS = [System.Net.NetworkCredential]::new("", $secure).Password
+$signingDirectory = Join-Path ([IO.Path]::GetTempPath()) ("promap-signing-" + [Guid]::NewGuid().ToString('N'))
+$signingPasswordFile = Join-Path $signingDirectory 'password.txt'
+$signingKeyPasswordFile = Join-Path $signingDirectory 'key-password.txt'
 try {
+    New-Item -ItemType Directory -Path $signingDirectory | Out-Null
+    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true, $false)
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
+        $sid, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    Set-Acl -LiteralPath $signingDirectory -AclObject $acl
+    [IO.File]::WriteAllText($signingPasswordFile,
+        [System.Net.NetworkCredential]::new("", $secure).Password, [Text.UTF8Encoding]::new($false))
+    # apksigner consumes successive lines when both passwords name the same file.
+    # Separate files also work with jarsigner for AAB packages.
+    Copy-Item -LiteralPath $signingPasswordFile -Destination $signingKeyPasswordFile
     $arguments = @("publish", $project, "-f", "net10.0-android", "-c", "Release", "-nologo", "-v", "q",
-        "-p:AndroidPackageFormat=$(if ($Aab) { 'aab' } else { 'apk' })", "-p:PromapKeystore=$KeystorePath", "-o", $output)
+        "-m:1", "-nr:false", "-p:UseSharedCompilation=false", "-p:PromapDeviceRelease=true",
+        "-p:AndroidPackageFormat=$(if ($Aab) { 'aab' } else { 'apk' })", "-p:PromapKeystore=$KeystorePath",
+        "-p:AndroidSigningStorePass=file:$signingPasswordFile", "-p:AndroidSigningKeyPass=file:$signingKeyPasswordFile", "-o", $output)
     if ($Version) { $arguments += "-p:ApplicationDisplayVersion=$Version" }
     if ($Build) { $arguments += "-p:ApplicationVersion=$Build" }
+    if ($PlayStore) { $arguments += "-p:PlayStore=true", "-p:DefaultApiBaseUrl=$ServerUrl" }
     dotnet @arguments
     if ($LASTEXITCODE -ne 0) { throw "Build nije uspeo." }
 }
 finally {
-    Remove-Item Env:PROMAP_KEYSTORE_PASS -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $signingPasswordFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $signingKeyPasswordFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $signingDirectory -Force -ErrorAction SilentlyContinue
 }
 
 $apk = Get-ChildItem $output -Filter "*-Signed.$(if ($Aab) { 'aab' } else { 'apk' })" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -87,5 +126,6 @@ if ($Install -and -not $Aab) {
         Write-Host "Instalacija nije uspela. Ako piše INSTALL_FAILED_UPDATE_INCOMPATIBLE, na uređaju je" -ForegroundColor Yellow
         Write-Host "verzija potpisana drugim (debug) ključem: deinstalirajte je jednom, pa ponovite." -ForegroundColor Yellow
         Write-Host "Pažnja: deinstalacija briše preuzete mape i pakete na uređaju." -ForegroundColor Yellow
+        throw "Instalacija APK-a nije uspela; postojeća aplikacija nije obrisana."
     }
 }

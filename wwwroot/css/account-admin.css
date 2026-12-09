@@ -54,7 +54,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #082c25;
+  background: var(--pm-surface-strong);
   padding: 14px 16px;
   color: var(--pm-text-muted);
   font-size: 11px;
@@ -290,9 +290,9 @@
 /* "Novi korisnik" dialog */
 [data-module="account-admin"] .pm-admin-dialog {
   width: min(860px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid rgba(16, 185, 129, .25);
-  border-radius: 18px; background: linear-gradient(180deg, #0b2420, #071714); color: inherit; box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+  border-radius: 18px; background: linear-gradient(180deg, var(--pm-surface), var(--pm-chrome)); color: inherit; box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
 }
-[data-module="account-admin"] .pm-admin-dialog::backdrop { background: rgba(1, 8, 7, .72); backdrop-filter: blur(4px); }
+[data-module="account-admin"] .pm-admin-dialog::backdrop { background: rgba(var(--pm-bg-deep-rgb), .72); backdrop-filter: blur(4px); }
 [data-module="account-admin"] .pm-admin-dialog[open] { animation: pm-admin-rise .18s ease-out; }
 @keyframes pm-admin-rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 [data-module="account-admin"] .pm-admin-dialog form { padding: 22px 24px 20px; border: 0; background: none; margin: 0; }

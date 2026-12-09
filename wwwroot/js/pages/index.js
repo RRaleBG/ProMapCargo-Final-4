@@ -44,6 +44,8 @@
         });
     }
 
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (!reduceMotion.matches) document.querySelector('.pm-home-experience')?.classList.add('home-motion');
     const revealElements = document.querySelectorAll(".pm-reveal");
 
     if ("IntersectionObserver" in window) {
@@ -80,6 +82,7 @@
         let activeIndex = 0;
 
         setInterval(() => {
+            if (document.hidden || reduceMotion.matches) return;
             engineNodes.forEach(node => {
                 node.classList.remove("active");
             });
@@ -89,27 +92,7 @@
         }, 1800);
     }
 
-    const heroVisual = document.querySelector(".pm-hero-visual");
-    const prefersReducedMotion =
-        window.matchMedia &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const hasTouch =
-        "ontouchstart" in window ||
-        navigator.maxTouchPoints > 0;
-
-    if (heroVisual && !prefersReducedMotion && !hasTouch) {
-        heroVisual.addEventListener("mousemove", event => {
-            const rect = heroVisual.getBoundingClientRect();
-            const x = (event.clientX - rect.left) / rect.width - 0.5;
-            const y = (event.clientY - rect.top) / rect.height - 0.5;
-
-            heroVisual.style.transform = `perspective(1000px) rotateY(${x * 2}deg) rotateX(${y * -2}deg)`;
-        });
-
-        heroVisual.addEventListener("mouseleave", () => {
-            heroVisual.style.transform = "";
-        });
-    }
+    const prefersReducedMotion = reduceMotion.matches;
 
     document.querySelectorAll('a[href^="#"]').forEach(link => {
         link.addEventListener("click", event => {

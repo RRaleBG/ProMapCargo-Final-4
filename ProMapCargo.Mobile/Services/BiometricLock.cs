@@ -1,150 +1,223 @@
 namespace ProMapCargo.Mobile.Services;
 
-/// <summary>
-/// Unlock of the app with the fingerprint, the face or the phone's PIN (M8, Podešavanja ·
-/// "Otključavanje otiskom prsta"): when the app opens signed in and when it comes back after
-/// 2 minutes or more in the background. A full-screen lock page stays until the phone confirms
-/// the owner; the driver's data (trip, messages, costs) is not shown to whoever picks up the phone.
-/// </summary>
+/// <summary>App-only lock after two idle minutes, suspended while route guidance runs.</summary>
 public static class BiometricLock
 {
-    private static readonly TimeSpan Away = TimeSpan.FromMinutes(2);
-    private static DateTimeOffset? sleptAt;
+    private static readonly IdleLockPolicy idle = new(Environment.TickCount64);
+    private static Func<bool> signedIn = () => false;
+    private static IDispatcherTimer? timer;
     private static bool locking;
+    private static bool navigationActive;
+
+    public static bool NavigationActive
+    {
+        get => navigationActive;
+        set
+        {
+            if (navigationActive == value) return;
+            navigationActive = value;
+            idle.Reset(Environment.TickCount64);
+            AppSettings.ApplyKeepScreenOn();
+        }
+    }
 
     public static bool IsAvailable
     {
         get
         {
 #if ANDROID
-            if (Platform.CurrentActivity is not { } activity) return false;
-            return AndroidX.Biometric.BiometricManager.From(activity).CanAuthenticate(Authenticators) == AndroidX.Biometric.BiometricManager.BiometricSuccess;
+            return Platform.CurrentActivity is { } activity &&
+                AndroidX.Biometric.BiometricManager.From(activity).CanAuthenticate(Authenticators) ==
+                AndroidX.Biometric.BiometricManager.BiometricSuccess;
 #else
             return false;
 #endif
         }
     }
 
-    public static void Sleep() => sleptAt = DateTimeOffset.UtcNow;
+    public static void Start(Func<bool> isSignedIn, IDispatcher dispatcher)
+    {
+        signedIn = isSignedIn;
+        idle.Reset(Environment.TickCount64);
+        if (timer is not null) return;
+        timer = dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        timer.Tick += (_, _) => SafeUi.Run(() => LockIfNeededAsync(false));
+        timer.Start();
+    }
 
-    /// <summary>On start (signed in) and on resume after 2 minutes away, when the setting is on.</summary>
+    // Check the expired deadline BEFORE recording a new tap, including the first tap after resume.
+    public static void UserInteraction()
+    {
+        if (locking || !AppLifecycle.InForeground) return;
+        if (IsDue()) SafeUi.Run(() => LockIfNeededAsync(false));
+        else idle.Reset(Environment.TickCount64);
+    }
+
+    private static bool IsDue() => idle.IsDue(Environment.TickCount64,
+        AppSettings.BiometricLock, signedIn(), NavigationActive);
+
     public static Task LockIfNeededAsync(bool starting)
     {
-        if (!AppSettings.BiometricLock || locking || !IsAvailable)
-        {
+        var due = starting
+            ? AppSettings.BiometricLock && signedIn() && !NavigationActive
+            : IsDue();
+        if (locking || !AppLifecycle.InForeground || !due || !IsAvailable)
             return Task.CompletedTask;
-        }
-
-        if (!starting && (sleptAt is not { } at || DateTimeOffset.UtcNow - at < Away))
-        {
-            return Task.CompletedTask;
-        }
-
         return LockAsync();
     }
 
     private static async Task LockAsync()
     {
-        if (Application.Current?.Windows.FirstOrDefault()?.Page is not { } root)
-        {
-            return;
-        }
-
+        if (Application.Current?.Windows.FirstOrDefault()?.Page is not { } root) return;
         locking = true;
         var page = new LockPage();
+        var unlocked = false;
         try
         {
             await root.Navigation.PushModalAsync(page, false);
-            while (!await AuthenticateAsync())
+            // Some recreated Android handlers miss Loaded; native host readiness below still
+            // guards the prompt. Never leave the retry button disabled waiting for that event.
+            await Task.WhenAny(page.Ready, Task.Delay(1500));
+            do
             {
-                await page.WaitForRetryAsync();
-            }
+                page.SetBusy(true);
+                unlocked = await AuthenticateAsync(page.ShowMessage);
+                page.SetBusy(false);
+                if (!unlocked) await page.WaitForRetryAsync();
+            } while (!unlocked);
+            await root.Navigation.PopModalAsync(false);
         }
         finally
         {
-            locking = false;
-            if (root.Navigation.ModalStack.Contains(page))
+            // Never dismiss the privacy screen on an exception or an unsuccessful attempt.
+            if (unlocked || !root.Navigation.ModalStack.Contains(page))
             {
-                await root.Navigation.PopModalAsync(false);
+                idle.Reset(Environment.TickCount64);
+                locking = false;
             }
         }
     }
 
-    public static Task<bool> AuthenticateAsync()
+    private static async Task<bool> AuthenticateAsync(Action<string> showMessage)
     {
 #if ANDROID
-        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        MainThread.BeginInvokeOnMainThread(() =>
+        // A modal push and OnResume can still be inside FragmentManager transactions.
+        // Yield to Android, and do not submit a prompt while the host is paused/state-saved.
+        await Task.Delay(200);
+        if (Platform.CurrentActivity is not MainActivity activity || !activity.IsResumed ||
+            activity.IsFinishing || activity.SupportFragmentManager.IsStateSaved)
         {
-            if (Platform.CurrentActivity is not AndroidX.Fragment.App.FragmentActivity activity)
-            {
-                result.TrySetResult(true);
-                return;
-            }
+            showMessage("Vratite se u aplikaciju i dodirnite Otključaj.");
+            return false;
+        }
 
-            var prompt = new AndroidX.Biometric.BiometricPrompt(activity, AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity)!, new Callback(result));
+        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        AndroidX.Biometric.BiometricPrompt? prompt = null;
+        Callback? callback = null;
+        try
+        {
+            // Keep both managed wrappers alive until the native callback completes.
+            callback = new Callback(result, showMessage);
+            prompt = new AndroidX.Biometric.BiometricPrompt(activity,
+                AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity)!, callback);
             var builder = new AndroidX.Biometric.BiometricPrompt.PromptInfo.Builder()
                 .SetTitle("ProMap Cargo")
-                .SetSubtitle("Otključajte aplikaciju")
+                .SetSubtitle("Potvrdite identitet za nastavak")
                 .SetAllowedAuthenticators(Authenticators);
-            if (!OperatingSystem.IsAndroidVersionAtLeast(30))
-            {
-                builder.SetNegativeButtonText("Otkaži");
-            }
-
+            if (!OperatingSystem.IsAndroidVersionAtLeast(30)) builder.SetNegativeButtonText("Otkaži");
+            showMessage("Potvrdite otisak prsta ili PIN u sistemskom dijalogu.");
             prompt.Authenticate(builder.Build());
-        });
-        return result.Task;
+            return await result.Task.WaitAsync(TimeSpan.FromSeconds(45));
+        }
+        catch (TimeoutException)
+        {
+            prompt?.CancelAuthentication();
+            showMessage("Provera je istekla. Dodirnite Otključaj za novi pokušaj.");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Biometric unlock failed: {ex}");
+            showMessage("Provera nije pokrenuta. Dodirnite Otključaj da pokušate ponovo.");
+            return false;
+        }
+        finally
+        {
+            // Late native callbacks from an expired attempt must not change the next attempt.
+            result.TrySetResult(false);
+            prompt?.Dispose();
+            callback?.Dispose();
+        }
 #else
-        return Task.FromResult(true);
+        await Task.CompletedTask;
+        return false;
 #endif
     }
 
 #if ANDROID
-    // Fingerprint or face; from Android 11 also the phone's PIN / pattern.
     private static int Authenticators => OperatingSystem.IsAndroidVersionAtLeast(30)
-        ? AndroidX.Biometric.BiometricManager.Authenticators.BiometricWeak | AndroidX.Biometric.BiometricManager.Authenticators.DeviceCredential
-        : AndroidX.Biometric.BiometricManager.Authenticators.BiometricWeak;
+        ? AndroidX.Biometric.BiometricManager.Authenticators.BiometricStrong | AndroidX.Biometric.BiometricManager.Authenticators.DeviceCredential
+        : AndroidX.Biometric.BiometricManager.Authenticators.BiometricStrong;
 
-    private sealed class Callback(TaskCompletionSource<bool> result) : AndroidX.Biometric.BiometricPrompt.AuthenticationCallback
+    private sealed class Callback(TaskCompletionSource<bool> result, Action<string> showMessage)
+        : AndroidX.Biometric.BiometricPrompt.AuthenticationCallback
     {
-        public override void OnAuthenticationSucceeded(AndroidX.Biometric.BiometricPrompt.AuthenticationResult result1) => result.TrySetResult(true);
-
-        public override void OnAuthenticationError(int errorCode, Java.Lang.ICharSequence errString) => result.TrySetResult(false);
+        public override void OnAuthenticationSucceeded(AndroidX.Biometric.BiometricPrompt.AuthenticationResult value)
+            => result.TrySetResult(true);
+        public override void OnAuthenticationFailed()
+        {
+            if (!result.Task.IsCompleted) showMessage("Otisak nije prepoznat. Pokušajte ponovo u sistemskom dijalogu.");
+        }
+        public override void OnAuthenticationError(int code, Java.Lang.ICharSequence message)
+        {
+            if (result.Task.IsCompleted) return;
+            showMessage(message.ToString());
+            result.TrySetResult(false);
+        }
     }
 #endif
 
-    /// <summary>The page behind the prompt: the app's name and "Otključaj" to ask again.</summary>
     private sealed class LockPage : ContentPage
     {
+        private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private TaskCompletionSource retry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly Label status = new() { HorizontalTextAlignment = TextAlignment.Center, TextColor = Color.FromArgb("#9BAEAD"), FontSize = 14 };
+        private readonly Button button = new() { Text = "Otključaj", IsEnabled = false, BackgroundColor = Color.FromArgb("#34D399"), TextColor = Color.FromArgb("#080F12"), CornerRadius = 18, HeightRequest = 56 };
+        public Task Ready => ready.Task;
 
         public LockPage()
         {
             Shell.SetNavBarIsVisible(this, false);
-            BackgroundColor = Application.Current?.Resources.TryGetValue("SurfaceBase", out var color) == true && color is Color c ? c : Colors.Black;
-            var button = new Button { Text = "Otključaj", HorizontalOptions = LayoutOptions.Center, Padding = new Thickness(32, 12) };
-            button.Clicked += (_, _) => retry.TrySetResult();
+            SetDynamicResource(BackgroundColorProperty, "SurfaceBase");
+            status.SetDynamicResource(Label.TextColorProperty, "TextSecondary");
+            button.SetDynamicResource(Button.TextColorProperty, "BrandOn");
+            button.SetDynamicResource(Button.BackgroundColorProperty, "Brand");
+            Loaded += (_, _) => ready.TrySetResult();
+            button.Clicked += (_, _) => { button.IsEnabled = false; retry.TrySetResult(); };
             Content = new VerticalStackLayout
             {
-                VerticalOptions = LayoutOptions.Center,
-                Spacing = 18,
+                VerticalOptions = LayoutOptions.Center, Padding = new Thickness(32), Spacing = 22,
                 Children =
                 {
-                    new Label { Text = "ProMap Cargo", FontSize = 26, FontAttributes = FontAttributes.Bold, HorizontalOptions = LayoutOptions.Center, TextColor = Colors.White },
-                    new Label { Text = "Aplikacija je zaključana", HorizontalOptions = LayoutOptions.Center, TextColor = Colors.LightGray },
-                    button,
-                },
+                    new Label { Text = "PROMAP / CARGO", CharacterSpacing = 4, FontSize = 12, TextColor = Color.FromArgb("#34D399"), HorizontalTextAlignment = TextAlignment.Center },
+                    new Label { Text = "Dobro došli nazad.", FontSize = 30, FontAttributes = FontAttributes.Bold, TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center },
+                    new Label { Text = "Otključajte aplikaciju za bezbedan nastavak.", TextColor = Colors.LightGray, HorizontalTextAlignment = TextAlignment.Center },
+                    status, button,
+                }
             };
         }
-
+        public void SetBusy(bool busy)
+        {
+            button.IsEnabled = !busy;
+            button.Text = busy ? "Provera identiteta…" : "Otključaj";
+        }
+        public void ShowMessage(string text) => MainThread.BeginInvokeOnMainThread(() => status.Text = text);
         public async Task WaitForRetryAsync()
         {
             await retry.Task;
-            retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            retry = new(TaskCreationOptions.RunContinuationsAsynchronously);
         }
-
-        // Back does not get around the lock.
         protected override bool OnBackButtonPressed() => true;
     }
 }

@@ -5,7 +5,7 @@
     ViewData["Title"] = "Platforma za kamionski transport";
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sr">
 <head>
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <meta charset="utf-8" />
@@ -15,12 +15,13 @@
     <meta name="theme-color" content="#021512" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tailwind.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />  
+    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/home-3d.css" asp-append-version="true" />
 </head>
 
 <body>
 
-    <div class="pm-page">
+    <div class="pm-page pm-home-experience">
 
         <div class="pm-bg-grid"></div>
         <div class="pm-bg-glow pm-bg-glow-one"></div>
@@ -42,7 +43,7 @@
                     </span>
                 </a>
 
-                <nav class="pm-public-nav">
+                <nav class="pm-public-nav" aria-label="Navigacija početne strane">
                     <a class="pm-public-nav-link" href="#platform">Platforma</a>
                     <a class="pm-public-nav-link" href="#routing">Rutiranje kamiona</a>
                     <a class="pm-public-nav-link" href="#operations">Operacije</a>
@@ -51,7 +52,7 @@
 
                 <div class="pm-public-header-actions">
                     <a class="pm-header-link" href="/dispatch">
-                        Navigation
+                        Navigacija
                     </a>
 
                     <a class="pm-header-link pm-header-link-primary" href="/dispatch">
@@ -96,15 +97,15 @@
                         </div>
 
                         <h1 class="pm-hero-title">
-                            <span class="pm-hero-title-line">Vozite pametnije.</span>
+                            <span class="pm-hero-title-line">Vaš put.</span>
                             <span class="pm-hero-title-line pm-hero-title-accent">
-                                Rutirajte precizno.
+                                Nova dimenzija.
                             </span>
-                            <span class="pm-hero-title-line">Radite bolje.</span>
+                            <span class="pm-hero-title-line">ProMap Cargo.</span>
                         </h1>
 
                         <p class="pm-hero-description">
-                            ProMap Cargo povezuje rutiranje za kamione, upravljanje flotom, GPS navigaciju uživo i transportnu infrastrukturu u jednu operativnu platformu.
+                            Planirajte rute za kamione. Pratite flotu i vodite transport — na webu i telefonu.
                         </p>
 
                         <div class="pm-hero-actions">
@@ -129,7 +130,7 @@
                                         <circle cx="12" cy="9" r="2.5"></circle>
                                     </svg>
                                 </span>
-                                OSM rutiranje
+                                Rute za kamione
                             </div>
 
                             <div class="pm-proof-item">
@@ -141,7 +142,7 @@
                                         <path d="M5 12v7c0 1.7 3.1 3 7 3s7-1.3 7-3v-7"></path>
                                     </svg>
                                 </span>
-                                PostGIS graf
+                                Web + mobilna aplikacija
                             </div>
 
                             <div class="pm-proof-item">
@@ -159,159 +160,14 @@
                         </div>
                     </div>
 
-                    <!-- Animated route visualization -->
-
-                    <div class="pm-hero-visual">
-
-                        <div class="pm-routing-orbit"></div>
-
-                        <div class="pm-routing-panel">
-
-                            <div class="pm-route-topbar">
-
-                                <div class="pm-route-top-title">
-                                    <span class="pm-route-top-icon">
-                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
-                                             stroke="currentColor" stroke-width="2">
-                                            <path d="M3 12h18"></path>
-                                            <path d="M13 6l6 6-6 6"></path>
-                                        </svg>
-                                    </span>
-
-                                    Pametne rute za kamione
-                                </div>
-
-                                <div class="pm-route-live">
-                                    <span class="pm-route-live-dot"></span>
-                                    RUTIRANJE UŽIVO
-                                </div>
-
-                            </div>
-
-                            <div class="pm-route-map">
-
-                                <div class="pm-route-map-grid"></div>
-
-                                <div class="pm-route-river"></div>
-                                <div class="pm-route-river pm-route-river-two"></div>
-
-                                <div class="pm-route-road pm-route-road-1"></div>
-                                <div class="pm-route-road pm-route-road-2"></div>
-                                <div class="pm-route-road pm-route-road-3"></div>
-                                <div class="pm-route-road pm-route-road-4"></div>
-
-                                <svg class="pm-route-svg" viewBox="0 0 610 480" preserveAspectRatio="none">
-
-                                    <defs>
-                                        <linearGradient id="pmRouteGradient" x1="0%" y1="100%" x2="100%" y2="0%">
-                                            <stop offset="0%" stop-color="#10b981"></stop>
-                                            <stop offset="55%" stop-color="#2dd4bf"></stop>
-                                            <stop offset="100%" stop-color="#22d3ee"></stop>
-                                        </linearGradient>
-                                    </defs>
-
-                                    <path class="pm-route-shadow"
-                                          d="M72 366 C145 350 154 318 216 315 C280 312 280 248 333 232 C384 217 389 173 437 145 C474 124 513 100 552 71">
-                                    </path>
-
-                                    <path class="pm-route-line"
-                                          d="M72 366 C145 350 154 318 216 315 C280 312 280 248 333 232 C384 217 389 173 437 145 C474 124 513 100 552 71">
-                                    </path>
-
-                                    <circle class="pm-route-node-glow" cx="72" cy="366" r="15">
-                                    </circle>
-
-                                    <circle class="pm-route-node" cx="72" cy="366" r="6">
-                                    </circle>
-
-                                    <circle class="pm-route-node-glow" cx="216" cy="315" r="13">
-                                    </circle>
-
-                                    <circle class="pm-route-node" cx="216" cy="315" r="5">
-                                    </circle>
-
-                                    <circle class="pm-route-node-glow" cx="333" cy="232" r="14">
-                                    </circle>
-
-                                    <circle class="pm-route-node" cx="333" cy="232" r="5">
-                                    </circle>
-
-                                    <circle class="pm-route-node-glow" cx="437" cy="145" r="13">
-                                    </circle>
-
-                                    <circle class="pm-route-node" cx="437" cy="145" r="5">
-                                    </circle>
-
-                                    <circle class="pm-route-node-glow" cx="552" cy="71" r="15">
-                                    </circle>
-
-                                    <circle class="pm-route-node" cx="552" cy="71" r="6">
-                                    </circle>
-
-                                </svg>
-
-                                <span class="pm-map-pin pm-map-pin-start"></span>
-                                <span class="pm-map-pin pm-map-pin-end"></span>
-
-                                <span class="pm-route-label pm-route-label-start">
-                                    BEOGRAD
-                                </span>
-
-                                <span class="pm-route-label pm-route-label-end">
-                                    NOVI SAD
-                                </span>
-
-                                <div class="pm-truck">
-                                    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         stroke-width="1.9">
-                                        <path d="M3 6h11v10H3z"></path>
-                                        <path d="M14 10h4l3 3v3h-7"></path>
-                                        <circle cx="7" cy="18" r="2"></circle>
-                                        <circle cx="18" cy="18" r="2"></circle>
-                                    </svg>
-                                </div>
-
-                                <div class="pm-route-bottom">
-
-                                    <div class="pm-route-metric">
-                                        <div class="pm-route-metric-label">
-                                            Rastojanje
-                                        </div>
-
-                                        <div class="pm-route-metric-value">
-                                            94,2 <span>km</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="pm-route-metric">
-                                        <div class="pm-route-metric-label">
-                                            Dolazak
-                                        </div>
-
-                                        <div class="pm-route-metric-value">
-                                            01:10 <span>h</span>
-                                        </div>
-                                    </div>
-
-                                    <div class="pm-route-metric">
-                                        <div class="pm-route-metric-label">
-                                            Vozilo
-                                        </div>
-
-                                        <div class="pm-route-metric-value">
-                                            40 t <span>kamion</span>
-                                        </div>
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
+                    <div class="pm-hero-visual pm-world">
+                        <div class="pm-world-heading"><span>01 / VAŠ SLEDEĆI PRAVAC</span><span class="pm-world-dot">PROMAP CARGO</span></div>
+                        <canvas data-cargo-scene role="img" aria-label="3D kamion na izdignutoj putnoj mreži sa logističkim terminalima"></canvas>
+                        <div class="pm-world-caption"><span>Svaki put počinje dobrom rutom.</span><button type="button" data-scene-pause aria-pressed="false">Pauziraj animaciju</button></div>
+                        <div class="pm-world-tag"><span>ZA VELIKE PLANOVE.</span><strong>I još veće kilometre.</strong></div>
                     </div>
-
                 </div>
+                <a class="pm-scroll-cue" href="#platform"><span>Istražite platformu</span><span>↓</span></a>
             </section>
 
             <!-- =================================================
@@ -558,7 +414,7 @@
                             </div>
 
                             <div class="pm-engine-node-title">
-                                Navigation
+                                Navigacija
                             </div>
 
                             <div class="pm-engine-node-text">
@@ -874,6 +730,7 @@
 
     <script src="~/lib/lucide-icons.js" asp-append-version="true" defer></script>
     <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+    <script src="~/js/pages/cargo-scene.js" asp-append-version="true" defer></script>
     <script src="~/js/pages/index.js" asp-append-version="true"></script>
 </body>
 

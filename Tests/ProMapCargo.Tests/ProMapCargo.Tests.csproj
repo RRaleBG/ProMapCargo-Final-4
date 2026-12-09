@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ProMapCargo.Api.csproj" />
+    <Compile Include="..\..\ProMapCargo.Mobile\Services\IdleLockPolicy.cs" Link="Mobile\IdleLockPolicy.cs" />
   </ItemGroup>
 </Project>

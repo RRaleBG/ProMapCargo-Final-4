@@ -52,18 +52,30 @@
        Application Background
        ========================================================= */
 
-    --pm-bg: radial-gradient( circle at 15% 20%, rgba(16, 185, 129, 0.075), transparent 28% ), radial-gradient( circle at 82% 15%, rgba(45, 212, 191, 0.045), transparent 25% ), linear-gradient( 135deg, #010d0b 0%, #021512 42%, #031d18 100% );
-    --pm-bg-deep: #010d0b;
-    --pm-bg-soft: #031c18;
+    --pm-bg: linear-gradient(135deg, #080f12 0%, #0b171b 100%);
+    /* Shared with MAUI Colors.xaml. RGB channels retain translucency in overlays. */
+    --pm-bg-deep-rgb: 8, 15, 18;
+    --pm-chrome-rgb: 11, 23, 27;
+    --pm-surface-rgb: 16, 33, 38;
+    --pm-surface-strong-rgb: 23, 43, 49;
+    --pm-surface-hover-rgb: 30, 52, 59;
+    --pm-chrome: #0b171b;
+    --pm-field: #0b171b;
+    --pm-field-border: #58757b;
+    --pm-text-primary: var(--pm-text);
+    --pm-text-secondary: var(--pm-text-muted);
+    --pm-text-tertiary: var(--pm-text-dim);
+    --pm-bg-deep: #080f12;
+    --pm-bg-soft: #0b171b;
     /* =========================================================
        Surfaces
        ========================================================= */
 
-    --pm-surface: rgba(4, 31, 26, 0.78);
-    --pm-surface-strong: rgba(5, 39, 32, 0.88);
-    --pm-surface-soft: rgba(7, 52, 43, 0.58);
-    --pm-surface-hover: rgba(12, 70, 57, 0.72);
-    --pm-surface-solid: #061b17;
+    --pm-surface: #102126;
+    --pm-surface-strong: #172b31;
+    --pm-surface-soft: #0e1c21;
+    --pm-surface-hover: #1e343b;
+    --pm-surface-solid: #102126;
     /* =========================================================
        Brand / Emerald
        ========================================================= */
@@ -85,17 +97,17 @@
        Text
        ========================================================= */
 
-    --pm-text: #f0fdf8;
-    --pm-text-soft: #d1fae5;
-    --pm-text-muted: #8eb8aa;
-    --pm-text-dim: #638b80;
+    --pm-text: #eaf3f1;
+    --pm-text-soft: #c8d7d5;
+    --pm-text-muted: #9baead;
+    --pm-text-dim: #8fa3a2;
     /* =========================================================
        Borders
        ========================================================= */
 
-    --pm-border: rgba(79, 209, 169, 0.14);
-    --pm-border-strong: rgba(45, 212, 191, 0.30);
-    --pm-border-subtle: rgba(255, 255, 255, 0.055);
+    --pm-border: rgba(155, 174, 173, 0.20);
+    --pm-border-strong: #58757b;
+    --pm-border-subtle: rgba(155, 174, 173, 0.12);
     --pm-border-soft: var(--pm-border-subtle);
     /* =========================================================
        Semantic Colors
@@ -145,7 +157,7 @@
     --pm-shadow-md: 0 16px 45px rgba(0, 0, 0, 0.22);
     --pm-shadow: var(--pm-shadow-md);
     --pm-shadow-soft: var(--pm-shadow-sm);
-    --pm-shadow-glow: 0 0 35px rgba(16, 185, 129, 0.09);
+    --pm-shadow-glow: 0 0 30px rgba(0, 0, 0, 0.12);
     /* =========================================================
        Effects
        ========================================================= */

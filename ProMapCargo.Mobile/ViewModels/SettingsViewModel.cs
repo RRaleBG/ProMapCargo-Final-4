@@ -156,7 +156,7 @@ public sealed class SettingsViewModel : ViewModelBase
     }
 
     public string BiometricLockDetail => Services.BiometricLock.IsAvailable
-        ? "Pri otvaranju i posle 2 minuta van aplikacije traži otisak prsta, lice ili PIN telefona."
+        ? "Pri pokretanju i posle 2 minuta neaktivnosti traži otisak prsta ili PIN telefona. Ne zaključava se dok navigacija radi."
         : "Na telefonu nije podešen otisak prsta ni zaključavanje ekrana.";
 
     public IReadOnlyList<string> Languages { get; } = ["Srpski", "English"];

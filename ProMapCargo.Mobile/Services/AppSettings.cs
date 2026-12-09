@@ -8,11 +8,21 @@ public static class AppSettings
     private const string VoiceGuidanceKey = "settings.voice_guidance";
     private const string MapThemeKey = "settings.map_theme";
     private const string BiometricLockKey = "settings.biometric_lock";
+    private const string DefaultsMigrationKey = "settings.defaults.migrated.v1";
 
-    /// <summary>The app asks for the fingerprint (or the phone's PIN) when it opens and after 2 minutes away.</summary>
+    public static void ApplySafeDefaultsForExistingInstalls()
+    {
+        if (Preferences.Default.Get(DefaultsMigrationKey, false)) return;
+
+        Preferences.Default.Set(KeepScreenOnKey, false);
+        Preferences.Default.Set(BiometricLockKey, true);
+        Preferences.Default.Set(DefaultsMigrationKey, true);
+    }
+
+    /// <summary>Lock after two idle minutes, except during route guidance.</summary>
     public static bool BiometricLock
     {
-        get => Preferences.Default.Get(BiometricLockKey, false);
+        get => Preferences.Default.Get(BiometricLockKey, true);
         set => Preferences.Default.Set(BiometricLockKey, value);
     }
 
@@ -37,7 +47,7 @@ public static class AppSettings
         {
             try
             {
-                DeviceDisplay.Current.KeepScreenOn = KeepScreenOn;
+                DeviceDisplay.Current.KeepScreenOn = KeepScreenOn && Services.BiometricLock.NavigationActive;
             }
             catch (Exception)
             {
@@ -47,7 +57,7 @@ public static class AppSettings
 
     public static bool KeepScreenOn
     {
-        get => Preferences.Default.Get(KeepScreenOnKey, true);
+        get => Preferences.Default.Get(KeepScreenOnKey, false);
         set => Preferences.Default.Set(KeepScreenOnKey, value);
     }
 

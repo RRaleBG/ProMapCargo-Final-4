@@ -4,6 +4,9 @@
     the defaults and the build rules that hold for all of them.
   -->
   <PropertyGroup>
+    <!-- Keep device packaging separate from Visual Studio builds, including referenced projects. -->
+    <BaseIntermediateOutputPath Condition="'$(PromapDeviceRelease)' == 'true'">obj\device-release\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/obj/**;**/bin/**</DefaultItemExcludes>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>

@@ -166,6 +166,7 @@ public partial class NavigationViewModel : ViewModelBase
             if (SetProperty(ref hasRoute, value))
             {
                 RaisePropertyChanged(nameof(IsGuiding));
+                BiometricLock.NavigationActive = IsGuiding;
             }
         }
     }
@@ -728,6 +729,7 @@ public partial class NavigationViewModel : ViewModelBase
             {
                 RaisePropertyChanged(nameof(ArrivalTitle));
                 RaisePropertyChanged(nameof(IsGuiding));
+                BiometricLock.NavigationActive = IsGuiding;
             }
         }
     }

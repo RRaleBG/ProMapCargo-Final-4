@@ -14,6 +14,7 @@ public partial class App : Application
     public App(AppShell appShell, IServiceProvider services, MobileSessionService session)
     {
         InitializeComponent();
+        AppSettings.ApplySafeDefaultsForExistingInstalls();
         UserAppTheme = AppTheme.Dark;
         // The page shrinks above the keyboard, so the route planner (bottom sheet)
         // stays visible while typing instead of being covered.
@@ -79,6 +80,7 @@ public partial class App : Application
         initialNavigationApplied = true;
 
         window.Page = appShell;
+        BiometricLock.Start(() => session.IsSignedIn, Dispatcher);
         AppSettings.ApplyKeepScreenOn();
         if (signedIn)
         {
@@ -86,11 +88,10 @@ public partial class App : Application
         }
         SafeUi.Run(async () =>
         {
-            await AppNavigation.GoToAsync(StartRoute(signedIn));
-            // The fingerprint lock only after the shell shows its first page: a modal pushed while the
-            // shell was still being set up threw "FragmentManager is already executing transactions"
-            // (build 29, 08.12.2026).
-            if (signedIn)
+            var route = StartRoute(signedIn);
+            await AppNavigation.GoToAsync(route);
+            // Preserve cold-start protection. A restored driving route must remain uninterrupted.
+            if (signedIn && route != AppNavigation.Navigation)
             {
                 await Task.Delay(400);
                 await BiometricLock.LockIfNeededAsync(starting: true);
@@ -105,7 +106,6 @@ public partial class App : Application
     protected override void OnSleep()
     {
         AppLifecycle.Sleep();
-        BiometricLock.Sleep();
         base.OnSleep();
     }
 

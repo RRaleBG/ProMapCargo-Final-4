@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Merged into AndroidManifest.xml (AndroidManifestOverlay) for every build except the Google
+	Play one: the update from the company server opens the Android installer for the downloaded
+	APK (AppUpdateService). Google Play forbids this permission for an app updated outside Play.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

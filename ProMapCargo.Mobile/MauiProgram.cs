@@ -40,11 +40,19 @@ public static class MauiProgram
         {
             // 10.0.2.2 is the host PC only inside the Android emulator; a real phone or
             // tablet must use the PC's LAN address (changeable in Podešavanja).
-            options.ApiBaseUrl = DeviceInfo.Platform != DevicePlatform.Android
-                ? "http://localhost:8080/"
-                : DeviceInfo.DeviceType == DeviceType.Virtual
-                    ? "http://10.0.2.2:8080/"
-                    : "http://192.168.1.2:8080/";
+            // A build for distribution (Google Play) carries the public server address
+            // (-p:DefaultApiBaseUrl=...); the driver can still change it in Podešavanja.
+            var builtIn = typeof(MauiProgram).Assembly
+                .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+                .OfType<System.Reflection.AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "DefaultApiBaseUrl")?.Value;
+            options.ApiBaseUrl = !string.IsNullOrWhiteSpace(builtIn)
+                ? (builtIn.EndsWith('/') ? builtIn : builtIn + "/")
+                : DeviceInfo.Platform != DevicePlatform.Android
+                    ? "http://localhost:8080/"
+                    : DeviceInfo.DeviceType == DeviceType.Virtual
+                        ? "http://10.0.2.2:8080/"
+                        : "http://192.168.1.2:8080/";
         });
 
         builder.Services.AddSingleton<TokenStore>();

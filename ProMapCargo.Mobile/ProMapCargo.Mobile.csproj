@@ -36,13 +36,13 @@
 
 		<!--
 			Versions: the one place the app's version is written. ApplicationDisplayVersion is
-			what the user sees ("1.1"); ApplicationVersion is the build number Android and the
+			what the user sees ("1.2"); ApplicationVersion is the build number Android and the
 			server's update check compare (it must grow with every published release).
 			Tools/release/build-release.ps1 uses these unless -Version / -Build are given;
 			the published copy is app-releases/version.json.
 		-->
-		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>34</ApplicationVersion>
+		<ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+		<ApplicationVersion>36</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -69,6 +69,9 @@
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- Same local 3D scene as the public welcome page, available without a connection. -->
+		<MauiAsset Include="..\wwwroot\welcome-scene.html" LogicalName="welcome-scene.html" />
+		<MauiAsset Include="..\wwwroot\js\pages\cargo-scene.js" LogicalName="cargo-scene.js" />
 	</ItemGroup>
 
 	<!--
@@ -87,6 +90,36 @@
 		<AndroidSigningStorePass>env:PROMAP_KEYSTORE_PASS</AndroidSigningStorePass>
 		<AndroidSigningKeyPass>env:PROMAP_KEYSTORE_PASS</AndroidSigningKeyPass>
 	</PropertyGroup>
+	<!-- jarsigner's AAB task does not support the MSBuild env: password prefix.
+	     The release script supplies file: properties for both APK and AAB builds. -->
+	<Target Name="PromapValidateBundleSigning" BeforeTargets="_ResolveAndroidSigningKey"
+		Condition="'$(TargetFramework)' == 'net10.0-android' and '$(AndroidPackageFormat)' == 'aab' and '$(AndroidKeyStore)' == 'true'">
+		<Error Code="PROMAPSIGN001"
+			Condition="'$(AndroidSigningStorePass)' == 'env:PROMAP_KEYSTORE_PASS' or '$(AndroidSigningKeyPass)' == 'env:PROMAP_KEYSTORE_PASS'"
+			Text="AAB potpisivanje ne podrzava env: lozinku. Za APK pokrenite pwsh Tools/release/build-release.ps1; za Google Play dodajte -Aab -ServerUrl https://vas-server. Skripta bezbedno prosledjuje lozinku preko file: parametra." />
+	</Target>
+
+	<!--
+		Google Play build (Tools/release/build-release.ps1 -PlayStore -ServerUrl https://...):
+		no self-update from the company server (Play forbids installing APKs, updates come from
+		Play) and the public server as the default address instead of the office LAN.
+		Every other build keeps the self-update and its permission.
+	-->
+	<PropertyGroup Condition="'$(PlayStore)' == 'true'">
+		<DefineConstants>$(DefineConstants);PLAY_STORE</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(PlayStore)' != 'true'">
+		<AndroidManifestOverlay Include="Platforms\Android\SelfUpdateManifest.xml" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(DefaultApiBaseUrl)' != ''">
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>DefaultApiBaseUrl</_Parameter1>
+			<_Parameter2>$(DefaultApiBaseUrl)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+	<Target Name="PromapRequirePlayServer" BeforeTargets="BeforeBuild" Condition="'$(PlayStore)' == 'true' and '$(DefaultApiBaseUrl)' == ''">
+		<Error Text="A Google Play build needs the public server address: -p:DefaultApiBaseUrl=https://..." />
+	</Target>
 
 	<!--
 		Debug (Visual Studio) is its own app on the device: another id and name, so it is
