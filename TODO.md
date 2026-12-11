@@ -160,7 +160,11 @@ by the developer in his own terminal.
 ### 13. 2026-12-11
 - [x] Committed the 2026-12-10 work (8799874). Ture: "Status ture" filters fill the panel (the shared `.pm-filter-group` centred them); Klijenti: icon actions like Admin (`.pm-icon-actions` / `.pm-icon-action` in promap.css); Poruke: on wide screens the chat fills the work area (page heading hidden, title in breadcrumb/tab). Docker API rebuilt, checked at 1440 and 390 px (56488b7).
 - [ ] DeepSeek review of `main..zavrsna-faza` not done: the DeepSeek account has no balance ("Insufficient Balance"). The diff is ~1.5 MB, so it has to go in parts (`-Paths`; note `-File` with an array splits the paths, call the script with `&`).
-- [ ] Cleanup to decide (developer): 91 `syncfusion-*` skills in `.claude/skills` (Syncfusion unused), stale `.github/*/SKILL.md` Copilot skills, `.ai/`, `Importer/` (check if still used), `wwwroot/data/truck-ban-countries.geojson` (2.3 MB in git).
+- [x] VPS live: https://promapcargo.rajcicrados.rs (systemd API in /var/www/promapcargo/publish, docker PostGIS + OSRM, nginx + certbot; docs/vps.md). Database copied (without the importer staging tables), keys, uploads, maps, packages, OSRM; APK build 34 with the HTTPS address. Release: `deploy-vps.ps1` / `build-release.ps1 -Deploy` (backup, swap, /health, rollback, git push). Data: `update-all.ps1` -> `vps-sync-data.ps1` (changed files + graph version in one checked transaction). Scheduled: VPS backup 02:30, PC pull 04:00, monthly data update first Sunday 01:00 (`install-automation.ps1`), unattended-upgrades, API restart after a .NET update, OSRM pinned.
+- [ ] VPS: development accounts (admin@admin.com, vozac@vozac.com, ...) came over with known passwords: change or deactivate. Phones already installed: server address in Podešavanja. Old docker-only files (`deploy/vps-setup.sh`, `deploy/compose.sh`, `docker-compose.caddy.yml`, `deploy/Caddyfile`) no longer match the server: remove or keep for a fresh server.
+- [ ] GitHub Dependabot reports 1 moderate vulnerability on the default branch.
+- [x] Removed the 91 `syncfusion-*` skills and the stale `.github/*/SKILL.md` (8e517f4).
+- [ ] Cleanup still to decide (developer): in `.claude/skills` (Syncfusion unused), stale `.github/*/SKILL.md` Copilot skills, `.ai/`, `Importer/` (check if still used), `wwwroot/data/truck-ban-countries.geojson` (2.3 MB in git).
 
 ## Archive (history before 2026-12-06)
 
