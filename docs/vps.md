@@ -31,6 +31,35 @@ Pristup (nikad u git): `%USERPROFILE%\.promap\vps.json`
 ```
 Isto što i `ssh moj-vps` (`~/.ssh/config`); korisnik ima sudo bez lozinke.
 
+Posle uspešnog release-a skripta uradi `git push origin HEAD` (evidencija šta je live; `-NoPush` preskače).
+
+## Automatski, bez ručnog rada
+
+| Kada | Gde | Šta |
+| --- | --- | --- |
+| Svaki dan 02:30 | VPS (`promapcargo-backup.timer`) | backup podataka firme + poslatih fajlova u `backups/`, 14 dana (`deploy/vps-backup.sh`) |
+| Svaki dan 04:00 | PC ("ProMap Cargo backup sa servera") | najnoviji backup sa servera u `%USERPROFILE%\promap-backups\vps`, 30 dana (`scripts/vps-pull-backup.ps1`) |
+| Svaki dan 02:30 | PC ("ProMap Cargo backup baze") | lokalna baza (`scripts/backup-db.ps1`) |
+| Prva nedelja u mesecu 01:00 | PC ("ProMap Cargo update mapa i ruta") | `scripts/update-all.ps1`: svež OSM, paketi, mape, graf servera, provere, objava lokalno, pa **isti podaci na VPS** (`scripts/vps-sync-data.ps1`); telefoni zatim nude „Ažuriraj“. Log: `logs/update-all-*.log` |
+| Svaki dan | VPS | Ubuntu bezbednosne zakrpe (unattended-upgrades, bez automatskog restarta servera); posle zakrpe .NET runtime-a API se sam restartuje (apt hook) |
+| ~60 dana | VPS | certbot obnavlja HTTPS sertifikat |
+
+- PC zadaci rade dok je korisnik prijavljen; računar se budi za njih, a propušten zadatak se pokreće čim je moguće.
+  Za `update-all` mora da radi Docker Desktop. Postavka: `pwsh scripts/install-automation.ps1` (`-Remove` briše zadatke).
+- Server automatizacija: `deploy/vps-automation.sh` (jednom kao root; ponovno pokretanje je bezbedno).
+- Docker slike su fiksirane (PostGIS 16-3.4, OSRM v5.26.0 po digest-u, isti na PC-ju i serveru): menjaju se samo namerno.
+
+### Podaci ručno (van rasporeda)
+
+```powershell
+pwsh scripts/update-all.ps1                 # sve, pa sam šalje na VPS (-NoVps: samo lokalno)
+pwsh scripts/vps-sync-data.ps1 -WhatIf      # šta bi se slalo na VPS
+pwsh scripts/vps-sync-data.ps1              # mape, paketi, OSRM (samo promenjeni) + graf ruta (nova verzija)
+pwsh scripts/vps-sync-data.ps1 -ForceGraph  # ponovo pošalji isti graf (popravka)
+```
+Graf: izvozi se samo aktivna verzija (~450 MB), uvozi u jednoj transakciji sa proverom broja redova i tek tada
+aktivira; stare verzije se brišu, API se restartuje. Lokalna baza se samo čita.
+
 ## Raspored na serveru
 
 | Šta | Gde |
@@ -60,7 +89,7 @@ cat /var/www/promapcargo/publish/release.txt     # koji commit je live
 
 - Baza: `pg_dump` lokalne baze bez podataka `osm_nodes`/`osm_way_nodes` (međufaza importa, aplikacija ih ne čita),
   vraćena u praznu bazu na VPS-u. Ključevi (Data Protection) i poslati fajlovi iz lokalnih docker volume-a.
-- Mape, offline paketi, OSRM: kopirani u `data/` (jedan `scp` za više fajlova).
+- Mape, offline paketi, OSRM: kopirani u `data/` (jedan `scp` za više fajlova); dalje ih šalje `scripts/vps-sync-data.ps1`.
 - Razvojni nalozi su preneti sa poznatim lozinkama: promeniti ih ili deaktivirati.
 
 ## Posle objave

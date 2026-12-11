@@ -40,7 +40,9 @@ param(
     # Only the APK (no web/API build), e.g. a phone-only release.
     [switch]$ApkOnly,
     # Let uncommitted changes of tracked files go live (not recommended).
-    [switch]$AllowDirty
+    [switch]$AllowDirty,
+    # Do not push the released commit to GitHub afterwards.
+    [switch]$NoPush
 )
 
 $ErrorActionPreference = "Stop"
@@ -224,6 +226,12 @@ rm -rf "$R"
 
     Test-PublicUrl
     Write-Host "Release je live." -ForegroundColor Green
+    # GitHub keeps the record of what went live (the server does not read it).
+    if (-not $NoPush -and -not $ApkOnly) {
+        git -C $repo push --quiet origin HEAD 2>&1 | Out-Host
+        if ($LASTEXITCODE -eq 0) { Write-Host "Commit $($commit.Substring(0, 8)) je na GitHub-u." -ForegroundColor Green }
+        else { Write-Host "git push nije uspeo (release je ipak live): pokrenite git push ručno." -ForegroundColor Yellow }
+    }
 }
 finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
