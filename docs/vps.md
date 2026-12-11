@@ -1,104 +1,71 @@
 # ProMap Cargo na VPS-u
 
-Kako sistem prelazi sa razvojnog računara na javni server: jednom priprema servera i prenos podataka,
-zatim svaki release jednom komandom (server + Android aplikacija).
+Live: **https://promapcargo.rajcicrados.rs** (VPS 45.159.230.132, Ubuntu, deljen sa mailcow i autooglasi:
+njihove servise, portove i bazu ne dirati). Postavljeno 2026-12-11.
 
-## Šta je gde
+## Release (svaki put)
+
+Kod mora biti commit-ovan (skripta odbija necommit-ovane izmene). Push na GitHub je evidencija, server ga ne čita.
+
+```powershell
+pwsh Tools/release/deploy-vps.ps1                                           # samo web/API
+pwsh Tools/release/build-release.ps1 -Build 35 -Deploy -Notes "Šta je novo" # APK + web/API
+pwsh Tools/release/deploy-vps.ps1 -Apk <apk> -VersionJson <json> -ApkOnly   # samo aplikacija
+pwsh Tools/release/deploy-vps.ps1 -Check                                    # stanje servera
+pwsh Tools/release/deploy-vps.ps1 -Rollback                                 # prethodna verzija web/API-ja
+```
+
+Šta se dešava:
+1. Na PC-ju: smanjeni JS/CSS, `dotnet publish -r linux-x64` (server ima .NET 10 runtime), paket ~70 MB.
+2. Jedno slanje (server blokira IP posle mnogo brzih SSH konekcija: nikad jedna konekcija po fajlu).
+3. Na serveru: backup podataka firme (`backups/predeploy-*.dump`, 10 poslednjih), nova verzija pored stare,
+   zamena, restart `promapcargo.service` (~10-20 s prekida), `/health` do 4 min; ako ne prođe, sama vraća prethodnu.
+4. APK pa `version.json` u `data/app-releases`: telefoni nude ažuriranje pri sledećoj proveri (otvaranje aplikacije
+   ili pozadinska provera), vozač potvrđuje instalaciju. APK sa `-Deploy` ima javnu HTTPS adresu kao podrazumevani server.
+
+Pristup (nikad u git): `%USERPROFILE%\.promap\vps.json`
+```json
+{ "host": "45.159.230.132", "user": "vpsadmin", "port": 2222,
+  "key": "C:\\Users\\<vi>\\.ssh\\id_ed25519", "path": "/var/www/promapcargo",
+  "publicUrl": "https://promapcargo.rajcicrados.rs" }
+```
+Isto što i `ssh moj-vps` (`~/.ssh/config`); korisnik ima sudo bez lozinke.
+
+## Raspored na serveru
 
 | Šta | Gde |
 | --- | --- |
-| Priprema servera (jednom, kao root) | `deploy/vps-setup.sh` |
-| HTTPS (Let's Encrypt) | postojeći nginx na serveru: `deploy/nginx/promapcargo.conf` + certbot (skripta ga sama postavlja); na praznom serveru Caddy (`docker-compose.caddy.yml`, `PROXY=caddy`) |
-| Prenos podataka sa PC-ja (mape, paketi, OSRM, baza) | `scripts/vps-sync-data.ps1` |
-| Svaki release: server + APK, backup, provera, vraćanje | `Tools/release/deploy-vps.ps1`, `build-release.ps1 -Deploy`, `/release` |
-| Dnevni backup na serveru (02:30, 14 dana) | `deploy/vps-backup.sh` (cron) |
-| Pristup serveru (nikad u git) | `%USERPROFILE%\.promap\vps.json`, SSH ključ |
-| Tajne na serveru (nikad u git) | `/opt/promapcargo/.env` |
+| API (systemd `promapcargo.service`, korisnik `promapcargo`, 127.0.0.1:5090) | `/var/www/promapcargo/publish` (+ `publish.prev` za vraćanje) |
+| Podešavanja i tajne API-ja | `/var/www/promapcargo/api.env` (root:promapcargo 640) |
+| PostgreSQL/PostGIS (127.0.0.1:5433) i OSRM (127.0.0.1:5001) | `/var/www/promapcargo/docker-compose.yml`, tajne u `compose.env` |
+| Mape, offline paketi, APK, poslati fajlovi, ključevi, OSRM | `/var/www/promapcargo/data/{maps,offline-bundles,app-releases,uploads,dp-keys,osrm}` |
+| HTTPS | nginx sajt `/etc/nginx/sites-available/promapcargo.conf` + certbot (obnavlja sam) |
+| Backup pred svaki release | `/var/www/promapcargo/backups` |
 
-## 1. Server
+- Tajne za docker su u `compose.env`, **ne** `.env`: API traži `.env` u nadređenim folderima i pada na fajl koji ne sme da čita.
+  Docker komande: `cd /var/www/promapcargo && sudo docker compose --env-file compose.env --profile osrm ps`.
+- `publish/wwwroot/maps`, `publish/wwwroot/offline-bundles` i `publish/app-releases` su linkovi ka `data/`; release ih postavlja sam.
+- Swap 4 GB (`/swapfile-promap`): server ima 11 GB RAM-a i deli ga sa mailcow-om.
 
-- Ubuntu 24.04 LTS, najmanje **8 vCPU, 16 GB RAM, 200 GB NVMe**: graf puteva u bazi ~33 GB, PMTiles ~34 GB,
-  offline paketi ~6 GB, OSRM ~2,5 GB, plus backup i Docker slike. Memorija: Postgres 6 GB, API 4 GB, OSRM 4 GB.
-- Domen: `promapcargo.rajcicrados.rs` → `45.159.230.132` (A zapis postoji). Na serveru već radi nginx sa drugim sajtovima (npr. autooglasi): ProMap se dodaje kao još jedan nginx sajt, ostali se ne diraju.
+## Korisne komande na serveru
 
-## 2. Priprema servera (jednom)
-
-Na PC-ju napravite SSH ključ za deploy:
-
-```powershell
-ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\promap_vps_ed25519 -C promap-deploy
+```bash
+sudo systemctl status promapcargo
+sudo journalctl -u promapcargo -f
+curl -s http://127.0.0.1:5090/health
+cat /var/www/promapcargo/publish/release.txt     # koji commit je live
 ```
 
-Pošaljite skriptu na server i pokrenite je kao root (u `--ssh-key` ide sadržaj `promap_vps_ed25519.pub`):
+## Podaci (jednom, već urađeno 2026-12-11)
 
-```powershell
-scp deploy/vps-setup.sh root@<IP>:/root/
-ssh -p <SSH port> root@45.159.230.132 "bash /root/vps-setup.sh --domain promapcargo.rajcicrados.rs --email promapcargo@rajcicrados.rs --repo git@github.com:RRaleBG/ProMapCargo-Final-4.git --ssh-key '<sadržaj promap_vps_ed25519.pub>'"
-```
+- Baza: `pg_dump` lokalne baze bez podataka `osm_nodes`/`osm_way_nodes` (međufaza importa, aplikacija ih ne čita),
+  vraćena u praznu bazu na VPS-u. Ključevi (Data Protection) i poslati fajlovi iz lokalnih docker volume-a.
+- Mape, offline paketi, OSRM: kopirani u `data/` (jedan `scp` za više fajlova).
+- Razvojni nalozi su preneti sa poznatim lozinkama: promeniti ih ili deaktivirati.
 
-Prvi put skripta stane i ispiše **deploy ključ za GitHub**: GitHub → repozitorijum → Settings → Deploy keys →
-Add (samo čitanje), pa pokrenite istu komandu ponovo. Na kraju ispiše lozinku prvog administratora (jednom).
+## Posle objave
 
-Skripta samo dodaje: Docker (ako ga nema), korisnika `deploy` sa ključem, `/opt/promapcargo`, `.env` sa generisanim
-tajnama, nginx sajt + Let's Encrypt sertifikat (certbot), dnevni backup. Firewall i SSH dira samo sa `--harden`
-(ne na deljenom serveru). Na početku ispiše RAM/disk i upozori ako nema dovoljno.
-
-`%USERPROFILE%\.promap\vps.json` i ključ `%USERPROFILE%\.ssh\promap_vps_ed25519` već postoje na razvojnom PC-ju (upisati pravi SSH port):
-
-```json
-{
-  "host": "promapcargo.rajcicrados.rs",
-  "user": "deploy",
-  "port": <SSH port>,
-  "key": "C:\\Users\\<vi>\\.ssh\\promap_vps_ed25519",
-  "path": "/opt/promapcargo",
-  "publicUrl": "https://promapcargo.rajcicrados.rs"
-}
-```
-
-Provera: `pwsh Tools/release/deploy-vps.ps1 -Check`.
-
-## 3. Podaci sa PC-ja (jednom, traje satima)
-
-```powershell
-pwsh scripts/vps-sync-data.ps1 -WhatIf            # šta bi se slalo
-pwsh scripts/vps-sync-data.ps1                    # mape, offline paketi, OSRM, poslednji APK
-pwsh scripts/vps-sync-data.ps1 -Database -Uploads # cela baza (sa grafom) i poslati fajlovi
-```
-
-- Prekinuto slanje se nastavlja ponovnim pokretanjem (šalje samo ono što nedostaje).
-- Baza: lokalna se samo čita (`pg_dump`); na serveru se vraća samo u praznu bazu.
-- Bez `-Database` server počinje sa praznom bazom; prvi administrator se pravi iz `.env`
-  (`Bootstrap__AdminEmail`/`Bootstrap__AdminPassword`), a graf puteva se gradi na serveru
-  (`scripts/build-server-graph.ps1 -Import`).
-
-**Posle prenosa baze:** razvojni nalozi (`admin@admin.com`, `vozac@vozac.com`, `dispatch@dispatch.com`,
-`master@master.com`) imaju poznate lozinke: odmah ih promenite ili deaktivirajte (Korisnici i pristup).
-
-## 4. Prvo pokretanje i svaki sledeći release
-
-Kod mora biti commit-ovan i push-ovan (server ga preuzima sa GitHub-a):
-
-```powershell
-pwsh Tools/release/deploy-vps.ps1                                     # samo server
-pwsh Tools/release/build-release.ps1 -Build 35 -Deploy -Notes "Šta je novo"  # APK + server
-```
-
-Šta se dešava: backup podataka firme → checkout tog commita → `docker compose ... up -d --build` →
-čeka `/health` do 4 min → ako ne prođe, automatski vraća prethodnu verziju → šalje APK pa `version.json`
-→ proverava javnu adresu. APK sa `-Deploy` ima javnu HTTPS adresu kao podrazumevani server.
-
-Posle prvog pokretanja:
-1. Otvorite `https://<domen>`, prijavite se kao prvi administrator, uključite 2FA, promenite lozinku.
-2. Iz `/opt/promapcargo/.env` obrišite `Bootstrap__AdminEmail` i `Bootstrap__AdminPassword`.
-3. Telefoni koji već imaju aplikaciju: Podešavanja → adresa servera `https://<domen>/` (nova instalacija je ima sama).
-   Na webu popup nudi preuzimanje aplikacije (Android) sa ovog servera.
-
-## 5. Posle objave
-
-- Backup van servera: u `.env` dodajte `BACKUP_REMOTE=korisnik@host:/putanja` (rsync preko SSH-a);
-  jednom probajte vraćanje (uputstvo u `scripts/backup-db.ps1`).
-- E-mail (reset lozinke) i push obaveštenja (Firebase): podesiti kada budu potrebni.
-- `/privatnost`: popuniti `PrivacyPolicy` (izdavač, adresa, e-mail, datum) u `appsettings.json`.
+- Backup van servera i jedan probni restore.
+- E-mail (reset lozinke) i push obaveštenja (Firebase): kada budu potrebni.
+- `/privatnost`: popuniti `PrivacyPolicy` (izdavač, adresa, e-mail, datum).
 - iTrack link ističe 31.12.2026: novi link na /vehicles/itrack.
-- Logovi: `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f api` na serveru.
