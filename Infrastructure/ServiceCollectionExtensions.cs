@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Routing;
@@ -34,6 +35,15 @@ public static class ServiceCollectionExtensions
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
         services.AddSignalR();
+
+        // Data Protection (sign-in cookies, iTrack tokens) derives its keys per application name,
+        // which ASP.NET takes from the app folder by default: the same key ring in another folder
+        // (the VPS publish folder vs /app/ in Docker) cannot read what the other one protected.
+        // DataProtection:ApplicationName pins it; the payloads made so far use "/app/".
+        if (configuration["DataProtection:ApplicationName"] is { Length: > 0 } applicationName)
+        {
+            services.AddDataProtection().SetApplicationName(applicationName);
+        }
 
         // X-Forwarded-* only from a reverse proxy on the local/Docker network (or the ones in
         // ForwardedHeaders:KnownProxies); anyone else could fake the client IP the rate limits use.
