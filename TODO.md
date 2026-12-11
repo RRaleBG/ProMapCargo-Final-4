@@ -157,6 +157,11 @@ by the developer in his own terminal.
 - [x] (2026-12-10) 14 px band above the top bar: `body { margin-top: 14px }` (699577a) removed; the sidebar checkbox is 1x1 px at 0,0, clipped.
 - [x] (2026-12-10) /Account/ForgotPassword had the sidebar and the top bar: standalone page like /login (needs the docker rebuild).
 - [ ] VPS 45.159.230.132 (promapcargo.rajcicrados.rs) already runs nginx for other sites (autooglasi): ProMap goes in as one more nginx site (`deploy/nginx/promapcargo.conf`, certbot); Caddy only on an empty server (`docker-compose.caddy.yml`). SSH port 22 is closed from here: real port and root/sudo access needed. RAM/disk of the server unknown (needs ~14 GB RAM, ~120 GB free).
+### 13. 2026-12-11
+- [x] Committed the 2026-12-10 work (8799874). Ture: "Status ture" filters fill the panel (the shared `.pm-filter-group` centred them); Klijenti: icon actions like Admin (`.pm-icon-actions` / `.pm-icon-action` in promap.css); Poruke: on wide screens the chat fills the work area (page heading hidden, title in breadcrumb/tab). Docker API rebuilt, checked at 1440 and 390 px (56488b7).
+- [ ] DeepSeek review of `main..zavrsna-faza` not done: the DeepSeek account has no balance ("Insufficient Balance"). The diff is ~1.5 MB, so it has to go in parts (`-Paths`; note `-File` with an array splits the paths, call the script with `&`).
+- [ ] Cleanup to decide (developer): 91 `syncfusion-*` skills in `.claude/skills` (Syncfusion unused), stale `.github/*/SKILL.md` Copilot skills, `.ai/`, `Importer/` (check if still used), `wwwroot/data/truck-ban-countries.geojson` (2.3 MB in git).
+
 ## Archive (history before 2026-12-06)
 
 ## Done 2026-12-05 evening (go-ahead "uradi sve što si pronašao"; not committed, API 0/0, 87 tests)
