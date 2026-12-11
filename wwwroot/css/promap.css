@@ -19618,14 +19618,20 @@ a.pm-orders-action {
   text-transform: uppercase;
 }
 
-.pm-trip-filter-nav {
+.pm-trip-filter-nav,
+.pm-trip-filters .pm-trip-filter-nav {
   display: flex;
   flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
   gap: 4px;
-  margin-top: 12px;
+  margin-top: 0;
 }
 
-.pm-trip-filter {
+.pm-trip-filter,
+.pm-trip-filters .pm-trip-filter {
+  width: 100%;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -19655,6 +19661,59 @@ a.pm-orders-action {
   border-color: rgba(45, 212, 191, 0.3);
   background: rgba(var(--pm-surface-strong-rgb), 0.72);
   color: var(--pm-text);
+}
+
+/* Icon actions in table rows (same look as the Admin user table, account-admin.css). */
+.pm-icon-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.pm-icon-actions form {
+  margin: 0;
+}
+
+.pm-icon-action {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cfe3de;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+}
+
+.pm-icon-action:hover {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #a7f3d0;
+  transform: translateY(-1px);
+}
+
+.pm-icon-action--danger:hover {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+}
+
+.pm-icon-action:focus-visible {
+  outline: 2px solid #2dd4bf;
+  outline-offset: 2px;
+}
+
+.pm-icon-action svg,
+.pm-icon-action i {
+  width: 17px;
+  height: 17px;
+  pointer-events: none;
 }
 
 .pm-trip-filter-count {
@@ -19775,7 +19834,7 @@ a.pm-orders-action {
     font-size: var(--pm-font-2xs);
   }
 
-  .pm-trip-filter-nav {
+  .pm-trip-filters .pm-trip-filter-nav {
     flex-direction: row;
     gap: 6px;
     margin-top: 0;
@@ -19788,7 +19847,8 @@ a.pm-orders-action {
     display: none;
   }
 
-  .pm-trip-filter {
+  .pm-trip-filters .pm-trip-filter {
+    width: auto;
     flex: 0 0 auto;
     min-height: 38px;
     border-color: var(--pm-border);

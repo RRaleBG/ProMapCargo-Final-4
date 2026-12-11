@@ -33,11 +33,11 @@
                     <td>@row.Orders@(row.OpenOrders > 0 ? $" ({row.OpenOrders} u toku)" : "")<br /><small>@(row.LastOrderAt is { } last ? "poslednji " + DisplayFormat.DateTime(last) : "")</small></td>
                     <td>@(row.Revenue.Count == 0 ? "—" : string.Join(" · ", row.Revenue.Select(r => r.Amount.ToString("N2", DisplayFormat.Culture) + " " + r.Currency)))</td>
                     <td>
-                        <div class="pm-page-actions">
-                            <a class="pm-btn pm-btn-secondary" href="/clients/details/@c.Id">Detalji</a>
-                            <a class="pm-btn pm-btn-secondary" href="/clients/edit?id=@c.Id">Izmeni</a>
+                        <div class="pm-icon-actions">
+                            <a class="pm-icon-action" href="/clients/details/@c.Id" title="Detalji" aria-label="Detalji klijenta @c.Name"><i data-lucide="eye" aria-hidden="true"></i></a>
+                            <a class="pm-icon-action" href="/clients/edit?id=@c.Id" title="Izmeni" aria-label="Izmeni klijenta @c.Name"><i data-lucide="pencil" aria-hidden="true"></i></a>
                             <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id" asp-route-q="@Model.Search" asp-route-inactive="@Model.Inactive" data-confirm="Obrisati klijenta @c.Name? Ako ima povezane naloge ili fakture, sistem će sačuvati istoriju i zahtevati deaktivaciju umesto brisanja.">
-                                <button class="pm-btn pm-btn-ghost pm-text-danger" type="submit">Obriši</button>
+                                <button class="pm-icon-action pm-icon-action--danger" type="submit" title="Obriši" aria-label="Obriši klijenta @c.Name"><i data-lucide="trash-2" aria-hidden="true"></i></button>
                             </form>
                         </div>
                     </td>

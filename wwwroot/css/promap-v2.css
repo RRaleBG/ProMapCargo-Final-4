@@ -626,6 +626,17 @@ body { font-family: var(--pm-font-family); }
   height: max(540px, calc(100dvh - 250px));
 }
 
+/* Wide screens: the chat takes the whole work area (people left, conversation right);
+   the page title stays in the breadcrumb and the browser tab, like Dispečing. */
+@media (min-width: 861px) {
+  .pm-page--messages { padding-inline: 0; }
+  .pm-page--messages .pm-messages-heading { display: none; }
+  .pm-page--messages .pm-chat {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+    height: max(540px, calc(100dvh - 134px));
+  }
+}
+
 .pm-chat-threads,
 .pm-chat-conversation {
   display: flex;
