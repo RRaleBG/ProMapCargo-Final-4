@@ -153,7 +153,7 @@ R="$B/incoming/__STAMP__"
 cd "$B"
 healthy() {
   for i in $(seq 1 48); do
-    curl -fsS -o /dev/null http://127.0.0.1:5090/health && return 0
+    curl -fs -o /dev/null http://127.0.0.1:5090/health && return 0
     sleep 5
   done
   return 1
