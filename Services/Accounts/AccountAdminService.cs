@@ -49,7 +49,8 @@ public sealed class AccountAdminService(
         "compliance.manage",
         "finance.manage",
         "audit.read",
-        "settings.manage"
+        "settings.manage",
+        "mail.use"
     ];
 
     /// <summary>Claim type of a permission, from a role (RolePermission) or given to the user directly.</summary>

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Models.Mail;
 
 namespace ProMapCargo.Api.Data;
 
@@ -42,6 +43,9 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<OrderTrackingLink> OrderTrackingLinks => Set<OrderTrackingLink>();
     public DbSet<VehicleCheck> VehicleChecks => Set<VehicleCheck>();
+    public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
+    public DbSet<MailFolder> MailFolders => Set<MailFolder>();
+    public DbSet<MailMessage> MailMessages => Set<MailMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -193,6 +197,45 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.Quantity).HasPrecision(12, 3);
             e.Property(x => x.UnitPrice).HasPrecision(14, 2);
             e.Property(x => x.Amount).HasPrecision(14, 2);
+        });
+
+        // Mail (2026-12-11): accounts per user, synced folders, cached headers (bodies on first open).
+        b.Entity<MailAccount>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.CompanyId);
+            e.HasIndex(x => new { x.UserId, x.Address }).IsUnique();
+            e.Property(x => x.DisplayName).HasMaxLength(200);
+            e.Property(x => x.Address).HasMaxLength(320);
+            e.Property(x => x.Provider).HasMaxLength(20);
+            e.Property(x => x.ImapHost).HasMaxLength(255);
+            e.Property(x => x.SmtpHost).HasMaxLength(255);
+            e.Property(x => x.UserName).HasMaxLength(320);
+            e.Property(x => x.ProtectedPassword).HasMaxLength(2048);
+            e.Property(x => x.ImapSecurity).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.SmtpSecurity).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.LastError).HasMaxLength(500);
+        });
+        b.Entity<MailFolder>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.AccountId, x.FullName }).IsUnique();
+            e.Property(x => x.FullName).HasMaxLength(500);
+            e.Property(x => x.DisplayName).HasMaxLength(200);
+            e.Property(x => x.SpecialUse).HasMaxLength(20);
+        });
+        b.Entity<MailMessage>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.FolderId, x.Uid }).IsUnique();
+            e.HasIndex(x => new { x.AccountId, x.Date }).IsDescending(false, true);
+            e.Property(x => x.MessageId).HasMaxLength(998);
+            e.Property(x => x.InReplyTo).HasMaxLength(998);
+            e.Property(x => x.FromName).HasMaxLength(320);
+            e.Property(x => x.FromAddress).HasMaxLength(320);
+            e.Property(x => x.Subject).HasMaxLength(1000);
+            e.Property(x => x.Snippet).HasMaxLength(300);
         });
 
         ProMapCargoRelationships.Apply(b);

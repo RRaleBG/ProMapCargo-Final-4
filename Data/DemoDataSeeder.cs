@@ -21,11 +21,11 @@ public static class DemoDataSeeder
     // Roles the code checks besides Administrator, with the permissions they get.
     private static readonly Dictionary<string, string[]> Roles = new()
     {
-        ["Dispatcher"] = ["dispatch.manage", "trips.manage", "drivers.manage", "vehicles.manage", "orders.manage", "navigation.live", "alerts.manage", "finance.manage"],
-        ["Moderator"] = ["users.read", "alerts.manage", "compliance.manage", "audit.read"],
-        ["Accountant"] = ["finance.manage"],
+        ["Dispatcher"] = ["dispatch.manage", "trips.manage", "drivers.manage", "vehicles.manage", "orders.manage", "navigation.live", "alerts.manage", "finance.manage", "mail.use"],
+        ["Moderator"] = ["users.read", "alerts.manage", "compliance.manage", "audit.read", "mail.use"],
+        ["Accountant"] = ["finance.manage", "mail.use"],
         // A driver sees only his own trip, costs and messages (no company-wide permissions).
-        ["Driver"] = ["navigation.live"],
+        ["Driver"] = ["navigation.live", "mail.use"],
     };
 
     private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);

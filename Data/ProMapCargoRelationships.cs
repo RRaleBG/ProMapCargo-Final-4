@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Identity;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Models.Mail;
 
 namespace ProMapCargo.Api.Data;
 
@@ -116,6 +117,12 @@ internal static class ProMapCargoRelationships
         b.Entity<UserMessage>().HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SenderUserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<UserMessage>().HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecipientUserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<UserMessage>().HasOne<StoredFile>().WithMany().HasForeignKey(x => x.AttachmentFileId).OnDelete(DeleteBehavior.SetNull);
+
+        // Mail: an account goes with its user; folders and cached messages go with the account.
+        Company<MailAccount>(b);
+        b.Entity<MailAccount>().HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MailFolder>().HasOne<MailAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<MailMessage>().HasOne<MailFolder>().WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Cascade);
 
         // The audit list is read newest first per company (it grows with every sign-in).
         b.Entity<AuditLog>().HasIndex(x => new { x.CompanyId, x.CreatedAt }).IsDescending(false, true);

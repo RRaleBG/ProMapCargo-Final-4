@@ -31,6 +31,7 @@ public static class ServiceCollectionExtensions
         });
         // Pages by role (RolePageFilter): a driver typing a fleet address goes to his portal.
         services.Configure<MvcOptions>(options => options.Filters.Add<RolePageFilter>());
+        services.Configure<ProMapCargo.Api.Services.Mail.MailOptions>(configuration.GetSection("Mail"));
         services.AddProblemDetails();
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
@@ -171,6 +172,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
         // Live vehicle positions from the company's iTrack share link (off without a token).
         services.AddSingleton<TelematicsTokenProtector>();
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailPasswordProtector>();
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>
