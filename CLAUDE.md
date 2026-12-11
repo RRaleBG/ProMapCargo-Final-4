@@ -8,19 +8,6 @@ UI text in the app is Serbian.
 `.github/copilot-instructions.md` holds the detailed project rules (architecture, routing, maps, UI).
 Read the relevant section before larger changes.
 
-## Projects
-
-| Path | What |
-|---|---|
-| `ProMapCargo.Api.csproj` (root: `Controllers/`, `Services/`, `Routing/`, `Pages/`, `wwwroot/`) | ASP.NET Core 10 API, Razor Pages, SignalR `NavigationHub` |
-| `Routing/` | PostGIS truck router (`PostGisAStarRouter`, `TruckEdgeEvaluator`, `RoutingGraphCache`) |
-| `Importer/` | OSM PBF -> PostGIS routing graph (versioned `graph_version`) |
-| `OfflineRouting/` | Shared offline router library (graph bundle, place index), used by the mobile app |
-| `ProMapCargo.Mobile/` | .NET MAUI app, `net10.0-android`, app id `rs.promapcargo.mobile` |
-| `Tools/OfflineBundleBuilder/` | Builds offline region packages from Geofabrik PBFs (`regions.json`) |
-| `Tools/release/` | Android release signing and build scripts |
-| `Sql/` | Schema and maintenance SQL |
-
 ## Run
 
 ```powershell
@@ -31,27 +18,14 @@ dotnet run --project ProMapCargo.Api.csproj
 
 - Admin login (dev, seeded by `Identity/IdentitySeeder.cs`): `admin@admin.com` / `Admin123!`
 - Tests: `dotnet test Tests/ProMapCargo.Tests` (EES 90/180 rule, truck ban time zones).
-- Production: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` with `POSTGRES_PASSWORD`, `MOBILE_AUTH_SIGNING_KEY`, `PUBLIC_ORIGIN` set (no seeding, DB/OSRM not published). Health: `/health`.
+- Production (VPS): `docs/vps.md`. `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` with `.env` (`POSTGRES_PASSWORD`, `MOBILE_AUTH_SIGNING_KEY`, `PUBLIC_ORIGIN`, `PUBLIC_DOMAIN`, `API_BIND=127.0.0.1`); Caddy serves HTTPS, no seeding, DB/OSRM not published. Health: `/health`. Releases go live with `Tools/release/deploy-vps.ps1` / `build-release.ps1 -Deploy`.
 - Startup code: `Program.cs` only wires `Infrastructure/` (DB, services, pipeline) and `Identity/` (Identity, JWT, policies, seeding).
 - The phone reaches the API via the PC's LAN address (default `http://192.168.1.2:8080/`, changeable in the app's Settings; emulator uses `10.0.2.2`).
 
 ## Mobile
 
-```powershell
-dotnet build ProMapCargo.Mobile -f net10.0-android
-pwsh Tools/release/build-release.ps1 -Install            # signed release APK, installs via adb
-pwsh Tools/release/build-release.ps1 -Aab -Version 1.1 -Build 2
-```
-
+Builds and releases: the `release` command and the `promap-maui` skill.
 The release key lives in `%USERPROFILE%\.promap\` (password DPAPI-protected), never in the repo.
-
-## Offline regions
-
-```powershell
-pwsh Tools/OfflineBundleBuilder/build-region.ps1 -Region zapadni-balkan   # or: all, srednja-evropa, koridor-10, istocna-evropa
-```
-
-Output goes to `wwwroot/offline-bundles` and `wwwroot/maps`, served by the API; the app lists them in "Offline mape".
 
 ## Coverage
 

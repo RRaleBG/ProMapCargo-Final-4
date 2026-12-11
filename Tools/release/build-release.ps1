@@ -10,6 +10,9 @@
 #                                                           # the Play variant as an APK, to test it on a phone
 #   pwsh Tools/release/build-release.ps1 -Version 1.1 -Build 2 -Publish -Notes "Šta je novo"
 #                                                           # the server offers it to the phones
+#   pwsh Tools/release/build-release.ps1 -Build 34 -Deploy -Notes "Šta je novo"
+#                                                           # release goes live on the VPS: server + APK
+#                                                           # (Tools/release/deploy-vps.ps1, %USERPROFILE%\.promap\vps.json)
 #
 # The password is decrypted only for this build and passed via a restricted temporary
 # file (the Android AAB signer does not support the env: MSBuild password prefix).
@@ -27,7 +30,10 @@ param(
     # Google Play variant: no self-update from the company server (Play forbids it) and
     # -ServerUrl, the public HTTPS address of the API, as the app's default server.
     [switch]$PlayStore,
-    [string]$ServerUrl
+    [string]$ServerUrl,
+    # Release to the VPS: the pushed commit goes live on the server (deploy-vps.ps1) and the
+    # APK (implies -Publish) is offered to the phones from there. With -Aab only the server.
+    [switch]$Deploy
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +46,15 @@ if ($PlayStore) {
     if ($Publish) {
         throw "-Publish je za ažuriranje sa firminog servera; Play verziju ažurira Google Play."
     }
+}
+if ($Deploy) {
+    if (-not $PlayStore) { $Publish = [switch]::new($true) }
+    $vpsConfig = Join-Path $env:USERPROFILE ".promap\vps.json"
+    if (-not (Test-Path $vpsConfig)) {
+        throw "-Deploy traži $vpsConfig (adresa i SSH pristup VPS-u, vidi Tools/release/deploy-vps.ps1)."
+    }    # Phones that install the APK from the VPS talk to the VPS (public HTTPS address in vps.json).
+    if (-not $ServerUrl) { $ServerUrl = (Get-Content $vpsConfig -Raw | ConvertFrom-Json).publicUrl }
+
 }
 if (-not (Test-Path $KeystorePath)) {
     throw "Ključ ne postoji ($KeystorePath). Prvo: pwsh Tools/release/create-signing-key.ps1"
@@ -88,7 +103,9 @@ try {
         "-p:AndroidSigningStorePass=file:$signingPasswordFile", "-p:AndroidSigningKeyPass=file:$signingKeyPasswordFile", "-o", $output)
     if ($Version) { $arguments += "-p:ApplicationDisplayVersion=$Version" }
     if ($Build) { $arguments += "-p:ApplicationVersion=$Build" }
-    if ($PlayStore) { $arguments += "-p:PlayStore=true", "-p:DefaultApiBaseUrl=$ServerUrl" }
+    if ($PlayStore) { $arguments += "-p:PlayStore=true" }
+    # The app's default server: the public HTTPS address (Play, VPS); without it the office LAN.
+    if ($ServerUrl) { $arguments += "-p:DefaultApiBaseUrl=$ServerUrl" }
     dotnet @arguments
     if ($LASTEXITCODE -ne 0) { throw "Build nije uspeo." }
 }
@@ -115,6 +132,15 @@ if ($Publish -and -not $Aab) {
         publishedAt = (Get-Date).ToUniversalTime().ToString("o")
     } | ConvertTo-Json | Set-Content (Join-Path $releases "version.json") -Encoding utf8
     Write-Host "Objavljeno na serveru: verzija $versionName (build $versionCode) u $releases" -ForegroundColor Green
+}
+
+if ($Deploy) {
+    $deployArgs = @{}
+    if ($Publish -and -not $Aab) {
+        $deployArgs.Apk = Join-Path $repo "app-releases/promap-cargo.apk"
+        $deployArgs.VersionJson = Join-Path $repo "app-releases/version.json"
+    }
+    & (Join-Path $PSScriptRoot "deploy-vps.ps1") @deployArgs
 }
 
 if ($Install -and -not $Aab) {

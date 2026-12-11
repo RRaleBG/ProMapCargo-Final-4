@@ -34,6 +34,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Seed:Enabled"
 else
 {
     app.Logger.LogInformation("Default account seeding skipped (Seed:Enabled is not true).");
+    await IdentitySeeder.BootstrapAdministratorAsync(app.Services, app.Configuration, app.Logger);
 }
 
 app.UseProMapPipeline();

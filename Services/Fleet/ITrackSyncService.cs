@@ -534,7 +534,18 @@ public sealed class ITrackSyncService(
         var key = string.Create(CultureInfo.InvariantCulture, $"{lat:F4},{lon:F4}");
         if (addresses.TryGetValue(targetId, out var cached) && cached.Key == key) return cached.Address;
 
-        var (indexStreet, place) = await geocoder.ReverseAsync(lat, lon, ct);
+        // The address is extra: when the place index cannot be loaded (e.g. out of memory)
+        // the positions are still stored and the link stays healthy, only without a settlement.
+        string? indexStreet = null, place = null;
+        try
+        {
+            (indexStreet, place) = await geocoder.ReverseAsync(lat, lon, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("iTrack: address lookup unavailable ({Error}).", ex.Message);
+        }
+
         var street = await OsrmStreetAsync(lat, lon, ct) ?? indexStreet;
         var address = string.Join(", ", new[] { street, place }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
         addresses[targetId] = (key, address.Length > 0 ? address : null);

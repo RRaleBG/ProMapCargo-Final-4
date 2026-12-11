@@ -61,3 +61,7 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Run on the Linux VPS: always LF.
+*.sh       text eol=lf
+deploy/Caddyfile text eol=lf

@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-12-09. The list below is the only open list: on 2026-12-06 every open item of the
+Last review: 2026-12-10 (section 11 fixes, section 12 VPS go-live). The list below is the only open list: on 2026-12-06 every open item of the
 older sections was checked and either found done or moved here (the sections under "Archive" are
 history; their unchecked lines are no longer tracked there). Developer's go-ahead 2026-12-06:
 "ok. prihvatam sve" for the whole plan below.
@@ -111,6 +111,52 @@ Engineering:
 - [ ] Verify expense approve/reject and the EUR/RSD display with real costs and an Administrator on a running database. Existing TODO note: real cost rows and save/approve were not previously tested; no costs were created for this change.
 - [ ] Complete the requested strict audit of all project code before reporting it as complete. No DeepSeek integration was available in this session; no repository code was sent to an external service.
 
+### 11. Review 2026-12-09 evening (web at 1500/390 px, API, phone error reports, data; nothing fixed without a go-ahead)
+
+Seen running: every web page through `.claude/skills/run-promapcargo/driver.mjs sweep` (no console errors,
+no HTTP errors, no page-wide horizontal scroll); phone error reports in `audit_logs` (MobileDevice).
+Read from the code only: the causes below. Not run: `dotnet test` (aborts in Claude's shell: testhost
+"Access is denied" opening its parent; in a docker SDK container the API build stalls on wwwroot) - to run
+by the developer in his own terminal.
+
+- [x] iTrack "GREŠKA ... OutOfMemoryException" (go-ahead "Isolate + measure"): `ITrackSyncService.AddressAsync` treats the address as optional, `OfflinePlaceGeocodingService` does not retry a failed load for 10 min and keeps a previous index. Deployed (`docker compose up -d --build api`, go-ahead): both links LIVE, addresses without the settlement name.
+- [x] (2026-12-10: shared strings in `OfflinePlaceGeocodingService.Load`; check on the server after the docker rebuild that `api/geocode` answers and the log has "Place search loaded") Server place index does not fit: all `wwwroot/offline-bundles/*.places` (10 regions, 6.3 M places) need 1.75 GB heap, ~2.9 GB while loading, in a 4 GB container already at ~3 GB; `api/geocode` (web place search) fails until fixed. Measured options: shared strings in `OfflinePlaceGeocodingService` (1.75 -> 1.0 GB, peak stays ~2.8 GB); plus a streaming reader in `OfflineRouting` (also the peak; shared with the phone); or a larger container limit. Developer decides.
+- [x] (developer, 699577a: BiometricLock fails closed) Fingerprint lock fails open (phone, build 33): `BiometricPrompt.Authenticate` throws "FragmentManager is already executing transactions" 14x on 09.12. (called from the lock modal's onResume: `MainThread.BeginInvokeOnMainThread` runs inline on the main thread, so the 400 ms delay of build 29 does not help); the exception leaves `LockAsync`, its `finally` pops the lock page and `SafeUi` swallows it: the app stays unlocked. Fix in `ProMapCargo.Mobile/Services/BiometricLock.cs`: post the prompt to the next loop turn (Handler/DecorView `Post`) and on any exception complete with `false` so the lock page stays ("Otključaj" retries).
+- [x] (2026-12-10: AppShell transient, `App.CreateWindow` builds a new shell for a recreated window and returns to the start route; routes registered once, chat badge handler detached; test with "Ne čuvaj aktivnosti") Shell crashes when Android recreates the activity (phone, build 30: 5x ObjectDisposedException `ShellToolbarTracker`, 4x "ShellSectionRenderer did not call through to super.onDestroy()" on 09.12.): `App.CreateWindow` returns `new Window(appShell)` with the same AppShell instance (`App.xaml.cs:60-63`) while the old activity's renderers are destroyed over it. Fix: a new AppShell for a recreated window (state that must survive moves out of the shell); test with "Ne čuvaj aktivnosti" in Developer options.
+- [x] (699577a) Web /trips at 390 px: the trip list is pushed off screen (`.pm-trip-layout`, `promap.css:19502`, columns `250px minmax(0,1fr)` with no breakpoint). Fix: one column under ~900 px.
+- [x] (2026-12-10: display transliteration in `ToSerbianLatin` + `TextNormalizerTests`; `Key()` left as is because the installed place indexes on the phones hold keys built with it) Place names half Cyrillic, e.g. "Ubылinka" on Dispečing: `TextNormalizer.ToSerbianLatin` (`OfflineRouting/TextNormalizer.cs:25`) maps only Serbian Cyrillic; Russian/Ukrainian/Macedonian/Bulgarian letters (ы й я ю щ ь ъ э ё ѓ ќ ѕ і ї є ґ) stay. `Key()` also lacks і ї є ґ (Ukrainian names do not match Latin typing). Shared with the phone (display and search).
+- [x] (2026-12-10: `_DispatchSide.cshtml` counts ActiveTrips) Dispečing "Ture u toku (N)" counts planned trips too (`DispatchQueries.cs:35`, `_DispatchSide.cshtml:9`): "(1) · 1 planirano" with nothing on the road. Count Active/Paused in the title.
+- [ ] Data: order "2" is Assigned while its trip is Completed (trip started 13.11., no completion audit: from before completion marked the order delivered). So it cannot be invoiced and is missing from the profit reports. Developer decides how to correct it (no DB change without a go-ahead).
+- [ ] /privatnost (needed for Google Play): shows "[podesiti PrivacyPolicy:Publisher/Address/Email/UpdatedOn]" (empty `PrivacyPolicy` in appsettings.json) and says data travel "šifrovano (HTTPS)" while the server is HTTP.
+- [x] (2026-12-10; the "Sistem online" chip is hidden under 1450 px on every page, not a bug) Finansije: header of the card "Finansije po vozaču" has no inner padding (title on the card's edge); the "Sistem online" chip shows only on this page.
+- [x] (2026-12-10: labels say what is counted: "Vozila" without trailers, "Ispravno"/"Ističe" and the filters with trailers) Usklađenost: KPI "Ukupno vozila 2 / Ispravna 2" but filter "Sva vozila 4 / Ispravna 4" (the filter counts trailers): label or count to align.
+- [x] (2026-12-10) Admin (/Account/Admin/Index): no `ViewData["Title"]`, the top bar and the tab say "ProMap Cargo".
+- [x] (2026-12-10: `.validation-summary-valid { display: none }`) 2FA code page (/Account/LoginWith2fa): an empty dark box above "Kod".
+- [ ] Decision: map labels of Kosovo/Albania cities in the local language (Pejë, Prishtinë, Shkodër, Tiranë) while countries are in Serbian.
+- [x] (2026-12-10: `#else` in `AppUpdateService.CheckAsync` and `UpdateCheckWorker.Schedule`) Minor: with `PLAY_STORE` the code after `#endif` in `AppUpdateService.CheckAsync` is unreachable (CS0162).
+- [ ] Not run yet: `dotnet test` (new `TextNormalizerTests`; developer in his own terminal), `npm run assets:min`, docker API rebuild (toaster, Razor fixes, place index), new APK on the phone.
+- [x] (2026-12-10) Release to the VPS: `Tools/release/deploy-vps.ps1` (backup, checkout of the pushed commit, API rebuilt with docker-compose.prod.yml, `/health`, automatic rollback, APK upload) and `build-release.ps1 -Deploy`. Needs `%USERPROFILE%\.promap\vps.json` and the VPS from section 12.
+
+### 12. VPS go-live (2026-12-10)
+- [ ] (script ready: `deploy/vps-setup.sh`; needs the VPS) VPS: Ubuntu 24.04, at least 8 vCPU / 16 GB RAM / 200 GB NVMe (graph ~33 GB, PMTiles, offline bundles, OSRM, backups, image builds). Docker Engine + compose plugin, user `deploy` in the docker group, SSH key only, firewall 22/80/443.
+- [x] (2026-12-10: Caddy in `docker-compose.prod.yml` + `deploy/Caddyfile`, API on 127.0.0.1 via `API_BIND`; DNS still to set) Domain + HTTPS: reverse proxy (Caddy or nginx + Let's Encrypt) in front of the API, WebSockets for SignalR, `ForwardedHeaders:KnownProxies`; port 8080 only on 127.0.0.1 in prod.
+- [x] (checked 2026-12-10: cookie `SameAsRequest` is Secure behind Caddy through X-Forwarded-Proto, HSTS from Caddy and the app, security headers already in `Infrastructure/SecurityHeaders.cs`; the APK from `-Deploy` has the HTTPS address; `usesCleartextTraffic` stays for LAN installs) After HTTPS: `Cookie.SecurePolicy = Always`, `UseHttpsRedirection`, security headers (S10), app default server `https://...`, `usesCleartextTraffic=false`.
+- [x] (generated by `deploy/vps-setup.sh`) `.env` on the VPS: POSTGRES_PASSWORD, MOBILE_AUTH_SIGNING_KEY (32+ characters), PUBLIC_ORIGIN; never in git.
+- [ ] (script ready: `scripts/vps-sync-data.ps1 [-Database] [-Uploads]`) One-time data copy: database (with the graph, or rebuild with `scripts/build-server-graph.ps1 -Import`), `osm/*.osrm*`, `wwwroot/maps`, `wwwroot/offline-bundles`, `wwwroot/styles`, `wwwroot/fonts`, uploads volume, DataProtection keys (or everyone signs in again).
+- [x] (2026-12-10: `Bootstrap__AdminEmail/Password` in `.env` creates it once when no administrator exists) First administrator on the VPS (seeding is off in prod), 2FA on. After a DB copy: change or deactivate the development accounts.
+- [x] (2026-12-10: `deploy/vps-backup.sh`, cron 02:30, `BACKUP_REMOTE` for an off-server copy; restore test still to do) Backups on the VPS: daily cron (pg_dump without the graph + uploads), copied off the server; one restore test.
+- [ ] SMTP (password reset) and FCM push (Firebase project) configured on the VPS.
+- [ ] Phones: new build with the public HTTPS address as default (`-ServerUrl` for Play), existing phones switch in Podešavanja.
+- [ ] /privatnost: real publisher, address, e-mail and date in `PrivacyPolicy` (developer supplies them).
+- [ ] CI on GitHub green (`.github/workflows/ci.yml`), then release only from `main`.
+- [ ] Memory on the VPS: API container limit stays 4 GB (place index ~1 GB after the fix), Postgres 6 GB, OSRM 4 GB.
+- [x] (2026-12-10) Vulnerable packages: Identity/JwtBearer/EF Design 10.0.14 -> 10.0.16, `Microsoft.Bcl.Cryptography` 10.0.16 pinned (was 10.0.2, high).
+- [x] (2026-12-10) Web: popup offering the Android app (`wwwroot/js/core/app-install.js`): on Android "Preuzmi i instaliraj" with steps, on a computer the address to open on the phone; not inside the app or on iOS; "Ne sada" 14 days, "Ne pitaj ponovo". Needs the docker rebuild to show (layout, login, welcome page).
+- [ ] Runbook: `docs/vps.md`.
+- [x] (2026-12-10) Clicks on icons lost (menu button, profile, icon buttons worked only on their edges): `lucide.createIcons()` redrew every icon and the MutationObserver in `icons.js` called it again every frame. `icons.js` now draws only new placeholders. Checked: 0 icon swaps in 2 s, clicks on the menu and profile icons work.
+- [x] (2026-12-10) 14 px band above the top bar: `body { margin-top: 14px }` (699577a) removed; the sidebar checkbox is 1x1 px at 0,0, clipped.
+- [x] (2026-12-10) /Account/ForgotPassword had the sidebar and the top bar: standalone page like /login (needs the docker rebuild).
+- [ ] VPS 45.159.230.132 (promapcargo.rajcicrados.rs) already runs nginx for other sites (autooglasi): ProMap goes in as one more nginx site (`deploy/nginx/promapcargo.conf`, certbot); Caddy only on an empty server (`docker-compose.caddy.yml`). SSH port 22 is closed from here: real port and root/sudo access needed. RAM/disk of the server unknown (needs ~14 GB RAM, ~120 GB free).
 ## Archive (history before 2026-12-06)
 
 ## Done 2026-12-05 evening (go-ahead "uradi sve što si pronašao"; not committed, API 0/0, 87 tests)

@@ -1,0 +1,25 @@
+# HTTPS in front of the API (docker-compose.prod.yml, service caddy).
+# The certificate comes from Let's Encrypt automatically: DNS of PUBLIC_DOMAIN must point to
+# the VPS and ports 80/443 must be open. SignalR (WebSockets) and Range requests pass through.
+{$PUBLIC_DOMAIN} {
+	# Photos, PDF and videos sent through the forms and Poruke.
+	request_body {
+		max_size 256MB
+	}
+
+	reverse_proxy api:8080 {
+		# Map archives and offline packages are large: no buffering, stream them.
+		flush_interval -1
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+		level WARN
+	}
+}

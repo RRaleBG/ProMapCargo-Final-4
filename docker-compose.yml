@@ -77,8 +77,9 @@ services:
       # Serbia is 1,804 tiles, loaded at start (RoutingGraphCache__WarmUpBox, default Serbia);
       # the rest serves routes into the Western Balkans without reloading tiles.
       RoutingGraphCache__MaxTiles: "3000"
+    # The phones on the LAN reach it on every address; on the VPS API_BIND=127.0.0.1 (behind Caddy).
     ports:
-      - "8080:8080"
+      - "${API_BIND:-0.0.0.0}:8080:8080"
     volumes:
       - ./wwwroot/styles:/app/wwwroot/styles:ro
       - ./wwwroot/maps:/app/wwwroot/maps:ro

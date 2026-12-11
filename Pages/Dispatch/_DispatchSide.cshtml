@@ -6,7 +6,8 @@
 @* Under the vehicle list: running trips and open alerts, each a section that opens downwards
    (the page script keeps them open or closed across the 15-second refresh). *@
 <details class="pm-dispatch-more" data-keep="trips" open>
-    <summary>Ture u toku (@Model.Board.Trips.Count)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
+    @* The list holds running and planned trips; the title counts only those on the road. *@
+    <summary>Ture u toku (@k.ActiveTrips)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
     @if (Model.Board.Trips.Count == 0)
     {
         <div class="pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>

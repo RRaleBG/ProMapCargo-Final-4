@@ -68,10 +68,10 @@
     @if (!b.IsDriverAccount)
     {
         <section class="pm-card pm-panel" aria-label="Finansije po vozaču">
-            <header class="finance-card-header">
-                <div><h2>Finansije po vozaču</h2><p>@(User.IsInRole("Accountant") ? "Svi detalji troškova svih vozača kompanije." : "Pregled i troškovi dostupnih vozača.")</p></div>
+            <header class="pm-card-header">
+                <div><h2 class="pm-card-title">Finansije po vozaču</h2><p class="pm-card-subtitle">@(User.IsInRole("Accountant") ? "Svi detalji troškova svih vozača kompanije." : "Pregled i troškovi dostupnih vozača.")</p></div>
             </header>
-            <form method="get" class="pm-toolbar">
+            <form method="get" class="pm-toolbar pm-card-body">
                 <label for="financeDriver">Vozač</label>
                 <select name="driverId" id="financeDriver" class="pm-select" onchange="this.form.submit()">
                     <option value="">Svi dostupni vozači</option>

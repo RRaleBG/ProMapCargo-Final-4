@@ -15,6 +15,11 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
     private readonly SemaphoreSlim loadLock = new(1, 1);
     private PlaceIndex? index;
     private string signature = "";
+    // A load that failed for these files is not retried on every call (iTrack asks every 15 s
+    // and each attempt reads all indexes again), only after a pause or when the files change.
+    private string failedSignature = "";
+    private DateTimeOffset failedAt;
+    private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromMinutes(10);
 
     public async Task<IReadOnlyList<object>> SearchAsync(string query, int limit, CancellationToken ct, double? nearLat = null, double? nearLon = null)
     {
@@ -116,10 +121,26 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
         {
             if (index is null || current != signature)
             {
-                var loaded = await Task.Run(() => Load(files), ct);
-                grid = await Task.Run(() => BuildGrid(loaded), ct);
-                index = loaded;
-                signature = current;
+                if (current == failedSignature && DateTimeOffset.UtcNow - failedAt < RetryAfterFailure)
+                {
+                    // Keep serving the previous index if there is one.
+                    return index ?? throw new InvalidOperationException("Place index unavailable: the last load failed, next try after a pause.");
+                }
+
+                try
+                {
+                    var loaded = await Task.Run(() => Load(files), ct);
+                    grid = await Task.Run(() => BuildGrid(loaded), ct);
+                    index = loaded;
+                    signature = current;
+                    failedSignature = "";
+                }
+                catch (OutOfMemoryException ex)
+                {
+                    (failedSignature, failedAt) = (current, DateTimeOffset.UtcNow);
+                    logger.LogError(ex, "Place index load failed ({Files} files); not retried for {Minutes} min.", files.Length, RetryAfterFailure.TotalMinutes);
+                    if (index is null) throw;
+                }
             }
 
             return index;
@@ -142,16 +163,34 @@ public sealed class OfflinePlaceGeocodingService(IWebHostEnvironment environment
     {
         var seen = new HashSet<(string, double, double)>();
         var entries = new List<PlaceEntry>();
+        // Street names, places and their contexts repeat millions of times across the
+        // country indexes: one shared string per distinct text roughly halves the heap
+        // (measured 1.75 GB -> 1.0 GB for 6.3 M places), which was running the API out of memory.
+        var pool = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Shared(string text)
+        {
+            if (text.Length == 0) return string.Empty;
+            if (pool.TryGetValue(text, out var shared)) return shared;
+            pool[text] = text;
+            return text;
+        }
         foreach (var file in files)
         {
             try
             {
                 using var stream = file.OpenRead();
-                foreach (var entry in PlaceIndex.Read(stream).Entries)
+                foreach (var read in PlaceIndex.Read(stream).Entries)
                 {
-                    if (seen.Add((entry.Key, Math.Round(entry.Lat, 3), Math.Round(entry.Lon, 3))))
+                    var key = Shared(read.Key);
+                    if (seen.Add((key, Math.Round(read.Lat, 3), Math.Round(read.Lon, 3))))
                     {
-                        entries.Add(entry);
+                        entries.Add(read with
+                        {
+                            Name = Shared(read.Name),
+                            Context = Shared(read.Context),
+                            Key = key,
+                            ContextKey = Shared(read.ContextKey),
+                        });
                     }
                 }
             }

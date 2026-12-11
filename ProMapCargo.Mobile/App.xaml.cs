@@ -5,13 +5,13 @@ namespace ProMapCargo.Mobile;
 
 public partial class App : Application
 {
-    private readonly AppShell appShell;
+    private AppShell? appShell;
     private readonly IServiceProvider services;
     private readonly MobileSessionService session;
     private bool startShown;
     private bool initialNavigationApplied;
 
-    public App(AppShell appShell, IServiceProvider services, MobileSessionService session)
+    public App(IServiceProvider services, MobileSessionService session)
     {
         InitializeComponent();
         AppSettings.ApplySafeDefaultsForExistingInstalls();
@@ -21,7 +21,6 @@ public partial class App : Application
         AndroidSpecific.Application.UseWindowSoftInputModeAdjust(
             this.On<Microsoft.Maui.Controls.PlatformConfiguration.Android>(),
             AndroidSpecific.WindowSoftInputModeAdjust.Resize);
-        this.appShell = appShell;
         this.services = services;
         this.session = session;
 
@@ -57,10 +56,24 @@ public partial class App : Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        // A recreated window (e.g. after the system closed the activity) goes straight to the shell.
+        // A recreated window (e.g. after the system closed the activity) goes straight to a
+        // new shell: the old one's native views (toolbar, tabs) belonged to the destroyed
+        // activity and reusing it crashed with ObjectDisposedException.
         if (startShown)
         {
-            return new Window(appShell);
+            var shell = NewShell();
+            var recreated = new Window(shell);
+            if (initialNavigationApplied)
+            {
+                // Shell.Current exists only once the shell is attached to the new window.
+                void OnLoaded(object? sender, EventArgs e)
+                {
+                    shell.Loaded -= OnLoaded;
+                    SafeUi.Run(() => AppNavigation.GoToAsync(StartRoute(session.IsSignedIn)));
+                }
+                shell.Loaded += OnLoaded;
+            }
+            return recreated;
         }
 
         startShown = true;
@@ -79,7 +92,7 @@ public partial class App : Application
         if (initialNavigationApplied) return;
         initialNavigationApplied = true;
 
-        window.Page = appShell;
+        window.Page = NewShell();
         BiometricLock.Start(() => session.IsSignedIn, Dispatcher);
         AppSettings.ApplyKeepScreenOn();
         if (signedIn)
@@ -101,6 +114,13 @@ public partial class App : Application
             await services.GetRequiredService<AppUpdateService>().CheckAsync();
             await services.GetRequiredService<NotificationSync>().RunAsync(CancellationToken.None);
         });
+    }
+
+    private AppShell NewShell()
+    {
+        appShell?.Detach();
+        appShell = services.GetRequiredService<AppShell>();
+        return appShell;
     }
 
     protected override void OnSleep()

@@ -54,7 +54,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--pm-surface-strong);
+  /* Opaque for sticky rows, using the same surface as the other web panels. */
+  background: var(--pm-surface);
   padding: 14px 16px;
   color: var(--pm-text-muted);
   font-size: 11px;

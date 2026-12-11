@@ -29,6 +29,11 @@ public static class TextNormalizer
         ['м'] = "m", ['н'] = "n", ['њ'] = "nj", ['о'] = "o", ['п'] = "p", ['р'] = "r", ['с'] = "s",
         ['т'] = "t", ['ћ'] = "ć", ['у'] = "u", ['ф'] = "f", ['х'] = "h", ['ц'] = "c", ['ч'] = "č",
         ['џ'] = "dž", ['ш'] = "š",
+        // Other Cyrillic letters in OSM names (Russian, Ukrainian, Macedonian, Bulgarian):
+        // shown in Latin instead of leaving single Cyrillic letters in a Latin name.
+        ['й'] = "j", ['щ'] = "šč", ['ъ'] = "", ['ы'] = "y", ['ь'] = "", ['э'] = "e", ['ю'] = "ju",
+        ['я'] = "ja", ['ё'] = "jo", ['ѓ'] = "đ", ['ќ'] = "ć", ['ѕ'] = "dz", ['і'] = "i", ['ї'] = "ji",
+        ['є'] = "je", ['ґ'] = "g",
     };
 
     /// <summary>Lowercase ASCII search key: "Бул. краља Александра" → "bul kralja aleksandra".</summary>

@@ -9,19 +9,19 @@
     var blocked = board.CountOf("blocked");
     (string Label, int Value, string Meta, string Css, string Icon)[] cards =
     [
-        ("Ukupno vozila", k.Total, "aktivna flota", "compliance-kpi-total", "truck"),
-        ("Ispravna", k.Compliant, "bez kritičnih problema", "compliance-kpi-good", "circle-check"),
-        ("Ističe uskoro", k.Expiring, "dokumenti u narednih 30 dana", "compliance-kpi-warning", "triangle-alert"),
+        ("Vozila", k.Total, "kamioni i kombiji (bez prikolica)", "compliance-kpi-total", "truck"),
+        ("Ispravno", k.Compliant, "vozila i prikolice bez kritičnih problema", "compliance-kpi-good", "circle-check"),
+        ("Ističe uskoro", k.Expiring, "vozila i prikolice, dokumenti u 30 dana", "compliance-kpi-warning", "triangle-alert"),
         ("Blokirano", k.Blocked, "vozila i prikolice bez važećeg dokumenta", "compliance-kpi-danger", "shield-x"),
         ("Prikolice", k.Trailers, "registrovane prikolice", "compliance-kpi-info", "trailer"),
         ("Dokumenti", k.Documents, "evidentiranih zapisa", "compliance-kpi-neutral", "file-text"),
     ];
     (string Value, string Label, int Count)[] filters =
     [
-        ("all", "Sva vozila", total),
-        ("compliant", "Ispravna", board.CountOf("compliant")),
+        ("all", "Sva vozila i prikolice", total),
+        ("compliant", "Ispravni", board.CountOf("compliant")),
         ("expiring", "Ističe", board.CountOf("expiring")),
-        ("blocked", "Blokirana", blocked),
+        ("blocked", "Blokirani", blocked),
     ];
     var selected = Model.Panel?.Vehicle.Id;
 }

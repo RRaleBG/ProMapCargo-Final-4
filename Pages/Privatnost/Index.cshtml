@@ -1,0 +1,101 @@
+@page "/privatnost"
+@model ProMapCargo.Api.Pages.Privatnost.IndexModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080f12" />
+    <title>Politika privatnosti · ProMap Cargo</title>
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
+</head>
+<body class="pm-page pm-auth-page">
+    <main class="pm-track-shell">
+        <article class="pm-card pm-track-card">
+            <header class="pm-card-header">
+                <div>
+                    <div class="pm-eyebrow">ProMap Cargo</div>
+                    <h1 class="pm-card-title">Politika privatnosti</h1>
+                    <p class="pm-card-subtitle">Poslednja izmena: @Model.UpdatedOn</p>
+                </div>
+            </header>
+            <div class="pm-card-body">
+                <h2>1. Ko smo</h2>
+                <p>
+                    Aplikaciju ProMap Cargo (Android, <code>rs.promapcargo.mobile</code>) i pripadajući veb sistem objavljuje
+                    <strong>@Model.Publisher</strong>, @Model.Address (u daljem tekstu: „izdavač“).
+                    Kontakt za pitanja o privatnosti: <a href="mailto:@Model.Email">@Model.Email</a>.
+                </p>
+                <p>
+                    ProMap Cargo je poslovni alat za prevoznike: navigacija za kamione, nalozi, ture i komunikacija sa dispečerom.
+                    Nalog vozaču otvara njegov poslodavac (prevoznik). Za podatke vozača u okviru posla <strong>rukovalac je prevoznik</strong>,
+                    a izdavač ih obrađuje u njegovo ime, samo radi pružanja usluge.
+                </p>
+
+                <h2>2. Koje podatke obrađujemo</h2>
+                <ul>
+                    <li><strong>Nalog:</strong> ime, e-mail adresa, uloga i firma kojoj korisnik pripada; lozinka se čuva samo kao heš.</li>
+                    <li>
+                        <strong>Lokacija:</strong> precizna GPS lokacija telefona dok je otvorena navigacija, dok tura traje ili dok vozač ima
+                        dodeljeno sledeće stajalište, i tada i kada je aplikacija u pozadini ili je ekran ugašen (vidljivo je stalno obaveštenje
+                        „Lokacija se koristi za navigaciju i turu.“). Na telefonu služi za navođenje i automatsko beleženje dolaska na
+                        stajalište. Serveru se šalje samo dok tura traje i dok je u podešavanjima aplikacije uključeno deljenje lokacije;
+                        tada je vidi dispečer, a primalac pošiljke procenjeni dolazak. Van toga aplikacija ne prati lokaciju.
+                    </li>
+                    <li><strong>Podaci o poslu:</strong> nalozi, ture, stajališta, potvrde isporuke, pauze, incidenti, pregled vozila i kilometraža.</li>
+                    <li><strong>Troškovi i akontacije:</strong> iznosi, valute i fotografije računa koje vozač unese.</li>
+                    <li><strong>Poruke:</strong> tekst, fotografije, video i dokumenti koje vozač i dispečer razmenjuju.</li>
+                    <li><strong>Dokumenti vozača:</strong> datumi važenja dokumenata i boravci u šengenskoj zoni (pravilo 90/180), ako ih prevoznik vodi.</li>
+                    <li><strong>Kamera:</strong> samo kada korisnik sam fotografiše račun, vozilo ili snimi video za poruku.</li>
+                    <li><strong>Tehnički podaci:</strong> izveštaji o greškama aplikacije (model uređaja, verzija Androida i aplikacije, opis greške).</li>
+                </ul>
+                <p>
+                    Otključavanje otiskom prsta ili licem obavlja Android na samom uređaju; aplikacija ne dobija niti šalje biometrijske podatke.
+                    Offline mape i pretraga mesta rade na telefonu i ne šalju lokaciju serveru.
+                </p>
+
+                <h2>3. Zašto i na kom osnovu</h2>
+                <p>
+                    Podaci se obrađuju radi izvršenja ugovora o prevozu i radnog odnosa između vozača i prevoznika, ispunjenja zakonskih obaveza
+                    prevoznika (npr. evidencija radnog vremena i boravaka u inostranstvu) i legitimnog interesa prevoznika da organizuje i prati
+                    prevoz. Podaci se ne koriste za oglašavanje i ne prodaju se.
+                </p>
+
+                <h2>4. Kome se podaci daju</h2>
+                <ul>
+                    <li>Dispečerima i ovlašćenim zaposlenima prevoznika kome korisnik pripada; druge firme ne vide te podatke.</li>
+                    <li>Primaocu pošiljke, samo preko linka za praćenje koji prevoznik pošalje: status, procenjeni dolazak i poslednja pozicija vozila za taj nalog.</li>
+                    <li>Pružaocu hostinga na kome radi server, kao obrađivaču, u okviru ugovora.</li>
+                    <li>Državnim organima, samo kada to zakon nalaže.</li>
+                </ul>
+
+                <h2>5. Prenos i čuvanje</h2>
+                <p>
+                    Podaci se između aplikacije i servera šalju šifrovano (HTTPS). Čuvaju se dok traje saradnja prevoznika sa izdavačem ili dok ih
+                    prevoznik ne obriše, odnosno onoliko koliko propisi o evidencijama u prevozu zahtevaju. Podaci na telefonu (preuzete mape,
+                    neposlati troškovi i poruke) brišu se odjavom ili deinstalacijom aplikacije.
+                </p>
+
+                <h2>6. Vaša prava</h2>
+                <p>
+                    Imate pravo na pristup, ispravku i brisanje podataka, ograničenje obrade, prenosivost i prigovor, kao i pravo pritužbe
+                    Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti. Zahtev za brisanje naloga i podataka pošaljite
+                    prevozniku kod koga radite ili izdavaču na <a href="mailto:@Model.Email">@Model.Email</a>; odgovaramo u roku od 30 dana.
+                </p>
+
+                <h2>7. Deca</h2>
+                <p>Aplikacija je namenjena isključivo zaposlenima u prevozu i nije namenjena licima mlađim od 18 godina.</p>
+
+                <h2>8. Izmene</h2>
+                <p>O bitnim izmenama ove politike obaveštavamo korisnike u aplikaciji; datum poslednje izmene je naveden na vrhu.</p>
+            </div>
+        </article>
+    </main>
+</body>
+</html>

@@ -8,9 +8,11 @@
     var webRootPath = string.IsNullOrWhiteSpace(Environment.WebRootPath)
         ? System.IO.Path.Combine(Environment.ContentRootPath, "wwwroot")
         : Environment.WebRootPath;
+
     var pageJsPhysicalPath = string.IsNullOrWhiteSpace(pageAssetKey)
         ? null
         : System.IO.Path.Combine(webRootPath, "js", "pages", $"{pageAssetKey}.js");
+
     var includePageJs = !string.IsNullOrWhiteSpace(pageJsPhysicalPath) && System.IO.File.Exists(pageJsPhysicalPath);
     var request = ViewContext.HttpContext.Request;
     var isEmbeddedNavigationShell =
@@ -57,9 +59,11 @@
     <script src="~/js/core/initial-data.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Head", required: false)
+
 </head>
 
 <body class="pm-body antialiased text-pm-text @(isEmbeddedNavigationShell ? " pm-embedded-mobile-shell" : string.Empty)" data-user-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
+ 
     <input type="checkbox" id="pm-sidebar-toggle" class="pm-sidebar-toggle-input" aria-hidden="true" />
 
     <div class="pm-app-shell bg-transparent">
@@ -108,97 +112,97 @@
                     }
                     else
                     {
-                    @if (canDispatch)
-                    {
-                    <div class="pm-nav-section">
-                        <div class="pm-nav-section-title">OPERACIJE</div>
-                        <a asp-page="/Dispatch/Index"
-                           class="pm-nav-item @(currentPage == "/Dispatch/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="layout-dashboard" aria-hidden="true"></i><span class="pm-nav-label">Dispečing</span>
-                        </a>
-                        <a asp-page="/Orders/Index"
-                           class="pm-nav-item @(currentPage == "/Orders/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="clipboard-list" aria-hidden="true"></i><span class="pm-nav-label">Transportni nalozi</span>
-                        </a>
-                        <a asp-page="/Trips/Index" class="pm-nav-item @(currentPage == "/Trips/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Ture</span>
-                        </a>
-                        <a href="/clients" class="pm-nav-item @(currentPage.StartsWith("/Customers/") ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="building-2" aria-hidden="true"></i><span class="pm-nav-label">Klijenti</span>
-                        </a>
-                    </div>
-                    }
-
-                    @if (canFleet)
-                    {
-                    <div class="pm-nav-section">
-                        <div class="pm-nav-section-title">FLEET</div>
-                        <a asp-page="/Vehicles/Index"
-                           class="pm-nav-item @(currentPage == "/Vehicles/Index" || currentPage == "/Vehicles/New" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="truck" aria-hidden="true"></i><span class="pm-nav-label">Vozila</span>
-                        </a>
-                        <a asp-page="/Drivers/Index"
-                           class="pm-nav-item @(currentPage == "/Drivers/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="users-round" aria-hidden="true"></i><span class="pm-nav-label">Vozači</span>
-                        </a>
-                    </div>
-                    }
-
-                    <div class="pm-nav-section">
-                        <div class="pm-nav-section-title">KONTROLA</div>
                         @if (canDispatch)
                         {
-                        <a asp-page="/Messages/Index"
-                           class="pm-nav-item @(currentPage == "/Messages/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="message-square" aria-hidden="true"></i><span class="pm-nav-label">Poruke</span><span class="pm-nav-count info" data-message-count hidden>0</span>
-                        </a>
+                        <div class="pm-nav-section">
+                            <div class="pm-nav-section-title">OPERACIJE</div>
+                            <a asp-page="/Dispatch/Index"
+                               class="pm-nav-item @(currentPage == "/Dispatch/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="layout-dashboard" aria-hidden="true"></i><span class="pm-nav-label">Dispečing</span>
+                            </a>
+                            <a asp-page="/Orders/Index"
+                               class="pm-nav-item @(currentPage == "/Orders/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="clipboard-list" aria-hidden="true"></i><span class="pm-nav-label">Transportni nalozi</span>
+                            </a>
+                            <a asp-page="/Trips/Index" class="pm-nav-item @(currentPage == "/Trips/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="route" aria-hidden="true"></i><span class="pm-nav-label">Ture</span>
+                            </a>
+                            <a href="/clients" class="pm-nav-item @(currentPage.StartsWith("/Customers/") ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="building-2" aria-hidden="true"></i><span class="pm-nav-label">Klijenti</span>
+                            </a>
+                        </div>
                         }
-                        @if (canDispatch || Can("alerts.manage") || Can("compliance.manage") || Can("finance.manage") || User.IsInRole("Accountant"))
-                        {
-                        <a asp-page="/Alerts/Index"
-                           class="pm-nav-item @(currentPage == "/Alerts/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="triangle-alert" aria-hidden="true"></i><span class="pm-nav-label">Upozorenja</span><span class="pm-nav-count danger" data-alert-count
-                                                                                                                                                     hidden>0</span>
-                        </a>
-                        <a asp-page="/Moderation/Index"
-                           class="pm-nav-item @(currentPage == "/Moderation/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="shield-check" aria-hidden="true"></i><span class="pm-nav-label">Zahtevi za proveru</span>
-                        </a>
-                        }
-                        @if (Can("audit.read"))
-                        {
-                        <a asp-page="/Audit/Index" class="pm-nav-item @(currentPage == "/Audit/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="scan-line" aria-hidden="true"></i><span class="pm-nav-label">Revizija</span>
-                        </a>
-                        }
-                        @if (canFleet || Can("compliance.manage"))
-                        {
-                        <a asp-page="/Compliance/Index"
-                           class="pm-nav-item @(currentPage == "/Compliance/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="clipboard-check" aria-hidden="true"></i><span class="pm-nav-label">Usklađenost</span>
-                        </a>
-                        }
-                    </div>
 
-                    @if (canFinance)
-                    {
-                    <div class="pm-nav-section">
-                        <div class="pm-nav-section-title">ANALITIKA</div>
-                        <a asp-page="/Finance/Index"
-                           class="pm-nav-item @(currentPage == "/Finance/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="wallet" aria-hidden="true"></i><span class="pm-nav-label">Finansije</span>
-                        </a>
-                        <a asp-page="/Invoices/Index"
-                           class="pm-nav-item @(currentPage.StartsWith("/Invoices/") ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="receipt" aria-hidden="true"></i><span class="pm-nav-label">Fakture</span>
-                        </a>
-                        <a asp-page="/Reports/Index"
-                           class="pm-nav-item @(currentPage == "/Reports/Index" ? "active" : "")">
-                            <i class="pm-nav-icon" data-lucide="chart-no-axes-column-increasing"
-                               aria-hidden="true"></i><span class="pm-nav-label">Izveštaji</span>
-                        </a>
-                    </div>
-                    }
+                        @if (canFleet)
+                        {
+                        <div class="pm-nav-section">
+                            <div class="pm-nav-section-title">FLEET</div>
+                            <a asp-page="/Vehicles/Index"
+                               class="pm-nav-item @(currentPage == "/Vehicles/Index" || currentPage == "/Vehicles/New" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="truck" aria-hidden="true"></i><span class="pm-nav-label">Vozila</span>
+                            </a>
+                            <a asp-page="/Drivers/Index"
+                               class="pm-nav-item @(currentPage == "/Drivers/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="users-round" aria-hidden="true"></i><span class="pm-nav-label">Vozači</span>
+                            </a>
+                        </div>
+                        }
+
+                        <div class="pm-nav-section">
+                            <div class="pm-nav-section-title">KONTROLA</div>
+                            @if (canDispatch)
+                            {
+                            <a asp-page="/Messages/Index"
+                               class="pm-nav-item @(currentPage == "/Messages/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="message-square" aria-hidden="true"></i><span class="pm-nav-label">Poruke</span><span class="pm-nav-count info" data-message-count hidden>0</span>
+                            </a>
+                            }
+                            @if (canDispatch || Can("alerts.manage") || Can("compliance.manage") || Can("finance.manage") || User.IsInRole("Accountant"))
+                            {
+                            <a asp-page="/Alerts/Index"
+                               class="pm-nav-item @(currentPage == "/Alerts/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="triangle-alert" aria-hidden="true"></i><span class="pm-nav-label">Upozorenja</span><span class="pm-nav-count danger" data-alert-count
+                                                                                                                                                         hidden>0</span>
+                            </a>
+                            <a asp-page="/Moderation/Index"
+                               class="pm-nav-item @(currentPage == "/Moderation/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="shield-check" aria-hidden="true"></i><span class="pm-nav-label">Zahtevi za proveru</span>
+                            </a>
+                            }
+                            @if (Can("audit.read"))
+                            {
+                            <a asp-page="/Audit/Index" class="pm-nav-item @(currentPage == "/Audit/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="scan-line" aria-hidden="true"></i><span class="pm-nav-label">Revizija</span>
+                            </a>
+                            }
+                            @if (canFleet || Can("compliance.manage"))
+                            {
+                            <a asp-page="/Compliance/Index"
+                               class="pm-nav-item @(currentPage == "/Compliance/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="clipboard-check" aria-hidden="true"></i><span class="pm-nav-label">Usklađenost</span>
+                            </a>
+                            }
+                        </div>
+
+                        @if (canFinance)
+                        {
+                        <div class="pm-nav-section">
+                            <div class="pm-nav-section-title">ANALITIKA</div>
+                            <a asp-page="/Finance/Index"
+                               class="pm-nav-item @(currentPage == "/Finance/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="wallet" aria-hidden="true"></i><span class="pm-nav-label">Finansije</span>
+                            </a>
+                            <a asp-page="/Invoices/Index"
+                               class="pm-nav-item @(currentPage.StartsWith("/Invoices/") ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="receipt" aria-hidden="true"></i><span class="pm-nav-label">Fakture</span>
+                            </a>
+                            <a asp-page="/Reports/Index"
+                               class="pm-nav-item @(currentPage == "/Reports/Index" ? "active" : "")">
+                                <i class="pm-nav-icon" data-lucide="chart-no-axes-column-increasing"
+                                   aria-hidden="true"></i><span class="pm-nav-label">Izveštaji</span>
+                            </a>
+                        </div>
+                        }
                     }
 
                 </nav>
@@ -335,6 +339,10 @@
 <script src="~/js/core/format.js" asp-append-version="true" defer></script>
 <script src="~/js/core/validation.js" asp-append-version="true" defer></script>
 <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+@if (!isEmbeddedNavigationShell)
+{
+    <script src="~/js/core/app-install.js" asp-append-version="true" defer></script>
+}
 <script src="~/js/core/modal.js" asp-append-version="true" defer></script>
 <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
 <script src="~/js/core/page-actions.js" asp-append-version="true" defer></script>

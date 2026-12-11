@@ -26,8 +26,7 @@
 <div class="pm-page pm-page--settings" data-module="settings">
     <header class="pm-page-header pm-header">
         <div class="pm-page-heading">
-            <partial name="_PageHeading" />
-            <h1 class="pm-page-title">Podešavanja i administracija</h1>
+            <partial name="_PageHeading" />       
             <p class="pm-page-subtitle">Šta traži pažnju sada, i sve administratorske stranice na jednom mestu.</p>
         </div>
         <div class="pm-page-actions">
@@ -47,6 +46,7 @@
             @Tile("bug", "Greške sa telefona", $"{Model.PhoneErrors24h}", Model.PhoneErrors24h > 0 ? "bad" : "ok",
                 "u poslednja 24 sata", "/mobile-errors", "Otvori")
             @Tile("scan-line", "Revizija", "Dnevnik", "info", "ko je šta promenio i kada", "/audit", "Otvori")
+            @Tile("key-round", "Uloge i dozvole", "Pristup", "info", "upravljanje ulogama i pravima korisnika", "/Account/Admin/Index?tab=roles", "Uredi")
         </section>
     }
 

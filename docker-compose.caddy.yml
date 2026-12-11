@@ -1,0 +1,25 @@
+# HTTPS with Caddy, only on a server WITHOUT its own web server on 80/443 (PROXY=caddy in .env;
+# deploy/compose.sh adds this file). With an existing nginx use deploy/nginx/promapcargo.conf instead.
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: promap-caddy
+    restart: unless-stopped
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    networks:
+      - promap-network
+
+volumes:
+  caddy_data:
+  caddy_config:

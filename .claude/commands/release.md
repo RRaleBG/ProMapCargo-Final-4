@@ -1,6 +1,6 @@
 ---
 description: Build the signed Android release (APK or AAB) of ProMapCargo.Mobile, optionally install or publish it
-argument-hint: "[apk|aab] [-Install] [-Publish] [-Version x.y] [-Build n] [-Notes \"...\"]"
+argument-hint: "[apk|aab] [-PlayStore -ServerUrl https://...] [-Install] [-Publish] [-Deploy] [-Version x.y] [-Build n] [-Notes \"...\"]"
 allowed-tools: PowerShell, Read, Grep
 ---
 
@@ -22,6 +22,14 @@ Steps:
 3. Run the script (timeout 600000 ms):
    `pwsh Tools/release/build-release.ps1 [-Aab] [-Install] [-Publish] [-Version ..] [-Build ..] [-Notes ".."]`
    `-Install` and `-Publish` apply only to APK; ignore them with a note if `aab` was requested.
+   `aab` is always the Google Play variant (`-PlayStore`): it needs `-ServerUrl https://...` (the public API address);
+   ask for it if missing. `-PlayStore` with an APK builds the Play variant for testing on a phone; never with `-Publish`.
+   Play Console steps and texts: `docs/google-play.md`.
+   `-Deploy` = the release goes live on the VPS (`Tools/release/deploy-vps.ps1`): the pushed commit is
+   deployed to the server (backup, rebuild of the API, `/health`, automatic rollback) and the APK is published
+   there for the phones. Before it: the work is committed and pushed (ask the developer; never commit or push
+   on your own), and `%USERPROFILE%\.promap\vps.json` exists (if not, point to the header of `deploy-vps.ps1`).
+   Deploying restarts the live server: confirm with the developer before running it.
 4. Report in Serbian, briefly: the result (uspeh/greška), package path and size, version and build,
    whether it was installed or published (`app-releases/version.json`). On failure show the relevant error lines,
    not the whole log, and suggest the fix.

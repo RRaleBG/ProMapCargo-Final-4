@@ -52,6 +52,56 @@ public static class IdentitySeeder
         }
     }
 
+    /// <summary>
+    /// Production start without seeding: when no administrator exists yet and both
+    /// Bootstrap:AdminEmail and Bootstrap:AdminPassword are set (.env on the server), creates that
+    /// one administrator. Never touches an existing account; remove the two values after the first start.
+    /// </summary>
+    public static async Task BootstrapAdministratorAsync(IServiceProvider services, IConfiguration configuration, ILogger logger)
+    {
+        var email = configuration["Bootstrap:AdminEmail"]?.Trim();
+        var password = configuration["Bootstrap:AdminPassword"];
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        {
+            return;
+        }
+
+        await using var scope = services.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();
+        if ((await userManager.GetUsersInRoleAsync(AdministratorRole).ConfigureAwait(false)).Count > 0)
+        {
+            logger.LogInformation("Bootstrap administrator skipped: an administrator exists. Remove Bootstrap__AdminEmail/Bootstrap__AdminPassword.");
+            return;
+        }
+
+        foreach (var role in AppRoles.Assignable)
+        {
+            if (!await roleManager.RoleExistsAsync(role).ConfigureAwait(false))
+            {
+                Check(await roleManager.CreateAsync(new ApplicationRole { Name = role }).ConfigureAwait(false), $"create role '{role}'");
+            }
+        }
+
+        if (await userManager.FindByEmailAsync(email).ConfigureAwait(false) is not null)
+        {
+            logger.LogWarning("Bootstrap administrator skipped: the account {Email} exists already (give it the role in Korisnici i pristup).", email);
+            return;
+        }
+
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            DisplayName = "Administrator",
+            IsActive = true,
+        };
+        Check(await userManager.CreateAsync(user, password).ConfigureAwait(false), $"create administrator '{email}'");
+        await EnsureRoleAsync(userManager, user, AdministratorRole).ConfigureAwait(false);
+        logger.LogWarning("Bootstrap administrator {Email} created. Sign in, set up 2FA, then remove Bootstrap__AdminEmail/Bootstrap__AdminPassword.", email);
+    }
     private static async Task EnsureRoleAsync(UserManager<ApplicationUser> userManager, ApplicationUser user, string role)
     {
         if (!await userManager.IsInRoleAsync(user, role).ConfigureAwait(false))

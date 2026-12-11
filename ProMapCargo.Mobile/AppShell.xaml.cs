@@ -13,11 +13,25 @@ public partial class AppShell : Shell
     private const int MessagesTabIndex = 3;
 
     private readonly MobileSessionService session;
+    private readonly ChatClient chat;
+    private static bool routesRegistered;
 
     public AppShell(ChatClient chat, MobileSessionService session)
     {
         this.session = session;
+        this.chat = chat;
         InitializeComponent();
+        RegisterRoutes();
+
+        // Unread messages from dispatch as a number on the Poruke tab.
+        chat.UnreadChanged += OnUnreadChanged;
+    }
+
+    // A new shell is built when Android recreates the activity: routes are global, register once.
+    private static void RegisterRoutes()
+    {
+        if (routesRegistered) return;
+        routesRegistered = true;
         Routing.RegisterRoute(AppNavigation.TripDetails, typeof(TripDetailsPage));
         Routing.RegisterRoute(AppNavigation.Expense, typeof(ExpensePage));
         Routing.RegisterRoute(AppNavigation.DeliveryProof, typeof(DeliveryProofPage));
@@ -28,10 +42,12 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(AppNavigation.Manage, typeof(ManagePage));
         Routing.RegisterRoute(AppNavigation.NewTrip, typeof(NewTripPage));
         Routing.RegisterRoute(AppNavigation.History, typeof(HistoryPage));
-
-        // Unread messages from dispatch as a number on the Poruke tab.
-        chat.UnreadChanged += (_, _) => ShowUnread(chat.UnreadCount);
     }
+
+    private void OnUnreadChanged(object? sender, EventArgs e) => ShowUnread(chat.UnreadCount);
+
+    /// <summary>The window of this shell is gone: stop listening to the shared chat client.</summary>
+    public void Detach() => chat.UnreadChanged -= OnUnreadChanged;
 
     private static void ShowUnread(int count)
     {

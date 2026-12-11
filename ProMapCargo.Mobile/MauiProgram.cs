@@ -127,7 +127,8 @@ public static class MauiProgram
         });
 #endif
 
-        builder.Services.AddSingleton<AppShell>();
+        // Transient: a recreated activity gets a new shell (see App.CreateWindow).
+        builder.Services.AddTransient<AppShell>();
         builder.Services.AddTransient<MainPage>();
         builder.Services.AddTransient<LoginViewModel>();
         builder.Services.AddTransient<DashboardViewModel>();

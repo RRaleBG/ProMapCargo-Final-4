@@ -26,7 +26,6 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-optical-sizing: auto;
-  margin-top: 14px;
 }
 
 .pm-body::before {
@@ -1558,10 +1557,22 @@ svg.lucide,
    MOBILE SIDEBAR
    ========================================================= */
 
+/* The sidebar's state for the CSS-only toggle: present, but takes no space and is never seen or hit
+   (it showed as a small box above the top bar). */
 .pm-sidebar-toggle-input {
   position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
   pointer-events: none;
+  appearance: none;
 }
 
 .pm-mobile-backdrop {
@@ -3475,6 +3486,11 @@ svg.lucide,
   color: var(--pm-emerald-100);
   font-size: var(--pm-font-sm);
   line-height: 1.45;
+}
+
+/* An empty summary (no errors yet) takes no space: it showed as an empty box on the 2FA page. */
+.validation-summary-valid {
+  display: none;
 }
 
 .field-validation-valid {
@@ -21214,3 +21230,201 @@ body > .pm-page {
 .pm-auth-page .pm-input-wrap .pm-input { border: 0; background: transparent; box-shadow: none; }
 .pm-auth-page .pm-input-wrap:has(.input-validation-error),
 .pm-auth-page .pm-input-wrap:has([aria-invalid="true"]) { border-color: var(--pm-danger); }
+
+/* ── Android app install popup (js/core/app-install.js) ─────────────────────────── */
+.pm-app-install {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.pm-app-install[hidden] { display: none; }
+.pm-app-install-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--pm-bg-deep-rgb), 0.72);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.pm-app-install-dialog {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-xl);
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--pm-emerald-500) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--pm-surface-strong), var(--pm-surface));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: var(--pm-text);
+  opacity: 0;
+  transform: translateY(14px) scale(0.98);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.pm-app-install.is-open .pm-app-install-backdrop { opacity: 1; }
+.pm-app-install.is-open .pm-app-install-dialog { opacity: 1; transform: none; }
+.pm-app-install svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+.pm-app-install-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--pm-text-muted);
+  cursor: pointer;
+}
+.pm-app-install-close:hover { background: var(--pm-surface-hover); color: var(--pm-text); }
+.pm-app-install-header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding-right: 36px;
+}
+.pm-app-install-header h2 {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 800;
+}
+.pm-app-install-badge {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--pm-emerald-500), var(--pm-emerald-700));
+  color: #fff;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--pm-emerald-500) 35%, transparent);
+  flex-shrink: 0;
+}
+.pm-app-install-badge svg { width: 24px; height: 24px; }
+.pm-app-install-version {
+  margin-top: 4px;
+  color: var(--pm-emerald-300);
+  font-size: var(--pm-font-xs);
+  font-weight: 700;
+}
+.pm-app-install-lead {
+  margin: 16px 0 12px;
+  color: var(--pm-text-soft);
+  font-size: var(--pm-font-sm);
+  line-height: 1.55;
+}
+.pm-app-install-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pm-app-install-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--pm-border-subtle);
+  border-radius: var(--pm-radius-md);
+  background: rgba(var(--pm-bg-deep-rgb), 0.35);
+}
+.pm-app-install-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pm-emerald-500) 18%, transparent);
+  color: var(--pm-emerald-300);
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.pm-app-install-steps strong { display: block; font-size: var(--pm-font-sm); }
+.pm-app-install-steps small { display: block; margin-top: 2px; color: var(--pm-text-muted); font-size: var(--pm-font-xs); line-height: 1.45; }
+.pm-app-install-url { color: var(--pm-emerald-300) !important; font-weight: 700; word-break: break-all; }
+.pm-app-install-notes {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--pm-emerald-500);
+  border-radius: var(--pm-radius-sm);
+  background: rgba(var(--pm-bg-deep-rgb), 0.35);
+  color: var(--pm-text-soft);
+  font-size: var(--pm-font-xs);
+}
+.pm-app-install-trust {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 14px 0 0;
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-xs);
+  line-height: 1.45;
+}
+.pm-app-install-trust svg { color: var(--pm-emerald-400); width: 16px; height: 16px; margin-top: 1px; }
+.pm-app-install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pm-border-subtle);
+}
+.pm-app-install-never {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--pm-text-muted);
+  font-size: var(--pm-font-xs);
+  cursor: pointer;
+}
+.pm-app-install-never input { accent-color: var(--pm-emerald-500); width: 16px; height: 16px; }
+.pm-app-install-buttons { display: flex; gap: 8px; margin-left: auto; }
+.pm-app-install-buttons .pm-btn { display: inline-flex; gap: 8px; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 560px) {
+  .pm-app-install { align-items: end; padding: 0; }
+  .pm-app-install-dialog {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius: var(--pm-radius-xl) var(--pm-radius-xl) 0 0;
+    transform: translateY(40px);
+  }
+  .pm-app-install-buttons { width: 100%; }
+  /* Buttons stay on screen while the steps scroll. */
+  .pm-app-install-actions {
+    position: sticky;
+    bottom: calc(-18px - env(safe-area-inset-bottom));
+    margin: 14px -18px calc(-18px - env(safe-area-inset-bottom));
+    padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+    background: var(--pm-surface);
+    box-shadow: 0 -12px 24px rgba(0, 0, 0, 0.35);
+  }
+  .pm-app-install-buttons .pm-btn { min-height: 46px; white-space: nowrap; }
+  .pm-app-install-buttons .pm-btn-primary { flex: 1; }
+  .pm-app-install-steps li { padding: 8px 10px; }
+  .pm-app-install-lead { margin: 12px 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-app-install-backdrop,
+  .pm-app-install-dialog { transition: none; }
+}
