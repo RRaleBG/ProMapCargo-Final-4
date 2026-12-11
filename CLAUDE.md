@@ -18,7 +18,7 @@ dotnet run --project ProMapCargo.Api.csproj
 
 - Admin login (dev, seeded by `Identity/IdentitySeeder.cs`): `admin@admin.com` / `Admin123!`
 - Tests: `dotnet test Tests/ProMapCargo.Tests` (EES 90/180 rule, truck ban time zones).
-- Production (VPS): `docs/vps.md`. `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build` with `.env` (`POSTGRES_PASSWORD`, `MOBILE_AUTH_SIGNING_KEY`, `PUBLIC_ORIGIN`, `PUBLIC_DOMAIN`, `API_BIND=127.0.0.1`); Caddy serves HTTPS, no seeding, DB/OSRM not published. Health: `/health`. Releases go live with `Tools/release/deploy-vps.ps1` / `build-release.ps1 -Deploy`.
+- Production (VPS): `docs/vps.md`. https://promapcargo.rajcicrados.rs: the API runs as systemd `promapcargo.service` from `/var/www/promapcargo/publish` (127.0.0.1:5090), PostgreSQL/PostGIS and OSRM in docker (`/var/www/promapcargo/docker-compose.yml`, secrets in `compose.env`), behind the server's nginx + certbot; no seeding. `ssh moj-vps`. Code goes live with `Tools/release/deploy-vps.ps1` / `build-release.ps1 -Deploy`; map/route data with `scripts/update-all.ps1` -> `scripts/vps-sync-data.ps1`. Health: `/health`.
 - Startup code: `Program.cs` only wires `Infrastructure/` (DB, services, pipeline) and `Identity/` (Identity, JWT, policies, seeding).
 - The phone reaches the API via the PC's LAN address (default `http://192.168.1.2:8080/`, changeable in the app's Settings; emulator uses `10.0.2.2`).
 
