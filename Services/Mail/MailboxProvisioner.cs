@@ -9,8 +9,8 @@ namespace ProMapCargo.Api.Services.Mail;
 
 /// <summary>
 /// Creates a user's ProMap mailbox on mailcow (ime.prezime.promapcargo@rajcicrados.rs, 1 GB) and
-/// connects it to the user's mail in the app: the random password is kept only encrypted, the
-/// user never types it. Deactivating the user turns the mailbox off (mail is kept).
+/// connects it to the user's mail in the app: the password (derived from Mail:BoxSecret, else random)
+/// is kept only encrypted, the user never types it. Deactivating the user turns the mailbox off (mail is kept).
 /// </summary>
 public sealed class MailboxProvisioner(
     ProMapCargoDbContext db,
@@ -19,7 +19,7 @@ public sealed class MailboxProvisioner(
     IOptions<MailOptions> options,
     ILogger<MailboxProvisioner> logger)
 {
-    private const string PasswordChars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.";
+    private const string PasswordChars = MailPasswordProtector.BoxPasswordChars;
     private readonly MailOptions mail = options.Value;
 
     /// <summary>False while the mailcow API key is not configured.</summary>
@@ -28,19 +28,7 @@ public sealed class MailboxProvisioner(
     /// <summary>A ProMap address not used by any account, user or mailcow mailbox.</summary>
     public async Task<string> FreeAddressAsync(string displayName, CancellationToken ct)
     {
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var suffix = mail.BoxSuffix + "@" + mail.BoxDomain;
-        foreach (var address in await db.MailAccounts.Where(x => x.Address.EndsWith(suffix)).Select(x => x.Address).ToListAsync(ct).ConfigureAwait(false))
-        {
-            used.Add(address);
-        }
-
-        var upperSuffix = suffix.ToUpperInvariant();
-        foreach (var email in await db.Users.Where(x => x.NormalizedEmail != null && x.NormalizedEmail.EndsWith(upperSuffix)).Select(x => x.NormalizedEmail!).ToListAsync(ct).ConfigureAwait(false))
-        {
-            used.Add(email);
-        }
-
+        var used = await UsedAddressesAsync(ct).ConfigureAwait(false);
         for (var attempt = 0; attempt < 50; attempt++)
         {
             var candidate = MailboxAddressBuilder.Build(displayName, used.Contains, mail);
@@ -55,6 +43,82 @@ public sealed class MailboxProvisioner(
         throw new MailcowException("Nije pronađena slobodna mail adresa.");
     }
 
+    // ProMap addresses this database already gives to someone (accounts and logins).
+    private async Task<HashSet<string>> UsedAddressesAsync(CancellationToken ct)
+    {
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var suffix = mail.BoxSuffix + "@" + mail.BoxDomain;
+        foreach (var address in await db.MailAccounts.Where(x => x.Address.EndsWith(suffix)).Select(x => x.Address).ToListAsync(ct).ConfigureAwait(false))
+        {
+            used.Add(address);
+        }
+
+        var upperSuffix = suffix.ToUpperInvariant();
+        foreach (var email in await db.Users.Where(x => x.NormalizedEmail != null && x.NormalizedEmail.EndsWith(upperSuffix)).Select(x => x.NormalizedEmail!).ToListAsync(ct).ConfigureAwait(false))
+        {
+            used.Add(email);
+        }
+
+        return used;
+    }
+
+    /// <summary>
+    /// The user's mailbox that already exists on mailcow but is not connected in this database
+    /// (made from the other environment, dev or live): the user's first address by name, when
+    /// mailcow has it under the same full name. Null without Mail:BoxSecret (no shared password).
+    /// </summary>
+    public async Task<string?> ExistingBoxForUserAsync(ApplicationUser user, CancellationToken ct)
+    {
+        if (!protector.HasBoxSecret)
+        {
+            return null;
+        }
+
+        var name = DisplayNameOf(user);
+        var used = await UsedAddressesAsync(ct).ConfigureAwait(false);
+        var login = user.Email?.Trim().ToLowerInvariant();
+        var candidates = new List<string>();
+        if (login is not null && login.EndsWith(mail.BoxSuffix + "@" + mail.BoxDomain, StringComparison.Ordinal))
+        {
+            candidates.Add(login);
+        }
+
+        candidates.Add(MailboxAddressBuilder.Build(name, used.Contains, mail));
+        foreach (var candidate in candidates)
+        {
+            if (await db.MailAccounts.AnyAsync(x => x.Address == candidate, ct).ConfigureAwait(false))
+            {
+                continue;
+            }
+
+            var boxName = await mailcow.MailboxNameAsync(candidate, ct).ConfigureAwait(false);
+            if (boxName is not null && (string.Equals(boxName.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase) || candidate == login))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Connects an existing ProMap mailbox: sets its password to the shared derived one and adds the account.</summary>
+    public async Task<MailAccount> LinkExistingAsync(ApplicationUser user, string address, CancellationToken ct)
+    {
+        var password = protector.BoxPassword(address) ?? throw new MailcowException("Mail:BoxSecret nije podešen.");
+        if (await db.MailAccounts.AnyAsync(x => x.UserId == user.Id && x.IsProMapBox, ct).ConfigureAwait(false))
+        {
+            throw new MailcowException("Korisnik već ima ProMap mail.");
+        }
+
+        await mailcow.SetPasswordAsync(address, password, ct).ConfigureAwait(false);
+        var account = await AddAccountAsync(user, address, password, ct).ConfigureAwait(false);
+        logger.LogInformation("Existing ProMap mailbox connected for user {UserId}.", user.Id);
+        return account;
+    }
+
+    private static string DisplayNameOf(ApplicationUser user)
+        => string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName;
+
     /// <summary>Creates the mailbox (address from FreeAddressAsync, or a new one) and the user's mail account.</summary>
     public async Task<MailAccount> CreateForUserAsync(ApplicationUser user, string? address, CancellationToken ct)
     {
@@ -68,13 +132,21 @@ public sealed class MailboxProvisioner(
             throw new MailcowException("Korisnik već ima ProMap mail.");
         }
 
-        var name = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName;
+        var name = DisplayNameOf(user);
         address ??= await FreeAddressAsync(name, ct).ConfigureAwait(false);
-        var password = RandomNumberGenerator.GetString(PasswordChars, 24);
+        var password = protector.BoxPassword(address) ?? RandomNumberGenerator.GetString(PasswordChars, 24);
         var localPart = address[..address.IndexOf('@')];
 
         await mailcow.AddMailboxAsync(localPart, name, password, mail.QuotaMb, ct).ConfigureAwait(false);
+        var account = await AddAccountAsync(user, address, password, ct).ConfigureAwait(false);
+        logger.LogInformation("ProMap mailbox created for user {UserId}.", user.Id);
+        return account;
+    }
 
+    private async Task<MailAccount> AddAccountAsync(ApplicationUser user, string address, string password, CancellationToken ct)
+    {
+        var companyId = user.CompanyId ?? throw new InvalidOperationException("Korisnik nema firmu.");
+        var name = DisplayNameOf(user);
         var account = new MailAccount
         {
             Id = Guid.NewGuid(),
@@ -97,7 +169,6 @@ public sealed class MailboxProvisioner(
         };
         db.MailAccounts.Add(account);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        logger.LogInformation("ProMap mailbox created for user {UserId}.", user.Id);
         return account;
     }
 

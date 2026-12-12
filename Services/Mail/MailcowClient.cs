@@ -39,13 +39,29 @@ public sealed class MailcowClient(HttpClient http, IOptions<MailOptions> options
             ["attr"] = new Dictionary<string, string> { ["active"] = active ? "1" : "0" },
         }, ct);
 
+    public Task SetPasswordAsync(string address, string password, CancellationToken ct)
+        => PostAsync("api/v1/edit/mailbox", new Dictionary<string, object>
+        {
+            ["items"] = new[] { address },
+            ["attr"] = new Dictionary<string, string> { ["password"] = password, ["password2"] = password },
+        }, ct);
+
     public async Task<bool> MailboxExistsAsync(string address, CancellationToken ct)
+        => await MailboxNameAsync(address, ct).ConfigureAwait(false) is not null;
+
+    /// <summary>The mailbox's full name ("" when it has none); null when the mailbox does not exist.</summary>
+    public async Task<string?> MailboxNameAsync(string address, CancellationToken ct)
     {
         using var request = Request(HttpMethod.Get, "api/v1/get/mailbox/" + Uri.EscapeDataString(address));
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-        return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("username", out _);
+        if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("username", out _))
+        {
+            return null;
+        }
+
+        return json.RootElement.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() ?? "" : "";
     }
 
     private async Task PostAsync(string path, object body, CancellationToken ct)

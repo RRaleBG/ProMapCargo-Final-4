@@ -61,7 +61,7 @@ public sealed class MailAccountService(
 
     public static MailServerSettings Settings(MailAccount account, MailPasswordProtector protector)
         => new(account.ImapHost, account.ImapPort, account.ImapSecurity, account.SmtpHost, account.SmtpPort, account.SmtpSecurity,
-            account.UserName, protector.Unprotect(account.ProtectedPassword));
+            account.UserName, protector.PasswordFor(account));
 
     public async Task<MailAccountSaveResult> SaveAsync(MailAccountInput input, CancellationToken ct)
     {

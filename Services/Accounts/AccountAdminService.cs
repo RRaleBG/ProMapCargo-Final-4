@@ -660,14 +660,33 @@ public sealed class AccountAdminService(
         }
 
         string address;
+        string? existing;
         try
         {
-            address = await mailboxes.AddressForUserAsync(user, cancellationToken).ConfigureAwait(false);
+            // The mailbox may already exist (made from the other environment, dev or live): connect it.
+            existing = await mailboxes.ExistingBoxForUserAsync(user, cancellationToken).ConfigureAwait(false);
+            address = existing ?? await mailboxes.AddressForUserAsync(user, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is MailcowException or HttpRequestException)
         {
             logger.LogWarning(ex, "mailcow not reachable.");
             return AccountAdminOperationResult.Fail("ProMap mail server trenutno nije dostupan.");
+        }
+
+        if (existing is not null)
+        {
+            try
+            {
+                var linked = await mailboxes.LinkExistingAsync(user, existing, cancellationToken).ConfigureAwait(false);
+                mailSync.RequestSync(linked.Id);
+                await WriteAuditAsync("Mail.MailboxLinked", nameof(ApplicationUser), user.Id.ToString(), new { address = existing }, cancellationToken).ConfigureAwait(false);
+                return AccountAdminOperationResult.Ok($"ProMap mail je povezan: {existing} (sanduče već postoji).");
+            }
+            catch (Exception ex) when (ex is MailcowException or HttpRequestException)
+            {
+                logger.LogWarning(ex, "Existing ProMap mailbox of user {UserId} not connected.", user.Id);
+                return AccountAdminOperationResult.Fail("ProMap mail nije povezan (" + ex.Message + ").");
+            }
         }
 
         if (await ProvisionAsync(user, address, cancellationToken).ConfigureAwait(false) is { } problem)

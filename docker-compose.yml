@@ -84,6 +84,8 @@ services:
       Mail__System__Password: ${MAIL_SYSTEM_PASSWORD:-}
       Mail__Mailcow__BaseUrl: ${MAIL_MAILCOW_BASEURL:-}
       Mail__Mailcow__ApiKey: ${MAIL_MAILCOW_APIKEY:-}
+      # Same value as on the VPS: dev and live derive the same ProMap mailbox passwords.
+      Mail__BoxSecret: ${MAIL_BOX_SECRET:-}
     # The phones on the LAN reach it on every address; on the VPS API_BIND=127.0.0.1 (behind Caddy).
     ports:
       - "${API_BIND:-0.0.0.0}:8080:8080"

@@ -8,6 +8,11 @@ public sealed class MailOptions
     public string BoxDomain { get; set; } = "rajcicrados.rs";
     public string BoxSuffix { get; set; } = ".promapcargo";
     public int QuotaMb { get; set; } = 1024;
+    /// <summary>
+    /// Shared by dev and live (api.env / .env): the password of a ProMap mailbox is derived from it,
+    /// so both environments can connect the same mailbox. Empty = random password per mailbox.
+    /// </summary>
+    public string? BoxSecret { get; set; }
     /// <summary>IMAP/SMTP host of the ProMap boxes.</summary>
     public string BoxHost { get; set; } = "mail.rajcicrados.rs";
 }
