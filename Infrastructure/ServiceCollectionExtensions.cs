@@ -177,6 +177,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailboxProvisioner>();
         services.AddSingleton<ProMapCargo.Api.Services.Mail.IMailConnector, ProMapCargo.Api.Services.Mail.MailKitConnector>();
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailAccountService>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailSyncer>();
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSyncService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.MailSyncService>());
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

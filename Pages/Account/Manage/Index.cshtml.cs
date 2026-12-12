@@ -25,7 +25,8 @@ public sealed class IndexModel(
     IAccountAdminService accounts,
     ProMapCargoDbContext db,
     FileStorageService fileStorageService,
-    MailAccountService mailAccounts) : PageModel
+    MailAccountService mailAccounts,
+    MailSyncService mailSync) : PageModel
 {
     // The page's script sends a small JPEG; this is for a picture sent as it is (the storage's own limit).
     private const long MaxImageBytes = FileStorageService.MaxBytes;
@@ -222,6 +223,11 @@ public sealed class IndexModel(
             Mail.ImapHost, Mail.ImapPort, Mail.ImapSecurity, Mail.SmtpHost, Mail.SmtpPort, Mail.SmtpSecurity,
             Mail.UserName, Mail.Password, Mail.Signature, Mail.UseTemplate), HttpContext.RequestAborted);
         TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        if (result.Account is { } saved)
+        {
+            mailSync.RequestSync(saved.Id);
+        }
+
         return RedirectToPage(null, null, "mail");
     }
 

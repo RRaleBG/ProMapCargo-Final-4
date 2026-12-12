@@ -39,6 +39,7 @@ public sealed class AccountAdminService(
     FileStorageService files,
     MailboxProvisioner mailboxes,
     ISystemMailSender systemMail,
+    MailSyncService mailSync,
     ILogger<AccountAdminService> logger) : IAccountAdminService
 {
     public static readonly IReadOnlyList<string> PermissionCatalog =
@@ -691,7 +692,8 @@ public sealed class AccountAdminService(
     {
         try
         {
-            await mailboxes.CreateForUserAsync(user, address, cancellationToken).ConfigureAwait(false);
+            var account = await mailboxes.CreateForUserAsync(user, address, cancellationToken).ConfigureAwait(false);
+            mailSync.RequestSync(account.Id);
             await WriteAuditAsync("Mail.MailboxCreated", nameof(ApplicationUser), user.Id.ToString(), new { address }, cancellationToken).ConfigureAwait(false);
             return null;
         }
