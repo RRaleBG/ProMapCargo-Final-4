@@ -31,9 +31,9 @@ public sealed class OrderCurrencyChangeTests
     }
 
     [Theory]
-    [InlineData(250, null)]
-    [InlineData(null, 15000)]
-    [InlineData(250, 15000)]
+    [InlineData(250d, null)]
+    [InlineData(null, 15000d)]
+    [InlineData(250d, 15000d)]
     public void An_advance_blocks_the_change(double? eur, double? rsd)
     {
         var order = Empty();

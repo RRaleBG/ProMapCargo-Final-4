@@ -15,5 +15,11 @@
     <!-- NuGet audit: known vulnerable packages show up as warnings in every build. -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
+    <!-- License (LICENSE, Infrastructure/Web/ProductLicense.cs): written into every assembly. -->
+    <Product>ProMap Cargo</Product>
+    <Authors>Radoš Rajčić</Authors>
+    <Company>Radoš Rajčić</Company>
+    <Copyright>© 2026 Radoš Rajčić. MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

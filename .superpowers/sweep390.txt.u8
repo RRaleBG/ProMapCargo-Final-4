@@ -1,0 +1,23 @@
+{"path":"/dispatch","url":"/dispatch","title":"Dispečing · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/orders","url":"/orders","title":"Transportni nalozi · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/orders/new","url":"/orders/new","title":"Novi nalog · ProMap Cargo","errors":[],"overflowX":0,"wide":["button.pm-tab (right 425)","button.pm-tab (right 557)","span (right 479)"],"english":[]}
+{"path":"/trips","url":"/trips","title":"Ture · ProMap Cargo","errors":[],"overflowX":0,"wide":["button.pm-trip-filter.pm-filter-btn (right 417)","span.pm-trip-filter-count (right 404)","button.pm-trip-filter.pm-filter-btn (right 557)","span.pm-trip-filter-count (right 544)"],"english":[]}
+{"path":"/clients","url":"/clients","title":"Klijenti · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-table.pm-customers-table (right 864)","thead (right 864)","tr (right 864)","th (right 417)"],"english":[]}
+{"path":"/Vehicles","url":"/Vehicles","title":"Vozila · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-vehicles-table (right 703)","thead (right 703)","tr (right 703)","th (right 400)"],"english":[]}
+{"path":"/Drivers","url":"/Drivers","title":"Vozači · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-drivers-table (right 968)","thead (right 968)","tr (right 968)","th (right 410)"],"english":[]}
+{"path":"/messages","url":"/messages","title":"Poruke · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/mail","url":"/mail","title":"Mail · ProMap Cargo","errors":[],"overflowX":0,"wide":["nav.pm-mailbox-folders (right 491)","div.pm-mailbox-group (right 491)","button.pm-mailbox-folder (right 405)","span (right 395)"],"english":[]}
+{"path":"/alerts","url":"/alerts","title":"Upozorenja · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/moderation","url":"/moderation","title":"Zahtevi za proveru · ProMap Cargo","errors":[],"overflowX":0,"wide":["button.pm-filter-btn.moderation-filter (right 465)","b (right 454)"],"english":[]}
+{"path":"/audit","url":"/audit","title":"Revizija · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-table.pm-audit-table (right 809)","thead (right 809)","tr (right 809)","th (right 564)"],"english":["Status"]}
+{"path":"/compliance","url":"/compliance?vehicle=c927a6ae-1570-4f74-9915-c9a9585639a4&tab=documents","title":"Usklađenost · ProMap Cargo","errors":[],"overflowX":0,"wide":["button.detail-tab (right 462)","span (right 452)","button.detail-tab (right 562)","span (right 552)"],"english":[]}
+{"path":"/finance","url":"/finance","title":"Finansije · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-table (right 749)","thead (right 749)","tr (right 749)","th (right 556)"],"english":[]}
+{"path":"/invoices","url":"/invoices","title":"Fakture · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-table (right 749)","thead (right 749)","tr (right 749)","th (right 579)"],"english":[]}
+{"path":"/reports","url":"/reports","title":"Izveštaji · ProMap Cargo","errors":[],"overflowX":0,"wide":["table.pm-table (right 944)","thead (right 944)","tr (right 944)","th (right 431)"],"english":[]}
+{"path":"/vehicles/itrack","url":"/vehicles/itrack","title":"iTrack linkovi · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/Account/Manage","url":"/Account/Manage","title":"Moj nalog · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/Account/Admin/Index","url":"/Account/Admin/Index","title":"Administracija · ProMap Cargo","errors":[],"overflowX":0,"wide":["select.pm-select (right 438)","select.pm-select (right 593)","select.pm-select (right 679)","button.pm-btn.pm-btn-primary (right 779)"],"english":[]}
+{"path":"/navigation","url":"/dispatch","title":"Dispečing · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/licenca","url":"/licenca","title":"Licenca · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/privatnost","url":"/privatnost","title":"Politika privatnosti · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/","url":"/","title":"ProMap Cargo · Platforma za kamionski transport","errors":[],"overflowX":0,"wide":[],"english":[]}

@@ -7,16 +7,17 @@ namespace ProMapCargo.Tests;
 public sealed class OrderAdvancesTests
 {
     [Theory]
-    [InlineData("EUR", 300, 300, null)]
-    [InlineData("RSD", 300, null, 300)]
-    [InlineData("eur", 300, 300, null)]
-    [InlineData(null, 300, 300, null)]
-    public void Legacy_amount_is_read_in_the_order_currency_of_eur_or_rsd(string? currency, decimal legacy, decimal? expectedEur, decimal? expectedRsd)
+    [InlineData("EUR", 300, 300d, null)]
+    [InlineData("RSD", 300, null, 300d)]
+    [InlineData("eur", 300, 300d, null)]
+    [InlineData(null, 300, 300d, null)]
+    // xUnit turns an int literal into double? but not into decimal?: amounts come in as double?.
+    public void Legacy_amount_is_read_in_the_order_currency_of_eur_or_rsd(string? currency, decimal legacy, double? expectedEur, double? expectedRsd)
     {
         var (eur, rsd) = OrderAdvances.Resolve(currency, legacy, null, null);
 
-        Assert.Equal(expectedEur, eur);
-        Assert.Equal(expectedRsd, rsd);
+        Assert.Equal((decimal?)expectedEur, eur);
+        Assert.Equal((decimal?)expectedRsd, rsd);
     }
 
     [Fact]
@@ -57,12 +58,12 @@ public sealed class OrderAdvancesTests
     [Theory]
     [InlineData("BAM", 100, 200, null)]
     [InlineData("CHF", 100, 200, null)]
-    [InlineData("EUR", 100, 200, 100)]
-    [InlineData("RSD", 100, 200, 200)]
-    public void Order_legacy_property_exists_only_in_eur_or_rsd(string currency, decimal eur, decimal rsd, decimal? expected)
+    [InlineData("EUR", 100, 200, 100d)]
+    [InlineData("RSD", 100, 200, 200d)]
+    public void Order_legacy_property_exists_only_in_eur_or_rsd(string currency, decimal eur, decimal rsd, double? expected)
     {
         var order = new TransportOrder { Currency = currency, AdvanceAmountEur = eur, AdvanceAmountRsd = rsd };
 
-        Assert.Equal(expected, order.AdvanceAmount);
+        Assert.Equal((decimal?)expected, order.AdvanceAmount);
     }
 }

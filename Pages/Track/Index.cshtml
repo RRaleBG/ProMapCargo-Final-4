@@ -18,6 +18,7 @@
         <meta http-equiv="refresh" content="120" />
     }
     <title>@(v is null ? "Praćenje pošiljke" : $"Nalog {v.OrderNumber} · praćenje")</title>
+    <partial name="_SocialMeta" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
@@ -91,6 +92,7 @@
                 </footer>
             </section>
         }
+        <partial name="_LicenseLine" />
     </main>
 </body>
 </html>

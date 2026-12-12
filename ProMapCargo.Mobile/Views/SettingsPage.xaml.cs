@@ -38,4 +38,10 @@ public partial class SettingsPage : ContentPage
             await viewModel.LogoutAsync();
         }
     });
+
+    private void OnLicenseClicked(object? sender, EventArgs e)
+        => SafeUi.Run(() => DisplayAlertAsync(
+            Localization.Loc.T("Licenca"),
+            ProMapCargo.Api.Infrastructure.Web.ProductLicense.Text + "\n\n" + ProMapCargo.Api.Infrastructure.Web.ProductLicense.MapDataNotice,
+            "U redu"));
 }

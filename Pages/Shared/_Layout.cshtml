@@ -44,6 +44,7 @@
     <meta name="theme-color" content="#080f12" />
     <meta name="application-name" content="ProMap Cargo" />
     <title>@ProMapCargo.Api.Infrastructure.Web.PageTitles.Document(ViewData["Title"])</title>
+    <partial name="_SocialMeta" />
 
     <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
@@ -213,6 +214,7 @@
                     }
 
                 </nav>
+                <partial name="_LicenseLine" />
                 @if (!signedIn)
                 {
                 <div class="pm-sidebar-footer">

@@ -1288,3 +1288,25 @@ body { font-family: var(--pm-font-family); }
     .pm-mailbox-back { display: inline-grid; }
     .pm-mailbox-row > span { flex-basis: 44px; }
 }
+
+/* License line (Pages/Shared/_LicenseLine.cshtml) and the license text on /licenca. */
+.pm-license-line {
+    margin: 0.75rem 0 0;
+    padding: 0 1rem;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--pm-text-muted, #8fa3a2);
+}
+.pm-license-line a { color: inherit; text-decoration: none; }
+.pm-license-line a:hover, .pm-license-line a:focus-visible { color: var(--pm-text, #eaf3f1); text-decoration: underline; }
+.pm-footer-inner .pm-license-line { padding: 0; text-align: left; }
+.pm-license-text {
+    white-space: pre-wrap;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    padding: 1rem;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    overflow-x: auto;
+}

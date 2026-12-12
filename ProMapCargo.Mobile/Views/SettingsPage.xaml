@@ -4,6 +4,7 @@
     xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:lic="clr-namespace:ProMapCargo.Api.Infrastructure.Web"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:SettingsViewModel"
     Title="{loc:T Text='Podešavanja'}"
@@ -245,6 +246,19 @@
                 HorizontalTextAlignment="Center"
                 Style="{StaticResource PmRowDetailLabel}"
                 Text="{Binding VersionText}" />
+            <!--  License (MIT, same text as /licenca on the web) and the map data credit.  -->
+            <Label
+                HorizontalTextAlignment="Center"
+                Style="{StaticResource PmRowDetailLabel}"
+                Text="{x:Static lic:ProductLicense.ShortNotice}" />
+            <Label
+                HorizontalTextAlignment="Center"
+                Style="{StaticResource PmRowDetailLabel}"
+                Text="{x:Static lic:ProductLicense.MapDataNotice}" />
+            <Button
+                Clicked="OnLicenseClicked"
+                Style="{StaticResource PmGhostButton}"
+                Text="{loc:T Text='Licenca'}" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

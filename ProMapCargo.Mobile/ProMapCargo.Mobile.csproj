@@ -151,6 +151,8 @@
 	<ItemGroup>
 		<!-- On-device truck routing and place search (offline). -->
 		<ProjectReference Include="..\OfflineRouting\ProMapCargo.OfflineRouting.csproj" />
+		<!-- One license text for web and app. -->
+		<Compile Include="..\Infrastructure\Web\ProductLicense.cs" Link="Services\ProductLicense.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

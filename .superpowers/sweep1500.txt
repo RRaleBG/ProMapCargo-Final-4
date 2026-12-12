@@ -1,0 +1,23 @@
+{"path":"/dispatch","url":"/dispatch","title":"Dispečing · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/orders","url":"/orders","title":"Transportni nalozi · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/orders/new","url":"/orders/new","title":"Novi nalog · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/trips","url":"/trips","title":"Ture · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":["Status"]}
+{"path":"/clients","url":"/clients","title":"Klijenti · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/Vehicles","url":"/Vehicles","title":"Vozila · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":["Status"]}
+{"path":"/Drivers","url":"/Drivers","title":"Vozači · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/messages","url":"/messages","title":"Poruke · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/mail","url":"/mail","title":"Mail · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/alerts","url":"/alerts","title":"Upozorenja · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/moderation","url":"/moderation","title":"Zahtevi za proveru · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/audit","url":"/audit","title":"Revizija · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":["Status"]}
+{"path":"/compliance","url":"/compliance?vehicle=c927a6ae-1570-4f74-9915-c9a9585639a4&tab=documents","title":"Usklađenost · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/finance","url":"/finance","title":"Finansije · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/invoices","url":"/invoices","title":"Fakture · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/reports","url":"/reports","title":"Izveštaji · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/vehicles/itrack","url":"/vehicles/itrack","title":"iTrack linkovi · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/Account/Manage","url":"/Account/Manage","title":"Moj nalog · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/Account/Admin/Index","url":"/Account/Admin/Index","title":"Administracija · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/navigation","url":"/dispatch","title":"Dispečing · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/licenca","url":"/licenca","title":"Licenca · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/privatnost","url":"/privatnost","title":"Politika privatnosti · ProMap Cargo","errors":[],"overflowX":0,"wide":[],"english":[]}
+{"path":"/","url":"/","title":"ProMap Cargo · Platforma za kamionski transport","errors":[],"overflowX":0,"wide":[],"english":[]}
