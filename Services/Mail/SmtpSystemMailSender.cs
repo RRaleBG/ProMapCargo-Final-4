@@ -57,7 +57,7 @@ public sealed class SmtpSystemMailSender(
         message.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
 
         using var client = new SmtpClient();
-        await client.ConnectAsync(system.Host, system.Port, system.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, ct).ConfigureAwait(false);
+        await client.ConnectAsync(system.Host ?? throw new InvalidOperationException("Mail:System:Host nije podešen."), system.Port, system.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls, ct).ConfigureAwait(false);
         if (!string.IsNullOrWhiteSpace(system.UserName))
         {
             await client.AuthenticateAsync(system.UserName, system.Password ?? "", ct).ConfigureAwait(false);

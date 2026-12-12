@@ -47,8 +47,8 @@ public class MailSendServiceTests
         var plain = await service.BuildAsync(Input(), account, CancellationToken.None);
         var already = await service.BuildAsync(Input("<p>Zdravo</p><div data-pm-signature>Pera Perić<br>Firma d.o.o.</div>"), account, CancellationToken.None);
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(plain.HtmlBody, "Firma d.o.o."));
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(already.HtmlBody, "Firma d.o.o."));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(plain.HtmlBody ?? "", "Firma d.o.o."));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(already.HtmlBody ?? "", "Firma d.o.o."));
         Assert.Contains("Zdravo", plain.TextBody);
         Assert.Equal("pera@firma.rs", plain.From.Mailboxes.Single().Address);
         Assert.Equal("kupac@primer.rs", plain.To.Mailboxes.Single().Address);
