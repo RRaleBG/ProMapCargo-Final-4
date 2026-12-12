@@ -97,15 +97,18 @@ internal sealed class FakeMailConnector : IMailConnector
         return Task.CompletedTask;
     }
 
-    public Task SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct)
+    /// <summary>SMTP delivers, but the copy to Sent fails.</summary>
+    public bool SentCopyFails { get; set; }
+
+    public Task<bool> SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct)
     {
         if (Failure is not null)
         {
-            return Task.FromException(Failure);
+            return Task.FromException<bool>(Failure);
         }
 
         Sent.Add((message, sentFolder));
-        return Task.CompletedTask;
+        return Task.FromResult(!SentCopyFails);
     }
 
     public Task<RemoteAttachmentContent?> GetAttachmentAsync(MailServerSettings settings, string folder, uint uid, int index, CancellationToken ct)

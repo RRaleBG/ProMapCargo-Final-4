@@ -371,15 +371,11 @@ public sealed class AccountAdminService(
         }
 
         await WriteAuditAsync("User.ToggleActive", "ApplicationUser", user.Id.ToString(), new { user.IsActive }, cancellationToken).ConfigureAwait(false);
-        try
-        {
-            await mailboxes.SetUserActiveAsync(user.Id, user.IsActive, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is MailcowException or HttpRequestException)
-        {
-            logger.LogWarning(ex, "ProMap mailbox of user {UserId} not switched.", user.Id);
-        }
-        return AccountAdminOperationResult.Ok(user.IsActive ? "Korisnik je aktiviran." : "Korisnik je deaktiviran.");
+        var notSwitched = await mailboxes.SetUserActiveAsync(user.Id, user.IsActive, cancellationToken).ConfigureAwait(false);
+        var done = user.IsActive ? "Korisnik je aktiviran." : "Korisnik je deaktiviran.";
+        return AccountAdminOperationResult.Ok(notSwitched.Count == 0
+            ? done
+            : $"{done} ProMap mail server nije dostupan, sanduče {string.Join(", ", notSwitched)} nije {(user.IsActive ? "uključeno" : "isključeno")} na serveru; ponovite kasnije.");
     }
 
     public async Task<AccountAdminOperationResult> ToggleLockAsync(Guid targetUserId, CancellationToken cancellationToken)
@@ -666,7 +662,7 @@ public sealed class AccountAdminService(
         string address;
         try
         {
-            address = await mailboxes.FreeAddressAsync(string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName, cancellationToken).ConfigureAwait(false);
+            address = await mailboxes.AddressForUserAsync(user, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is MailcowException or HttpRequestException)
         {

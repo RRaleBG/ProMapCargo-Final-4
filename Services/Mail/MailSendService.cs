@@ -97,9 +97,10 @@ public sealed class MailSendService(
         var message = await BuildAsync(input, account, ct).ConfigureAwait(false);
         var sentFolder = await db.MailFolders.Where(x => x.AccountId == account.Id && x.SpecialUse == "sent")
             .Select(x => x.FullName).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        bool copied;
         try
         {
-            await connector.SendAsync(MailAccountService.Settings(account, protector), message, sentFolder, ct).ConfigureAwait(false);
+            copied = await connector.SendAsync(MailAccountService.Settings(account, protector), message, sentFolder, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -119,7 +120,7 @@ public sealed class MailSendService(
         });
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         sync.RequestSync(account.Id);
-        return MailSendResult.Ok();
+        return copied ? MailSendResult.Ok() : new MailSendResult(true, "Mail je poslat, ali kopija nije sačuvana u Poslato.", 200);
     }
 
     public async Task<MimeMessage> BuildAsync(MailSendInput input, MailAccount account, CancellationToken ct)

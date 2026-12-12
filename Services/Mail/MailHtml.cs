@@ -26,6 +26,7 @@ public static class MailHtml
         sanitizer.AllowedSchemes.Add("mailto");
         sanitizer.AllowedSchemes.Add("tel");
         sanitizer.AllowedSchemes.Add("cid");
+        sanitizer.AllowedSchemes.Add("data"); // only images survive PostProcessNode below
         sanitizer.AllowedAttributes.Add("target");
         sanitizer.AllowedAttributes.Add("rel");
         sanitizer.PostProcessNode += (_, e) =>
@@ -33,6 +34,15 @@ public static class MailHtml
             if (e.Node is not IElement element)
             {
                 return;
+            }
+
+            foreach (var name in DataAttributes)
+            {
+                if (element.GetAttribute(name) is { } value && value.TrimStart().StartsWith("data:", StringComparison.OrdinalIgnoreCase)
+                    && !(element.LocalName == "img" && name == "src" && IsDataImage(value)))
+                {
+                    element.RemoveAttribute(name);
+                }
             }
 
             if (element.LocalName == "a" && element.HasAttribute("href"))
@@ -65,6 +75,30 @@ public static class MailHtml
 
         return sanitizer.Sanitize(html);
     }
+
+    private static readonly string[] DataAttributes = ["href", "src", "srcset", "background", "action", "formaction", "poster", "cite", "longdesc", "lowsrc", "dynsrc"];
+
+    /// <summary>Raster image types shown inline (no SVG: it can carry script).</summary>
+    public static bool IsInlineImageType(string mimeType)
+        => mimeType.ToLowerInvariant() is "image/png" or "image/jpeg" or "image/jpg" or "image/gif" or "image/webp" or "image/bmp";
+
+    private static bool IsDataImage(string value)
+    {
+        var comma = value.IndexOf(',');
+        if (comma < 0)
+        {
+            return false;
+        }
+
+        var head = value[5..comma].Trim();
+        return head.EndsWith(";base64", StringComparison.OrdinalIgnoreCase) && IsInlineImageType(head[..^7]);
+    }
+
+    /// <summary>Puts the given data: URIs in place of matching cid: image sources.</summary>
+    public static string EmbedCid(string html, IReadOnlyDictionary<string, string> dataUris)
+        => System.Text.RegularExpressions.Regex.Replace(html, "cid:([^\"'\\s>]+)", m
+            => dataUris.TryGetValue(m.Groups[1].Value.Trim('<', '>'), out var uri) ? uri : m.Value,
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
     public static bool HasBlockedImages(string sanitizedHtml)
         => sanitizedHtml.Contains("data-blocked-src", StringComparison.Ordinal);

@@ -17,7 +17,8 @@ public sealed class MailSyncer(ProMapCargoDbContext db, IMailConnector connector
     public const int MaxFailures = 5;
 
     /// <summary>Unread mail in the account's inbox after the sync.</summary>
-    public async Task<int> SyncAccountAsync(Guid accountId, CancellationToken ct)
+    /// <param name="retryPaused">Try an account paused after 5 failures (the sync service does it hourly).</param>
+    public async Task<int> SyncAccountAsync(Guid accountId, CancellationToken ct, bool retryPaused = false)
     {
         var account = await db.MailAccounts.SingleOrDefaultAsync(x => x.Id == accountId, ct).ConfigureAwait(false);
         if (account is null)
@@ -25,7 +26,7 @@ public sealed class MailSyncer(ProMapCargoDbContext db, IMailConnector connector
             return 0;
         }
 
-        if (!account.IsActive || account.FailureCount >= MaxFailures)
+        if (!account.IsActive || (account.FailureCount >= MaxFailures && !retryPaused))
         {
             return account.UnreadCount;
         }

@@ -92,6 +92,10 @@ public sealed class MailAccountService(
             account.DisplayName = Clean(input.DisplayName) ?? account.DisplayName;
             account.SignatureHtml = signature;
             account.UseTemplate = input.UseTemplate;
+            // Saving is the way back after five failed syncs, for ProMap boxes too.
+            account.FailureCount = 0;
+            account.LastError = null;
+            Audit("Mail.AccountSaved", account);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return new(true, "Mail nalog je sačuvan.", View(account));
         }
@@ -109,6 +113,19 @@ public sealed class MailAccountService(
         if (imapHost is null || smtpHost is null)
         {
             return new(false, "Unesite IMAP i SMTP server.", null);
+        }
+
+        if (manual)
+        {
+            if (input.ImapSecurity == MailSecurity.None || input.SmtpSecurity == MailSecurity.None)
+            {
+                return new(false, "Veza bez šifrovanja nije dozvoljena (lozinka bi išla otvoreno).", null);
+            }
+
+            if (!await MailHostGuard.IsAllowedAsync(imapHost, ct).ConfigureAwait(false) || !await MailHostGuard.IsAllowedAsync(smtpHost, ct).ConfigureAwait(false))
+            {
+                return new(false, "Ovaj server nije dozvoljen.", null);
+            }
         }
 
         var password = string.IsNullOrEmpty(input.Password)
@@ -175,9 +192,24 @@ public sealed class MailAccountService(
         // Saving again is the way back after five failed syncs.
         account.FailureCount = 0;
         account.LastError = null;
+        Audit("Mail.AccountSaved", account);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         return new(true, "Mail nalog je povezan.", View(account));
     }
+
+    /// <summary>Address and provider only, never the password.</summary>
+    private void Audit(string action, MailAccount account)
+        => db.AuditLogs.Add(new ProMapCargo.Api.Models.AuditLog
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = account.CompanyId,
+            UserId = account.UserId,
+            Action = action,
+            EntityType = nameof(MailAccount),
+            EntityId = account.Id.ToString(),
+            NewValueJson = System.Text.Json.JsonSerializer.Serialize(new { address = account.Address, provider = account.Provider }),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct)
     {
@@ -188,6 +220,7 @@ public sealed class MailAccountService(
         }
 
         db.MailAccounts.Remove(account);
+        Audit("Mail.AccountRemoved", account);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         if (account.IsDefault && await db.MailAccounts.Where(x => x.UserId == account.UserId).OrderBy(x => x.CreatedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false) is { } next)
         {

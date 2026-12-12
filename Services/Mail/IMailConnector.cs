@@ -58,7 +58,8 @@ public interface IMailConnector
     Task MoveAsync(MailServerSettings settings, string folder, uint uid, string targetFolder, CancellationToken ct);
 
     /// <summary>Sends over SMTP and keeps a copy (seen) in <paramref name="sentFolder"/> when given.</summary>
-    Task SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct);
+    /// <summary>Sends over SMTP (throws when it was not sent); false when only the copy to Sent failed.</summary>
+    Task<bool> SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct);
 
     Task<RemoteAttachmentContent?> GetAttachmentAsync(MailServerSettings settings, string folder, uint uid, int index, CancellationToken ct);
 }

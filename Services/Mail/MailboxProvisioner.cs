@@ -101,20 +101,52 @@ public sealed class MailboxProvisioner(
         return account;
     }
 
-    /// <summary>Turns the user's ProMap mailbox on or off (deactivated users keep their mail).</summary>
-    public async Task SetUserActiveAsync(Guid userId, bool active, CancellationToken ct)
+    /// <summary>
+    /// Turns all of the user's mail accounts on or off in the app (deactivated users keep their
+    /// mail but nothing syncs) and their ProMap mailboxes on mailcow. Returns the mailboxes mailcow
+    /// could not switch.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> SetUserActiveAsync(Guid userId, bool active, CancellationToken ct)
     {
-        var accounts = await db.MailAccounts.Where(x => x.UserId == userId && x.IsProMapBox).ToListAsync(ct).ConfigureAwait(false);
+        var failed = new List<string>();
+        var accounts = await db.MailAccounts.Where(x => x.UserId == userId).ToListAsync(ct).ConfigureAwait(false);
         foreach (var account in accounts)
         {
-            if (mailcow.IsConfigured)
+            account.IsActive = active;
+            if (!account.IsProMapBox || !mailcow.IsConfigured)
+            {
+                continue;
+            }
+
+            try
             {
                 await mailcow.SetActiveAsync(account.Address, active, ct).ConfigureAwait(false);
             }
-
-            account.IsActive = active;
+            catch (Exception ex) when (ex is MailcowException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "mailcow did not switch mailbox of user {UserId}.", userId);
+                failed.Add(account.Address);
+            }
         }
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        return failed;
+    }
+
+    /// <summary>
+    /// The address for a new ProMap mailbox: the user's login when it already is an unused ProMap
+    /// address (a mailbox that failed to be made at sign-up), else a free one.
+    /// </summary>
+    public async Task<string> AddressForUserAsync(ApplicationUser user, CancellationToken ct)
+    {
+        var login = user.Email?.Trim().ToLowerInvariant();
+        if (login is not null && login.EndsWith(mail.BoxSuffix + "@" + mail.BoxDomain, StringComparison.Ordinal)
+            && !await db.MailAccounts.AnyAsync(x => x.Address == login, ct).ConfigureAwait(false)
+            && !await mailcow.MailboxExistsAsync(login, ct).ConfigureAwait(false))
+        {
+            return login;
+        }
+
+        return await FreeAddressAsync(string.IsNullOrWhiteSpace(user.DisplayName) ? user.Email ?? "" : user.DisplayName, ct).ConfigureAwait(false);
     }
 }

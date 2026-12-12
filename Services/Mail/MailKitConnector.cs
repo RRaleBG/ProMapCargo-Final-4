@@ -14,6 +14,9 @@ namespace ProMapCargo.Api.Services.Mail;
 /// </summary>
 public sealed class MailKitConnector : IMailConnector
 {
+    private const int MaxInlineImageBytes = 2 * 1024 * 1024;
+    private const int MaxInlineBytes = 8 * 1024 * 1024;
+
     /// <summary>New messages read per folder in one sync; the rest follow in the next ones.</summary>
     private const int MaxNewPerSync = 500;
     /// <summary>Flags are refreshed for the newest cached messages only.</summary>
@@ -86,9 +89,30 @@ public sealed class MailKitConnector : IMailConnector
     public async Task<RemoteBody> GetBodyAsync(MailServerSettings settings, string folder, uint uid, CancellationToken ct)
     {
         var message = await MessageAsync(settings, folder, uid, ct).ConfigureAwait(false);
-        var attachments = Parts(message).Select((part, index) => new RemoteAttachment(
-            index, FileName(part, index), part.ContentType.MimeType, Decode(part).LongLength, part.ContentId)).ToList();
-        return new RemoteBody(message.HtmlBody, message.TextBody, attachments,
+        var parts = Parts(message).ToList();
+        var contents = parts.Select(Decode).ToList();
+        var attachments = parts.Select((part, index) => new RemoteAttachment(
+            index, FileName(part, index), part.ContentType.MimeType, contents[index].LongLength, part.ContentId)).ToList();
+
+        // Inline (cid:) images go into the body as data: URIs: the sandboxed reader frame cannot send
+        // the sign-in cookie, and one IMAP connection per picture would hit provider limits.
+        var inline = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        long inlineBytes = 0;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var cid = parts[i].ContentId?.Trim('<', '>');
+            if (string.IsNullOrEmpty(cid) || !MailHtml.IsInlineImageType(parts[i].ContentType.MimeType)
+                || contents[i].Length > MaxInlineImageBytes || inlineBytes + contents[i].Length > MaxInlineBytes)
+            {
+                continue;
+            }
+
+            inlineBytes += contents[i].Length;
+            inline[cid] = $"data:{parts[i].ContentType.MimeType.ToLowerInvariant()};base64,{Convert.ToBase64String(contents[i])}";
+        }
+
+        var html = message.HtmlBody is { } h && inline.Count > 0 ? MailHtml.EmbedCid(h, inline) : message.HtmlBody;
+        return new RemoteBody(html, message.TextBody, attachments,
             message.References.Count == 0 ? null : string.Join(" ", message.References.Select(x => "<" + x + ">")));
     }
 
@@ -120,7 +144,7 @@ public sealed class MailKitConnector : IMailConnector
         await client.DisconnectAsync(true, ct).ConfigureAwait(false);
     }
 
-    public async Task SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct)
+    public async Task<bool> SendAsync(MailServerSettings settings, MimeMessage message, string? sentFolder, CancellationToken ct)
     {
         using (var smtp = await SmtpAsync(settings, ct).ConfigureAwait(false))
         {
@@ -131,14 +155,23 @@ public sealed class MailKitConnector : IMailConnector
         // Gmail files sent mail by itself; elsewhere the copy goes to Sent over IMAP.
         if (sentFolder is null || settings.SmtpHost.EndsWith("gmail.com", StringComparison.OrdinalIgnoreCase))
         {
-            return;
+            return true;
         }
 
-        using var client = await ImapAsync(settings, ct).ConfigureAwait(false);
-        var sent = await FolderAsync(client, sentFolder, ct).ConfigureAwait(false);
-        await sent.OpenAsync(FolderAccess.ReadWrite, ct).ConfigureAwait(false);
-        await sent.AppendAsync(new AppendRequest(message, MessageFlags.Seen), ct).ConfigureAwait(false);
-        await client.DisconnectAsync(true, ct).ConfigureAwait(false);
+        // The mail is already out: a failed copy (full mailbox, IMAP hiccup) must not look like a failed send.
+        try
+        {
+            using var client = await ImapAsync(settings, ct).ConfigureAwait(false);
+            var sent = await FolderAsync(client, sentFolder, ct).ConfigureAwait(false);
+            await sent.OpenAsync(FolderAccess.ReadWrite, ct).ConfigureAwait(false);
+            await sent.AppendAsync(new AppendRequest(message, MessageFlags.Seen), ct).ConfigureAwait(false);
+            await client.DisconnectAsync(true, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     private static async Task<MimeMessage> MessageAsync(MailServerSettings settings, string folder, uint uid, CancellationToken ct)
