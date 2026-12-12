@@ -594,7 +594,8 @@ public sealed class DashboardViewModel : ViewModelBase
 
     private void BuildHomeActions()
     {
-        if (!homeVisible || !AppLifecycle.InForeground)
+        // The first fill always runs (an empty grid has no views to release).
+        if (HomeActions.Count > 0 && (!homeVisible || !AppLifecycle.InForeground))
         {
             homeActionsPending = true;
             return;
@@ -661,23 +662,10 @@ public sealed class DashboardViewModel : ViewModelBase
             actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
 
+        // Clear and refill: replacing one item inside the FlexLayout (build 37) left the grid empty.
         if (!actions.SequenceEqual(HomeActions))
         {
-            if (actions.Select(x => x.Key).SequenceEqual(HomeActions.Select(x => x.Key)))
-            {
-                // Same tiles, new text (e.g. driving time): replace only the changed ones.
-                for (var i = 0; i < actions.Count; i++)
-                {
-                    if (!Equals(actions[i], HomeActions[i]))
-                    {
-                        HomeActions[i] = actions[i];
-                    }
-                }
-            }
-            else
-            {
-                ReplaceItems(HomeActions, actions);
-            }
+            ReplaceItems(HomeActions, actions);
         }
 
         RaisePropertyChanged(nameof(HomeActionsTitle));
