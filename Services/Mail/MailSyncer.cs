@@ -138,7 +138,7 @@ public sealed class MailSyncer(ProMapCargoDbContext db, IMailConnector connector
         ToList = s.To,
         CcList = s.Cc,
         Subject = s.Subject,
-        Date = s.Date,
+        Date = s.Date.ToUniversalTime(), // timestamptz accepts only UTC offsets
         Seen = s.Seen,
         Flagged = s.Flagged,
         Answered = s.Answered,

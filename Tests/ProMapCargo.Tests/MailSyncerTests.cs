@@ -42,6 +42,21 @@ public class MailSyncerTests
     private Task<List<uint>> CachedUids() => db.MailMessages.OrderBy(x => x.Uid).Select(x => x.Uid).ToListAsync();
 
     [Fact]
+    public async Task Sync_DateWithOffset_StoredAsUtc()
+    {
+        // Npgsql refuses a DateTimeOffset with a non-zero offset for timestamptz (live failure: +01:00).
+        var inbox = Inbox(1);
+        var local = new DateTimeOffset(2026, 12, 12, 21, 0, 0, TimeSpan.FromHours(1));
+        inbox.Messages[1] = inbox.Messages[1] with { Date = local };
+
+        await Syncer().SyncAccountAsync(account.Id, CancellationToken.None);
+
+        var saved = await db.MailMessages.SingleAsync();
+        Assert.Equal(TimeSpan.Zero, saved.Date.Offset);
+        Assert.Equal(local.UtcDateTime, saved.Date.UtcDateTime);
+    }
+
+    [Fact]
     public async Task Sync_NewMessages_Inserted()
     {
         var inbox = Inbox(1, 2, 3);
