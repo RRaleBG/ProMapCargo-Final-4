@@ -575,8 +575,32 @@ public sealed class DashboardViewModel : ViewModelBase
         : sessionService.IsDispatch ? "Dispečer"
         : "Vozač";
 
+    private bool homeVisible = true;
+    private bool homeActionsPending;
+
+    /// <summary>
+    /// The home page tells when it is on screen. Off screen (another page, app in the background)
+    /// Android may already have released the tiles' views; rebuilding them then crashed the app
+    /// (ObjectDisposedException in BorderHandler, once a minute from the driving-time update).
+    /// </summary>
+    public void SetHomeVisible(bool visible)
+    {
+        homeVisible = visible;
+        if (visible && homeActionsPending)
+        {
+            BuildHomeActions();
+        }
+    }
+
     private void BuildHomeActions()
     {
+        if (!homeVisible || !AppLifecycle.InForeground)
+        {
+            homeActionsPending = true;
+            return;
+        }
+
+        homeActionsPending = false;
         var actions = new List<HomeAction>();
         var ees = portal?.EuStay;
         var eesDetail = ees is null ? "90/180 dana" : $"{ees.DaysUsed}/90 dana";
@@ -639,7 +663,21 @@ public sealed class DashboardViewModel : ViewModelBase
 
         if (!actions.SequenceEqual(HomeActions))
         {
-            ReplaceItems(HomeActions, actions);
+            if (actions.Select(x => x.Key).SequenceEqual(HomeActions.Select(x => x.Key)))
+            {
+                // Same tiles, new text (e.g. driving time): replace only the changed ones.
+                for (var i = 0; i < actions.Count; i++)
+                {
+                    if (!Equals(actions[i], HomeActions[i]))
+                    {
+                        HomeActions[i] = actions[i];
+                    }
+                }
+            }
+            else
+            {
+                ReplaceItems(HomeActions, actions);
+            }
         }
 
         RaisePropertyChanged(nameof(HomeActionsTitle));

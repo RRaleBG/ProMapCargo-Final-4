@@ -18,6 +18,7 @@ public partial class DashboardPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        viewModel.SetHomeVisible(true);
         viewModel.ReloadRecents();
 
         if (!viewModel.IsBusy)
@@ -34,6 +35,7 @@ public partial class DashboardPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        viewModel.SetHomeVisible(false);
         if (isLifecycleHooked)
         {
             AppLifecycle.Resumed -= OnAppResumed;
@@ -46,6 +48,7 @@ public partial class DashboardPage : ContentPage
     // Back in the app: the trip may have changed meanwhile (new route, stop, message).
     private void OnAppResumed(object? sender, EventArgs e)
     {
+        viewModel.SetHomeVisible(true); // tiles that changed while in the background
         if (!viewModel.IsBusy)
         {
             SafeUi.Run(() => viewModel.LoadAsync());

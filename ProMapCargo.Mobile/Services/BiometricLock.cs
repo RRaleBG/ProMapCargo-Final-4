@@ -114,13 +114,16 @@ public static class BiometricLock
 
         var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         AndroidX.Biometric.BiometricPrompt? prompt = null;
-        Callback? callback = null;
         try
         {
-            // Keep both managed wrappers alive until the native callback completes.
-            callback = new Callback(result, showMessage);
+            // The prompt and its callback stay referenced (lastPrompt/lastCallback) until the next
+            // attempt: Android can still call back after a timeout or cancel, and a disposed
+            // callback crashed the app ("Unable to activate instance of BiometricLock+Callback").
+            var callback = new Callback(result, showMessage);
+            lastCallback = callback;
             prompt = new AndroidX.Biometric.BiometricPrompt(activity,
                 AndroidX.Core.Content.ContextCompat.GetMainExecutor(activity)!, callback);
+            lastPrompt = prompt;
             var builder = new AndroidX.Biometric.BiometricPrompt.PromptInfo.Builder()
                 .SetTitle("ProMap Cargo")
                 .SetSubtitle("Potvrdite identitet za nastavak")
@@ -144,10 +147,9 @@ public static class BiometricLock
         }
         finally
         {
-            // Late native callbacks from an expired attempt must not change the next attempt.
+            // Late native callbacks from an expired attempt must not change the next attempt
+            // (each attempt has its own result); the wrappers are not disposed, see above.
             result.TrySetResult(false);
-            prompt?.Dispose();
-            callback?.Dispose();
         }
 #else
         await Task.CompletedTask;
@@ -160,19 +162,36 @@ public static class BiometricLock
         ? AndroidX.Biometric.BiometricManager.Authenticators.BiometricStrong | AndroidX.Biometric.BiometricManager.Authenticators.DeviceCredential
         : AndroidX.Biometric.BiometricManager.Authenticators.BiometricStrong;
 
-    private sealed class Callback(TaskCompletionSource<bool> result, Action<string> showMessage)
-        : AndroidX.Biometric.BiometricPrompt.AuthenticationCallback
+    private static AndroidX.Biometric.BiometricPrompt? lastPrompt;
+    private static Callback? lastCallback;
+
+    private sealed class Callback : AndroidX.Biometric.BiometricPrompt.AuthenticationCallback
     {
+        private readonly TaskCompletionSource<bool>? result;
+        private readonly Action<string>? showMessage;
+
+        public Callback(TaskCompletionSource<bool> result, Action<string> showMessage)
+        {
+            this.result = result;
+            this.showMessage = showMessage;
+        }
+
+        // Android may call a callback whose managed wrapper is gone: then this one answers and
+        // does nothing, instead of the app crashing for a missing constructor.
+        public Callback(IntPtr handle, Android.Runtime.JniHandleOwnership transfer) : base(handle, transfer)
+        {
+        }
+
         public override void OnAuthenticationSucceeded(AndroidX.Biometric.BiometricPrompt.AuthenticationResult value)
-            => result.TrySetResult(true);
+            => result?.TrySetResult(true);
         public override void OnAuthenticationFailed()
         {
-            if (!result.Task.IsCompleted) showMessage("Otisak nije prepoznat. Pokušajte ponovo u sistemskom dijalogu.");
+            if (result is { Task.IsCompleted: false }) showMessage?.Invoke("Otisak nije prepoznat. Pokušajte ponovo u sistemskom dijalogu.");
         }
         public override void OnAuthenticationError(int code, Java.Lang.ICharSequence message)
         {
-            if (result.Task.IsCompleted) return;
-            showMessage(message.ToString());
+            if (result is null || result.Task.IsCompleted) return;
+            showMessage?.Invoke(message.ToString());
             result.TrySetResult(false);
         }
     }
