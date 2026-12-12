@@ -80,9 +80,11 @@ aktivira; stare verzije se brišu, API se restartuje. Lokalna baza se samo čita
 
 - Sistemski mail (reset lozinke, dobrodošlica) ide sa `promapcargo@rajcicrados.rs` preko `mail.rajcicrados.rs:587`.
   Sanduče je napravljeno preko mailcow API-ja; lozinka postoji samo u `api.env`.
-- mailcow API ključ: `API_KEY` i `API_ALLOW_FROM=127.0.0.1,::1,45.159.230.132,2a02:c202:2233:2959::1,172.22.1.1` u
+- mailcow API ključ: `API_KEY` i `API_ALLOW_FROM=127.0.0.1,::1,45.159.230.132,2a02:c202:2233:2959::1,172.22.1.1,109.93.177.171` u
   `/opt/mailcow-dockerized/mailcow.conf` (backup `mailcow.conf.bak-*`), pa `sudo docker compose up -d` u tom folderu.
   API stiže na `https://mail.rajcicrados.rs` preko nginx-a servera, pa mailcow vidi javnu IPv4 ili IPv6 adresu servera (API koristi IPv6), pa obe moraju biti na listi.
+  `109.93.177.171` je javna adresa razvojnog računara (dev API zove mailcow kao i live). Ako se ta adresa promeni, dev javlja
+  „ProMap mail server trenutno nije dostupan“: dodati novu adresu u listu.
 - U `api.env` (blok `# Mail`): `Mail__System__Host`, `Mail__System__UserName`, `Mail__System__Password`,
   `Mail__Mailcow__BaseUrl`, `Mail__Mailcow__ApiKey`. Bez `Mail__Mailcow__ApiKey` admin ne pravi sandučiće;
   bez `Mail__System__Host` reset lozinke upućuje na administratora.
