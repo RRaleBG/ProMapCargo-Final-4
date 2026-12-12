@@ -6,6 +6,12 @@ using ProMapCargo.Api.Hubs;
 
 namespace ProMapCargo.Api.Services.Mail;
 
+/// <summary>Asks for a sync of one account soon (after saving, sending, moving).</summary>
+public interface IMailSyncTrigger
+{
+    void RequestSync(Guid accountId);
+}
+
 /// <summary>
 /// Syncs every active mail account every 2 minutes, at most 2 at a time, and right away when a
 /// page asks (RequestSync: an account was saved, a mail was sent or moved). After each account
@@ -16,7 +22,7 @@ public sealed class MailSyncService(
     IServiceScopeFactory scopes,
     IHubContext<NavigationHub> hub,
     IConfiguration configuration,
-    ILogger<MailSyncService> logger) : BackgroundService
+    ILogger<MailSyncService> logger) : BackgroundService, IMailSyncTrigger
 {
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(2);
     private const int Parallel = 2;

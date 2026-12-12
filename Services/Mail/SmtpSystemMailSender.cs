@@ -91,12 +91,6 @@ public sealed class SmtpSystemMailSender(
             .Where(c => db.Users.Any(u => u.NormalizedEmail == normalized && u.CompanyId == c.Id))
             .FirstOrDefaultAsync(ct).ConfigureAwait(false);
 
-        if (company is null)
-        {
-            return CompanyMailInfo.Default;
-        }
-
-        var place = string.Join(", ", new[] { company.Address, company.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
-        return new CompanyMailInfo(company.Name, place.Length > 0 ? place : null, company.DispatchPhone, company.Email);
+        return CompanyMailInfo.From(company);
     }
 }

@@ -11,6 +11,17 @@ public sealed record MailTemplateContent(string Title, string IntroHtml, string?
 public sealed record CompanyMailInfo(string Name, string? Address, string? Phone, string? Email)
 {
     public static readonly CompanyMailInfo Default = new("ProMap Cargo", null, null, null);
+
+    public static CompanyMailInfo From(ProMapCargo.Api.Models.Company? company)
+    {
+        if (company is null)
+        {
+            return Default;
+        }
+
+        var place = string.Join(", ", new[] { company.Address, company.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return new CompanyMailInfo(company.Name, place.Length > 0 ? place : null, company.DispatchPhone, company.Email);
+    }
 }
 
 /// <summary>

@@ -106,6 +106,8 @@ namespace ProMapCargo.Api.Data.Migrations
                     snippet = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
                     body_html = table.Column<string>(type: "text", nullable: true),
                     body_text = table.Column<string>(type: "text", nullable: true),
+                    attachments_json = table.Column<string>(type: "text", nullable: true),
+                    references = table.Column<string>(type: "text", nullable: true),
                     body_fetched_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>

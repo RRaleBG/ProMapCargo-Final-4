@@ -25,5 +25,9 @@ public sealed class MailMessage
     public string Snippet { get; set; } = "";
     public string? BodyHtml { get; set; }
     public string? BodyText { get; set; }
+    /// <summary>Attachments and inline images of the fetched body (JSON list of RemoteAttachment).</summary>
+    public string? AttachmentsJson { get; set; }
+    /// <summary>The References header of the fetched body, for replies.</summary>
+    public string? References { get; set; }
     public DateTimeOffset? BodyFetchedAt { get; set; }
 }

@@ -14,7 +14,7 @@ using ProMapCargo.Api.Data;
 namespace ProMapCargo.Api.Data.Migrations
 {
     [DbContext(typeof(ProMapCargoDbContext))]
-    [Migration("20261211203540_Mail")]
+    [Migration("20261212134913_Mail")]
     partial class Mail
     {
         /// <inheritdoc />
@@ -1348,6 +1348,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("answered");
 
+                    b.Property<string>("AttachmentsJson")
+                        .HasColumnType("text")
+                        .HasColumnName("attachments_json");
+
                     b.Property<DateTimeOffset?>("BodyFetchedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("body_fetched_at");
@@ -1401,6 +1405,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasMaxLength(998)
                         .HasColumnType("character varying(998)")
                         .HasColumnName("message_id");
+
+                    b.Property<string>("References")
+                        .HasColumnType("text")
+                        .HasColumnName("references");
 
                     b.Property<bool>("Seen")
                         .HasColumnType("boolean")

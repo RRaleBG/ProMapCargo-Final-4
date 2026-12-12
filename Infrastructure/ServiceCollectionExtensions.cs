@@ -180,6 +180,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailSyncer>();
         services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.MailSyncService>());
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.IMailSyncTrigger>(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.MailSyncService>());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSendLimiter>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailReadService>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailSendService>();
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>
