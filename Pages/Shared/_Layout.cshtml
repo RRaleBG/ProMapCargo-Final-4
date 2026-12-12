@@ -64,7 +64,7 @@
 
 <body class="pm-body antialiased text-pm-text @(isEmbeddedNavigationShell ? " pm-embedded-mobile-shell" : string.Empty)" data-user-id="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
  
-    <input type="checkbox" id="pm-sidebar-toggle" class="pm-sidebar-toggle-input" aria-hidden="true" />
+    <input type="checkbox" id="pm-sidebar-toggle" class="pm-sidebar-toggle-input" aria-hidden="true" tabindex="-1" />
 
     <div class="pm-app-shell bg-transparent">
         <label for="pm-sidebar-toggle" class="pm-mobile-backdrop" aria-label="Zatvori navigaciju"></label>
