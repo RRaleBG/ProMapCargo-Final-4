@@ -20,6 +20,7 @@ public partial class DashboardPage : ContentPage
         base.OnAppearing();
         viewModel.SetHomeVisible(true);
         viewModel.ReloadRecents();
+        SafeUi.Run(() => viewModel.RefreshMailAsync());
 
         if (!viewModel.IsBusy)
         {
@@ -113,6 +114,7 @@ public partial class DashboardPage : ContentPage
             "fleet-map" => AppNavigation.FleetMap,
             "new-trip" => AppNavigation.NewTrip,
             "history" => AppNavigation.History,
+            "mail" => AppNavigation.Mail,
             "expenses" => AppNavigation.Expenses,
             "vehicle-check" => AppNavigation.VehicleCheck,
             "maps" => AppNavigation.InstallMaps,

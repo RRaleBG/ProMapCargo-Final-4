@@ -42,6 +42,9 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(AppNavigation.Manage, typeof(ManagePage));
         Routing.RegisterRoute(AppNavigation.NewTrip, typeof(NewTripPage));
         Routing.RegisterRoute(AppNavigation.History, typeof(HistoryPage));
+        Routing.RegisterRoute(AppNavigation.Mail, typeof(MailPage));
+        Routing.RegisterRoute(AppNavigation.MailRead, typeof(MailReadPage));
+        Routing.RegisterRoute(AppNavigation.MailCompose, typeof(MailComposePage));
     }
 
     private void OnUnreadChanged(object? sender, EventArgs e) => ShowUnread(chat.UnreadCount);

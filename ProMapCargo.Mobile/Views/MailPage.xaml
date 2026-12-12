@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Mail: the mail of the accounts connected on the web (Moj nalog -> Mail nalozi). Folder and
+  account pickers, search, the list (more on scroll); a tap opens the mail, "Novi" writes one.
+-->
+<ContentPage
+    x:Class="ProMapCargo.Mobile.Views.MailPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
+    x:DataType="vm:MailViewModel"
+    Title="Mail"
+    BackgroundColor="{StaticResource SurfaceBase}"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False">
+    <Grid RowDefinitions="Auto,*">
+        <VerticalStackLayout
+            Padding="20,24,20,10"
+            MaximumWidthRequest="720"
+            Spacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                <ImageButton
+                    BackgroundColor="{StaticResource SurfaceOverlay}"
+                    Clicked="OnBackClicked"
+                    SemanticProperties.Description="Nazad"
+                    Source="ic_back.svg"
+                    Style="{StaticResource PmMapFloatingButton}" />
+                <VerticalStackLayout
+                    Grid.Column="1"
+                    Spacing="0"
+                    VerticalOptions="Center">
+                    <Label Style="{StaticResource PmPageTitleLabel}" Text="Mail" />
+                    <Label
+                        LineBreakMode="TailTruncation"
+                        MaxLines="2"
+                        Style="{StaticResource PmRowDetailLabel}"
+                        Text="{Binding StatusText}" />
+                </VerticalStackLayout>
+                <Button
+                    Grid.Column="2"
+                    Clicked="OnComposeClicked"
+                    IsVisible="{Binding HasAccounts}"
+                    Style="{StaticResource PmPrimaryButton}"
+                    Text="Novi" />
+            </Grid>
+
+            <Border IsVisible="{Binding HasAccounts}" Style="{StaticResource PmFieldBorder}">
+                <Picker
+                    Title="Folder"
+                    ItemsSource="{Binding FolderNames}"
+                    SelectedIndex="{Binding FolderIndex}"
+                    TextColor="{StaticResource TextPrimary}" />
+            </Border>
+            <Border IsVisible="{Binding ShowAccountPicker}" Style="{StaticResource PmFieldBorder}">
+                <Picker
+                    Title="Nalog"
+                    ItemsSource="{Binding AccountNames}"
+                    SelectedIndex="{Binding AccountIndex}"
+                    TextColor="{StaticResource TextPrimary}" />
+            </Border>
+
+            <Border IsVisible="{Binding HasAccounts}" Style="{StaticResource PmFieldBorder}">
+                <Entry
+                    Placeholder="Pretraga (pošiljalac, naslov)"
+                    ReturnCommand="{Binding SearchCommand}"
+                    ReturnType="Search"
+                    Style="{StaticResource PmEntry}"
+                    Text="{Binding Search}" />
+            </Border>
+
+            <Border IsVisible="{Binding HasEmptyText}" Style="{StaticResource PmCardBorder}">
+                <Label Style="{StaticResource PmMutedLabel}" Text="{Binding EmptyText}" />
+            </Border>
+        </VerticalStackLayout>
+
+        <RefreshView
+            Grid.Row="1"
+            Command="{Binding RefreshCommand}"
+            IsRefreshing="{Binding IsPullRefreshing}"
+            RefreshColor="{StaticResource Brand}">
+            <CollectionView
+                Margin="20,0,20,12"
+                ItemsSource="{Binding Items}"
+                MaximumWidthRequest="720"
+                RemainingItemsThreshold="5"
+                RemainingItemsThresholdReachedCommand="{Binding LoadMoreCommand}"
+                SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout ItemSpacing="6" Orientation="Vertical" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MailRow">
+                        <Border Padding="14,10" Style="{StaticResource PmCardBorder}">
+                            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label
+                                    LineBreakMode="TailTruncation"
+                                    MaxLines="1"
+                                    Style="{StaticResource PmRowTitleLabel}"
+                                    Text="{Binding Who}">
+                                    <Label.Triggers>
+                                        <DataTrigger Binding="{Binding IsUnread}" TargetType="Label" Value="True">
+                                            <Setter Property="TextColor" Value="{StaticResource Brand}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <HorizontalStackLayout Grid.Column="1" Spacing="6">
+                                    <Label IsVisible="{Binding IsFlagged}" Text="★" TextColor="{StaticResource StatusWarning}" />
+                                    <Label IsVisible="{Binding HasAttachments}" Style="{StaticResource PmRowDetailLabel}" Text="📎" />
+                                    <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding DateText}" />
+                                </HorizontalStackLayout>
+                                <Label
+                                    Grid.Row="1"
+                                    Grid.ColumnSpan="2"
+                                    LineBreakMode="TailTruncation"
+                                    MaxLines="1"
+                                    Style="{StaticResource PmBodyLabel}"
+                                    Text="{Binding Subject}">
+                                    <Label.Triggers>
+                                        <DataTrigger Binding="{Binding IsUnread}" TargetType="Label" Value="True">
+                                            <Setter Property="FontFamily" Value="OpenSansSemibold" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label
+                                    Grid.Row="2"
+                                    Grid.ColumnSpan="2"
+                                    LineBreakMode="TailTruncation"
+                                    MaxLines="1"
+                                    Style="{StaticResource PmRowDetailLabel}"
+                                    Text="{Binding Snippet}" />
+                                <Button
+                                    Grid.RowSpan="3"
+                                    Grid.ColumnSpan="2"
+                                    Margin="-14,-10"
+                                    Clicked="OnMailClicked"
+                                    SemanticProperties.Description="{Binding Subject}"
+                                    Style="{StaticResource PmTapTarget}" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>

@@ -26,6 +26,9 @@ public static class AppNavigation
     public const string NewTrip = "new-trip";
     // Driver: finished trips with places and earning.
     public const string History = "history";
+    public const string Mail = "mail";
+    public const string MailRead = "mail-read";
+    public const string MailCompose = "mail-compose";
     // Driver: photos, signature and recipient of an unloading stop (?stopId=&title=).
     public const string DeliveryProof = "delivery-proof";
     public const string VehicleCheck = "vehicle-check";

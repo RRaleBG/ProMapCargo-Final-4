@@ -372,6 +372,86 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public async Task<int> GetUnreadDirectCountAsync(CancellationToken cancellationToken)
         => (await GetAsync<ChatUnread>("api/messages/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
 
+    // ---- Mail (MailController, same as the web /mail page) ----
+
+    public async Task<IReadOnlyList<MailAccountInfo>> GetMailAccountsAsync(CancellationToken cancellationToken)
+        => await GetAsync<List<MailAccountInfo>>("api/mail/accounts", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<int> GetMailUnreadAsync(CancellationToken cancellationToken)
+        => (await GetAsync<ChatUnread>("api/mail/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
+
+    public async Task<MailListPage?> GetMailListAsync(Guid? accountId, string folder, string? search, int page, CancellationToken cancellationToken)
+    {
+        var query = $"api/mail/messages?folder={Uri.EscapeDataString(folder)}&page={page}";
+        if (accountId is Guid account) query += $"&account={account:D}";
+        if (!string.IsNullOrWhiteSpace(search)) query += "&q=" + Uri.EscapeDataString(search.Trim());
+        return await GetAsync<MailListPage>(query, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Opening a mail marks it read on the server.</summary>
+    public async Task<MailMessageDetail?> GetMailMessageAsync(Guid id, CancellationToken cancellationToken)
+        => await GetAsync<MailMessageDetail>($"api/mail/messages/{id:D}", cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The sanitized HTML document of a mail (no scripts; sender's images only when asked).</summary>
+    public async Task<string> GetMailBodyAsync(Guid id, bool showImages, CancellationToken cancellationToken)
+        => System.Text.Encoding.UTF8.GetString(await DownloadPathAsync(
+            $"api/mail/messages/{id:D}/body{(showImages ? "?images=true" : string.Empty)}", cancellationToken).ConfigureAwait(false));
+
+    public Task SetMailFlagsAsync(Guid id, bool? seen, bool? flagged, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/mail/messages/{id:D}/flags", new { seen, flagged }, cancellationToken);
+
+    /// <summary>target: "trash" or "archive".</summary>
+    public Task MoveMailAsync(Guid id, string target, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/mail/messages/{id:D}/move", new { target }, cancellationToken);
+
+    public Task DownloadMailAttachmentAsync(Guid id, int index, string targetPath, CancellationToken cancellationToken)
+        => DownloadPathToFileAsync($"api/mail/messages/{id:D}/attachments/{index}?download=true", targetPath, cancellationToken);
+
+    /// <summary>Sends a mail (multipart like the web); returns the server's message.</summary>
+    public async Task<string> SendMailAsync(
+        Guid accountId, string to, string? cc, string subject, string html, bool useTemplate, Guid? inReplyToId,
+        IReadOnlyList<MailOutgoingFile> files, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            var streams = new List<Stream>();
+            try
+            {
+                using var content = new MultipartFormDataContent
+                {
+                    { new StringContent(accountId.ToString("D")), "accountId" },
+                    { new StringContent(to), "to" },
+                    { new StringContent(subject), "subject" },
+                    { new StringContent(html), "html" },
+                    { new StringContent(useTemplate ? "true" : "false"), "useTemplate" },
+                };
+                if (!string.IsNullOrWhiteSpace(cc)) content.Add(new StringContent(cc), "cc");
+                if (inReplyToId is Guid reply) content.Add(new StringContent(reply.ToString("D")), "inReplyToId");
+                foreach (var file in files)
+                {
+                    var stream = await file.Open().ConfigureAwait(false);
+                    streams.Add(stream);
+                    var part = new StreamContent(stream, 81920);
+                    part.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                        string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
+                    content.Add(part, "attachments", file.FileName);
+                }
+
+                using var response = await httpClient.PostAsync(serverEndpointService.CreateUri("api/mail/send"), content, token).ConfigureAwait(false);
+                var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw CreateHttpRequestException(response.StatusCode, payload);
+                }
+
+                using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(payload) ? "{}" : payload);
+                return document.RootElement.TryGetProperty("message", out var message) ? message.GetString() ?? "Mail je poslat." : "Mail je poslat.";
+            }
+            finally
+            {
+                foreach (var stream in streams) await stream.DisposeAsync().ConfigureAwait(false);
+            }
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+
     // ---- EES / Schengen 90-180 ----
 
     public async Task<EesDriverReport?> GetMyEesAsync(CancellationToken cancellationToken)
@@ -531,6 +611,12 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
                     if (document.RootElement.TryGetProperty("message", out var message) && message.GetString() is { Length: > 0 } text)
                     {
                         return text;
+                    }
+
+                    // ProblemDetails (e.g. api/mail/send): the reason is in "detail".
+                    if (document.RootElement.TryGetProperty("detail", out var detail) && detail.GetString() is { Length: > 0 } reason)
+                    {
+                        return reason;
                     }
                 }
                 catch (JsonException)

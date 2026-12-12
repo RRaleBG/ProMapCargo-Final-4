@@ -125,6 +125,17 @@ public static class MauiProgram
                 handler.PlatformView.SetWebViewClient(new OfflineWebViewClient(webViewHandler, cache));
             }
         });
+        // Mail bodies: no JavaScript, no file or content access (the HTML comes from strangers).
+        Microsoft.Maui.Handlers.WebViewHandler.Mapper.AppendToMapping("MailNoScript", (handler, view) =>
+        {
+            if (view is ProMapCargo.Mobile.Views.MailBodyView)
+            {
+                handler.PlatformView.Settings.JavaScriptEnabled = false;
+                handler.PlatformView.Settings.AllowFileAccess = false;
+                handler.PlatformView.Settings.AllowContentAccess = false;
+                handler.PlatformView.Settings.SetSupportMultipleWindows(false);
+            }
+        });
 #endif
 
         // Transient: a recreated activity gets a new shell (see App.CreateWindow).
@@ -148,6 +159,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<NotificationSync>();
         builder.Services.AddTransient<NewTripViewModel>();
         builder.Services.AddTransient<HistoryViewModel>();
+        builder.Services.AddTransient<MailViewModel>();
+        builder.Services.AddTransient<MailReadViewModel>();
+        builder.Services.AddTransient<MailComposeViewModel>();
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<DashboardPage>();
         builder.Services.AddTransient<MapInstallPage>();
@@ -165,6 +179,9 @@ public static class MauiProgram
         builder.Services.AddTransient<ProfilePage>();
         builder.Services.AddTransient<NewTripPage>();
         builder.Services.AddTransient<HistoryPage>();
+        builder.Services.AddTransient<MailPage>();
+        builder.Services.AddTransient<MailReadPage>();
+        builder.Services.AddTransient<MailComposePage>();
 
 #if DEBUG
         builder.Logging.AddDebug();

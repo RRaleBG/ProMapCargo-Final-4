@@ -576,6 +576,34 @@ public sealed class DashboardViewModel : ViewModelBase
         : "Vozač";
 
     private bool homeVisible = true;
+    private int mailUnread;
+
+    /// <summary>Unread mail for the "Mail" tile (accounts connected on the web).</summary>
+    public async Task RefreshMailAsync()
+    {
+        if (!sessionService.IsSignedIn || !sessionService.Can("mail.use"))
+        {
+            return;
+        }
+
+        try
+        {
+            var count = await apiClient.GetMailUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (count == mailUnread) return;
+                mailUnread = count;
+                BuildHomeActions();
+            });
+        }
+        catch (Exception)
+        {
+            // No signal: the tile keeps the last count.
+        }
+    }
+
+    private HomeAction MailAction() => new("mail", Localization.Loc.T("Mail"),
+        mailUnread > 0 ? $"{mailUnread} {Localization.Loc.T("nepročitano")}" : Localization.Loc.T("Pošta firme"), "ic_mail.svg", mailUnread > 0);
     private bool homeActionsPending;
 
     /// <summary>
@@ -625,6 +653,7 @@ public sealed class DashboardViewModel : ViewModelBase
 
             actions.Add(new("fleet-map", Localization.Loc.T("Flota uživo"), Localization.Loc.T("Vozila na mapi"), "ic_map.svg"));
             actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            if (sessionService.Can("mail.use")) actions.Add(MailAction());
             actions.Add(new("ees", Localization.Loc.T("EES vozača"), Localization.Loc.T("90/180 po vozaču"), "ic_truck.svg"));
             if (sessionService.CanManageFleet)
             {
@@ -656,6 +685,7 @@ public sealed class DashboardViewModel : ViewModelBase
             actions.Add(new("expenses", Localization.Loc.T("Troškovi"), Localization.Loc.T("Slikaj račun"), "ic_receipt.svg"));
             actions.Add(new("vehicle-check", Localization.Loc.T("Provera vozila"), Localization.Loc.T("Pre polaska"), "ic_truck.svg"));
             actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            if (sessionService.Can("mail.use")) actions.Add(MailAction());
             actions.Add(new("history", Localization.Loc.T("Istorija"), Localization.Loc.T("Ture i zarada"), "ic_tab_trip.svg"));
             actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
             actions.Add(new("call", Localization.Loc.T("Pozovi"), Localization.Loc.T("Dispečera"), "ic_phone.svg"));
