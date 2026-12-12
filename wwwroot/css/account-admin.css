@@ -448,3 +448,15 @@
     padding: 18px;
   }
 }
+
+/* ProMap mail (2026-12-11): mailbox pick in "Novi korisnik", one-time sign-in card. */
+[data-module="account-admin"] .pm-account-admin-mailbox-pick { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; }
+[data-module="account-admin"] .pm-account-admin-mailbox-pick input { width: 18px; height: 18px; accent-color: #10b981; }
+[data-module="account-admin"] .pm-account-admin-signin-card { width: min(560px, calc(100vw - 32px)); }
+[data-module="account-admin"] .pm-account-admin-signin-card .pm-account-admin-form-card { padding: 22px 24px 20px; }
+[data-module="account-admin"] .pm-account-admin-signin-body { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-bottom: 12px; }
+[data-module="account-admin"] .pm-account-admin-signin-qr { flex: 0 0 auto; padding: 10px; border-radius: 12px; background: #fff; line-height: 0; }
+[data-module="account-admin"] .pm-account-admin-signin-qr svg { width: 150px; height: 150px; }
+[data-module="account-admin"] .pm-account-admin-signin-data { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; min-width: 0; flex: 1 1 220px; }
+[data-module="account-admin"] .pm-account-admin-signin-data dt { color: var(--pm-text-muted); font-size: 12px; }
+[data-module="account-admin"] .pm-account-admin-signin-data dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }

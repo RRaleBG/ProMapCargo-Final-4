@@ -173,6 +173,8 @@ public static class ServiceCollectionExtensions
         // Live vehicle positions from the company's iTrack share link (off without a token).
         services.AddSingleton<TelematicsTokenProtector>();
         services.AddSingleton<ProMapCargo.Api.Services.Mail.MailPasswordProtector>();
+        services.AddHttpClient<ProMapCargo.Api.Services.Mail.MailcowClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailboxProvisioner>();
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

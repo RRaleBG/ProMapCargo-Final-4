@@ -57,6 +57,11 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; private set; } = [];
     public IReadOnlyDictionary<Guid, string> AuditCities { get; private set; } = new Dictionary<Guid, string>();
     public AccountAdminPager Pager { get; private set; } = new();
+    public bool MailboxesAvailable => accountAdminService.MailboxesAvailable;
+    public IReadOnlySet<Guid> UsersWithMailbox { get; private set; } = new HashSet<Guid>();
+    /// <summary>Sign-in data of a user created without an own address, shown once after the redirect.</summary>
+    public AccountAdminSignInCard? SignInCard { get; private set; }
+    public string? SignInQrSvg { get; private set; }
 
     [BindProperty]
     public CreateUserInput CreateUser { get; set; } = new();
@@ -141,8 +146,10 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
             CreateUser.PhoneNumber,
             CreateUser.RoleNames,
             CreateUser.ProfileImage,
-            CreateUser.DispatcherUserId), cancellationToken).ConfigureAwait(false);
+            CreateUser.DispatcherUserId,
+            CreateUser.CreateMailbox), cancellationToken).ConfigureAwait(false);
         TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        if (result.SignIn is not null) TempData["Admin.SignIn"] = System.Text.Json.JsonSerializer.Serialize(result.SignIn);
         // Refused: the "Novi korisnik" dialog opens again with the reason in the toast.
         if (!result.Success) TempData["Admin.OpenCreate"] = true;
         return RedirectWithFilters();
@@ -188,6 +195,25 @@ public sealed class IndexModel(IAccountAdminService accountAdminService) : PageM
 
         PageNumber = Pager.Page;
         PageSize = Pager.PageSize;
+        UsersWithMailbox = await accountAdminService.UsersWithMailboxAsync(cancellationToken).ConfigureAwait(false);
+
+        if (TempData["Admin.SignIn"] is string json && System.Text.Json.JsonSerializer.Deserialize<AccountAdminSignInCard>(json) is { } card)
+        {
+            SignInCard = card;
+            // The phone opens the sign-in page of this server; the password is never in the code.
+            SignInQrSvg = ProMapCargo.Api.Identity.TwoFactor.QrSvg($"{Request.Scheme}://{Request.Host}/login");
+        }
+    }
+
+    public async Task<IActionResult> OnPostCreateMailboxAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (!HasPermission("users.manage"))
+        {
+            return Forbid();
+        }
+        var result = await accountAdminService.CreateMailboxAsync(userId, cancellationToken).ConfigureAwait(false);
+        TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        return RedirectWithFilters();
     }
 
     private RedirectToPageResult RedirectWithFilters()
@@ -231,6 +257,8 @@ public class CreateUserInput
     public List<string> RoleNames { get; set; } = [];
     public IFormFile? ProfileImage { get; set; }
     public Guid? DispatcherUserId { get; set; }
+    /// <summary>Make ime.prezime.promapcargo@rajcicrados.rs on mailcow (on by default in the form).</summary>
+    public bool CreateMailbox { get; set; }
 }
 
 public sealed class UpdateUserInput : CreateUserInput

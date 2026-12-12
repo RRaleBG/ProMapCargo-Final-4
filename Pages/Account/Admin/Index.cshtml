@@ -140,8 +140,12 @@
                         <input asp-for="CreateUser.DisplayName" class="pm-input" autocomplete="name" />
                     </label>
                     <label class="pm-field pm-account-admin-create-user-field">
-                        <span>Email</span>
+                        <span>Email@(Model.MailboxesAvailable ? " (opciono uz ProMap mail)" : "")</span>
                         <input asp-for="CreateUser.Email" class="pm-input" autocomplete="email" />
+                        @if (Model.MailboxesAvailable)
+                        {
+                            <small>Lična adresa korisnika: na nju stiže mail dobrodošlice. Bez nje prijava je ProMap adresa.</small>
+                        }
                     </label>
                     <label class="pm-field pm-account-admin-create-user-field">
                         <span>Lozinka</span>
@@ -174,6 +178,13 @@
                         </span>
                     </label>
                 </div>
+                @if (Model.MailboxesAvailable)
+                {
+                    <label class="pm-account-admin-check pm-account-admin-mailbox-pick">
+                        <input type="checkbox" name="CreateUser.CreateMailbox" value="true" checked />
+                        <span>Napravi ProMap mail (ime.prezime.promapcargo@rajcicrados.rs)</span>
+                    </label>
+                }
                 <fieldset class="pm-account-admin-role-picks pm-account-admin-create-user-roles">
                     <legend>Role korisnika</legend>
                     @foreach (var role in Model.AvailableRoles.Where(x => x.Name != AppRoles.Master || User.IsInRole(AppRoles.Master)))
@@ -190,6 +201,36 @@
                 </div>
             </form>
     </dialog>
+
+    @if (Model.SignInCard is { } card)
+    {
+        <dialog id="signInCardDialog" class="pm-admin-dialog pm-account-admin-signin-card" data-open-on-load aria-labelledby="signInCardTitle">
+            <div class="pm-account-admin-form-card">
+                <header class="pm-admin-dialog-head">
+                    <div>
+                        <h2 class="pm-card-title" id="signInCardTitle">Podaci za prijavu</h2>
+                        <p class="pm-card-subtitle">@card.DisplayName nema ličnu adresu: predajte mu ove podatke. Prikazuju se samo sada.</p>
+                    </div>
+                    <button type="button" class="pm-btn pm-btn-ghost pm-btn-sm" data-dialog-close aria-label="Zatvori"><i data-lucide="x" aria-hidden="true"></i></button>
+                </header>
+                <div class="pm-account-admin-signin-body">
+                    <div class="pm-account-admin-signin-qr" aria-hidden="true">@Html.Raw(Model.SignInQrSvg)</div>
+                    <dl class="pm-account-admin-signin-data">
+                        <dt>Prijava</dt><dd>@card.Login</dd>
+                        <dt>Lozinka</dt><dd>ona koju ste upravo uneli</dd>
+                        @if (card.MailboxAddress is not null)
+                        {
+                            <dt>ProMap mail</dt><dd>@card.MailboxAddress (u aplikaciji, bez posebne lozinke)</dd>
+                        }
+                    </dl>
+                </div>
+                <p class="pm-text-muted">QR kod otvara prijavu na telefonu. Korisnik lozinku menja u Moj nalog.</p>
+                <div class="pm-account-admin-create-user-actions">
+                    <button type="button" class="pm-btn pm-btn-primary" data-dialog-close>Gotovo</button>
+                </div>
+            </div>
+        </dialog>
+    }
 
     @* Registered accounts without a role see nothing of the system: approve them here. *@
     @if (Model.PendingUsers.Count > 0)
@@ -384,6 +425,13 @@
 
                                         <button type="button" class="pm-btn pm-btn-sm pm-account-admin-icon-action" data-dialog-open="#userRolesDialog-@userDialogId" title="Uloge" aria-label="Uredi uloge korisnika @user.DisplayName"><i data-lucide="shield-check" aria-hidden="true"></i></button>
                                         <button type="button" class="pm-btn pm-btn-sm pm-account-admin-icon-action" data-dialog-open="#editUserDialog-@userDialogId" title="Izmeni" aria-label="Izmeni korisnika @user.DisplayName"><i data-lucide="pencil" aria-hidden="true"></i></button>
+                                        @if (Model.MailboxesAvailable && !Model.UsersWithMailbox.Contains(user.Id))
+                                        {
+                                            <form method="post" asp-page-handler="CreateMailbox">
+                                                <input type="hidden" name="userId" value="@user.Id" />
+                                                <button class="pm-btn pm-btn-sm pm-account-admin-icon-action" type="submit" title="Napravi ProMap mail" aria-label="Napravi ProMap mail za @user.DisplayName"><i data-lucide="mail-plus" aria-hidden="true"></i></button>
+                                            </form>
+                                        }
                                     </div>
                                 </td>
                             </tr>
