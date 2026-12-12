@@ -898,4 +898,34 @@
         <Setter Property="SelectedTabColor" Value="{StaticResource Gray200}" />
     </Style>
 
+
+    <!--  Mail screens: toolbar icons, sender avatar, folder chips.  -->
+    <Style x:Key="PmToolbarIconButton" TargetType="ImageButton">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="22" />
+        <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="WidthRequest" Value="44" />
+        <Setter Property="Padding" Value="11" />
+        <Setter Property="Aspect" Value="AspectFit" />
+    </Style>
+    <Style x:Key="PmAvatar" TargetType="Border">
+        <Setter Property="HeightRequest" Value="42" />
+        <Setter Property="WidthRequest" Value="42" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 21" />
+        <Setter Property="VerticalOptions" Value="Start" />
+    </Style>
+    <Style x:Key="PmAvatarLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="OpenSansSemibold" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{StaticResource BrandOn}" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+    <Style x:Key="PmFolderChip" TargetType="Button" BasedOn="{StaticResource PmChipButton}">
+        <Setter Property="HeightRequest" Value="38" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
 </ResourceDictionary>

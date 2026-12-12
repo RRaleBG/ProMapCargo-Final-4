@@ -25,6 +25,25 @@ public partial class MailPage : ContentPage
     private void OnComposeClicked(object? sender, EventArgs e)
         => SafeUi.Run(() => Shell.Current.GoToAsync($"{AppNavigation.MailCompose}?mode=new"));
 
+    private void OnFolderClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MailFolderChip chip)
+        {
+            viewModel.SelectFolder(chip.Kind);
+        }
+    }
+
+    // Several accounts: "Svi nalozi" or one of them.
+    private void OnAccountTapped(object? sender, TappedEventArgs e)
+        => SafeUi.Run(async () =>
+        {
+            if (!viewModel.ShowAccountPicker) return;
+            var names = viewModel.AccountNames.ToArray();
+            var choice = await DisplayActionSheetAsync("Nalog", "Otkaži", null, names);
+            var index = Array.IndexOf(names, choice);
+            if (index >= 0) viewModel.AccountIndex = index;
+        });
+
     private void OnMailClicked(object? sender, EventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is MailRow row)

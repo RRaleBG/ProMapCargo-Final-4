@@ -8,8 +8,42 @@ using ProMapCargo.Mobile.Services;
 
 namespace ProMapCargo.Mobile.ViewModels;
 
+/// <summary>Initials in a colored circle for a sender (same person, same color).</summary>
+public static class MailAvatar
+{
+    private static readonly Color[] Palette =
+    [
+        Color.FromArgb("#34D399"), Color.FromArgb("#38BDF8"), Color.FromArgb("#FBBF24"), Color.FromArgb("#F472B6"),
+        Color.FromArgb("#A78BFA"), Color.FromArgb("#FB923C"), Color.FromArgb("#5EEAD4"), Color.FromArgb("#FB7185"),
+    ];
+
+    public static string Initials(string? name, string? address)
+    {
+        var source = string.IsNullOrWhiteSpace(name) ? (address ?? string.Empty).Split('@')[0] : name;
+        var words = source.Split([' ', '.', '_', '-', '"', '\''], StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => char.IsLetterOrDigit(w[0])).ToList();
+        return words.Count switch
+        {
+            0 => "?",
+            1 => char.ToUpperInvariant(words[0][0]).ToString(),
+            _ => string.Concat(char.ToUpperInvariant(words[0][0]), char.ToUpperInvariant(words[^1][0])),
+        };
+    }
+
+    // A stable hash: string.GetHashCode changes between app starts.
+    public static Color ColorFor(string? key)
+    {
+        var hash = 0;
+        foreach (var c in (key ?? string.Empty).ToLowerInvariant()) hash = unchecked(hash * 31 + c);
+        return Palette[(int)((uint)hash % Palette.Length)];
+    }
+}
+
+/// <summary>A folder chip above the list ("Primljeno 3").</summary>
+public sealed record MailFolderChip(string Kind, string Label, bool IsSelected);
+
 /// <summary>One row of the mail list.</summary>
-public sealed class MailRow(MailListEntry entry, bool showRecipient)
+public sealed class MailRow(MailListEntry entry, bool showRecipient, bool showAccount)
 {
     private static readonly CultureInfo Sr = CultureInfo.GetCultureInfo("sr-Latn-RS");
 
@@ -18,11 +52,22 @@ public sealed class MailRow(MailListEntry entry, bool showRecipient)
     public string Who => showRecipient
         ? "Za: " + Entry.To
         : string.IsNullOrWhiteSpace(Entry.FromName) ? Entry.FromAddress : Entry.FromName;
+    public string Initials => showRecipient ? MailAvatar.Initials(null, FirstAddress(Entry.To)) : MailAvatar.Initials(Entry.FromName, Entry.FromAddress);
+    public Color AvatarColor => MailAvatar.ColorFor(showRecipient ? FirstAddress(Entry.To) : Entry.FromAddress);
+    public string AccountText => showAccount ? Entry.AccountAddress : string.Empty;
+    public bool ShowAccount => showAccount;
     public string Subject => string.IsNullOrWhiteSpace(Entry.Subject) ? "(bez naslova)" : Entry.Subject;
     public string Snippet => Entry.Snippet;
     public bool IsUnread => !Entry.Seen;
     public bool IsFlagged => Entry.Flagged;
     public bool HasAttachments => Entry.HasAttachments;
+    public bool IsAnswered => Entry.Answered;
+
+    private static string FirstAddress(string? list)
+    {
+        var first = (list ?? string.Empty).Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
+        return first.Contains('<') && first.EndsWith('>') ? first[(first.LastIndexOf('<') + 1)..^1] : first;
+    }
 
     public string DateText
     {
@@ -40,7 +85,7 @@ public sealed class MailRow(MailListEntry entry, bool showRecipient)
 public sealed class MailViewModel : ViewModelBase
 {
     public static readonly IReadOnlyList<(string Kind, string Name)> Folders =
-        [("inbox", "Primljeno"), ("sent", "Poslato"), ("archive", "Arhiva"), ("trash", "Otpad")];
+        [("inbox", "Primljeno"), ("sent", "Poslato"), ("drafts", "Nacrti"), ("archive", "Arhiva"), ("trash", "Otpad")];
 
     private readonly ApiClient api;
     private IReadOnlyList<MailAccountInfo> accounts = [];
@@ -52,7 +97,9 @@ public sealed class MailViewModel : ViewModelBase
     private bool isBusy;
     private bool isPullRefreshing;
     private string statusText = string.Empty;
+    private string problemText = string.Empty;
     private string emptyText = string.Empty;
+    private bool loadedOnce;
 
     public MailViewModel(ApiClient api)
     {
@@ -64,7 +111,7 @@ public sealed class MailViewModel : ViewModelBase
 
     public ObservableCollection<MailRow> Items { get; } = [];
     public ObservableCollection<string> AccountNames { get; } = [];
-    public IReadOnlyList<string> FolderNames { get; } = Folders.Select(x => x.Name).ToList();
+    public ObservableCollection<MailFolderChip> FolderChips { get; } = [];
 
     public ICommand RefreshCommand { get; }
     public ICommand SearchCommand { get; }
@@ -73,21 +120,46 @@ public sealed class MailViewModel : ViewModelBase
     public bool HasAccounts => accounts.Count > 0;
     public bool ShowAccountPicker => accounts.Count > 1;
 
+    /// <summary>Under the title: the account shown (tap to switch when there are several).</summary>
+    public string AccountTitle => accounts.Count == 0 ? string.Empty
+        : accounts.Count == 1 ? accounts[0].Address
+        : accountIndex > 0 && accountIndex <= accounts.Count ? accounts[accountIndex - 1].Address : "Svi nalozi";
+
+    /// <summary>First load still running (spinner instead of an empty list).</summary>
+    public bool IsFirstLoad => !loadedOnce && IsBusy;
+
     public int AccountIndex
     {
         get => accountIndex;
         set
         {
-            if (SetProperty(ref accountIndex, value < 0 ? 0 : value)) SafeUi.Run(() => LoadListAsync(reset: true));
+            if (SetProperty(ref accountIndex, value < 0 ? 0 : value))
+            {
+                RaisePropertyChanged(nameof(AccountTitle));
+                BuildFolderChips();
+                SafeUi.Run(() => LoadListAsync(reset: true));
+            }
         }
     }
 
-    public int FolderIndex
+    public void SelectFolder(string kind)
     {
-        get => folderIndex;
-        set
+        var index = Folders.ToList().FindIndex(f => f.Kind == kind);
+        if (index < 0 || index == folderIndex) return;
+        folderIndex = index;
+        BuildFolderChips();
+        SafeUi.Run(() => LoadListAsync(reset: true));
+    }
+
+    private void BuildFolderChips()
+    {
+        var shown = accounts.Where(a => SelectedAccount is null || a.Id == SelectedAccount).ToList();
+        FolderChips.Clear();
+        for (var i = 0; i < Folders.Count; i++)
         {
-            if (SetProperty(ref folderIndex, value < 0 ? 0 : value)) SafeUi.Run(() => LoadListAsync(reset: true));
+            var (kind, name) = Folders[i];
+            var unread = kind is "inbox" or "drafts" ? shown.Sum(a => a.Folders.FirstOrDefault(f => f.Kind == kind)?.Unread ?? 0) : 0;
+            FolderChips.Add(new MailFolderChip(kind, unread > 0 ? $"{name}  {unread}" : name, i == folderIndex));
         }
     }
 
@@ -100,8 +172,23 @@ public sealed class MailViewModel : ViewModelBase
     public bool IsBusy
     {
         get => isBusy;
-        private set => SetProperty(ref isBusy, value);
+        private set
+        {
+            if (SetProperty(ref isBusy, value)) RaisePropertyChanged(nameof(IsFirstLoad));
+        }
     }
+
+    /// <summary>Errors and account problems, shown as a banner above the list.</summary>
+    public string ProblemText
+    {
+        get => problemText;
+        private set
+        {
+            if (SetProperty(ref problemText, value)) RaisePropertyChanged(nameof(HasProblem));
+        }
+    }
+
+    public bool HasProblem => !string.IsNullOrEmpty(ProblemText);
 
     public bool IsPullRefreshing
     {
@@ -144,12 +231,18 @@ public sealed class MailViewModel : ViewModelBase
             foreach (var account in loaded) AccountNames.Add(account.Address);
             if (accountIndex >= AccountNames.Count) accountIndex = 0;
             RaisePropertyChanged(nameof(AccountIndex));
+            RaisePropertyChanged(nameof(AccountTitle));
             RaisePropertyChanged(nameof(HasAccounts));
             RaisePropertyChanged(nameof(ShowAccountPicker));
+            BuildFolderChips();
+            var problem = loaded.FirstOrDefault(a => a.Paused || !string.IsNullOrEmpty(a.LastError));
+            ProblemText = problem is null ? string.Empty
+                : problem.Paused ? $"{problem.Address}: sinhronizacija je zaustavljena. Proverite nalog na webu (Moj nalog)."
+                : $"{problem.Address}: {problem.LastError}";
         }
         catch (Exception ex)
         {
-            StatusText = ApiClient.DescribeError(ex);
+            ProblemText = ApiClient.DescribeError(ex);
             return;
         }
 
@@ -157,7 +250,9 @@ public sealed class MailViewModel : ViewModelBase
         {
             Items.Clear();
             StatusText = string.Empty;
-            EmptyText = "Nema povezanog mail naloga. Povežite ga na webu: Moj nalog → Mail nalozi.";
+            loadedOnce = true;
+            RaisePropertyChanged(nameof(IsFirstLoad));
+            EmptyText = "Nema povezanog mail naloga.\nPovežite ga na webu: Moj nalog → Mail nalozi.";
             return;
         }
 
@@ -174,23 +269,26 @@ public sealed class MailViewModel : ViewModelBase
             var result = await api.GetMailListAsync(SelectedAccount, FolderKind, Search, wanted, CancellationToken.None);
             if (result is null) return;
             if (reset) Items.Clear();
-            var showRecipient = FolderKind == "sent";
-            foreach (var entry in result.Items) Items.Add(new MailRow(entry, showRecipient));
+            var showRecipient = FolderKind is "sent" or "drafts";
+            var showAccount = SelectedAccount is null && accounts.Count > 1;
+            foreach (var entry in result.Items) Items.Add(new MailRow(entry, showRecipient, showAccount));
             page = result.Page;
             total = result.Total;
-            var unread = accounts.Where(a => SelectedAccount is null || a.Id == SelectedAccount)
-                .Sum(a => a.Folders.FirstOrDefault(f => f.Kind == FolderKind)?.Unread ?? 0);
-            StatusText = unread > 0 ? $"{total} mailova · {unread} nepročitano" : $"{total} mailova";
-            var problem = accounts.FirstOrDefault(a => a.Paused || !string.IsNullOrEmpty(a.LastError));
-            if (problem is not null) StatusText += $" · {problem.Address}: {(problem.Paused ? "zaustavljen" : problem.LastError)}";
-            EmptyText = Items.Count == 0 ? (string.IsNullOrWhiteSpace(Search) ? "Ovde nema mailova." : "Ništa nije pronađeno.") : string.Empty;
+            StatusText = total == 1 ? "1 mail" : $"{total} mailova";
+            var syncing = accounts.Any(a => a.LastSyncAt is null);
+            EmptyText = Items.Count == 0
+                ? !string.IsNullOrWhiteSpace(Search) ? "Ništa nije pronađeno."
+                : syncing ? "Prva sinhronizacija je u toku.\nPovucite nadole za osvežavanje."
+                : "Ovaj folder je prazan."
+                : string.Empty;
         }
         catch (Exception ex)
         {
-            StatusText = ApiClient.DescribeError(ex);
+            ProblemText = ApiClient.DescribeError(ex);
         }
         finally
         {
+            loadedOnce = true;
             IsBusy = false;
         }
     }
@@ -215,8 +313,15 @@ public sealed class MailReadViewModel(ApiClient api) : ViewModelBase
     public string ToText => message is null ? string.Empty
         : "Za: " + message.To + (string.IsNullOrWhiteSpace(message.Cc) ? string.Empty : " · Cc: " + message.Cc);
     public string DateText => message?.Date.ToLocalTime().ToString("d. MMMM yyyy. HH:mm", Sr) ?? string.Empty;
+    public string SenderName => message is null ? string.Empty : string.IsNullOrWhiteSpace(message.FromName) ? message.FromAddress : message.FromName;
+    public string SenderAddress => message is null || string.IsNullOrWhiteSpace(message.FromName) ? string.Empty : message.FromAddress;
+    public bool HasSenderAddress => !string.IsNullOrEmpty(SenderAddress);
+    public string Initials => message is null ? string.Empty : MailAvatar.Initials(message.FromName, message.FromAddress);
+    public Color AvatarColor => MailAvatar.ColorFor(message?.FromAddress);
     public bool IsFlagged => message?.Flagged == true;
     public string FlagText => IsFlagged ? "★ Označeno" : "☆ Označi";
+    public string FlagIcon => IsFlagged ? "ic_star_on.svg" : "ic_star.svg";
+    public bool HasMessage => message is not null;
     public bool ShowImagesBar => message?.HasRemoteImages == true && !showImages;
     public IReadOnlyList<MailAttachmentInfo> Attachments => message?.Attachments.Where(a => string.IsNullOrEmpty(a.ContentId)).ToList() ?? [];
     public bool HasAttachments => Attachments.Count > 0;
@@ -282,6 +387,7 @@ public sealed class MailReadViewModel(ApiClient api) : ViewModelBase
         message = message with { Flagged = flagged };
         RaisePropertyChanged(nameof(IsFlagged));
         RaisePropertyChanged(nameof(FlagText));
+        RaisePropertyChanged(nameof(FlagIcon));
     }
 
     public async Task MarkUnreadAsync()
@@ -312,7 +418,9 @@ public sealed class MailReadViewModel(ApiClient api) : ViewModelBase
     private void RaiseAll()
     {
         foreach (var name in new[] { nameof(Message), nameof(Subject), nameof(FromText), nameof(ToText), nameof(DateText),
-                     nameof(IsFlagged), nameof(FlagText), nameof(ShowImagesBar), nameof(Attachments), nameof(HasAttachments) })
+                     nameof(SenderName), nameof(SenderAddress), nameof(HasSenderAddress), nameof(Initials), nameof(AvatarColor),
+                     nameof(IsFlagged), nameof(FlagText), nameof(FlagIcon), nameof(HasMessage), nameof(ShowImagesBar),
+                     nameof(Attachments), nameof(HasAttachments) })
         {
             RaisePropertyChanged(name);
         }
@@ -346,6 +454,7 @@ public sealed class MailComposeViewModel(ApiClient api) : ViewModelBase
             if (SetProperty(ref accountIndex, value < 0 ? 0 : value) && accountIndex < accounts.Count)
             {
                 UseTemplate = accounts[accountIndex].UseTemplate;
+                RaisePropertyChanged(nameof(FromAddress));
             }
         }
     }
@@ -358,6 +467,9 @@ public sealed class MailComposeViewModel(ApiClient api) : ViewModelBase
     public string Title { get => title; private set => SetProperty(ref title, value); }
     public string QuoteText => quote ?? string.Empty;
     public bool HasQuote => !string.IsNullOrWhiteSpace(quote);
+    public bool ShowAccountPicker => accounts.Count > 1;
+    public string FromAddress => accountIndex >= 0 && accountIndex < accounts.Count ? accounts[accountIndex].Address : string.Empty;
+    public int FileCount => Files.Count;
 
     public bool IsBusy
     {
@@ -390,6 +502,7 @@ public sealed class MailComposeViewModel(ApiClient api) : ViewModelBase
 
             accountIndex = -1;
             AccountIndex = index;
+            RaisePropertyChanged(nameof(ShowAccountPicker));
             if (accounts.Count == 0)
             {
                 StatusText = "Nema povezanog mail naloga. Povežite ga na webu: Moj nalog → Mail nalozi.";

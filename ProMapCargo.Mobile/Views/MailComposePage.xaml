@@ -1,133 +1,253 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  New mail / answer / forward: from which account, to, cc, subject, text, attachments and the
-  ProMap template. The account's signature is added by the server, as on the web.
+  New mail / answer / forward. Top: close, title, attach, send. Then From (picker only with
+  several accounts), To, Cc, Subject as lines, the text, attachments, the quoted mail and the
+  ProMap template switch. The account's signature is added by the server, as on the web.
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.MailComposePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:m="clr-namespace:ProMapCargo.Mobile.Models"
+    xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MailComposeViewModel"
     Title="Mail"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
-    <ScrollView>
-        <VerticalStackLayout
-            Padding="20,24,20,24"
-            MaximumWidthRequest="720"
-            Spacing="10">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                <ImageButton
-                    BackgroundColor="{StaticResource SurfaceOverlay}"
-                    Clicked="OnBackClicked"
-                    SemanticProperties.Description="Nazad"
-                    Source="ic_back.svg"
-                    Style="{StaticResource PmMapFloatingButton}" />
-                <Label
-                    Grid.Column="1"
-                    Style="{StaticResource PmPageTitleLabel}"
-                    Text="{Binding Title}"
-                    VerticalOptions="Center" />
-                <Button
-                    Grid.Column="2"
-                    Clicked="OnSendClicked"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InvertedBoolConverter}}"
-                    Style="{StaticResource PmPrimaryButton}"
-                    Text="Pošalji" />
-            </Grid>
+    <Grid RowDefinitions="Auto,*">
 
+        <!--  Toolbar  -->
+        <Grid
+            Padding="8,16,12,8"
+            ColumnDefinitions="Auto,*,Auto,Auto,Auto"
+            ColumnSpacing="4">
+            <ImageButton
+                Clicked="OnBackClicked"
+                SemanticProperties.Description="Zatvori"
+                Source="ic_close.svg"
+                Style="{StaticResource PmToolbarIconButton}" />
             <Label
-                IsVisible="{Binding StatusText, Converter={StaticResource StringNotEmptyConverter}}"
-                Style="{StaticResource PmMutedLabel}"
-                Text="{Binding StatusText}" />
+                Grid.Column="1"
+                Margin="6,0,0,0"
+                LineBreakMode="TailTruncation"
+                Style="{StaticResource PmSectionTitleLabel}"
+                Text="{Binding Title}"
+                VerticalOptions="Center" />
+            <ImageButton
+                Grid.Column="2"
+                Clicked="OnAttachClicked"
+                SemanticProperties.Description="Priloži fajl"
+                Source="ic_attach.svg"
+                Style="{StaticResource PmToolbarIconButton}" />
+            <ImageButton
+                Grid.Column="3"
+                Clicked="OnPhotoClicked"
+                SemanticProperties.Description="Slikaj i priloži"
+                Source="ic_camera.svg"
+                Style="{StaticResource PmToolbarIconButton}" />
+            <Button
+                Grid.Column="4"
+                Margin="6,0,0,0"
+                Padding="16,0"
+                Clicked="OnSendClicked"
+                ContentLayout="Left,6"
+                CornerRadius="22"
+                HeightRequest="44"
+                ImageSource="ic_send_on.svg"
+                IsEnabled="{Binding IsBusy, Converter={StaticResource InvertedBoolConverter}}"
+                Style="{StaticResource PmPrimaryButton}"
+                Text="Pošalji" />
+        </Grid>
 
-            <Label Style="{StaticResource PmCaptionLabel}" Text="Od" />
-            <Border Style="{StaticResource PmFieldBorder}">
-                <Picker
-                    ItemsSource="{Binding AccountNames}"
-                    SelectedIndex="{Binding AccountIndex}"
-                    TextColor="{StaticResource TextPrimary}" />
-            </Border>
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="0,0,0,32" Spacing="0">
 
-            <Label Style="{StaticResource PmCaptionLabel}" Text="Za" />
-            <Border Style="{StaticResource PmFieldBorder}">
-                <Entry
-                    Keyboard="Email"
-                    Placeholder="adresa@primer.rs, druga@primer.rs"
+                <Border
+                    Margin="16,0,16,8"
+                    Padding="12,8"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    IsVisible="{Binding StatusText, Converter={StaticResource StringNotEmptyConverter}}"
+                    Stroke="Transparent"
+                    StrokeShape="RoundRectangle 12">
+                    <Label
+                        FontSize="13"
+                        Text="{Binding StatusText}"
+                        TextColor="{StaticResource TextSecondary}" />
+                </Border>
+
+                <!--  From  -->
+                <Grid
+                    Padding="18,0"
+                    ColumnDefinitions="64,*"
+                    MinimumHeightRequest="52">
+                    <Label
+                        FontSize="14"
+                        Text="Od"
+                        TextColor="{StaticResource TextTertiary}"
+                        VerticalOptions="Center" />
+                    <Label
+                        Grid.Column="1"
+                        FontSize="15"
+                        IsVisible="{Binding ShowAccountPicker, Converter={StaticResource InvertedBoolConverter}}"
+                        LineBreakMode="TailTruncation"
+                        Text="{Binding FromAddress}"
+                        TextColor="{StaticResource TextPrimary}"
+                        VerticalOptions="Center" />
+                    <Picker
+                        Grid.Column="1"
+                        FontSize="15"
+                        IsVisible="{Binding ShowAccountPicker}"
+                        ItemsSource="{Binding AccountNames}"
+                        SelectedIndex="{Binding AccountIndex}"
+                        TextColor="{StaticResource TextPrimary}"
+                        VerticalOptions="Center" />
+                </Grid>
+                <BoxView Margin="18,0" Style="{StaticResource PmDivider}" />
+
+                <!--  To  -->
+                <Grid Padding="18,0" ColumnDefinitions="64,*">
+                    <Label
+                        FontSize="14"
+                        Text="Za"
+                        TextColor="{StaticResource TextTertiary}"
+                        VerticalOptions="Center" />
+                    <views:PlainEntry
+                        Grid.Column="1"
+                        Keyboard="Email"
+                        Placeholder="adresa@primer.rs"
+                        Style="{StaticResource PmEntry}"
+                        Text="{Binding To}" />
+                </Grid>
+                <BoxView Margin="18,0" Style="{StaticResource PmDivider}" />
+
+                <!--  Cc  -->
+                <Grid Padding="18,0" ColumnDefinitions="64,*">
+                    <Label
+                        FontSize="14"
+                        Text="Cc"
+                        TextColor="{StaticResource TextTertiary}"
+                        VerticalOptions="Center" />
+                    <views:PlainEntry
+                        Grid.Column="1"
+                        Keyboard="Email"
+                        Style="{StaticResource PmEntry}"
+                        Text="{Binding Cc}" />
+                </Grid>
+                <BoxView Margin="18,0" Style="{StaticResource PmDivider}" />
+
+                <!--  Subject  -->
+                <views:PlainEntry
+                    Margin="18,0"
+                    FontFamily="OpenSansSemibold"
+                    Placeholder="Naslov"
                     Style="{StaticResource PmEntry}"
-                    Text="{Binding To}" />
-            </Border>
+                    Text="{Binding Subject}" />
+                <BoxView Margin="18,0" Style="{StaticResource PmDivider}" />
 
-            <Label Style="{StaticResource PmCaptionLabel}" Text="Cc" />
-            <Border Style="{StaticResource PmFieldBorder}">
-                <Entry
-                    Keyboard="Email"
-                    Style="{StaticResource PmEntry}"
-                    Text="{Binding Cc}" />
-            </Border>
-
-            <Label Style="{StaticResource PmCaptionLabel}" Text="Naslov" />
-            <Border Style="{StaticResource PmFieldBorder}">
-                <Entry Style="{StaticResource PmEntry}" Text="{Binding Subject}" />
-            </Border>
-
-            <Label Style="{StaticResource PmCaptionLabel}" Text="Tekst" />
-            <Border Style="{StaticResource PmFieldBorder}">
-                <Editor
+                <!--  Text  -->
+                <views:PlainEditor
+                    Margin="14,6,14,0"
                     AutoSize="TextChanges"
+                    BackgroundColor="Transparent"
+                    FontSize="15"
                     Keyboard="Chat"
-                    MinimumHeightRequest="180"
-                    Placeholder="Poruka…"
+                    MinimumHeightRequest="220"
+                    Placeholder="Napišite poruku…"
+                    PlaceholderColor="{StaticResource TextTertiary}"
                     Text="{Binding Text}"
                     TextColor="{StaticResource TextPrimary}" />
-            </Border>
 
-            <Border IsVisible="{Binding HasQuote}" Style="{StaticResource PmCardBorder}">
-                <VerticalStackLayout Spacing="4">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Prethodni mail (ide uz odgovor)" />
-                    <Label
-                        LineBreakMode="TailTruncation"
-                        MaxLines="6"
-                        Style="{StaticResource PmRowDetailLabel}"
-                        Text="{Binding QuoteText}" />
+                <!--  Attachments  -->
+                <VerticalStackLayout
+                    Margin="16,8,16,0"
+                    BindableLayout.ItemsSource="{Binding Files}"
+                    Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="m:MailOutgoingFile">
+                            <Border
+                                Padding="12,0,4,0"
+                                BackgroundColor="{StaticResource SurfaceElevated}"
+                                Stroke="{StaticResource StrokeSubtle}"
+                                StrokeShape="RoundRectangle 12"
+                                StrokeThickness="1">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                    <Image
+                                        HeightRequest="18"
+                                        Source="ic_attach.svg"
+                                        VerticalOptions="Center"
+                                        WidthRequest="18" />
+                                    <Label
+                                        Grid.Column="1"
+                                        FontSize="14"
+                                        LineBreakMode="MiddleTruncation"
+                                        MaxLines="1"
+                                        Text="{Binding FileName}"
+                                        TextColor="{StaticResource TextPrimary}"
+                                        VerticalOptions="Center" />
+                                    <ImageButton
+                                        Grid.Column="2"
+                                        Clicked="OnRemoveFileClicked"
+                                        SemanticProperties.Description="Ukloni prilog"
+                                        Source="ic_close.svg"
+                                        Style="{StaticResource PmToolbarIconButton}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
-            </Border>
 
-            <HorizontalStackLayout Spacing="8">
-                <Button Clicked="OnAttachClicked" Style="{StaticResource PmSecondaryButton}" Text="📎 Priloži fajl" />
-                <Button Clicked="OnPhotoClicked" Style="{StaticResource PmSecondaryButton}" Text="Slikaj" />
-            </HorizontalStackLayout>
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Files}" Spacing="6">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="m:MailOutgoingFile">
-                        <Border Padding="12,6" Style="{StaticResource PmCardInnerBorder}">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <Label
-                                    LineBreakMode="MiddleTruncation"
-                                    Style="{StaticResource PmBodyLabel}"
-                                    Text="{Binding FileName}"
-                                    VerticalOptions="Center" />
-                                <Button
-                                    Grid.Column="1"
-                                    Clicked="OnRemoveFileClicked"
-                                    Style="{StaticResource PmChipButton}"
-                                    Text="Ukloni" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
+                <!--  Quoted mail  -->
+                <Border
+                    Margin="16,14,16,0"
+                    Padding="14,10"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    IsVisible="{Binding HasQuote}"
+                    Stroke="Transparent"
+                    StrokeShape="RoundRectangle 12">
+                    <Grid ColumnDefinitions="3,*" ColumnSpacing="12">
+                        <BoxView
+                            BackgroundColor="{StaticResource StrokeField}"
+                            CornerRadius="2"
+                            VerticalOptions="Fill"
+                            Color="{StaticResource StrokeField}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label
+                                FontSize="12"
+                                Text="Prethodni mail ide uz poruku"
+                                TextColor="{StaticResource TextTertiary}" />
+                            <Label
+                                FontSize="13"
+                                LineBreakMode="TailTruncation"
+                                MaxLines="6"
+                                Text="{Binding QuoteText}"
+                                TextColor="{StaticResource TextSecondary}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!--  Template  -->
+                <Grid
+                    Margin="18,16,10,0"
+                    ColumnDefinitions="*,Auto"
+                    ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="0" VerticalOptions="Center">
+                        <Label
+                            FontSize="15"
+                            Text="ProMap šablon"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Label
+                            FontSize="12"
+                            Text="Zaglavlje i podaci firme oko teksta"
+                            TextColor="{StaticResource TextTertiary}" />
+                    </VerticalStackLayout>
+                    <Switch
+                        Grid.Column="1"
+                        IsToggled="{Binding UseTemplate}"
+                        OnColor="{StaticResource Brand}" />
+                </Grid>
             </VerticalStackLayout>
-
-            <HorizontalStackLayout Spacing="8">
-                <CheckBox IsChecked="{Binding UseTemplate}" Color="{StaticResource Brand}" />
-                <Label
-                    Style="{StaticResource PmBodyLabel}"
-                    Text="ProMap šablon (zaglavlje i podaci firme)"
-                    VerticalOptions="Center" />
-            </HorizontalStackLayout>
-        </VerticalStackLayout>
-    </ScrollView>
+        </ScrollView>
+    </Grid>
 </ContentPage>

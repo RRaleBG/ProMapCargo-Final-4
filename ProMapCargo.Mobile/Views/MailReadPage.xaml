@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!--
-  One mail: subject, sender, recipients, attachments, the body (no scripts; the sender's images
-  only after "Prikaži slike") and the actions: answer, answer all, forward, mark, archive, delete.
+  One mail. Top: back and the actions (archive, unread, star, delete). Then the subject, the
+  sender with avatar, recipients, attachments, the body (no scripts; the sender's images only
+  after "Prikaži slike"). Bottom: answer, answer all, forward.
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.MailReadPage"
@@ -15,100 +16,198 @@
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
-    <Grid RowDefinitions="Auto,*,Auto">
-        <VerticalStackLayout Padding="16,20,16,8" Spacing="8">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                <ImageButton
-                    BackgroundColor="{StaticResource SurfaceOverlay}"
-                    Clicked="OnBackClicked"
-                    SemanticProperties.Description="Nazad"
-                    Source="ic_back.svg"
-                    Style="{StaticResource PmMapFloatingButton}" />
-                <Label
-                    Grid.Column="1"
-                    LineBreakMode="WordWrap"
-                    MaxLines="3"
-                    Style="{StaticResource PmSectionTitleLabel}"
-                    Text="{Binding Subject}"
-                    VerticalOptions="Center" />
-            </Grid>
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!--  Toolbar  -->
+        <Grid Padding="8,16,8,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+            <ImageButton
+                Clicked="OnBackClicked"
+                SemanticProperties.Description="Nazad"
+                Source="ic_back.svg"
+                Style="{StaticResource PmToolbarIconButton}" />
+            <ImageButton
+                Grid.Column="2"
+                Clicked="OnArchiveClicked"
+                IsEnabled="{Binding HasMessage}"
+                SemanticProperties.Description="Arhiviraj"
+                Source="ic_archive.svg"
+                Style="{StaticResource PmToolbarIconButton}"
+                ToolTipProperties.Text="Arhiviraj" />
+            <ImageButton
+                Grid.Column="3"
+                Clicked="OnUnreadClicked"
+                IsEnabled="{Binding HasMessage}"
+                SemanticProperties.Description="Označi kao nepročitano"
+                Source="ic_mark_unread.svg"
+                Style="{StaticResource PmToolbarIconButton}"
+                ToolTipProperties.Text="Nepročitano" />
+            <ImageButton
+                Grid.Column="4"
+                Clicked="OnFlagClicked"
+                IsEnabled="{Binding HasMessage}"
+                SemanticProperties.Description="{Binding FlagText}"
+                Source="{Binding FlagIcon}"
+                Style="{StaticResource PmToolbarIconButton}"
+                ToolTipProperties.Text="Označi zvezdicom" />
+            <ImageButton
+                Grid.Column="5"
+                Clicked="OnDeleteClicked"
+                IsEnabled="{Binding HasMessage}"
+                SemanticProperties.Description="Obriši"
+                Source="ic_trash.svg"
+                Style="{StaticResource PmToolbarIconButton}"
+                ToolTipProperties.Text="Obriši" />
+        </Grid>
+
+        <!--  Header  -->
+        <VerticalStackLayout
+            Grid.Row="1"
+            Padding="18,6,18,10"
+            Spacing="12">
             <Label
                 FontFamily="OpenSansSemibold"
-                LineBreakMode="TailTruncation"
-                MaxLines="1"
-                Text="{Binding FromText}"
+                FontSize="20"
+                LineBreakMode="WordWrap"
+                MaxLines="4"
+                Text="{Binding Subject}"
                 TextColor="{StaticResource TextPrimary}" />
-            <Label
-                LineBreakMode="TailTruncation"
-                MaxLines="2"
-                Style="{StaticResource PmRowDetailLabel}"
-                Text="{Binding ToText}" />
-            <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding DateText}" />
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="{Binding HasMessage}">
+                <Border BackgroundColor="{Binding AvatarColor}" Style="{StaticResource PmAvatar}">
+                    <Label Style="{StaticResource PmAvatarLabel}" Text="{Binding Initials}" />
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="1">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Label
+                            FontFamily="OpenSansSemibold"
+                            FontSize="15"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="1"
+                            Text="{Binding SenderName}"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Label
+                            Grid.Column="1"
+                            FontSize="12"
+                            Text="{Binding DateText}"
+                            TextColor="{StaticResource TextTertiary}"
+                            VerticalOptions="Center" />
+                    </Grid>
+                    <Label
+                        FontSize="12"
+                        IsVisible="{Binding HasSenderAddress}"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="1"
+                        Text="{Binding SenderAddress}"
+                        TextColor="{StaticResource TextSecondary}" />
+                    <Label
+                        FontSize="12"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="2"
+                        Text="{Binding ToText}"
+                        TextColor="{StaticResource TextTertiary}" />
+                </VerticalStackLayout>
+            </Grid>
+
             <Label
                 IsVisible="{Binding StatusText, Converter={StaticResource StringNotEmptyConverter}}"
                 Style="{StaticResource PmErrorLabel}"
                 Text="{Binding StatusText}" />
 
-            <FlexLayout
-                BindableLayout.ItemsSource="{Binding Attachments}"
+            <ScrollView
+                HorizontalScrollBarVisibility="Never"
                 IsVisible="{Binding HasAttachments}"
-                Wrap="Wrap">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="m:MailAttachmentInfo">
-                        <Button
-                            Margin="0,0,6,6"
-                            Clicked="OnAttachmentClicked"
-                            Style="{StaticResource PmChipButton}"
-                            Text="{Binding FileName, StringFormat='📎 {0}'}" />
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </FlexLayout>
+                Orientation="Horizontal">
+                <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Attachments}" Spacing="8">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="m:MailAttachmentInfo">
+                            <Button
+                                Clicked="OnAttachmentClicked"
+                                ContentLayout="Left,6"
+                                ImageSource="ic_attach.svg"
+                                MaximumWidthRequest="240"
+                                LineBreakMode="MiddleTruncation"
+                                Style="{StaticResource PmFolderChip}"
+                                Text="{Binding FileName}" />
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
 
             <Border
+                Padding="12,4,4,4"
+                BackgroundColor="{StaticResource StatusWarningBg}"
                 IsVisible="{Binding ShowImagesBar}"
-                Padding="12,6"
-                Style="{StaticResource PmChipWarning}">
+                Stroke="Transparent"
+                StrokeShape="RoundRectangle 12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label
-                        Style="{StaticResource PmChipWarningLabel}"
+                        FontSize="13"
                         Text="Slike pošiljaoca su skrivene."
+                        TextColor="{StaticResource StatusWarning}"
                         VerticalOptions="Center" />
                     <Button
                         Grid.Column="1"
+                        BackgroundColor="Transparent"
+                        BorderWidth="0"
                         Clicked="OnShowImagesClicked"
-                        Style="{StaticResource PmChipButton}"
-                        Text="Prikaži slike" />
+                        FontFamily="OpenSansSemibold"
+                        FontSize="13"
+                        HeightRequest="40"
+                        Text="Prikaži slike"
+                        TextColor="{StaticResource StatusWarning}" />
                 </Grid>
             </Border>
         </VerticalStackLayout>
 
-        <views:MailBodyView
-            Grid.Row="1"
-            Margin="8,0"
+        <!--  Body: mail HTML is written for a white page.  -->
+        <Border
+            Grid.Row="2"
+            Margin="10,0"
             BackgroundColor="White"
-            Source="{Binding Body}" />
+            StrokeShape="RoundRectangle 14"
+            StrokeThickness="0">
+            <views:MailBodyView BackgroundColor="White" Source="{Binding Body}" />
+        </Border>
         <ActivityIndicator
-            Grid.Row="1"
+            Grid.Row="2"
             HorizontalOptions="Center"
             IsRunning="{Binding IsBusy}"
             IsVisible="{Binding IsBusy}"
-            Color="{StaticResource Brand}"
-            VerticalOptions="Center" />
+            VerticalOptions="Center"
+            Color="{StaticResource Brand}" />
 
-        <ScrollView
-            Grid.Row="2"
-            Padding="12,8,12,12"
-            HorizontalScrollBarVisibility="Never"
-            Orientation="Horizontal">
-            <HorizontalStackLayout Spacing="8">
-                <Button Clicked="OnReplyClicked" Style="{StaticResource PmPrimaryButton}" Text="Odgovori" />
-                <Button Clicked="OnReplyAllClicked" Style="{StaticResource PmSecondaryButton}" Text="Svima" />
-                <Button Clicked="OnForwardClicked" Style="{StaticResource PmSecondaryButton}" Text="Prosledi" />
-                <Button Clicked="OnFlagClicked" Style="{StaticResource PmSecondaryButton}" Text="{Binding FlagText}" />
-                <Button Clicked="OnUnreadClicked" Style="{StaticResource PmSecondaryButton}" Text="Nepročitano" />
-                <Button Clicked="OnArchiveClicked" Style="{StaticResource PmSecondaryButton}" Text="Arhiviraj" />
-                <Button Clicked="OnDeleteClicked" Style="{StaticResource PmDangerButton}" Text="Obriši" />
-            </HorizontalStackLayout>
-        </ScrollView>
+        <!--  Answer  -->
+        <Grid
+            Grid.Row="3"
+            Padding="12,10,12,14"
+            ColumnDefinitions="*,*,*"
+            ColumnSpacing="8">
+            <Button
+                Clicked="OnReplyClicked"
+                Padding="8,0"
+                ContentLayout="Left,6"
+                ImageSource="ic_reply.svg"
+                IsEnabled="{Binding HasMessage}"
+                Style="{StaticResource PmChipButton}"
+                Text="Odgovori" />
+            <Button
+                Grid.Column="1"
+                Clicked="OnReplyAllClicked"
+                Padding="8,0"
+                ContentLayout="Left,6"
+                ImageSource="ic_reply_all.svg"
+                IsEnabled="{Binding HasMessage}"
+                Style="{StaticResource PmChipButton}"
+                Text="Svima" />
+            <Button
+                Grid.Column="2"
+                Clicked="OnForwardClicked"
+                Padding="8,0"
+                ContentLayout="Left,6"
+                ImageSource="ic_forward.svg"
+                IsEnabled="{Binding HasMessage}"
+                Style="{StaticResource PmChipButton}"
+                Text="Prosledi" />
+        </Grid>
     </Grid>
 </ContentPage>

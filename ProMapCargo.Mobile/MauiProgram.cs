@@ -125,6 +125,21 @@ public static class MauiProgram
                 handler.PlatformView.SetWebViewClient(new OfflineWebViewClient(webViewHandler, cache));
             }
         });
+        // Mail screens: fields without the Android underline.
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("PlainEntry", (handler, view) =>
+        {
+            if (view is ProMapCargo.Mobile.Views.PlainEntry)
+            {
+                handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
+            }
+        });
+        Microsoft.Maui.Handlers.EditorHandler.Mapper.AppendToMapping("PlainEditor", (handler, view) =>
+        {
+            if (view is ProMapCargo.Mobile.Views.PlainEditor)
+            {
+                handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
+            }
+        });
         // Mail bodies: no JavaScript, no file or content access (the HTML comes from strangers).
         Microsoft.Maui.Handlers.WebViewHandler.Mapper.AppendToMapping("MailNoScript", (handler, view) =>
         {
