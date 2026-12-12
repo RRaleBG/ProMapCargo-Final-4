@@ -20,7 +20,7 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 - [ ] HTTPS: later (developer 2026-12-07: HTTP in Docker for now). Then `usesCleartextTraffic=false` and `Cookie.SecurePolicy = Always`.
 - [x] (2026-12-06) Base `docker-compose.yml`: Postgres and OSRM published on 127.0.0.1 only (not reachable from the LAN). It stays a development file (Development mode, seed, dev password): production only with `docker-compose.prod.yml`.
 - [x] (2026-12-06) S6 `Accounts:AllowSelfRegistration` (default on, with approval as before; off in `docker-compose.prod.yml`): page, menu link and login link follow it.
-- [x] (2026-12-06) S8 The reset link/token is never logged; without an e-mail provider "Zaboravljena lozinka" sends people to their administrator (new password on Korisnici i pristup). Real e-mail: still open (needs SMTP).
+- [x] (2026-12-06) S8 The reset link/token is never logged; without an e-mail provider "Zaboravljena lozinka" sends people to their administrator (new password on Korisnici i pristup). Real e-mail: done 2026-12-12 (mailcow SMTP, section 14).
 - [x] (2026-12-06) S13 Two-step sign-in: /Account/TwoFactor (QR code drawn by the server with QRCoder, first code, 10 recovery codes, off with a code), /Account/LoginWith2fa after the password ("zapamti računar" 14 days), phone sign-in asks for the code (`code`, new optional field; app login shows the code field). Required for Administrator/Master where `Accounts:RequireTwoFactorForAdmins=true` (production compose). Tested end to end on a local run with it required (admin account put back afterwards). The app part is compiled, not yet on the phone (next release build).
 - [x] (2026-12-06) S11 Truck-ban popup: truckban.eu text as text only.
 - [x] (2026-12-06) S14 `api/mobile/errors`: at most 100 reports a day per device/IP (the phone keeps refused ones).
@@ -169,6 +169,13 @@ by the developer in his own terminal.
 - [ ] iTrack is now read by both the local docker API and the VPS (separate databases): turn it off locally once the VPS is the only real server.
 - [x] Removed the 91 `syncfusion-*` skills and the stale `.github/*/SKILL.md` (8e517f4).
 - [ ] Cleanup still to decide (developer): in `.claude/skills` (Syncfusion unused), stale `.github/*/SKILL.md` Copilot skills, `.ai/`, `Importer/` (check if still used), `wwwroot/data/truck-ban-countries.geojson` (2.3 MB in git).
+
+### 14. Mail (2026-12-12)
+- [x] Mail (plan `docs/superpowers/plans/2026-12-11-mail.md`, commits 5cfd23b..7dc9834): system mail over mailcow SMTP (reset, welcome), ProMap mailboxes from Administracija, mail accounts with password in Moj nalog, new /mail page and "Mail" in the sidebar (Poruke untouched), background sync with live unread count. Final review: 8 important findings fixed (7dc9834).
+- [x] VPS: mailcow API key, `promapcargo@rajcicrados.rs`, `Mail__*` in api.env, deployed; migration `20261212134913_Mail` live; SMTP send + IMAP read checked from the server.
+- [ ] Live end to end by the developer: "Zaboravljena lozinka" to a real inbox (not spam?), admin creates a test user with a mailbox (welcome mail), send/receive on /mail, badge within 2 min, deactivate the test user.
+- [ ] Mail in the MAUI app (developer 2026-12-12: after the server): native Mail page (list, reader WebView without scripts, reply/new with attachments, badge). Check that the phone JWT carries `mail.use`.
+- [ ] Mail minors deferred from the review: stale server folders not removed; CryptographicException -> 500 on edit/attachment/send; body response without `Referrer-Policy: no-referrer` and CSP `sandbox`; "Prikaži slike" bar misses CSS/srcset images; /mail does not sync on open; triple sanitize per opened mail; large mails fully in memory; subject CR/LF not stripped; Master without `mail.use` (Moj nalog vs API); cross-user 404 tests for body/attachment/flags/move/sync; password from another key ring skipped without a message.
 
 ## Archive (history before 2026-12-06)
 

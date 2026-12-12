@@ -76,6 +76,20 @@ aktivira; stare verzije se brišu, API se restartuje. Lokalna baza se samo čita
 - `publish/wwwroot/maps`, `publish/wwwroot/offline-bundles` i `publish/app-releases` su linkovi ka `data/`; release ih postavlja sam.
 - Swap 4 GB (`/swapfile-promap`): server ima 11 GB RAM-a i deli ga sa mailcow-om.
 
+## Mail (mailcow, od 2026-12-12)
+
+- Sistemski mail (reset lozinke, dobrodošlica) ide sa `promapcargo@rajcicrados.rs` preko `mail.rajcicrados.rs:587`.
+  Sanduče je napravljeno preko mailcow API-ja; lozinka postoji samo u `api.env`.
+- mailcow API ključ: `API_KEY` i `API_ALLOW_FROM=127.0.0.1,::1,45.159.230.132,172.22.1.1` u
+  `/opt/mailcow-dockerized/mailcow.conf` (backup `mailcow.conf.bak-*`), pa `sudo docker compose up -d` u tom folderu.
+  API stiže na `https://mail.rajcicrados.rs` preko nginx-a servera, pa mailcow vidi javnu IP adresu servera.
+- U `api.env` (blok `# Mail`): `Mail__System__Host`, `Mail__System__UserName`, `Mail__System__Password`,
+  `Mail__Mailcow__BaseUrl`, `Mail__Mailcow__ApiKey`. Bez `Mail__Mailcow__ApiKey` admin ne pravi sandučiće;
+  bez `Mail__System__Host` reset lozinke upućuje na administratora.
+- Korisnička sandučad: `ime.prezime.promapcargo@rajcicrados.rs`, 1 GB, prave se iz Administracije; deaktivacija
+  korisnika isključuje sanduče. Sinhronizacija na 2 min (`Mail__Sync__Enabled=false` je gasi).
+- Provera sa servera: `curl -s -H "X-API-Key: <ključ>" https://mail.rajcicrados.rs/api/v1/get/domain/all`.
+
 ## Korisne komande na serveru
 
 ```bash
@@ -95,6 +109,6 @@ cat /var/www/promapcargo/publish/release.txt     # koji commit je live
 ## Posle objave
 
 - Backup van servera i jedan probni restore.
-- E-mail (reset lozinke) i push obaveštenja (Firebase): kada budu potrebni.
+- Push obaveštenja (Firebase): kada budu potrebna. E-mail radi od 2026-12-12 (vidi Mail).
 - `/privatnost`: popuniti `PrivacyPolicy` (izdavač, adresa, e-mail, datum).
 - iTrack link ističe 31.12.2026: novi link na /vehicles/itrack.
