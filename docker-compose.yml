@@ -77,6 +77,13 @@ services:
       # Serbia is 1,804 tiles, loaded at start (RoutingGraphCache__WarmUpBox, default Serbia);
       # the rest serves routes into the Western Balkans without reloading tiles.
       RoutingGraphCache__MaxTiles: "3000"
+      # Mail: the same keys as api.env on the VPS (docs/vps.md). Values only in .env, never in git;
+      # empty = no system mail and no ProMap mailboxes (password-connected accounts still work).
+      Mail__System__Host: ${MAIL_SYSTEM_HOST:-}
+      Mail__System__UserName: ${MAIL_SYSTEM_USERNAME:-}
+      Mail__System__Password: ${MAIL_SYSTEM_PASSWORD:-}
+      Mail__Mailcow__BaseUrl: ${MAIL_MAILCOW_BASEURL:-}
+      Mail__Mailcow__ApiKey: ${MAIL_MAILCOW_APIKEY:-}
     # The phones on the LAN reach it on every address; on the VPS API_BIND=127.0.0.1 (behind Caddy).
     ports:
       - "${API_BIND:-0.0.0.0}:8080:8080"
