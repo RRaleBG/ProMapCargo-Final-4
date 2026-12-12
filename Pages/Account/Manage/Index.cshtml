@@ -184,6 +184,10 @@
                 </article>
             }
 
+            @if (Model.CanUseMail)
+            {
+                <partial name="_MailAccounts" model="Model" />
+            }
         </section>
 
         <aside class="pm-profile-side">

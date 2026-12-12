@@ -1145,3 +1145,38 @@ body { font-family: var(--pm-font-family); }
 .pm-body .pm-nav-item:not(.active):hover { background: var(--pm-surface-hover); }
 .pm-body ::-webkit-scrollbar-thumb { background: #3b535a; }
 .pm-body ::-webkit-scrollbar-thumb:hover { background: #58757b; }
+
+/* ── Moj nalog · Mail nalozi (2026-12-11) ── */
+.pm-mail-accounts-empty { margin: 0; padding: 0 18px 18px; color: var(--pm-text-muted); }
+.pm-mail-account-list { list-style: none; margin: 0; padding: 0 18px 18px; display: grid; gap: 8px; }
+.pm-mail-account { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: rgba(255, 255, 255, .02); }
+.pm-mail-account.is-error { border-color: rgba(239, 68, 68, .45); }
+.pm-mail-account.is-warning { border-color: rgba(245, 158, 11, .45); }
+.pm-mail-account.is-off { opacity: .6; }
+.pm-mail-account-icon { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: rgba(45, 212, 191, .12); color: #5eead4; }
+.pm-mail-account-icon svg { width: 18px; height: 18px; }
+.pm-mail-account-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.pm-mail-account-text strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pm-mail-account-text span, .pm-mail-account-text small { overflow-wrap: anywhere; color: var(--pm-text-muted); font-size: 13px; }
+.pm-mail-account.is-error small { color: #fca5a5; }
+.pm-mail-account.is-warning small { color: #fcd34d; }
+.pm-mail-account-badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(16, 185, 129, .15); color: #6ee7b7; }
+.pm-mail-account .pm-icon-actions form { margin: 0; }
+.pm-mail-account-dialog { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid rgba(16, 185, 129, .25); border-radius: 18px; background: linear-gradient(180deg, var(--pm-surface), var(--pm-chrome)); color: inherit; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.pm-mail-account-dialog::backdrop { background: rgba(var(--pm-bg-deep-rgb), .72); backdrop-filter: blur(4px); }
+.pm-mail-account-form { display: grid; gap: 14px; padding: 20px 22px; margin: 0; }
+.pm-mail-account-dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pm-mail-account-dialog-head h2 { margin: 0; font-size: 18px; }
+.pm-mail-account-hint { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(59, 130, 246, .1); color: #bfdbfe; font-size: 13px; }
+.pm-mail-account-manual { margin: 0; padding: 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; }
+.pm-mail-account-manual legend { padding: 0 6px; color: var(--pm-text-muted); font-size: 12px; }
+.pm-mail-account-port { display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
+.pm-mail-account-signature { min-height: 90px; resize: vertical; }
+.pm-mail-account-check { display: flex; align-items: center; gap: 10px; }
+.pm-mail-account-check input { width: 18px; height: 18px; accent-color: #10b981; }
+.pm-mail-account-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .08); }
+@media (max-width: 600px) {
+    .pm-mail-account { flex-wrap: wrap; }
+    .pm-mail-account .pm-icon-actions { margin-left: 50px; }
+    .pm-mail-account-dialog .pm-form-grid--2 { grid-template-columns: 1fr; }
+}

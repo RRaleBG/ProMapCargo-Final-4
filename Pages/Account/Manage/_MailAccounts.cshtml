@@ -1,0 +1,166 @@
+@model ProMapCargo.Api.Pages.Account.Manage.IndexModel
+@using ProMapCargo.Api.Services.Mail
+@using ProMapCargo.Api.Models.Mail
+@*
+    Moj nalog · Mail nalozi: the user's own IMAP/SMTP accounts. One dialog adds or edits an
+    account (account-manage-index.js fills it); saving tests the connection first.
+*@
+@{
+    string SecurityLabel(MailSecurity s) => s switch { MailSecurity.SslOnConnect => "SSL/TLS", MailSecurity.StartTls => "STARTTLS", _ => "bez šifrovanja" };
+}
+<article class="pm-profile-card pm-card pm-mail-accounts" id="mail">
+    <div class="pm-profile-card-header">
+        <div>
+            <h2>Mail nalozi</h2>
+            <p>Mail iz ovih naloga čitate i šaljete na strani Mail. Lozinke se čuvaju šifrovano.</p>
+        </div>
+        <button type="button" class="pm-profile-btn pm-btn pm-btn-primary" data-mail-account-new>
+            <i data-lucide="plus" aria-hidden="true"></i> Poveži nalog
+        </button>
+    </div>
+
+    @if (Model.MailAccounts.Count == 0)
+    {
+        <p class="pm-mail-accounts-empty">Još nema povezanih naloga. Povežite ProMap mail, Gmail, Yahoo, Outlook.com ili bilo koji IMAP nalog.</p>
+    }
+    else
+    {
+        <ul class="pm-mail-account-list">
+            @foreach (var account in Model.MailAccounts)
+            {
+                var state = !account.IsActive ? "is-off" : account.FailureCount >= 5 ? "is-error" : account.LastError is not null ? "is-warning" : "is-ok";
+                <li class="pm-mail-account @state">
+                    <span class="pm-mail-account-icon" aria-hidden="true"><i data-lucide="@(account.IsProMapBox ? "truck" : "mail")"></i></span>
+                    <div class="pm-mail-account-text">
+                        <strong>@account.DisplayName @if (account.IsDefault) {<span class="pm-mail-account-badge">podrazumevani</span>}</strong>
+                        <span>@account.Address · @(MailProviderPresets.Find(account.Provider)?.Label ?? account.Provider)</span>
+                        <small>
+                            @if (!account.IsActive)
+                            {
+                                <text>Isključen</text>
+                            }
+                            else if (account.FailureCount >= 5)
+                            {
+                                <text>Sinhronizacija zaustavljena: @account.LastError. Sačuvajte nalog ponovo.</text>
+                            }
+                            else if (account.LastError is not null)
+                            {
+                                <text>Greška: @account.LastError</text>
+                            }
+                            else if (account.LastSyncAt is { } synced)
+                            {
+                                <text>Sinhronizovano @DisplayFormat.Ago(synced) · nepročitanih @account.UnreadCount</text>
+                            }
+                            else
+                            {
+                                <text>Čeka prvu sinhronizaciju</text>
+                            }
+                        </small>
+                    </div>
+                    <div class="pm-icon-actions">
+                        @if (!account.IsDefault)
+                        {
+                            <form method="post" asp-page-handler="MailDefault">
+                                <input type="hidden" name="id" value="@account.Id" />
+                                <button type="submit" class="pm-icon-action" title="Podrazumevani za slanje" aria-label="Podrazumevani za slanje: @account.Address"><i data-lucide="star" aria-hidden="true"></i></button>
+                            </form>
+                        }
+                        <button type="button" class="pm-icon-action" title="Izmeni" aria-label="Izmeni @account.Address"
+                                data-mail-account-edit
+                                data-id="@account.Id" data-provider="@account.Provider" data-display-name="@account.DisplayName"
+                                data-address="@account.Address" data-user-name="@account.UserName"
+                                data-imap-host="@account.ImapHost" data-imap-port="@account.ImapPort" data-imap-security="@account.ImapSecurity"
+                                data-smtp-host="@account.SmtpHost" data-smtp-port="@account.SmtpPort" data-smtp-security="@account.SmtpSecurity"
+                                data-signature="@account.SignatureText" data-use-template="@(account.UseTemplate ? "true" : "false")"
+                                data-promap-box="@(account.IsProMapBox ? "true" : "false")">
+                            <i data-lucide="pencil" aria-hidden="true"></i>
+                        </button>
+                        @if (!account.IsProMapBox)
+                        {
+                            <form method="post" asp-page-handler="MailDelete" data-confirm="Ukloniti @account.Address iz ProMap-a? Mailovi na serveru ostaju.">
+                                <input type="hidden" name="id" value="@account.Id" />
+                                <button type="submit" class="pm-icon-action pm-icon-action--danger" title="Ukloni" aria-label="Ukloni @account.Address"><i data-lucide="trash-2" aria-hidden="true"></i></button>
+                            </form>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</article>
+
+<dialog id="mailAccountDialog" class="pm-mail-account-dialog" aria-labelledby="mailAccountTitle">
+    <form method="post" asp-page-handler="MailSave" class="pm-mail-account-form">
+        <header class="pm-mail-account-dialog-head">
+            <h2 id="mailAccountTitle" data-mail-title>Poveži mail nalog</h2>
+            <button type="button" class="pm-btn pm-btn-ghost pm-btn-sm" data-mail-close aria-label="Zatvori"><i data-lucide="x" aria-hidden="true"></i></button>
+        </header>
+        <input type="hidden" name="Mail.Id" data-field="id" />
+
+        <div class="pm-form-grid pm-form-grid--2">
+            <label class="pm-field" data-server-only>
+                <span>Provajder</span>
+                <select name="Mail.Provider" class="pm-select" data-field="provider">
+                    @foreach (var preset in MailProviderPresets.All)
+                    {
+                        <option value="@preset.Key" data-hint="@preset.Hint">@preset.Label</option>
+                    }
+                </select>
+            </label>
+            <label class="pm-field">
+                <span>Naziv naloga</span>
+                <input name="Mail.DisplayName" class="pm-input" maxlength="200" placeholder="npr. Posao" data-field="displayName" />
+            </label>
+            <label class="pm-field" data-server-only>
+                <span>Mail adresa</span>
+                <input name="Mail.Address" type="email" class="pm-input" maxlength="320" autocomplete="off" data-field="address" />
+            </label>
+            <label class="pm-field" data-server-only>
+                <span>Lozinka</span>
+                <input name="Mail.Password" type="password" class="pm-input" autocomplete="new-password" data-field="password" />
+                <small data-password-note hidden>Ostavite prazno da ostane sačuvana lozinka.</small>
+            </label>
+        </div>
+        <p class="pm-mail-account-hint" data-provider-hint hidden></p>
+
+        <fieldset class="pm-mail-account-manual" data-manual hidden>
+            <legend>Server</legend>
+            <div class="pm-form-grid pm-form-grid--2">
+                <label class="pm-field"><span>Korisničko ime (ako nije adresa)</span><input name="Mail.UserName" class="pm-input" autocomplete="off" data-field="userName" /></label>
+                <span></span>
+                <label class="pm-field"><span>IMAP server</span><input name="Mail.ImapHost" class="pm-input" placeholder="imap.primer.rs" data-field="imapHost" /></label>
+                <div class="pm-mail-account-port">
+                    <label class="pm-field"><span>Port</span><input name="Mail.ImapPort" type="number" min="1" max="65535" class="pm-input" value="993" data-field="imapPort" /></label>
+                    <label class="pm-field"><span>Šifrovanje</span>
+                        <select name="Mail.ImapSecurity" class="pm-select" data-field="imapSecurity">
+                            @foreach (var s in Enum.GetValues<MailSecurity>()) { <option value="@s">@SecurityLabel(s)</option> }
+                        </select>
+                    </label>
+                </div>
+                <label class="pm-field"><span>SMTP server</span><input name="Mail.SmtpHost" class="pm-input" placeholder="smtp.primer.rs" data-field="smtpHost" /></label>
+                <div class="pm-mail-account-port">
+                    <label class="pm-field"><span>Port</span><input name="Mail.SmtpPort" type="number" min="1" max="65535" class="pm-input" value="587" data-field="smtpPort" /></label>
+                    <label class="pm-field"><span>Šifrovanje</span>
+                        <select name="Mail.SmtpSecurity" class="pm-select" data-field="smtpSecurity">
+                            @foreach (var s in Enum.GetValues<MailSecurity>()) { <option value="@s" selected="@(s == MailSecurity.StartTls)">@SecurityLabel(s)</option> }
+                        </select>
+                    </label>
+                </div>
+            </div>
+        </fieldset>
+
+        <label class="pm-field">
+            <span>Potpis</span>
+            <textarea name="Mail.Signature" class="pm-input pm-mail-account-signature" rows="4" maxlength="@MailAccountService.MaxSignatureLength" placeholder="Ime Prezime&#10;Firma · telefon" data-field="signature"></textarea>
+        </label>
+        <label class="pm-mail-account-check">
+            <input type="checkbox" name="Mail.UseTemplate" value="true" data-field="useTemplate" />
+            <span>Mailove šalji u ProMap šablonu (zaglavlje i podaci firme)</span>
+        </label>
+
+        <div class="pm-mail-account-actions">
+            <button type="button" class="pm-btn pm-btn-ghost" data-mail-close>Otkaži</button>
+            <button type="submit" class="pm-btn pm-btn-primary"><i data-lucide="plug-zap" aria-hidden="true"></i> Proveri vezu i sačuvaj</button>
+        </div>
+    </form>
+</dialog>
