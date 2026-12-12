@@ -1147,7 +1147,7 @@ body { font-family: var(--pm-font-family); }
 .pm-body ::-webkit-scrollbar-thumb:hover { background: #58757b; }
 
 /* ── Moj nalog · Mail nalozi (2026-12-11) ── */
-.pm-mail-accounts-empty { margin: 0; padding: 0 18px 18px; color: var(--pm-text-muted); }
+.pm-mail-accounts-empty { margin: 0; padding: 14px 20px 18px; color: var(--pm-text-muted); font-size: 13px; line-height: 1.5; }
 .pm-mail-account-list { list-style: none; margin: 0; padding: 0 18px 18px; display: grid; gap: 8px; }
 .pm-mail-account { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: rgba(255, 255, 255, .02); }
 .pm-mail-account.is-error { border-color: rgba(239, 68, 68, .45); }
