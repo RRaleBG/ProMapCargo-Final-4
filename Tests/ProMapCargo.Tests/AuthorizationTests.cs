@@ -56,6 +56,8 @@ public sealed class AuthorizationTests(ProMapAppFactory factory) : IClassFixture
     [InlineData("/api/driver/vehicle-check/last")]
     [InlineData("/api/files/00000000-0000-0000-0000-000000000001")]
     [InlineData("/api/compliance")]
+    [InlineData("/api/mail/unread")]
+    [InlineData("/api/mail/messages")]
     public async Task The_API_refuses_anonymous_calls(string url)
     {
         var response = await Client().GetAsync(url);
@@ -72,6 +74,7 @@ public sealed class AuthorizationTests(ProMapAppFactory factory) : IClassFixture
     [InlineData("/vehicles/itrack")]
     [InlineData("/settings/company")]
     [InlineData("/orders/calculate")]
+    [InlineData("/mail")]
     public async Task Pages_send_anonymous_users_to_sign_in(string url)
     {
         var response = await Client().GetAsync(url);
