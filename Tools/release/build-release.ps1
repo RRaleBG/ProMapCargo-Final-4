@@ -64,6 +64,26 @@ $repo = Resolve-Path (Join-Path $PSScriptRoot "../..")
 $project = Join-Path $repo "ProMapCargo.Mobile/ProMapCargo.Mobile.csproj"
 $output = Join-Path $repo "ProMapCargo.Mobile/bin/release-publish"
 
+# -Version / -Build are written into the csproj too, so the repository always states the
+# version that was last released (a Visual Studio build then shows the same number).
+if ($Version -or $Build) {
+    $csprojText = [IO.File]::ReadAllText($project)
+    $currentBuild = [int]([regex]::Match($csprojText, '<ApplicationVersion>(\d+)</ApplicationVersion>').Groups[1].Value)
+    if ($Build -and [int]$Build -lt $currentBuild) {
+        throw "Build $Build je manji od trenutnog ($currentBuild) u csproj-u; telefoni ne bi prihvatili ažuriranje."
+    }
+    if ($Version) {
+        $csprojText = [regex]::Replace($csprojText, '<ApplicationDisplayVersion>[^<]*</ApplicationDisplayVersion>',
+            "<ApplicationDisplayVersion>$Version</ApplicationDisplayVersion>")
+    }
+    if ($Build) {
+        $csprojText = [regex]::Replace($csprojText, '<ApplicationVersion>\d+</ApplicationVersion>',
+            "<ApplicationVersion>$Build</ApplicationVersion>")
+    }
+    [IO.File]::WriteAllText($project, $csprojText, [Text.UTF8Encoding]::new($true))
+    Write-Host "csproj: verzija $(if ($Version) { $Version } else { '(ista)' }), build $(if ($Build) { $Build } else { $currentBuild })" -ForegroundColor Cyan
+}
+
 # Password: from the DPAPI-protected file next to the key (only this Windows user can
 # decrypt it, see create-signing-key.ps1 -GeneratePassword), otherwise asked for.
 $passwordFile = Join-Path (Split-Path $KeystorePath) "keystore-password.dpapi"

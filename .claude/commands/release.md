@@ -18,7 +18,7 @@ Steps:
 2. Read `ApplicationDisplayVersion` and `ApplicationVersion` from `ProMapCargo.Mobile/ProMapCargo.Mobile.csproj`.
    - `aab` or `-Publish` without `-Build`: propose the next build number (current + 1) and ask before building,
      because Google Play and the in-app updater both require a higher build number.
-   - Do not edit the csproj; versions go through `-Version` / `-Build`.
+   - Pass versions through `-Version` / `-Build`: the script writes them into the csproj as well (commit that change with the release), so the repository always shows the last released build.
 3. Run the script (timeout 600000 ms):
    `pwsh Tools/release/build-release.ps1 [-Aab] [-Install] [-Publish] [-Version ..] [-Build ..] [-Notes ".."]`
    `-Install` and `-Publish` apply only to APK; ignore them with a note if `aab` was requested.

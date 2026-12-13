@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection;
+﻿using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Routing;
@@ -21,7 +21,14 @@ public static class ServiceCollectionExtensions
             options.Filters.Add<ServiceExceptionFilter>();
             options.Filters.Add<ApiAntiforgeryFilter>();
         });
-        services.AddAntiforgery(options => options.HeaderName = ApiAntiforgeryFilter.HeaderName);
+        services.AddAntiforgery(options =>
+        {
+            options.HeaderName = ApiAntiforgeryFilter.HeaderName;
+            // Secure over HTTPS (live, behind nginx with X-Forwarded-Proto), still usable on HTTP in dev.
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+        // A year of HSTS (the default is 30 days); applies only outside Development.
+        services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
         services.AddRazorPages(options =>
         {
             options.Conventions.AddPageRoute("/Account/Register", "/register");

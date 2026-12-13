@@ -304,3 +304,6 @@ App_Data/
 
 # Scratch files of assistant sessions
 /session-state/
+
+# Claude Code working files (test runner, screenshots, logs)
+.superpowers/
