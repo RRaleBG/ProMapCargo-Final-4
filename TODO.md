@@ -3,7 +3,7 @@
 Kept up to date after every review. Each item: what is wrong, where, and the proposed fix.
 Nothing here is done without the developer's go-ahead.
 
-Last review: 2026-12-10 (section 11 fixes, section 12 VPS go-live). The list below is the only open list: on 2026-12-06 every open item of the
+Last review: 2026-12-13 (section 15: full evaluation of web and MAUI; section 11 fixes, section 12 VPS go-live). The list below is the only open list: on 2026-12-06 every open item of the
 older sections was checked and either found done or moved here (the sections under "Archive" are
 history; their unchecked lines are no longer tracked there). Developer's go-ahead 2026-12-06:
 "ok. prihvatam sve" for the whole plan below.
@@ -179,6 +179,23 @@ by the developer in his own terminal.
 - [x] (2026-12-12) "ProMap mail server trenutno nije dostupan": the API reaches mailcow over IPv6, which was not in `API_ALLOW_FROM`; added on the VPS and in docs/vps.md.
 - [x] (2026-12-12) Dev and live share the ProMap mailboxes (1e4945d): password derived from `Mail:BoxSecret` (same in api.env and .env), "Napravi ProMap mail" connects an existing mailbox (same address and name) instead of making a second one. Dev PC 109.93.177.171 allowed on the mailcow API (dev only; phones never call mailcow). Checked: dev Admin and live Admin both sync admin.promapcargo@ (4 mails, no error).
 - [ ] Mail minors deferred from the review: stale server folders not removed; CryptographicException -> 500 on edit/attachment/send; body response without `Referrer-Policy: no-referrer` and CSP `sandbox`; "Prikaži slike" bar misses CSS/srcset images; /mail does not sync on open; triple sanitize per opened mail; large mails fully in memory; subject CR/LF not stripped; Master without `mail.use` (Moj nalog vs API); cross-user 404 tests for body/attachment/flags/move/sync; password from another key ring skipped without a message.
+
+### 15. Full evaluation (2026-12-13)
+- [x] License: MIT, © 2026 Radoš Rajčić (`LICENSE`, `Infrastructure/Web/ProductLicense.cs`), /licenca page, line in the footer of every page, Podešavanja in the app (shared file), assembly metadata in `Directory.Build.props`.
+- [x] Share preview: Open Graph + Twitter tags (`Pages/Shared/_SocialMeta.cshtml`) on all public pages, image `wwwroot/img/og-promapcargo.png` (1200x630).
+- [x] 9 tests always failing (OrderAdvances, OrderCurrencyChange: int InlineData into decimal?), CI red on every push: fixed, suite 307 passed / 0 failed / 5 skipped.
+- [x] (d8dcb29) Antiforgery cookie Secure (SameAsRequest); HSTS 365 days; `.editorconfig` with .NET conventions (suggestion level); `build-release.ps1` writes -Version/-Build into the csproj; `.superpowers/` scratch untracked.
+- [ ] VPS: dev accounts active with known passwords and no 2FA (admin@, dispatch@, master@, vozac@): change or deactivate (developer decides; repeats the item in section 13).
+- [ ] Schema outside migrations: `DatabaseInitializer` runs `ALTER TABLE ... profile_image_url` and Sql/07-11 on every start. Fold into EF migrations.
+- [ ] CSP `script-src 'unsafe-inline'`: move inline handlers to files, then nonce/strict CSP.
+- [ ] nginx HTTP/2 for promapcargo (shared nginx: only our server block).
+- [ ] Off-site backup (today only on the same VPS): e.g. rclone to another storage, encrypted.
+- [ ] CI builds the API and tests only: add the Android build (compile check).
+- [ ] 18 Razor async handlers and 1 controller action without CancellationToken; `Loc.Initialize` blocks with GetAwaiter().GetResult() at app start.
+- [ ] Large files: promap.css 21.5k lines, navigation.js 5.3k, AccountAdminService 1.3k, MessagesViewModel 1.3k, DashboardViewModel 1.1k (split, see E5).
+- [ ] App `usesCleartextTraffic=true` for all hosts: limit to the LAN address with a network security config.
+- [ ] Merge `zavrsna-faza` into `main` (Dependabot shows 2 moderate alerts on the old `main`).
+- [ ] Roadmap proposals (developer decides): push notifications (FCM) instead of polling, ePOD (signature + photo on delivery, PDF), customer tracking portal with ETA, e-faktura (SEF) from orders, tachograph/ELD data import, cost and profit per tour reports, OpenTelemetry + health dashboard.
 
 ## Archive (history before 2026-12-06)
 
