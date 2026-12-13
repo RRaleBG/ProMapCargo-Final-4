@@ -155,6 +155,14 @@ if ($Publish -and -not $Aab) {
 }
 
 if ($Deploy) {
+    # The version written into the csproj above goes into git with the release (deploy-vps.ps1
+    # publishes committed code only).
+    if (git -C $repo status --porcelain -- $project) {
+        $label = "Release $(if ($Version) { $Version } else { 'app' }) build $(if ($Build) { $Build } else { '' })".Trim()
+        git -C $repo add -- $project
+        git -C $repo commit -q -m $label -m "Version written by build-release.ps1." -- $project
+        if ($LASTEXITCODE -ne 0) { throw "Commit verzije u csproj-u nije uspeo." }
+    }
     $deployArgs = @{}
     if ($Publish -and -not $Aab) {
         $deployArgs.Apk = Join-Path $repo "app-releases/promap-cargo.apk"
