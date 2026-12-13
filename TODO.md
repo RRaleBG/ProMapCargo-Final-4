@@ -185,13 +185,14 @@ by the developer in his own terminal.
 - [x] Share preview: Open Graph + Twitter tags (`Pages/Shared/_SocialMeta.cshtml`) on all public pages, image `wwwroot/img/og-promapcargo.png` (1200x630).
 - [x] 9 tests always failing (OrderAdvances, OrderCurrencyChange: int InlineData into decimal?), CI red on every push: fixed, suite 307 passed / 0 failed / 5 skipped.
 - [x] (d8dcb29) Antiforgery cookie Secure (SameAsRequest); HSTS 365 days; `.editorconfig` with .NET conventions (suggestion level); `build-release.ps1` writes -Version/-Build into the csproj; `.superpowers/` scratch untracked.
+- [x] Live 2026-12-13 (53d207e, APK 1.2 build 42 published): checked from outside: /health Healthy, HSTS max-age=31536000, antiforgery cookie `secure`, /licenca and the footer line, og:image 200 image/png, api/mobile/app/latest = 42.
+- [ ] GitHub Actions does not start any job: the account is locked for a billing issue (developer: GitHub Settings > Billing). Not a code failure.
 - [ ] VPS: dev accounts active with known passwords and no 2FA (admin@, dispatch@, master@, vozac@): change or deactivate (developer decides; repeats the item in section 13).
 - [ ] Schema outside migrations: `DatabaseInitializer` runs `ALTER TABLE ... profile_image_url` and Sql/07-11 on every start. Fold into EF migrations.
 - [ ] CSP `script-src 'unsafe-inline'`: move inline handlers to files, then nonce/strict CSP.
 - [ ] nginx HTTP/2 for promapcargo (shared nginx: only our server block).
 - [ ] Off-site backup (today only on the same VPS): e.g. rclone to another storage, encrypted.
-- [ ] CI builds the API and tests only: add the Android build (compile check).
-- [ ] 18 Razor async handlers and 1 controller action without CancellationToken; `Loc.Initialize` blocks with GetAwaiter().GetResult() at app start.
+- [x] Async re-check: no change needed (handlers without a token are Identity sign-in/password calls; the blocking calls on the phone are where Android needs a synchronous answer).
 - [ ] Large files: promap.css 21.5k lines, navigation.js 5.3k, AccountAdminService 1.3k, MessagesViewModel 1.3k, DashboardViewModel 1.1k (split, see E5).
 - [ ] App `usesCleartextTraffic=true` for all hosts: limit to the LAN address with a network security config.
 - [ ] Merge `zavrsna-faza` into `main` (Dependabot shows 2 moderate alerts on the old `main`).
