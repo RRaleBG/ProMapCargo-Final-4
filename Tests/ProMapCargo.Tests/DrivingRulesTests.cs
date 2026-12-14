@@ -105,4 +105,22 @@ public class DrivingRulesTests
         Assert.Equal(TimeSpan.Zero, status.Today);
         Assert.Null(status.WeeklyRestDueIn);
     }
+
+    [Fact]
+    public void Fixes_make_driving_stretches_and_a_long_silence_is_not_driving()
+    {
+        // Every 20 s at 80 km/h for 1 h, standing 30 min, 1 h more, then the device goes quiet for 2 h.
+        var fixes = new List<(DateTimeOffset, double?)>();
+        for (var s = 0; s <= 3600; s += 20) fixes.Add((Day.AddSeconds(s), 80));
+        fixes.Add((Day.AddSeconds(3620), 0));
+        fixes.Add((Day.AddMinutes(90), 0));
+        for (var s = 0; s <= 3600; s += 20) fixes.Add((Day.AddMinutes(91).AddSeconds(s), 80));
+        fixes.Add((Day.AddMinutes(91).AddSeconds(3600).AddHours(2), 80));
+
+        var periods = DrivingRules.PeriodsFromFixes(fixes, TimeSpan.FromMinutes(5));
+
+        Assert.Equal(2, periods.Count);
+        Assert.Equal(TimeSpan.FromSeconds(3620), periods[0].Duration);
+        Assert.Equal(TimeSpan.FromHours(1), periods[1].Duration);
+    }
 }

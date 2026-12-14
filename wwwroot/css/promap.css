@@ -20859,6 +20859,24 @@ body > .pm-page {
   flex-direction: column;
 }
 
+/* EU 561/2006 block of the chosen vehicle (Pages/Dispatch/_DispatchVehicle.cshtml). */
+.pm-dispatch-driving-warning {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.1);
+  color: #fcd34d;
+  font-size: var(--pm-font-2xs);
+  font-weight: 700;
+}
+
+.pm-dispatch-driving-warning.is-exceeded {
+  border-color: rgba(251, 113, 133, 0.45);
+  background: rgba(251, 113, 133, 0.12);
+  color: #fda4af;
+}
+
 /* Replay of the shown path (Pages/Dispatch/Index.cshtml, dispatch-index.js): bottom of the map. */
 .pm-dispatch-replay {
   position: absolute;

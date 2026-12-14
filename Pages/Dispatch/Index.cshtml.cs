@@ -17,7 +17,7 @@ public sealed class IndexModel(DispatchQueries dispatch) : PageModel
     {
         var board = await dispatch.BoardAsync(ct);
         if (board is null) return Unauthorized();
-        View = new DispatchView(board, vehicle);
+        View = new DispatchView(board, vehicle) { Driving = vehicle is Guid id ? await dispatch.DrivingAsync(id, ct) : null };
         return Page();
     }
 
@@ -26,7 +26,7 @@ public sealed class IndexModel(DispatchQueries dispatch) : PageModel
     {
         var board = await dispatch.BoardAsync(ct);
         if (board is null) return Unauthorized();
-        return Partial("_DispatchLive", new DispatchView(board, vehicle));
+        return Partial("_DispatchLive", new DispatchView(board, vehicle) { Driving = vehicle is Guid id ? await dispatch.DrivingAsync(id, ct) : null });
     }
 }
 
@@ -35,6 +35,9 @@ public sealed record DispatchView(DispatchBoard Board, Guid? SelectedId)
 {
     public static readonly DispatchView Empty = new(
         new DispatchBoard(new DispatchKpi(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), [], [], [], DateTimeOffset.UtcNow), null);
+
+    /// <summary>Driving and rest time of the chosen vehicle (EU 561/2006, from its GPS); null without one.</summary>
+    public ProMapCargo.OfflineRouting.DrivingStatus? Driving { get; init; }
 
     public DispatchVehicle? Selected => SelectedId is Guid id ? Board.Vehicles.FirstOrDefault(x => x.Id == id) : null;
 

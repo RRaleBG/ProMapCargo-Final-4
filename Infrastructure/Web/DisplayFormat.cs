@@ -12,6 +12,9 @@ public static class DisplayFormat
 
     private static readonly TimeZoneInfo Zone = FindZone();
 
+    /// <summary>Belgrade: the calendar of the dispatch (days, weeks).</summary>
+    public static TimeZoneInfo TimeZone => Zone;
+
     public static DateTimeOffset Local(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, Zone);
 
     /// <summary>Serbian count: Count(1, "klijent", "klijenta", "klijenata") = "1 klijent", 3 = "3 klijenta", 5 = "5 klijenata".</summary>

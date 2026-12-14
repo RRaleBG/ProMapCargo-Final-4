@@ -52,6 +52,34 @@ public static class DrivingRules
     // Warn this long before a limit.
     private static readonly TimeSpan Ahead = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// Driving stretches from stored position fixes (vehicle tracking or the phone, on the server):
+    /// the time from a fix above <paramref name="movingKmh"/> to the next fix counts as driving when
+    /// that next fix came within <paramref name="maxGap"/>; touching stretches are joined. A longer
+    /// silence (no signal, device off) is not counted, as on the phone.
+    /// </summary>
+    public static List<DrivePeriod> PeriodsFromFixes(IEnumerable<(DateTimeOffset At, double? SpeedKmh)> fixes, TimeSpan maxGap, double movingKmh = 5)
+    {
+        var ordered = fixes.OrderBy(x => x.At).ToList();
+        var periods = new List<DrivePeriod>();
+        for (var i = 0; i < ordered.Count - 1; i++)
+        {
+            var (at, speed) = ordered[i];
+            var next = ordered[i + 1].At;
+            if (speed is not > 0 || speed <= movingKmh || next - at > maxGap || next <= at) continue;
+            if (periods.Count > 0 && periods[^1].End >= at)
+            {
+                periods[^1] = periods[^1] with { End = next };
+            }
+            else
+            {
+                periods.Add(new DrivePeriod(at, next));
+            }
+        }
+
+        return periods;
+    }
+
     public static DrivingStatus Evaluate(IReadOnlyList<DrivePeriod> periods, DateTimeOffset now, TimeZoneInfo? zone = null)
     {
         zone ??= TimeZoneInfo.Local;

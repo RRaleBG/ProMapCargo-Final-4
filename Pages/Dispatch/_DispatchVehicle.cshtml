@@ -54,6 +54,27 @@
     </section>
 }
 
+@if (ViewData["Driving"] is ProMapCargo.OfflineRouting.DrivingStatus d)
+{
+    string F(TimeSpan time) => ProMapCargo.OfflineRouting.DrivingRules.Format(time < TimeSpan.Zero ? TimeSpan.Zero : time);
+    @* EU 561/2006 from the vehicle's movement (DispatchQueries.DrivingAsync); the tachograph is what counts. *@
+    <section class="pm-dispatch-side-block pm-dispatch-driving">
+        <div class="pm-dispatch-side-title">Vreme vožnje · EU 561/2006</div>
+        @foreach (var w in d.Warnings)
+        {
+            <div class="pm-dispatch-driving-warning@(w.Exceeded ? " is-exceeded" : "")" role="@(w.Exceeded ? "alert" : "status")">@w.Text</div>
+        }
+        <dl class="pm-dispatch-detail-grid">
+            <dt>Od poslednje pauze</dt><dd>@F(d.SinceBreak) od 4 h 30 min@(d.BreakNeeded > TimeSpan.Zero && d.SinceBreak > TimeSpan.Zero ? $" · sledeća pauza {(int)d.BreakNeeded.TotalMinutes} min" : "")</dd>
+            <dt>Danas</dt><dd>@F(d.Today) od @F(d.DailyLimit) · preostalo @F(d.TodayLeft)</dd>
+            <dt>Ova sedmica</dt><dd>@F(d.Week) od 56 h@(d.ExtendedDaysThisWeek > 0 ? $" · produženih dana {d.ExtendedDaysThisWeek}/2" : "")</dd>
+            <dt>Dve sedmice</dt><dd>@F(d.Fortnight) od 90 h</dd>
+            <dt>Nedeljni odmor</dt><dd>@(d.WeeklyRestDueIn is { } due ? (due <= TimeSpan.Zero ? "kasni" : $"najkasnije za {F(due)}") : "—")</dd>
+        </dl>
+        <div class="pm-dispatch-detail-foot">Procena iz kretanja vozila (GPS), ne iz tahografa.</div>
+    </section>
+}
+
 <section class="pm-dispatch-side-block">
     <dl class="pm-dispatch-detail-grid">
         @foreach (var (name, value) in rows)
