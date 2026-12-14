@@ -9,7 +9,7 @@ Kod mora biti commit-ovan (skripta odbija necommit-ovane izmene). Push na GitHub
 
 ```powershell
 pwsh Tools/release/deploy-vps.ps1                                           # samo web/API
-pwsh Tools/release/build-release.ps1 -Build 35 -Deploy -Notes "Šta je novo" # APK + web/API
+pwsh Tools/release/build-release.ps1 -Build 35 -Notes "Šta je novo"         # APK + web/API (svako izdanje ide na VPS; -NoDeploy = samo ovaj računar)
 pwsh Tools/release/deploy-vps.ps1 -Apk <apk> -VersionJson <json> -ApkOnly   # samo aplikacija
 pwsh Tools/release/deploy-vps.ps1 -Check                                    # stanje servera
 pwsh Tools/release/deploy-vps.ps1 -Rollback                                 # prethodna verzija web/API-ja
@@ -21,7 +21,7 @@ pwsh Tools/release/deploy-vps.ps1 -Rollback                                 # pr
 3. Na serveru: backup podataka firme (`backups/predeploy-*.dump`, 10 poslednjih), nova verzija pored stare,
    zamena, restart `promapcargo.service` (~10-20 s prekida), `/health` do 4 min; ako ne prođe, sama vraća prethodnu.
 4. APK pa `version.json` u `data/app-releases`: telefoni nude ažuriranje pri sledećoj proveri (otvaranje aplikacije
-   ili pozadinska provera), vozač potvrđuje instalaciju. APK sa `-Deploy` ima javnu HTTPS adresu kao podrazumevani server.
+   ili pozadinska provera), vozač potvrđuje instalaciju. APK koji ide na VPS ima javnu HTTPS adresu kao podrazumevani server.
 
 Pristup (nikad u git): `%USERPROFILE%\.promap\vps.json`
 ```json

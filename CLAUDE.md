@@ -18,7 +18,7 @@ dotnet run --project ProMapCargo.Api.csproj
 
 - Admin login (dev, seeded by `Identity/IdentitySeeder.cs`): `admin@admin.com` / `Admin123!`
 - Tests: `dotnet test Tests/ProMapCargo.Tests` (EES 90/180 rule, truck ban time zones).
-- Production (VPS): `docs/vps.md`. https://promapcargo.rajcicrados.rs: the API runs as systemd `promapcargo.service` from `/var/www/promapcargo/publish` (127.0.0.1:5090), PostgreSQL/PostGIS and OSRM in docker (`/var/www/promapcargo/docker-compose.yml`, secrets in `compose.env`), behind the server's nginx + certbot; no seeding. `ssh moj-vps`. Code goes live with `Tools/release/deploy-vps.ps1` / `build-release.ps1 -Deploy`; map/route data with `scripts/update-all.ps1` -> `scripts/vps-sync-data.ps1`. Health: `/health`.
+- Production (VPS): `docs/vps.md`. https://promapcargo.rajcicrados.rs: the API runs as systemd `promapcargo.service` from `/var/www/promapcargo/publish` (127.0.0.1:5090), PostgreSQL/PostGIS and OSRM in docker (`/var/www/promapcargo/docker-compose.yml`, secrets in `compose.env`), behind the server's nginx + certbot; no seeding. `ssh moj-vps`. Code goes live with `Tools/release/deploy-vps.ps1`; every release (`build-release.ps1`, the `release` command) goes to the VPS by default (`-NoDeploy` = this PC only); map/route data with `scripts/update-all.ps1` -> `scripts/vps-sync-data.ps1`. Health: `/health`.
 - Startup code: `Program.cs` only wires `Infrastructure/` (DB, services, pipeline) and `Identity/` (Identity, JWT, policies, seeding).
 - The phone reaches the API via the PC's LAN address (default `http://192.168.1.2:8080/`, changeable in the app's Settings; emulator uses `10.0.2.2`).
 

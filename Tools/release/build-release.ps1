@@ -1,8 +1,12 @@
 # Builds the signed Release APK of the mobile app with the release key
 # (see create-signing-key.ps1) and optionally installs it on a connected device.
 #
-#   pwsh Tools/release/build-release.ps1                    # APK in ProMapCargo.Mobile/bin/release-publish
-#   pwsh Tools/release/build-release.ps1 -Install           # also install via adb
+# Every release goes live on the VPS by default (server + APK for the phones, see -Deploy);
+# -NoDeploy builds only on this PC. The Play variant as an APK (-PlayStore without -Aab) is a
+# test build and is never deployed.
+#
+#   pwsh Tools/release/build-release.ps1                    # APK in ProMapCargo.Mobile/bin/release-publish + VPS
+#   pwsh Tools/release/build-release.ps1 -NoDeploy -Install # only build and install via adb, nothing goes live
 #   pwsh Tools/release/build-release.ps1 -Version 1.1 -Build 2
 #   pwsh Tools/release/build-release.ps1 -Aab -Build 35 -ServerUrl https://server.example
 #                                                           # .aab for Google Play (implies -PlayStore)
@@ -33,12 +37,18 @@ param(
     [string]$ServerUrl,
     # Release to the VPS: the pushed commit goes live on the server (deploy-vps.ps1) and the
     # APK (implies -Publish) is offered to the phones from there. With -Aab only the server.
-    [switch]$Deploy
+    # Default since 2026-12-13 (the developer: every release goes to the VPS); kept so older
+    # calls with -Deploy still work.
+    [switch]$Deploy,
+    # Build only on this PC: nothing is deployed or committed.
+    [switch]$NoDeploy
 )
 
 $ErrorActionPreference = "Stop"
 # An app bundle only ever goes to Google Play.
 if ($Aab) { $PlayStore = [switch]::new($true) }
+if ($NoDeploy) { $Deploy = [switch]::new($false) }
+elseif (-not ($PlayStore -and -not $Aab)) { $Deploy = [switch]::new($true) }
 if ($PlayStore) {
     if (-not $ServerUrl -or -not $ServerUrl.StartsWith("https://")) {
         throw "Play verzija traži javnu HTTPS adresu servera: -ServerUrl https://..."
@@ -54,7 +64,14 @@ if ($Deploy) {
         throw "-Deploy traži $vpsConfig (adresa i SSH pristup VPS-u, vidi Tools/release/deploy-vps.ps1)."
     }    # Phones that install the APK from the VPS talk to the VPS (public HTTPS address in vps.json).
     if (-not $ServerUrl) { $ServerUrl = (Get-Content $vpsConfig -Raw | ConvertFrom-Json).publicUrl }
-
+    # Only committed code goes live (deploy-vps.ps1): stop now, not after the long app build.
+    # The csproj is left out: this script writes the version into it and commits it itself.
+    $dirty = git -C (Resolve-Path (Join-Path $PSScriptRoot "../..")) status --porcelain --untracked-files=no |
+        Where-Object { $_ -notmatch 'ProMapCargo\.Mobile/ProMapCargo\.Mobile\.csproj$' }
+    if ($dirty) {
+        $dirty | Select-Object -First 15 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+        throw "Izdanje ide na VPS, a ima necommit-ovanih izmena. Prvo commit (ili -NoDeploy za izdanje samo na ovom računaru)."
+    }
 }
 if (-not (Test-Path $KeystorePath)) {
     throw "Ključ ne postoji ($KeystorePath). Prvo: pwsh Tools/release/create-signing-key.ps1"
