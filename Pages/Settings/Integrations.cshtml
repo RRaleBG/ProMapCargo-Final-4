@@ -1,0 +1,188 @@
+@page "/settings/integrations"
+@model ProMapCargo.Api.Pages.Settings.IntegrationsModel
+@using ProMapCargo.Api.Infrastructure.Web
+@{
+    ViewData["Title"] = "Integracije";
+    ViewData["Section"] = "Podešavanja · Integracije";
+    string When(DateTimeOffset? at) => at is { } a ? DisplayFormat.Local(a).ToString("dd.MM.yyyy. HH:mm") : "—";
+    string CustomerOf(Guid? id) => id is { } c && Model.Customers.TryGetValue(c, out var name) ? name : "svi klijenti";
+    var origin = $"{Request.Scheme}://{Request.Host}";
+}
+
+<div class="pm-page pm-page--integrations">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">
+                Sistemi vaših klijenata (TMS/ERP) čitaju status naloga, stanice, procenu dolaska i dokaz isporuke preko API ključa,
+                ili dobijaju obaveštenje na svoju adresu čim se nešto promeni. Bez cena i podataka o vozaču.
+            </p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/settings" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Podešavanja</a>
+        </div>
+    </header>
+
+    @if (Model.Revealed is { } secret)
+    {
+        <section class="vehicle-card pm-panel pm-integration-reveal" role="status">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div><div class="vehicle-card-eyebrow">PRIKAZUJE SE SAMO SADA</div><h2>@Model.RevealedLabel</h2></div>
+                <div class="vehicle-card-icon"><i data-lucide="key-round" aria-hidden="true"></i></div>
+            </div>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field vehicle-field-wide">
+                    <label for="revealed">Kopirajte i pošaljite klijentu bezbednim putem</label>
+                    <input id="revealed" value="@secret" readonly spellcheck="false" autocomplete="off" />
+                    <small>Posle osvežavanja strane više se ne vidi; čuvamo samo njegov otisak. Izgubljen ključ opozovite i napravite novi.</small>
+                </div>
+            </div>
+        </section>
+    }
+
+    <section class="vehicle-card pm-panel" aria-labelledby="keysTitle">
+        <div class="vehicle-card-header pm-panel-heading">
+            <div><div class="vehicle-card-eyebrow">API · ČITANJE</div><h2 id="keysTitle">API ključevi (@Model.Keys.Count(k => k.RevokedAt == null) aktivnih)</h2></div>
+            <div class="vehicle-card-icon"><i data-lucide="key-round" aria-hidden="true"></i></div>
+        </div>
+        @if (Model.Keys.Count > 0)
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table">
+                    <thead><tr><th>Naziv</th><th>Ključ</th><th>Vidi naloge</th><th>Napravljen</th><th>Poslednja upotreba</th><th><span class="pm-sr-only">Akcije</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var key in Model.Keys)
+                        {
+                            <tr>
+                                <td><strong>@key.Name</strong>@(key.RevokedAt is null ? "" : " · opozvan")</td>
+                                <td><code>@key.Prefix…</code></td>
+                                <td>@CustomerOf(key.CustomerId)</td>
+                                <td>@When(key.CreatedAt)</td>
+                                <td>@When(key.LastUsedAt)</td>
+                                <td>
+                                    @if (key.RevokedAt is null)
+                                    {
+                                        <form method="post" asp-page-handler="Revoke" asp-route-id="@key.Id" data-confirm="Opozvati ključ „@key.Name“? Sistem klijenta odmah gubi pristup.">
+                                            <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Opozovi</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <form method="post" asp-page-handler="Key">
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field"><label for="keyName">Naziv novog ključa *</label><input id="keyName" name="name" maxlength="200" placeholder="npr. ERP klijenta Delta" required /></div>
+                <div class="vehicle-field">
+                    <label for="keyCustomer">Vidi naloge</label>
+                    <select id="keyCustomer" name="customerId">
+                        <option value="">Svih klijenata firme</option>
+                        @foreach (var (id, name) in Model.Customers)
+                        {
+                            <option value="@id">Samo klijenta: @name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="pm-page-actions pm-integration-actions"><button type="submit" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Napravi ključ</button></div>
+        </form>
+    </section>
+
+    <section class="vehicle-card pm-panel" aria-labelledby="hooksTitle">
+        <div class="vehicle-card-header pm-panel-heading">
+            <div><div class="vehicle-card-eyebrow">WEBHOOK · OBAVEŠTENJA</div><h2 id="hooksTitle">Adrese za obaveštenja (@Model.Endpoints.Count)</h2></div>
+            <div class="vehicle-card-icon"><i data-lucide="webhook" aria-hidden="true"></i></div>
+        </div>
+        @if (Model.Endpoints.Count > 0)
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table">
+                    <thead><tr><th>Naziv</th><th>Adresa</th><th>Za naloge</th><th>Stanje</th><th><span class="pm-sr-only">Akcije</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var endpoint in Model.Endpoints)
+                        {
+                            <tr>
+                                <td><strong>@endpoint.Name</strong></td>
+                                <td><code>@endpoint.Url</code></td>
+                                <td>@CustomerOf(endpoint.CustomerId)</td>
+                                <td>@(endpoint.Active ? "Uključena" : "Isključena")</td>
+                                <td class="pm-integration-row-actions">
+                                    <form method="post" asp-page-handler="Ping" asp-route-id="@endpoint.Id"><button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Pošalji probu</button></form>
+                                    <form method="post" asp-page-handler="Toggle" asp-route-id="@endpoint.Id"><button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">@(endpoint.Active ? "Isključi" : "Uključi")</button></form>
+                                    <form method="post" asp-page-handler="DeleteEndpoint" asp-route-id="@endpoint.Id" data-confirm="Obrisati adresu „@endpoint.Name“?"><button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Obriši</button></form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <form method="post" asp-page-handler="Endpoint">
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field"><label for="hookName">Naziv *</label><input id="hookName" name="name" maxlength="200" placeholder="npr. TMS klijenta Delta" required /></div>
+                <div class="vehicle-field"><label for="hookUrl">Adresa (https) *</label><input id="hookUrl" name="url" type="url" maxlength="1000" placeholder="https://tms.klijent.rs/promap" required /></div>
+                <div class="vehicle-field">
+                    <label for="hookCustomer">Za naloge</label>
+                    <select id="hookCustomer" name="customerId">
+                        <option value="">Svih klijenata firme</option>
+                        @foreach (var (id, name) in Model.Customers)
+                        {
+                            <option value="@id">Samo klijenta: @name</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="pm-page-actions pm-integration-actions"><button type="submit" class="pm-btn pm-btn-primary"><i data-lucide="plus" aria-hidden="true"></i> Dodaj adresu</button></div>
+        </form>
+    </section>
+
+    @if (Model.Deliveries.Count > 0)
+    {
+        <section class="vehicle-card pm-panel" aria-labelledby="deliveriesTitle">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div><div class="vehicle-card-eyebrow">POSLEDNJIH 30</div><h2 id="deliveriesTitle">Poslata obaveštenja</h2></div>
+                <div class="vehicle-card-icon"><i data-lucide="send" aria-hidden="true"></i></div>
+            </div>
+            <div class="pm-table-wrap">
+                <table class="pm-table">
+                    <thead><tr><th>Vreme</th><th>Događaj</th><th>Adresa</th><th>Stanje</th><th>Pokušaja</th><th>Odgovor</th></tr></thead>
+                    <tbody>
+                        @foreach (var d in Model.Deliveries)
+                        {
+                            <tr>
+                                <td>@When(d.CreatedAt)</td>
+                                <td><code>@d.Event</code></td>
+                                <td>@(Model.Endpoints.FirstOrDefault(e => e.Id == d.EndpointId)?.Name ?? "—")</td>
+                                <td>@ProMapCargo.Api.Pages.Settings.IntegrationsModel.DeliveryLabel(d.Status)</td>
+                                <td>@d.Attempts</td>
+                                <td>@(d.LastStatusCode is { } code ? $"HTTP {code}" : "")@(d.LastError is { } e ? $" {e}" : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="vehicle-card pm-panel" aria-labelledby="docsTitle">
+        <div class="vehicle-card-header pm-panel-heading">
+            <div><div class="vehicle-card-eyebrow">ZA PROGRAMERA KLIJENTA</div><h2 id="docsTitle">Kako se koristi</h2></div>
+            <div class="vehicle-card-icon"><i data-lucide="code" aria-hidden="true"></i></div>
+        </div>
+        <div class="pm-integration-docs">
+            <p>Svaki poziv nosi zaglavlje <code>X-Api-Key: pmc_…</code>. Najviše 120 poziva u minuti po ključu. Odgovori su JSON.</p>
+            <pre><code>GET @origin/api/public/v1/orders?updatedSince=2026-12-01T00:00:00Z
+GET @origin/api/public/v1/orders/{brojNaloga}
+GET @origin/api/public/v1/orders/{brojNaloga}/proofs/{fileId}</code></pre>
+            <p>
+                Obaveštenje je <code>POST</code> na vašu adresu sa telom <code>{ "id", "event": "order.updated", "createdAt", "data": { …nalog… } }</code>
+                i zaglavljima <code>X-ProMap-Event</code>, <code>X-ProMap-Delivery</code> i <code>X-ProMap-Signature: sha256=…</code>
+                (HMAC-SHA256 celog tela sa tajnom adrese). Odgovorite sa 2xx; inače ponavljamo posle 1, 5, 15, 30 minuta, pa svakog sata, oko jedan dan.
+                Status naloga (<code>status</code>): Planned, Assigned, Dispatched, Loading, Loaded, InTransit, AtBorder, Unloading, Delivered, Closed, Cancelled.
+            </p>
+        </div>
+    </section>
+</div>

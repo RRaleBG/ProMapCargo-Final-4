@@ -21645,3 +21645,39 @@ body > .pm-page {
 .pm-page--sent .pm-sent-actions {
   margin-top: 16px;
 }
+/* Integrations (/settings/integrations): key reveal, row actions, the short API description. */
+.pm-page--integrations .pm-integration-reveal input {
+  font-family: var(--pm-font-mono, ui-monospace, monospace);
+}
+
+.pm-page--integrations .pm-integration-actions {
+  padding: 0 24px 22px;
+}
+
+.pm-page--integrations .pm-integration-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pm-page--integrations .pm-integration-docs {
+  display: grid;
+  gap: 12px;
+  padding: 18px 24px 24px;
+  color: var(--pm-text-soft);
+  font-size: var(--pm-font-sm);
+  line-height: 1.55;
+}
+
+.pm-page--integrations .pm-integration-docs p {
+  margin: 0;
+}
+
+.pm-page--integrations .pm-integration-docs pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: rgba(var(--pm-bg-deep-rgb), 0.66);
+  border: 1px solid var(--pm-border);
+  border-radius: 10px;
+}

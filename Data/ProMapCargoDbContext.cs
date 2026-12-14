@@ -49,6 +49,10 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<SentSettings> SentSettings => Set<SentSettings>();
     public DbSet<SentDeclaration> SentDeclarations => Set<SentDeclaration>();
     public DbSet<TollRate> TollRates => Set<TollRate>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+    public DbSet<WebhookOrderState> WebhookOrderStates => Set<WebhookOrderState>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -251,6 +255,42 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.Note).HasMaxLength(500);
             e.HasIndex(x => new { x.CompanyId, x.CountryCode });
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Public API and webhooks for customers' TMS/ERP (2026-12-15).
+        b.Entity<ApiKey>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Prefix).HasMaxLength(16);
+            e.Property(x => x.KeyHash).HasMaxLength(64);
+            e.HasIndex(x => x.KeyHash).IsUnique();
+            e.HasIndex(x => x.CompanyId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<WebhookEndpoint>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.Url).HasMaxLength(1000);
+            e.Property(x => x.Secret).HasMaxLength(2048);
+            e.HasIndex(x => x.CompanyId);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<WebhookDelivery>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Event).HasMaxLength(50);
+            e.Property(x => x.LastError).HasMaxLength(1000);
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            e.HasIndex(x => new { x.EndpointId, x.CreatedAt });
+            e.HasOne<WebhookEndpoint>().WithMany().HasForeignKey(x => x.EndpointId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<WebhookOrderState>(e =>
+        {
+            e.HasKey(x => x.TransportOrderId);
+            e.Property(x => x.Hash).HasMaxLength(64);
+            e.HasIndex(x => x.CompanyId);
         });
 
         // Polish SENT (2026-12-14): PUESC connection per company, one notification per order.

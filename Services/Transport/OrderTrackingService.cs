@@ -102,8 +102,20 @@ public sealed class OrderTrackingService(ProMapCargoDbContext db, ICurrentUserCo
             return null;
         }
 
+        await db.OrderTrackingLinks.Where(x => x.Id == link.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Views, x => x.Views + 1).SetProperty(x => x.LastViewedAt, DateTimeOffset.UtcNow), ct);
+
         var order = await db.TransportOrders.AsNoTracking().SingleAsync(x => x.Id == link.TransportOrderId, ct);
-        var company = await db.Companies.AsNoTracking().SingleAsync(x => x.Id == link.CompanyId, ct);
+        return await BuildViewAsync(order, link.ExpiresAt, ct);
+    }
+
+    /// <summary>
+    /// The customer's view of an order: the tracking page and the public API (PublicApiService) show
+    /// the same thing. ExpiresAt: when the link ends (the API passes its own horizon).
+    /// </summary>
+    public async Task<TrackingView> BuildViewAsync(TransportOrder order, DateTimeOffset expiresAt, CancellationToken ct)
+    {
+        var company = await db.Companies.AsNoTracking().SingleAsync(x => x.Id == order.CompanyId, ct);
         var stops = await db.TransportStops.AsNoTracking().Where(x => x.TransportOrderId == order.Id).OrderBy(x => x.Sequence).ToListAsync(ct);
         var trip = await db.Trips.AsNoTracking().Where(x => x.TransportOrderId == order.Id).OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync(ct);
         var confirmations = await db.DeliveryConfirmations.AsNoTracking().Where(x => x.TransportOrderId == order.Id).OrderBy(x => x.ConfirmedAt).ToListAsync(ct);
@@ -146,9 +158,6 @@ public sealed class OrderTrackingService(ProMapCargoDbContext db, ICurrentUserCo
             etaTo = next.City ?? next.Name;
         }
 
-        await db.OrderTrackingLinks.Where(x => x.Id == link.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Views, x => x.Views + 1).SetProperty(x => x.LastViewedAt, DateTimeOffset.UtcNow), ct);
-
         return new TrackingView(
             company.Name,
             company.DispatchPhone,
@@ -178,7 +187,7 @@ public sealed class OrderTrackingService(ProMapCargoDbContext db, ICurrentUserCo
             lat, lon, where, at, eta, etaTo,
             confirmations.Select(c => new TrackingProof(c.RecipientName, c.ConfirmedAt,
                 DriverApp.DriverAppService.ProofFileIds(c.SignatureReference).Concat(DriverApp.DriverAppService.ProofFileIds(c.DocumentReference)).ToList())).ToList(),
-            link.ExpiresAt);
+            expiresAt);
     }
 
     /// <summary>A proof photo or signature of this order, for the customer's page.</summary>

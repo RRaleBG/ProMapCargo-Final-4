@@ -39,6 +39,10 @@
     {
         <h2 class="pm-hub-heading">Korisnici i bezbednost</h2>
         <section class="pm-hub-grid">
+            @if (Model.IsAdministrator || User.HasClaim("permission", "users.manage"))
+            {
+                @Tile("webhook", "Integracije", "API i webhook", "info", "sistemi klijenata čitaju status naloga i dobijaju obaveštenja", "/settings/integrations", "Otvori")
+            }
             @Tile("users", "Korisnici i pristup", $"{Model.Users}", Model.PendingUsers > 0 ? "warn" : "ok",
                 Model.PendingUsers > 0 ? $"{Model.PendingUsers} čeka odobrenje" : "svi nalozi imaju ulogu", "/Account/Admin/Index", "Upravljaj")
             @Tile("shield-check", "Prijava u dva koraka", Model.UsersWithout2Fa == 0 ? "Svi" : $"{Model.UsersWithout2Fa} bez 2FA",

@@ -14,6 +14,7 @@ public static class RateLimits
     public const string SignIn = "sign-in";
     public const string MobileErrors = "mobile-errors";
     public const string PublicTracking = "public-tracking";
+    public const string PublicApi = "public-api";
 
     public static IServiceCollection AddProMapRateLimits(this IServiceCollection services)
     {
@@ -39,6 +40,10 @@ public static class RateLimits
             options.AddPolicy(MobileErrors, context => Window(context, 100, TimeSpan.FromDays(1)));
             // The customer's tracking page (no sign-in): a refresh a minute is plenty; guessing codes is not.
             options.AddPolicy(PublicTracking, context => Window(context, 60, TimeSpan.FromMinutes(1)));
+            // Customers' systems (X-Api-Key): counted per key, so one customer's polling cannot block another.
+            options.AddPolicy(PublicApi, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Request.Headers["X-Api-Key"].ToString() is { Length: > 10 } key ? "key:" + key[..Math.Min(key.Length, 16)] : "ip:" + context.Connection.RemoteIpAddress,
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         });
 
         return services;

@@ -195,6 +195,15 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailSendService>();
         // Polish SENT: carrier supplements sent to PUESC from the order's trip (/sent).
         services.AddSingleton<ProMapCargo.Api.Services.Sent.SentSecretProtector>();
+        // Public API and webhooks for customers' systems (/settings/integrations).
+        services.AddScoped<ProMapCargo.Api.Services.Integrations.PublicApiService>();
+        services.AddHttpClient(ProMapCargo.Api.Services.Integrations.WebhookService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo-Webhooks/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(ProMapCargo.Api.Services.Integrations.WebhookService.Handler);
+        services.AddSingleton<ProMapCargo.Api.Services.Integrations.WebhookService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Integrations.WebhookService>());
         services.AddHttpClient<ProMapCargo.Api.Services.Sent.PuescClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<ProMapCargo.Api.Services.Sent.SentAutomationService>();
         services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Sent.SentAutomationService>());
