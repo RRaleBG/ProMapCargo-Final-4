@@ -21601,11 +21601,12 @@ body > .pm-page {
   padding: 0;
 }
 
-.pm-page--sent .pm-field > span:first-child {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--pm-text-soft);
-  font-size: var(--pm-font-xs);
+.pm-page--sent .pm-sent-switches {
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-md, 10px);
+  background: rgba(var(--pm-bg-deep-rgb), 0.4);
 }
 
 .pm-page--sent .pm-sent-table td small {
