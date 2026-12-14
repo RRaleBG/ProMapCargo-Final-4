@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ namespace ProMapCargo.Api.Pages.Dispatch;
 /// (truck, trailer, dates) comes from the trip, and SentAutomationService sends the supplement and
 /// sends it again when the trip's vehicle or trailer changes.
 /// </summary>
+[Authorize(Policy = "dispatch.manage")]
 public sealed class SentModel(
     ProMapCargoDbContext db,
     ICurrentUserContext current,
@@ -66,7 +68,7 @@ public sealed class SentModel(
         public string SentNumber { get; set; } = "";
 
         [Required(ErrorMessage = "Unesite ključ prevoznika.")]
-        [RegularExpression("^\\s*KD-[1-9]{2}[XLANTCYDRUEFZPHMJSKW]{2}\\s*$", ErrorMessage = "Ključ prevoznika: KD- i 4 znaka (npr. KD-12AB).")]
+        [RegularExpression("^\\s*KD-[1-9]{2}[XLANTCYDRUEFZPHMJSKW]{2}\\s*$", ErrorMessage = "Ključ prevoznika: KD- i 4 znaka (npr. KD-12AX).")]
         public string CarrierKey { get; set; } = "";
 
         [StringLength(32, MinimumLength = 2)] public string DocumentType { get; set; } = "CMR";
@@ -224,7 +226,7 @@ public sealed class SentModel(
 
         if (geo is not null && !SentXmlBuilder.IsGeoLocator(geo) || failover is not null && !SentXmlBuilder.IsFailoverLocator(failover))
         {
-            TempData["Toast.Error"] = $"{vehicle.Registration}: broj lokatora nije u SENT obliku (npr. Z01-AB12CD-3).";
+            TempData["Toast.Error"] = $"{vehicle.Registration}: broj lokatora nije u SENT obliku (npr. Z01-AB12CE-3).";
             return RedirectToPage(null, null, "lokatori");
         }
 

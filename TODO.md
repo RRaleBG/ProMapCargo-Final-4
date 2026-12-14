@@ -251,10 +251,10 @@ Checked with the probe on real packages: Beograd -> Inđija 45 -> 28 maneuvers, 
 ### 16. Improvements (developer go-ahead 2026-12-14: all, languages Serbian + English only)
 Order: quick wins first, then the larger ones. Each item: commit, then a release (goes to the VPS).
 - [x] Live iTrack positions on Dispečing: already there (every stored tracking fix goes out as `vehiclePositionUpdated` from `GpsTelemetryService.StoreAsync`; the page glides to it since 1.2/43).
-- [ ] Trip replay on Dispečing / trip details: path with a time slider, speed, stops (from `vehicle_position_events`).
-- [ ] CO2 per trip / order / client (ISO 14083, fuel from iTrack samples, else km x consumption).
-- [ ] EU 561/2006 driving and rest time: remaining driving today/this week, warning before the limit, break proposal; next to EES 90/180.
-- [ ] Polish SENT automation (see below).
+- [x] Trip replay on Dispečing: the shown 12-h path with a time slider, speed and stops longer than 5 min (5c66b5f).
+- [x] CO2e per trip as a report type (ISO 14083 method, EN 16258 factors; measured fuel, else vehicle average, else default; cfc2794).
+- [x] EU 561/2006 driving and rest time of the chosen vehicle on Dispečing, from position fixes with the shared `DrivingRules` (0bcee0b).
+- [x] Polish SENT automation (see below): `/sent` (dispatch.manage, link under OPERACIJE), `SentAutomationService` every minute, SENT_202/102 built from the trip, resent on a truck/trailer/locator/date change, SENT_211/111 confirm, SENT_500 -> `SentRejected` alert on the alert board. 21 tests (`SentTests`), the XML validated against the official XSDs. Not yet tried against PUESC: needs the company's PUESC test account (te-ws). SENT_300 (transit through Poland) not built: the carrier files it alone, without a SENT number from a Polish party; add when a transit order comes up.
 - [ ] Multi-stop order optimisation for dispatch (on our router).
 - [ ] Toll and trip cost estimate from company-kept tables per country and vehicle class.
 - [ ] Driving style score (harsh braking/acceleration, speeding, idling) from iTrack and the phone.

@@ -19,5 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\ProMapCargo.Api.csproj" />
     <Compile Include="..\..\ProMapCargo.Mobile\Services\IdleLockPolicy.cs" Link="Mobile\IdleLockPolicy.cs" />
+    <!-- Official PUESC schemas: SentTests validates the generated SENT supplements against them. -->
+    <None Include="..\..\docs\sent\xsd\*.xsd" LinkBase="sent-xsd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

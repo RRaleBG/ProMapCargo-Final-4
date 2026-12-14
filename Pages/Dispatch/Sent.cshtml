@@ -99,7 +99,7 @@
                 </label>
                 <label class="pm-field">
                     <span>Ključ prevoznika</span>
-                    <input asp-for="Input.CarrierKey" class="pm-input" autocomplete="off" spellcheck="false" placeholder="KD-12AB" />
+                    <input asp-for="Input.CarrierKey" class="pm-input" autocomplete="off" spellcheck="false" placeholder="KD-12AX" />
                     <span asp-validation-for="Input.CarrierKey" class="field-validation-error"></span>
                 </label>
                 <label class="pm-field">
@@ -140,7 +140,7 @@
 
     <section class="pm-card pm-sent-card" id="lokatori" aria-labelledby="sentLocatorTitle">
         <h2 id="sentLocatorTitle">SENT lokatori vozila</h2>
-        <p class="pm-sent-hint">Broj lokatora iz SENT-GEO (npr. Z01-AB12CD-3), jednom po vozilu. Rezervni lokator (A/M/U…) nije obavezan.</p>
+        <p class="pm-sent-hint">Broj lokatora iz SENT-GEO (npr. Z01-AB12CE-3), jednom po vozilu. Rezervni lokator (A/M/U…) nije obavezan.</p>
         <div class="pm-table-wrap">
             <table class="pm-table pm-sent-table">
                 <thead><tr><th>Vozilo</th><th>Lokator</th><th>Rezervni lokator</th><th><span class="pm-visually-hidden">Sačuvaj</span></th></tr></thead>
@@ -150,7 +150,7 @@
                         var formId = "loc-" + v.Id.ToString("N");
                         <tr>
                             <td><strong>@v.Registration</strong><small>@v.Name</small></td>
-                            <td><input form="@formId" name="geo" value="@v.SentGeoLocatorNumber" class="pm-input" autocomplete="off" spellcheck="false" placeholder="Z01-AB12CD-3" aria-label="Lokator za @v.Registration" /></td>
+                            <td><input form="@formId" name="geo" value="@v.SentGeoLocatorNumber" class="pm-input" autocomplete="off" spellcheck="false" placeholder="Z01-AB12CE-3" aria-label="Lokator za @v.Registration" /></td>
                             <td><input form="@formId" name="failover" value="@v.SentFailoverLocatorNumber" class="pm-input" autocomplete="off" spellcheck="false" aria-label="Rezervni lokator za @v.Registration" /></td>
                             <td>
                                 <form id="@formId" method="post" asp-page-handler="Locator" asp-route-vehicleId="@v.Id">
