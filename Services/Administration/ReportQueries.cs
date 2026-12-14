@@ -30,6 +30,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
         ("profit-driver", "Zarada po vozaču"),
         ("profit-month", "Zarada po mesecu"),
         ("behaviour", "Ponašanje u vožnji"),
+        ("co2", "Emisija CO₂ po turi (ISO 14083)"),
     ];
 
     /// <summary>Null when the request has no company context.</summary>
@@ -73,6 +74,7 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
             "drivers" => await DriversAsync(c, ct),
             "routing" => await RoutingAsync(c, start, end, ct),
             "behaviour" => await BehaviourAsync(c, start, end, ct),
+            "co2" => await EmissionsAsync(c, start, end, ct),
             "profit-customer" or "profit-vehicle" or "profit-driver" or "profit-month" => await ProfitAsync(c, type["profit-".Length..], start, end, ct),
             _ => throw new NotFoundException("NotFound", "Nepoznat tip izveštaja."),
         };
@@ -307,6 +309,73 @@ public sealed class ReportQueries(ProMapCargoDbContext db, ICurrentUserContext c
     /// against the vehicle's own limit + 5 km/h for a minute or more (SpeedingAnalysis).
     /// Engine idling needs the engine speed sensor, which the iTrack links do not send now.
     /// </summary>
+    /// <summary>
+    /// CO2e of the trips finished in the period (<see cref="Emissions"/>): fuel measured by iTrack
+    /// over the trip when the vehicle has fuel samples, else km x the vehicle's average, else the
+    /// default; the last row adds them up.
+    /// </summary>
+    private async Task<(string, string[], List<string[]>)> EmissionsAsync(Guid c, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        var trips = await db.Trips.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.Status == TripStatus.Completed && x.CompletedAt >= start && x.CompletedAt <= end)
+            .OrderBy(x => x.CompletedAt).ToListAsync(ct);
+        var orderIds = trips.Select(x => x.TransportOrderId).Distinct().ToList();
+        var orders = await db.TransportOrders.AsNoTracking().Where(x => x.CompanyId == c && orderIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var vehicleIds = trips.Where(x => x.VehicleId != null).Select(x => x.VehicleId!.Value).Distinct().ToList();
+        var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && vehicleIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var first = trips.Select(x => x.StartedAt ?? x.CreatedAt).DefaultIfEmpty(start).Min();
+        var samples = (await db.VehicleFuelSamples.AsNoTracking()
+                .Where(x => x.CompanyId == c && vehicleIds.Contains(x.VehicleId) && x.At >= first.AddDays(-30) && x.At <= end)
+                .OrderBy(x => x.At)
+                .Select(x => new { x.VehicleId, Point = new FuelPoint(x.At, x.FuelLiters, x.OdometerKm, x.SpeedKmh) })
+                .ToListAsync(ct))
+            .GroupBy(x => x.VehicleId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Point).ToList());
+        // The vehicle's own consumption over the samples loaded (up to 30 days before the first trip).
+        var averages = samples.ToDictionary(x => x.Key, x => FuelAnalysis.Analyze(x.Value).LitersPer100Km);
+
+        decimal liters = 0, wtw = 0, ttw = 0, tonneKm = 0;
+        var rows = new List<string[]>();
+        foreach (var t in trips)
+        {
+            orders.TryGetValue(t.TransportOrderId, out var order);
+            var vehicle = t.VehicleId is Guid vid ? vehicles.GetValueOrDefault(vid) : null;
+            var from = t.StartedAt ?? t.CreatedAt;
+            var to = t.CompletedAt ?? end;
+            decimal? measured = vehicle is not null && samples.TryGetValue(vehicle.Id, out var points)
+                ? FuelAnalysis.Analyze(points.Where(x => x.At >= from && x.At <= to).ToList()).UsedLiters
+                : null;
+            var distance = t.RouteCoveredMeters > 0 ? t.RouteCoveredMeters : t.PlannedDistanceMeters;
+            var e = Emissions.ForTrip(vehicle?.Fuel ?? FuelType.Diesel, distance, measured,
+                vehicle is null ? null : averages.GetValueOrDefault(vehicle.Id), order?.CargoWeightTons);
+            liters += e.FuelLiters;
+            wtw += e.WellToWheelKg ?? 0;
+            ttw += e.TankToWheelKg ?? 0;
+            tonneKm += e.TonneKm ?? 0;
+            rows.Add(
+            [
+                t.TripNumber ?? t.Id.ToString()[..8], order?.OrderNumber ?? "", order?.CustomerName ?? "", vehicle?.Registration ?? "",
+                Km(distance), DisplayFormat.Number(e.FuelLiters, 1), Emissions.BasisLabel(e.Basis),
+                DisplayFormat.Number(e.WellToWheelKg, 1), DisplayFormat.Number(e.TankToWheelKg, 1),
+                DisplayFormat.Number(e.TonneKm, 0), DisplayFormat.Number(e.GramsPerTonneKm, 1),
+            ]);
+        }
+
+        if (rows.Count > 0)
+        {
+            rows.Add(
+            [
+                "Ukupno", "", "", "", Km(trips.Sum(t => t.RouteCoveredMeters > 0 ? t.RouteCoveredMeters : t.PlannedDistanceMeters)),
+                DisplayFormat.Number(liters, 1), "", DisplayFormat.Number(wtw, 1), DisplayFormat.Number(ttw, 1), DisplayFormat.Number(tonneKm, 0),
+                tonneKm > 0 ? DisplayFormat.Number(Math.Round(wtw * 1000m / tonneKm, 1), 1) : "—",
+            ]);
+        }
+
+        return ("Emisija CO₂e po turi (ISO 14083, faktori EN 16258)",
+            ["Tura", "Nalog", "Klijent", "Vozilo", "Km", "Gorivo (l)", "Izvor goriva", "CO₂e WTW (kg)", "CO₂e TTW (kg)", "t·km", "g CO₂e/t·km"],
+            rows);
+    }
+
     private async Task<(string, string[], List<string[]>)> BehaviourAsync(Guid c, DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
     {
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Type != VehicleType.Trailer).OrderBy(x => x.Registration).ToListAsync(ct);
