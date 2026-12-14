@@ -23,6 +23,23 @@
             <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchFitMap" title="Cela flota" aria-label="Prikaži celu flotu"><i data-lucide="maximize" aria-hidden="true"></i></button>
             <button type="button" class="pm-dispatch-map-control pm-map-control pm-btn pm-btn-secondary" id="dispatchPanelToggle" title="Sakrij ili prikaži panel" aria-label="Sakrij ili prikaži panel sa vozilima" aria-controls="dispatchPanel" aria-expanded="true"><i data-lucide="panel-right" aria-hidden="true"></i></button>
         </div>
+        @* Replay of the shown 12-h path (dispatch-index.js): opens with "Trag 12 h". *@
+        <div class="pm-dispatch-replay" id="dispatchReplay" role="group" aria-label="Reprodukcija vožnje" hidden>
+            <button type="button" class="pm-btn pm-btn-secondary pm-dispatch-replay-play" id="replayPlay" aria-label="Pusti vožnju" aria-pressed="false">
+                <svg class="pm-replay-icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+                <svg class="pm-replay-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+            </button>
+            <input type="range" id="replaySlider" class="pm-dispatch-replay-slider" min="0" max="1000" value="1000" aria-label="Vreme na tragu" />
+            <span class="pm-dispatch-replay-time" id="replayTime" aria-live="off">—</span>
+            <select id="replaySpeed" class="pm-input pm-dispatch-replay-speed" aria-label="Brzina reprodukcije">
+                <option value="60">60×</option>
+                <option value="300" selected>300×</option>
+                <option value="900">900×</option>
+            </select>
+            <button type="button" class="pm-btn pm-btn-secondary pm-dispatch-replay-close" id="replayClose" aria-label="Zatvori trag">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+        </div>
     </section>
 
     <aside class="pm-dispatch-panel" id="dispatchPanel" aria-label="Vozila, ture i upozorenja">

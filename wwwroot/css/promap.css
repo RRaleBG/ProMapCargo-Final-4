@@ -20859,6 +20859,77 @@ body > .pm-page {
   flex-direction: column;
 }
 
+/* Replay of the shown path (Pages/Dispatch/Index.cshtml, dispatch-index.js): bottom of the map. */
+.pm-dispatch-replay {
+  position: absolute;
+  z-index: 600;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(45, 212, 191, 0.16);
+  border-radius: 12px;
+  background: rgba(var(--pm-bg-deep-rgb), 0.92);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.pm-dispatch-replay[hidden] {
+  display: none;
+}
+
+.pm-dispatch-replay-play,
+.pm-dispatch-replay-close {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pm-dispatch-replay svg {
+  width: 18px;
+  height: 18px;
+}
+
+.pm-dispatch-replay-play .pm-replay-icon-pause,
+.pm-dispatch-replay-play.is-playing .pm-replay-icon-play {
+  display: none;
+}
+
+.pm-dispatch-replay-play.is-playing .pm-replay-icon-pause {
+  display: block;
+}
+
+.pm-dispatch-replay-slider {
+  flex: 1 1 auto;
+  min-width: 80px;
+  accent-color: #38bdf8;
+}
+
+.pm-dispatch-replay-time {
+  flex: 0 0 auto;
+  min-width: 104px;
+  color: var(--dispatch-text);
+  font-size: var(--pm-font-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pm-dispatch-replay-speed {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 40px;
+  padding: 0 8px;
+}
+
 .pm-page--dispatch .pm-dispatch-map-control svg {
   width: 18px;
   height: 18px;

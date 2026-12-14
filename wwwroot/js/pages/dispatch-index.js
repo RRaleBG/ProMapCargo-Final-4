@@ -30,6 +30,7 @@
         loading: null,
         kept: new Map(),
         reveal: false,
+        replay: null,
         motion: new Map(),
         animating: false,
         follow: false,
@@ -228,30 +229,149 @@
         state.map.setView(marker.getLatLng(), Math.max(state.map.getZoom(), 14), { animate: true });
     }
 
+    function dropTrack() {
+        state.track?.remove();
+        state.track = null;
+        state.trackFor = null;
+        state.trackLive = false;
+        closeReplay();
+    }
+
     async function toggleTrack() {
         if (!state.map || !state.selectedId) return;
         if (state.track && state.trackFor === state.selectedId) {
-            state.track.remove();
-            state.track = null;
-            state.trackFor = null;
-            state.trackLive = false;
+            dropTrack();
             return;
         }
         const vehicleId = state.selectedId;
         try {
             const response = await fetch(`/api/dispatch/vehicles/${encodeURIComponent(vehicleId)}/track?hours=${TRACK_HOURS}`, { headers: { Accept: "application/json" }, credentials: "same-origin" });
             if (!response.ok || vehicleId !== state.selectedId) return;
-            const points = (await response.json()).map(p => [p.lat, p.lon]);
-            state.track?.remove();
+            const fixes = await response.json();
+            const points = fixes.map(p => [p.lat, p.lon]);
+            dropTrack();
             state.track = points.length > 1 ? L.polyline(points, { color: "#38bdf8", weight: 4, opacity: 0.85, lineJoin: "round" }).addTo(state.map) : null;
             state.trackFor = state.track ? vehicleId : null;
             state.trackLive = false;
             if (state.track) state.follow = false;
-            if (state.track) state.map.fitBounds(state.track.getBounds(), { padding: [40, 40], maxZoom: 15 });
+            if (state.track) {
+                state.map.fitBounds(state.track.getBounds(), { padding: [40, 40], maxZoom: 15 });
+                openReplay(fixes);
+            }
             else window.ProMapCargo?.toast?.show({ title: "Trag", text: `Nema pozicija u poslednjih ${TRACK_HOURS} h.` }, "info");
         } catch (error) {
             console.warn("Trag nije učitan:", error);
         }
+    }
+
+    // ---- Replay of the shown path: a marker drives it again, with time, speed and stops ----
+    // The path's fixes carry time and speed (api/dispatch/vehicles/{id}/track). A stop is a
+    // stretch under 3 km/h of at least 5 minutes; it is marked on the path with its duration.
+
+    const STOP_KMH = 3;
+    const STOP_MIN_MS = 5 * 60000;
+    const timeFormat = new Intl.DateTimeFormat("sr-Latn-RS", { hour: "2-digit", minute: "2-digit" });
+
+    function findStops(fixes) {
+        const stops = [];
+        let start = null;
+        fixes.forEach((fix, index) => {
+            const still = (fix.speedKmh ?? 0) < STOP_KMH;
+            if (still && start === null) start = index;
+            if ((!still || index === fixes.length - 1) && start !== null) {
+                const end = still ? index : index - 1;
+                if (fixes[end].t - fixes[start].t >= STOP_MIN_MS) stops.push({ from: fixes[start], to: fixes[end] });
+                start = null;
+            }
+        });
+        return stops;
+    }
+
+    function openReplay(raw) {
+        const bar = $("dispatchReplay");
+        const fixes = raw.map(p => ({ lat: p.lat, lon: p.lon, speedKmh: p.speedKmh, t: Date.parse(p.timestamp) }))
+            .filter(p => Number.isFinite(p.t));
+        if (!bar || fixes.length < 2) return;
+        const layer = L.layerGroup().addTo(state.map);
+        findStops(fixes).forEach(stop => {
+            const minutes = Math.round((stop.to.t - stop.from.t) / 60000);
+            L.circleMarker([stop.from.lat, stop.from.lon], { radius: 7, color: "#04201b", weight: 2, fillColor: COLORS.stopped, fillOpacity: 0.95 })
+                .bindTooltip(`Stajanje ${timeFormat.format(stop.from.t)}–${timeFormat.format(stop.to.t)} (${minutes} min)`, { direction: "top" })
+                .addTo(layer);
+        });
+        const cursor = L.circleMarker([fixes[0].lat, fixes[0].lon], { radius: 8, color: "#ecfdf5", weight: 3, fillColor: "#38bdf8", fillOpacity: 1 }).addTo(layer);
+        state.replay = { fixes, layer, cursor, at: fixes[0].t, playing: false, last: 0 };
+        bar.hidden = false;
+        replayShow(fixes[fixes.length - 1].t);
+    }
+
+    function closeReplay() {
+        if (!state.replay) return;
+        state.replay.layer.remove();
+        state.replay = null;
+        const bar = $("dispatchReplay");
+        if (bar) bar.hidden = true;
+        setReplayPlaying(false);
+    }
+
+    // The point of the path at a moment: between the two fixes around it.
+    function replayShow(time) {
+        const replay = state.replay;
+        if (!replay) return;
+        const { fixes } = replay;
+        replay.at = Math.min(Math.max(time, fixes[0].t), fixes[fixes.length - 1].t);
+        let i = fixes.findIndex(f => f.t >= replay.at);
+        if (i <= 0) i = 1;
+        const a = fixes[i - 1];
+        const b = fixes[i];
+        const k = b.t === a.t ? 1 : (replay.at - a.t) / (b.t - a.t);
+        replay.cursor.setLatLng([a.lat + (b.lat - a.lat) * k, a.lon + (b.lon - a.lon) * k]);
+        const span = fixes[fixes.length - 1].t - fixes[0].t;
+        const slider = $("replaySlider");
+        if (slider) slider.value = String(Math.round(((replay.at - fixes[0].t) / span) * 1000));
+        const label = $("replayTime");
+        const speed = b.speedKmh ?? a.speedKmh;
+        if (label) label.textContent = `${timeFormat.format(replay.at)} · ${speed == null ? "—" : `${Math.round(speed)} km/h`}`;
+    }
+
+    function setReplayPlaying(playing) {
+        const button = $("replayPlay");
+        if (state.replay) state.replay.playing = playing;
+        if (button) {
+            button.setAttribute("aria-pressed", playing ? "true" : "false");
+            button.setAttribute("aria-label", playing ? "Pauza" : "Pusti vožnju");
+            button.classList.toggle("is-playing", playing);
+        }
+        if (playing && state.replay) {
+            const replay = state.replay;
+            if (replay.at >= replay.fixes[replay.fixes.length - 1].t) replay.at = replay.fixes[0].t;
+            replay.last = performance.now();
+            requestAnimationFrame(replayFrame);
+        }
+    }
+
+    function replayFrame(now) {
+        const replay = state.replay;
+        if (!replay?.playing) return;
+        const factor = Number($("replaySpeed")?.value || 300);
+        replayShow(replay.at + (now - replay.last) * factor);
+        replay.last = now;
+        if (replay.at >= replay.fixes[replay.fixes.length - 1].t) {
+            setReplayPlaying(false);
+            return;
+        }
+        requestAnimationFrame(replayFrame);
+    }
+
+    function bindReplay() {
+        $("replayPlay")?.addEventListener("click", () => setReplayPlaying(!state.replay?.playing));
+        $("replayClose")?.addEventListener("click", dropTrack);
+        $("replaySlider")?.addEventListener("input", event => {
+            const replay = state.replay;
+            if (!replay) return;
+            const { fixes } = replay;
+            replayShow(fixes[0].t + (Number(event.target.value) / 1000) * (fixes[fixes.length - 1].t - fixes[0].t));
+        });
     }
 
     // ---- Choice, filter ----
@@ -262,12 +382,7 @@
         const url = new URL(window.location.href);
         if (state.selectedId) url.searchParams.set("vehicle", state.selectedId); else url.searchParams.delete("vehicle");
         history.replaceState(null, "", url);
-        if (state.trackFor !== state.selectedId) {
-            state.track?.remove();
-            state.track = null;
-            state.trackFor = null;
-            state.trackLive = false;
-        }
+        if (state.trackFor !== state.selectedId) dropTrack();
         state.follow = !!state.selectedId;
         root.querySelectorAll("[data-vehicle].pm-dispatch-vehicle").forEach(item => item.classList.toggle("is-selected", item.dataset.vehicle === state.selectedId));
         // A vehicle chosen on the map must be seen in the list: show the panel and scroll to it.
@@ -355,6 +470,7 @@
         setPanelHidden(hidden && !state.selectedId);
         initMap();
         bindEvents();
+        bindReplay();
         renderMarkers();
         startLive();
         window.setInterval(() => {
