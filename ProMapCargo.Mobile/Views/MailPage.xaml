@@ -9,10 +9,11 @@
     x:Class="ProMapCargo.Mobile.Views.MailPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MailViewModel"
-    Title="Mail"
+    Title="{loc:T Text='Mail'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -32,7 +33,7 @@
                 Grid.Column="1"
                 Spacing="0"
                 VerticalOptions="Center">
-                <Label Style="{StaticResource PmPageTitleLabel}" Text="Mail" />
+                <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Mail'}" />
                 <HorizontalStackLayout IsVisible="{Binding HasAccounts}" Spacing="2">
                     <Label
                         LineBreakMode="TailTruncation"
@@ -74,7 +75,7 @@
                     <views:PlainEntry
                         Grid.Column="1"
                         HeightRequest="46"
-                        Placeholder="Pretraži mail"
+                        Placeholder="{loc:T Text='Pretraži mail'}"
                         ReturnCommand="{Binding SearchCommand}"
                         ReturnType="Search"
                         Style="{StaticResource PmEntry}"
@@ -303,7 +304,7 @@
             IsVisible="{Binding HasAccounts}"
             SemanticProperties.Description="Novi mail"
             Style="{StaticResource PmPrimaryButton}"
-            Text="Novi"
+            Text="{loc:T Text='Novi'}"
             VerticalOptions="End">
             <Button.Shadow>
                 <Shadow

@@ -8,11 +8,12 @@
     x:Class="ProMapCargo.Mobile.Views.MailComposePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns:m="clr-namespace:ProMapCargo.Mobile.Models"
     xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MailComposeViewModel"
-    Title="Mail"
+    Title="{loc:T Text='Mail'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -58,7 +59,7 @@
                 ImageSource="ic_send_on.svg"
                 IsEnabled="{Binding IsBusy, Converter={StaticResource InvertedBoolConverter}}"
                 Style="{StaticResource PmPrimaryButton}"
-                Text="Pošalji" />
+                Text="{loc:T Text='Pošalji'}" />
         </Grid>
 
         <ScrollView Grid.Row="1">
@@ -116,7 +117,7 @@
                     <views:PlainEntry
                         Grid.Column="1"
                         Keyboard="Email"
-                        Placeholder="adresa@primer.rs"
+                        Placeholder="{loc:T Text='adresa@primer.rs'}"
                         Style="{StaticResource PmEntry}"
                         Text="{Binding To}" />
                 </Grid>
@@ -141,7 +142,7 @@
                 <views:PlainEntry
                     Margin="18,0"
                     FontFamily="OpenSansSemibold"
-                    Placeholder="Naslov"
+                    Placeholder="{loc:T Text='Naslov'}"
                     Style="{StaticResource PmEntry}"
                     Text="{Binding Subject}" />
                 <BoxView Margin="18,0" Style="{StaticResource PmDivider}" />
@@ -154,7 +155,7 @@
                     FontSize="15"
                     Keyboard="Chat"
                     MinimumHeightRequest="220"
-                    Placeholder="Napišite poruku…"
+                    Placeholder="{loc:T Text='Napišite poruku…'}"
                     PlaceholderColor="{StaticResource TextTertiary}"
                     Text="{Binding Text}"
                     TextColor="{StaticResource TextPrimary}" />
@@ -215,7 +216,7 @@
                         <VerticalStackLayout Grid.Column="1" Spacing="4">
                             <Label
                                 FontSize="12"
-                                Text="Prethodni mail ide uz poruku"
+                                Text="{loc:T Text='Prethodni mail ide uz poruku'}"
                                 TextColor="{StaticResource TextTertiary}" />
                             <Label
                                 FontSize="13"
@@ -235,11 +236,11 @@
                     <VerticalStackLayout Spacing="0" VerticalOptions="Center">
                         <Label
                             FontSize="15"
-                            Text="ProMap šablon"
+                            Text="{loc:T Text='ProMap šablon'}"
                             TextColor="{StaticResource TextPrimary}" />
                         <Label
                             FontSize="12"
-                            Text="Zaglavlje i podaci firme oko teksta"
+                            Text="{loc:T Text='Zaglavlje i podaci firme oko teksta'}"
                             TextColor="{StaticResource TextTertiary}" />
                     </VerticalStackLayout>
                     <Switch

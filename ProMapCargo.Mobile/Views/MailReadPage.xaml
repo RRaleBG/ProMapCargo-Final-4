@@ -8,11 +8,12 @@
     x:Class="ProMapCargo.Mobile.Views.MailReadPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns:m="clr-namespace:ProMapCargo.Mobile.Models"
     xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:MailReadViewModel"
-    Title="Mail"
+    Title="{loc:T Text='Mail'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -32,7 +33,7 @@
                 SemanticProperties.Description="Arhiviraj"
                 Source="ic_archive.svg"
                 Style="{StaticResource PmToolbarIconButton}"
-                ToolTipProperties.Text="Arhiviraj" />
+                ToolTipProperties.Text="{loc:T Text='Arhiviraj'}" />
             <ImageButton
                 Grid.Column="3"
                 Clicked="OnUnreadClicked"
@@ -40,7 +41,7 @@
                 SemanticProperties.Description="Označi kao nepročitano"
                 Source="ic_mark_unread.svg"
                 Style="{StaticResource PmToolbarIconButton}"
-                ToolTipProperties.Text="Nepročitano" />
+                ToolTipProperties.Text="{loc:T Text='Nepročitano'}" />
             <ImageButton
                 Grid.Column="4"
                 Clicked="OnFlagClicked"
@@ -48,7 +49,7 @@
                 SemanticProperties.Description="{Binding FlagText}"
                 Source="{Binding FlagIcon}"
                 Style="{StaticResource PmToolbarIconButton}"
-                ToolTipProperties.Text="Označi zvezdicom" />
+                ToolTipProperties.Text="{loc:T Text='Označi zvezdicom'}" />
             <ImageButton
                 Grid.Column="5"
                 Clicked="OnDeleteClicked"
@@ -56,7 +57,7 @@
                 SemanticProperties.Description="Obriši"
                 Source="ic_trash.svg"
                 Style="{StaticResource PmToolbarIconButton}"
-                ToolTipProperties.Text="Obriši" />
+                ToolTipProperties.Text="{loc:T Text='Obriši'}" />
         </Grid>
 
         <!--  Header  -->
@@ -142,7 +143,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label
                         FontSize="13"
-                        Text="Slike pošiljaoca su skrivene."
+                        Text="{loc:T Text='Slike pošiljaoca su skrivene.'}"
                         TextColor="{StaticResource StatusWarning}"
                         VerticalOptions="Center" />
                     <Button
@@ -153,7 +154,7 @@
                         FontFamily="OpenSansSemibold"
                         FontSize="13"
                         HeightRequest="40"
-                        Text="Prikaži slike"
+                        Text="{loc:T Text='Prikaži slike'}"
                         TextColor="{StaticResource StatusWarning}" />
                 </Grid>
             </Border>
@@ -189,7 +190,7 @@
                 ImageSource="ic_reply.svg"
                 IsEnabled="{Binding HasMessage}"
                 Style="{StaticResource PmChipButton}"
-                Text="Odgovori" />
+                Text="{loc:T Text='Odgovori'}" />
             <Button
                 Grid.Column="1"
                 Clicked="OnReplyAllClicked"
@@ -198,7 +199,7 @@
                 ImageSource="ic_reply_all.svg"
                 IsEnabled="{Binding HasMessage}"
                 Style="{StaticResource PmChipButton}"
-                Text="Svima" />
+                Text="{loc:T Text='Svima'}" />
             <Button
                 Grid.Column="2"
                 Clicked="OnForwardClicked"
@@ -207,7 +208,7 @@
                 ImageSource="ic_forward.svg"
                 IsEnabled="{Binding HasMessage}"
                 Style="{StaticResource PmChipButton}"
-                Text="Prosledi" />
+                Text="{loc:T Text='Prosledi'}" />
         </Grid>
     </Grid>
 </ContentPage>

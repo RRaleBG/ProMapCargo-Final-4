@@ -2,12 +2,13 @@
 <ContentPage x:Class="ProMapCargo.Mobile.MainPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     BackgroundColor="#061C22" Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="Auto,*,Auto,Auto" Padding="0,24,0,20" RowSpacing="8">
         <VerticalStackLayout Grid.Row="0" Margin="28,8,28,0" Spacing="12">
             <Label Text="PROMAP / CARGO" TextColor="#B9F779" FontSize="11" CharacterSpacing="4" />
             <Label Text="Vaš put.&#10;Nova dimenzija." TextColor="#EFF8EE" FontSize="38" FontAttributes="Bold" LineHeight="1.05" />
-            <Label Text="Navigacija i flota za velike planove." TextColor="#9AB8BD" FontSize="13" />
+            <Label Text="{loc:T Text='Navigacija i flota za velike planove.'}" TextColor="#9AB8BD" FontSize="13" />
         </VerticalStackLayout>
         <Grid Grid.Row="1" MinimumHeightRequest="180">
             <Label Text="ProMap Cargo" TextColor="#B9F779" VerticalOptions="Center" HorizontalOptions="Center" FontSize="24" />
@@ -15,7 +16,7 @@
         </Grid>
         <VerticalStackLayout Grid.Row="2" Padding="28,0,28,12" Spacing="14">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <Label x:Name="StatusLabel" Text="Pokretanje aplikacije…" TextColor="#9AB8BD" FontSize="12" LineBreakMode="TailTruncation" />
+                <Label x:Name="StatusLabel" Text="{loc:T Text='Pokretanje aplikacije…'}" TextColor="#9AB8BD" FontSize="12" LineBreakMode="TailTruncation" />
                 <Label x:Name="PercentLabel" Grid.Column="1" Text="0%" TextColor="#B9F779" FontSize="12" FontAttributes="Bold" />
             </Grid>
             <Border HeightRequest="4" BackgroundColor="#24424A" StrokeThickness="0" StrokeShape="RoundRectangle 2">
