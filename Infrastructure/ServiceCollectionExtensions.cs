@@ -192,6 +192,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSendLimiter>();
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailReadService>();
         services.AddScoped<ProMapCargo.Api.Services.Mail.MailSendService>();
+        // Polish SENT: carrier supplements sent to PUESC from the order's trip (/sent).
+        services.AddSingleton<ProMapCargo.Api.Services.Sent.SentSecretProtector>();
+        services.AddHttpClient<ProMapCargo.Api.Services.Sent.PuescClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddSingleton<ProMapCargo.Api.Services.Sent.SentAutomationService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Sent.SentAutomationService>());
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

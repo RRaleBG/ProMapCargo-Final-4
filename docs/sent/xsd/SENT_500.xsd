@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema targetNamespace="http://www.mf.gov.pl/SENT/2017/12/08/SENT_500.xsd"
+	xmlns:ns1="http://www.mf.gov.pl/SENT/2017/12/08/SENT_500.xsd"
+	xmlns:tp="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd"
+	xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	elementFormDefault="qualified" attributeFormDefault="unqualified">
+
+	<xs:import schemaLocation="STypes.xsd" namespace="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd"></xs:import>
+
+	<xs:annotation>
+		<xs:appinfo>SENT</xs:appinfo>
+		<xs:documentation source="doc" xml:lang="pl">SENT500 - POTWIERDZENIE AKTUALIZACJI, ANULOWANIA, ZAMKNIĘCIA ZGŁOSZENIA PRZEWOZU ALBO INFORMACJA O PRZYCZYNACH ODRZUCENIA ZGŁOSZENIA</xs:documentation>
+		<xs:documentation source="doc" xml:lang="pl">Podstawa prawna: Ustawa z dnia 9 marca 2017r. o systemie monitorowania drogowego i kolejowego przewozu towarów (Dz. U. poz. 708, z późn. zm.)</xs:documentation>
+		<xs:documentation source="doc" xml:lang="en">SENT500 - CONFIRMATION OF THE UPDATE, CANCELLATION, CLOSING OF THE NOTIFICATION OF THE CARRIAGE OF GOODS OR INFORMATION ABOUT THE REASONS FOR THE REJECTION</xs:documentation>
+		<xs:documentation source="doc" xml:lang="en">Legal basis: Act of 9 March 2017 on the road and rail transport monitoring system (Journal of Laws, item 708, with subsequest amendments)</xs:documentation>
+	</xs:annotation>
+    <xs:element name="SENT_500">
+    	<xs:annotation>
+    		<xs:documentation source="doc" xml:lang="pl">Element główny komunikatu</xs:documentation>
+    		<xs:documentation source="doc" xml:lang="en">Main element of the message</xs:documentation>
+    	</xs:annotation>
+    	<xs:complexType>
+    		<xs:sequence>
+    			<xs:element name="SystemInfo" type="tp:SystemInfo" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Informacje systemowe</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">System information</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="SentNumber" type="tp:SentNumber"  minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Numer referencyjny zgłoszenia</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Carriage notification number</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="SourceDocumentInfo" type="tp:SourceDocumentInfo"  minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Dane komunikatu, którego dotyczy niniejsze potwierdzenie lub informacja</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Data of the message this confirmation or information refers to</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+    			<xs:element name="ListOfMessages" type="tp:ListOfMessages" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Lista z informacjami o operacji lub błędach w walidacji zgłoszenia</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">List of information on the operation or errors in notification validation</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="TypeOfNotification" type="tp:TypeOfNotification"  minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Typ komunikatu (0 - informacja o błedzie, 1 - informacja o poprawnym wykonaniu operacji)</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Type of notification (0 - information with errors, 1 - information about valid operation)</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="TypeOfRegistry" type="xs:string"  minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Rodzaj rejestru żródłowego - słownik PDR 1316</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Type of source registry - PDR glossary 1316</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="NumberInRegistry" type="xs:string"  minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Numer referencyjny zgłoszenia</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Carriage notification number</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+  			</xs:sequence>
+    	</xs:complexType>
+	</xs:element>
+</xs:schema>

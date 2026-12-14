@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema targetNamespace="http://www.mf.gov.pl/SENT/2017/12/08/SENT_311.xsd"
+	xmlns:ns1="http://www.mf.gov.pl/SENT/2017/12/08/SENT_311.xsd"
+	xmlns:tp="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd"
+	xmlns:xs="http://www.w3.org/2001/XMLSchema"
+	elementFormDefault="qualified" attributeFormDefault="unqualified">
+
+	<xs:import schemaLocation="STypes.xsd" namespace="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd"></xs:import>
+
+	<xs:annotation>
+		<xs:appinfo>SENT</xs:appinfo>
+		<xs:documentation source="doc" xml:lang="pl">SENT311 - PODGLĄD ZGŁOSZENIA PRZEWOZU TOWARU ROZPOCZYNAJĄCEGO I KOŃCZĄCEGO SIĘ POZA TERYTORIUM POLSKI - PRZEWOŹNIK (TRANSPORT DROGOWY I KOLEJOWY)</xs:documentation>
+		<xs:documentation source="doc" xml:lang="pl">Podstawa prawna: Art.7 ustawy z dnia 9 marca 2017r. o systemie monitorowania drogowego przewozu towarów</xs:documentation>
+		<xs:documentation source="doc" xml:lang="en">SENT311 - PREVIEW OF THE NOTIFICATION OF THE CARRIAGE OF GOODS STARTING AND ENDING OR ENDING OUTSIDE THE TERRITORY OF POLAND - THE CARRIER (ROAD AND RAILWAY TRANSPORT)</xs:documentation>
+		<xs:documentation source="doc" xml:lang="en">Legal basis: Article 7 of the Act of 9 march 2017 on the monitoring system of road transport of goods</xs:documentation>
+	</xs:annotation>
+    <xs:element name="SENT_311">
+    	<xs:annotation>
+    		<xs:documentation source="doc" xml:lang="pl">Element główny komunikatu</xs:documentation>
+    		<xs:documentation source="doc" xml:lang="en">Main element of the message</xs:documentation>
+    	</xs:annotation>
+    	<xs:complexType>
+    		<xs:sequence>    		
+ 				<xs:element name="InformationAboutControl" type="tp:InformationAboutControl"  minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Informacja o planowanej kontroli przewozu</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Information about planned carriage control</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+    			<xs:element name="SentNumber" type="tp:SentNumber" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Numer referencyjny zgłoszenia</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Carriage notification number</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="RegisteredSentInfo" type="tp:RegisteredInfo"  minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Dane informacyjne o zgłoszeniu</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Information data on the notification</xs:documentation>
+					</xs:annotation>
+				</xs:element>    		
+    			<xs:element name="Carrier" type="tp:Trader" minOccurs="1" maxOccurs="1">
+    				<xs:annotation>
+    					<xs:documentation source="doc" xml:lang="pl">Informacje o przewoźniku towaru</xs:documentation>
+    					<xs:documentation source="doc" xml:lang="en">Information on the carrier of goods</xs:documentation>
+    				</xs:annotation>
+    			</xs:element>		
+    			<xs:element name="GoodsSender" type="tp:TraderIDNull" minOccurs="1" maxOccurs="1">
+    				<xs:annotation>
+    					<xs:documentation source="doc" xml:lang="pl">Informacje o nadawcy towaru</xs:documentation>
+    					<xs:documentation source="doc" xml:lang="en">Information on the consignor</xs:documentation>
+    				</xs:annotation>
+    			</xs:element>
+    			<xs:element name="GoodsRecipient" type="tp:TraderIDNull" minOccurs="1" maxOccurs="1">
+    				<xs:annotation>
+    					<xs:documentation source="doc" xml:lang="pl">Informacje o odbiorcy towaru</xs:documentation>
+    					<xs:documentation source="doc" xml:lang="en">Information on the recipient</xs:documentation>
+    				</xs:annotation>
+    			</xs:element>
+    			<xs:element name="MeansOfTransport" type="tp:MeansOfTransport" minOccurs="1" maxOccurs="1">
+    				<xs:annotation>
+    					<xs:documentation source="doc" xml:lang="pl">Informacje o środku transportu</xs:documentation>
+    					<xs:documentation source="doc" xml:lang="en">Information on the means of transport</xs:documentation>
+    				</xs:annotation>
+    			</xs:element>
+				<xs:element name="GoodsInformation" type="tp:GoodsInformationAll" minOccurs="1" maxOccurs="unbounded">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Dane identyfikacyjne przewożonego towaru</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Identification data of carried goods</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="GoodsTransportDocuments" type="tp:GoodsTransportDocuments" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Dokumenty przewozowe towarzyszące przesyłce</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Transport documents accompanying the consignment</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="Transport" type="tp:TransportCarrier" minOccurs="1" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Informacje dotyczące przewozu towaru</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Information on the carriage of goods</xs:documentation>
+					</xs:annotation>		
+				</xs:element>
+				<xs:element name="Comments" type="tp:Comments" minOccurs="0" maxOccurs="1">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Informacje dodatkowe</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Additional information</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+				<xs:element name="OfficialInformation" type="tp:OfficialInformation" minOccurs="0" maxOccurs="unbounded">
+					<xs:annotation>
+						<xs:documentation source="doc" xml:lang="pl">Dodatkowe informacje lub komunikaty urzędowe</xs:documentation>
+						<xs:documentation source="doc" xml:lang="en">Additional information or official announcements</xs:documentation>
+					</xs:annotation>
+				</xs:element>
+  			</xs:sequence>
+    	</xs:complexType>
+	</xs:element>
+</xs:schema>

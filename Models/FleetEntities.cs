@@ -100,6 +100,9 @@ public sealed class Vehicle
     public List<string> PaymentCards { get; set; } = [];
     public string? Notes { get; set; }
     public Guid? TrailerId { get; set;}
+    // Polish SENT: number of the GPS locator registered in SENT-GEO (e.g. Z01-AB12CD-3) and a spare one.
+    public string? SentGeoLocatorNumber { get; set; }
+    public string? SentFailoverLocatorNumber { get; set; }
     public DateOnly? TechnicalInspectionExpiry { get; set; }
     public DateOnly? TirExpiry { get; set; }
     public DateOnly? EuroConfirmationExpiry { get; set; }

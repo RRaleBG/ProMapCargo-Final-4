@@ -46,6 +46,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
     public DbSet<MailFolder> MailFolders => Set<MailFolder>();
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();
+    public DbSet<SentSettings> SentSettings => Set<SentSettings>();
+    public DbSet<SentDeclaration> SentDeclarations => Set<SentDeclaration>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -237,6 +239,48 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.Subject).HasMaxLength(1000);
             e.Property(x => x.Snippet).HasMaxLength(300);
         });
+
+        // Polish SENT (2026-12-14): PUESC connection per company, one notification per order.
+        b.Entity<SentSettings>(e =>
+        {
+            e.HasKey(x => x.CompanyId);
+            e.Property(x => x.Username).HasMaxLength(200);
+            e.Property(x => x.Password).HasMaxLength(2048);
+            e.Property(x => x.CarrierName).HasMaxLength(512);
+            e.Property(x => x.IdentityType).HasMaxLength(10);
+            e.Property(x => x.IdentityNumber).HasMaxLength(40);
+            e.Property(x => x.Street).HasMaxLength(200);
+            e.Property(x => x.HouseNumber).HasMaxLength(20);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.PostalCode).HasMaxLength(20);
+            e.Property(x => x.Country).HasMaxLength(2);
+            e.Property(x => x.FailoverEmail).HasMaxLength(320);
+            e.Property(x => x.SignerFirstName).HasMaxLength(100);
+            e.Property(x => x.SignerLastName).HasMaxLength(100);
+        });
+        b.Entity<SentDeclaration>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CompanyId);
+            e.HasIndex(x => x.TransportOrderId);
+            e.HasIndex(x => new { x.CompanyId, x.SentNumber }).IsUnique();
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.SentNumber).HasMaxLength(18);
+            e.Property(x => x.CarrierKey).HasMaxLength(2048);
+            e.Property(x => x.DocumentType).HasMaxLength(20);
+            e.Property(x => x.DocumentNumber).HasMaxLength(70);
+            e.Property(x => x.BorderPlace).HasMaxLength(256);
+            e.Property(x => x.BorderRoad).HasMaxLength(10);
+            e.Property(x => x.DriverKey).HasMaxLength(20);
+            e.Property(x => x.StatusMessage).HasMaxLength(2000);
+            e.Property(x => x.SentDataHash).HasMaxLength(64);
+            e.Property(x => x.SysRef).HasMaxLength(100);
+            e.Property(x => x.LastResponseType).HasMaxLength(20);
+        });
+        b.Entity<Vehicle>().Property(x => x.SentGeoLocatorNumber).HasMaxLength(20);
+        b.Entity<Vehicle>().Property(x => x.SentFailoverLocatorNumber).HasMaxLength(20);
 
         ProMapCargoRelationships.Apply(b);
     }

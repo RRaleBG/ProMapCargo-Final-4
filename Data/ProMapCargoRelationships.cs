@@ -124,6 +124,11 @@ internal static class ProMapCargoRelationships
         b.Entity<MailFolder>().HasOne<MailAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<MailMessage>().HasOne<MailFolder>().WithMany().HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.Cascade);
 
+        // SENT: settings per company; a notification goes with its order.
+        Company<SentSettings>(b);
+        Company<SentDeclaration>(b);
+        b.Entity<SentDeclaration>().HasOne<TransportOrder>().WithMany().HasForeignKey(x => x.TransportOrderId).OnDelete(DeleteBehavior.Cascade);
+
         // The audit list is read newest first per company (it grows with every sign-in).
         b.Entity<AuditLog>().HasIndex(x => new { x.CompanyId, x.CreatedAt }).IsDescending(false, true);
     }
