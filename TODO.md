@@ -248,6 +248,27 @@ Checked with the probe on real packages: Beograd -> Inđija 45 -> 28 maneuvers, 
 - (2026-11-30) Full update started on the developer's go-ahead ("uradi sve i pokreni kompletan update"): `scripts/update-all.ps1` (fresh Geofabrik extracts, every package with guidance data, every map from Protomaps, server graph + OSRM, checks, publish). Log `logs/update-all-20261130-1416.log`.
 - A second app id `rs.promapcargo.mobile.debug` is installed on the SM-S928B and holds the GPS in the background (seen in the location log): uninstall it if not needed.
 
+### 16. Improvements (developer go-ahead 2026-12-14: all, languages Serbian + English only)
+Order: quick wins first, then the larger ones. Each item: commit, then a release (goes to the VPS).
+- [x] Live iTrack positions on Dispečing: already there (every stored tracking fix goes out as `vehiclePositionUpdated` from `GpsTelemetryService.StoreAsync`; the page glides to it since 1.2/43).
+- [ ] Trip replay on Dispečing / trip details: path with a time slider, speed, stops (from `vehicle_position_events`).
+- [ ] CO2 per trip / order / client (ISO 14083, fuel from iTrack samples, else km x consumption).
+- [ ] EU 561/2006 driving and rest time: remaining driving today/this week, warning before the limit, break proposal; next to EES 90/180.
+- [ ] Polish SENT automation (see below).
+- [ ] Multi-stop order optimisation for dispatch (on our router).
+- [ ] Toll and trip cost estimate from company-kept tables per country and vehicle class.
+- [ ] Driving style score (harsh braking/acceleration, speeding, idling) from iTrack and the phone.
+- [ ] Webhooks + public API for customers' TMS/ERP (order status, ETA, documents).
+- [ ] App in English as well as Serbian (`loc:T`); no other languages.
+- [ ] Needs the developer: FCM push (a Firebase project + google-services.json), receipt OCR on the phone (Google ML Kit, on device), Android Auto, e-CMR/eFTI (legal format and a platform), truck parking/fuel POIs (rebuild of the offline packages = road data, explicit go-ahead).
+- [ ] Reliability: off-site backup, strict CSP, CI when GitHub billing is fixed, OpenTelemetry.
+
+SENT (Poland), from the official PUESC specs (messages v. 20210118, DIRECT channel spec 2021):
+- Import into PL: the Polish recipient files SENT_200 and gets SENT number + carrier key (SENT_210); the carrier completes it with **SENT_202** (answer SENT_211 / SENT_500). Export from PL: sender SENT_100, carrier **SENT_102**. Transit (EU -> EU/third country through PL): the carrier files **SENT_300** itself (answer SENT_310 with the reference number, update SENT_301, cancel SENT_304).
+- Carrier data (`MeansOfTransport`): TruckOrTrainNumber, TrailerOrWagonNumber, PermitRoad, GeoLocatorNumber (registered locator: e-TOLL OBU / ZSL / SENT GEO app), FailoverGeoLocatorNumber (mobile), FailoverCarrierEmail, NotificationSMSPhone, DriverKey; `Transport`: StartTransportDate, EndTransportDate, EntranceToPoland (border crossing); `Carrier`: company data.
+- Channel: SOAP 1.1 + WS-Addressing, WS-Security UsernameToken (PasswordDigest) of the company's PUESC account; `AcceptDocument` on https://ws.puesc.gov.pl/seap_wsChannel_direct/DocumentHandlingPort (test: te-ws.puesc.gov.pl); answers via `GetDocuments` (https://ws.puesc.gov.pl/seap_wsChannel/DocumentHandlingPort).
+- Plan: SENT fields on the order (number, carrier key, goods monitored yes/no), GPS locator numbers on the vehicle, PUESC login per company (encrypted), automatic SENT_202/102 when a trip with SENT goods gets its vehicle/driver (update on change), SENT_300 for transit; status and errors on Dispečing and the trip, alert on SENT_500. Test against te-ws first (needs a PUESC test account). To confirm with PUESC: whether newer message versions replaced 20210118 (2026 clothing/footwear extension).
+
 ### The audit (before the fixes)
 
 Server: API build 0 errors / 0 warnings, 48/48 tests. Probe = throwaway console in `%TEMP%\promap-probe` over `wwwroot/offline-bundles` (read only).
