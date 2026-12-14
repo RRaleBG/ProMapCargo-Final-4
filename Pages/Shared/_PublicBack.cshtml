@@ -1,0 +1,9 @@
+@* "Nazad" on the public pages without the app's layout (/licenca, /privatnost): back to the page
+   the visitor came from on this site (sidebar, sign-in, landing), otherwise to the home page
+   (opened from a link elsewhere or in a new tab, where there is nothing of ours to go back to).
+   js/core/public-back.js does the going back. *@
+<a class="pm-btn pm-btn-secondary pm-public-back" href="/" data-public-back>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    <span>Nazad</span>
+</a>
+<script src="~/js/core/public-back.js" asp-append-version="true" defer></script>

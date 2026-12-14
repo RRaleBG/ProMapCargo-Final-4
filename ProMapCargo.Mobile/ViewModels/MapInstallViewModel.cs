@@ -71,7 +71,7 @@ public sealed class MapInstallViewModel : ViewModelBase
             IsPullRefreshing = false;
         });
         CancelDownloadCommand = new Command(() => downloadCts?.Cancel());
-        BackCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Dashboard));
+        BackCommand = new Command(async () => await AppNavigation.BackAsync());
     }
 
     public ObservableCollection<RegionPackage> Regions { get; } = new();

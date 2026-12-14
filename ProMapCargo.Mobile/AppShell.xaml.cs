@@ -95,7 +95,8 @@ public partial class AppShell : Shell
     }
 
     /// <summary>
-    /// Android "Nazad": a pushed page goes back, another tab or screen goes to the home
+    /// Android "Nazad": a pushed page goes back, Podešavanja and Offline mape return to the
+    /// screen they were opened from, another tab or screen goes to the home
     /// screen, and on the home screen the app only moves to the background, so navigation
     /// and the trip keep their state (the activity is not finished).
     /// </summary>
@@ -113,6 +114,13 @@ public partial class AppShell : Shell
         }
 
         var location = CurrentState?.Location.OriginalString ?? string.Empty;
+        // Podešavanja / Offline mape: back to the screen they were opened from, like their arrow.
+        if (AppNavigation.IsReturnScreen(location))
+        {
+            SafeUi.Run(() => AppNavigation.BackAsync());
+            return true;
+        }
+
         var onHome = location.EndsWith("dashboard-home", StringComparison.OrdinalIgnoreCase)
                      || location.Contains("login", StringComparison.OrdinalIgnoreCase);
         if (!onHome)

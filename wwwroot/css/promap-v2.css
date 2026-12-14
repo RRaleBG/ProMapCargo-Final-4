@@ -1301,6 +1301,8 @@ body { font-family: var(--pm-font-family); }
 .pm-license-line a { color: inherit; text-decoration: none; }
 .pm-license-line a:hover, .pm-license-line a:focus-visible { color: var(--pm-text, #eaf3f1); text-decoration: underline; }
 .pm-footer-inner .pm-license-line { padding: 0; text-align: left; }
+/* "Nazad" in the header of /licenca and /privatnost (Pages/Shared/_PublicBack.cshtml). */
+.pm-public-back { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
 .pm-license-text {
     white-space: pre-wrap;
     font-size: 0.8125rem;

@@ -47,7 +47,7 @@ public sealed class SettingsViewModel : ViewModelBase
         SaveServerBaseUrlCommand = new Command(async () => await SaveServerBaseUrlAsync());
         TestServerCommand = new Command(async () => await TestServerAsync(), () => !isTestingServer);
         ClearCacheCommand = new Command(ClearCache);
-        BackCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Dashboard));
+        BackCommand = new Command(async () => await AppNavigation.BackAsync());
         CheckUpdateCommand = new Command(async () => await updates.CheckAsync(userAsked: true));
 
         telemetry.StatusChanged += (_, _) => RaisePropertyChanged(nameof(LocationStatusText));
