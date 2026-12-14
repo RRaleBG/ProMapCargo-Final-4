@@ -69,6 +69,49 @@ public sealed class OsrmRoutingService(HttpClient http, IConfiguration config) :
         }
     }
 
+    public async Task<OsrmTable> TableAsync(IReadOnlyList<(double Lat, double Lon)> points, CancellationToken ct)
+    {
+        var baseUrl = config["Routing:OsrmBaseUrl"];
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            throw new InvalidOperationException("Routing:OsrmBaseUrl nije konfigurisan.");
+        }
+
+        var coordinates = string.Join(';', points.Select(p =>
+            $"{p.Lon.ToString(CultureInfo.InvariantCulture)},{p.Lat.ToString(CultureInfo.InvariantCulture)}"));
+        var url = $"{baseUrl.TrimEnd('/')}/table/v1/driving/{coordinates}?annotations=distance,duration";
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(PrimaryTimeout);
+        using var response = await http.GetAsync(url, cts.Token).ConfigureAwait(false);
+        var content = await response.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"OSRM HTTP {(int)response.StatusCode}: {content}");
+        }
+
+        using var json = JsonDocument.Parse(content);
+        var root = json.RootElement;
+        return new OsrmTable(
+            Matrix(root, "distances", points.Count),
+            Matrix(root, "durations", points.Count),
+            root.TryGetProperty("sources", out var sources)
+                ? sources.EnumerateArray().Select(s => s.TryGetProperty("distance", out var d) ? d.GetDouble() : 0).ToArray()
+                : new double[points.Count]);
+    }
+
+    private static double?[][] Matrix(JsonElement root, string name, int n)
+    {
+        if (!root.TryGetProperty(name, out var rows) || rows.ValueKind != JsonValueKind.Array)
+        {
+            return Enumerable.Range(0, n).Select(_ => new double?[n]).ToArray();
+        }
+
+        return rows.EnumerateArray()
+            .Select(row => row.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : (double?)null).ToArray())
+            .ToArray();
+    }
+
     private async Task<OsrmResponse> SendWithRetryAsync(string baseUrl, string routePath, CancellationToken ct)
     {
         try

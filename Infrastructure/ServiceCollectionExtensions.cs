@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Routing;
@@ -109,6 +109,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVehicleService, VehicleService>();
         services.AddScoped<IDriverService, DriverService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ProMapCargo.Api.Services.Transport.StopOrderService>();
         services.AddScoped<ProMapCargo.Api.Services.Customers.CustomerService>();
         services.AddScoped<ProMapCargo.Api.Services.Invoicing.InvoiceService>();
         services.AddScoped<TripCalculationService>();

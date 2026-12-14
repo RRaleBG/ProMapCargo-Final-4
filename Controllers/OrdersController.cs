@@ -1,12 +1,15 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure.Web;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services.Transport;
 
 namespace ProMapCargo.Api.Controllers;
 
 /// <summary>Transport orders with their stops (every order keeps its trip in step).</summary>
 [ApiController]
 [Route("api/business")]
-public sealed class OrdersController(IOrderService orders) : BusinessControllerBase
+public sealed class OrdersController(IOrderService orders, StopOrderService stopOrder) : BusinessControllerBase
 {
     [HttpGet("orders")]
     public async Task<ActionResult<List<TransportOrder>>> Orders(CancellationToken ct)
@@ -104,4 +107,11 @@ public sealed class OrdersController(IOrderService orders) : BusinessControllerB
     [HttpPut("orders/{orderId:guid}")]
     public Task<ActionResult> UpdateOrder(Guid orderId, [FromBody] CreateTransportOrderRequest request, CancellationToken ct)
         => Run(async () => Ok(await orders.UpdateOrderAsync(orderId, request, ct)));
+
+    /// <summary>Quickest order of the form's stops (loading, waypoints, unloading kept in that order); saves nothing.</summary>
+    [HttpPost("orders/stop-order")]
+    [RequirePermission("orders.manage", "dispatch.manage")]
+    [EnableRateLimiting("routing")]
+    public Task<ActionResult> StopOrder([FromBody] StopOrderRequest request, CancellationToken ct)
+        => Run(async () => Ok(await stopOrder.SuggestAsync(request, ct)));
 }
