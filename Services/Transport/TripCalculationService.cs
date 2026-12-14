@@ -111,6 +111,19 @@ public sealed class TripCalculationService(ProMapCargoDbContext context, ICurren
         var (consumption, source) = await ConsumptionAsync(companyId, request, ct);
         var (reportedCosts, pendingCosts, pendingCostId) = await ReportedCostsAsync(companyId, order, ct);
         var tolls = new Dictionary<string, decimal>(Tolls());
+
+        // The company's own rates (/settings/tolls) for the chosen vehicle's axles and emission
+        // class beat the settings; rates typed on the page beat both.
+        var vehicle = request.VehicleId is Guid vid
+            ? await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId && x.Id == vid)
+                .Select(x => new { x.Axles, x.EmissionClass }).SingleOrDefaultAsync(ct)
+            : null;
+        var companyRates = await db.TollRates.AsNoTracking().Where(x => x.CompanyId == companyId).ToListAsync(ct);
+        foreach (var (code, rate) in TollRates.ForVehicle(companyRates, vehicle?.Axles, vehicle?.EmissionClass))
+        {
+            tolls[code] = rate;
+        }
+
         foreach (var (code, rate) in request.TollPerKm ?? new Dictionary<string, decimal>())
         {
             if (rate >= 0) tolls[code.ToUpperInvariant()] = rate;

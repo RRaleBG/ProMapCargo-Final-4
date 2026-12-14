@@ -1,0 +1,90 @@
+@page "/settings/tolls"
+@model ProMapCargo.Api.Pages.Settings.TollsModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Putarine";
+    ViewData["Section"] = "Podešavanja · Putarine";
+    string Rate(decimal value) => value.ToString("0.000", CultureInfo.GetCultureInfo("sr-Latn-RS"));
+}
+
+<div class="pm-page pm-page--tolls">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">
+                Vaše stope putarine u EUR po kilometru puta u državi. „Kalkulacija ture“ uzima najtačniju stopu za izabrano vozilo:
+                stopa za njegove osovine i euro klasu, pa samo za osovine ili klasu, pa za sva vozila. Država bez vaše stope koristi procenu servera.
+            </p>
+        </div>
+        <div class="pm-header-actions">
+            <a href="/settings" class="pm-btn pm-btn-secondary"><i data-lucide="arrow-left" aria-hidden="true"></i> Podešavanja</a>
+            <a href="/orders/calculate" class="pm-btn pm-btn-secondary"><i data-lucide="calculator" aria-hidden="true"></i> Kalkulacija ture</a>
+        </div>
+    </header>
+
+    <section class="vehicle-card pm-panel" aria-labelledby="tollListTitle">
+        <div class="vehicle-card-header pm-panel-heading">
+            <div><div class="vehicle-card-eyebrow">STOPE FIRME</div><h2 id="tollListTitle">Putarine (@Model.Rates.Count)</h2></div>
+            <div class="vehicle-card-icon"><i data-lucide="coins" aria-hidden="true"></i></div>
+        </div>
+        @if (Model.Rates.Count == 0)
+        {
+            <p class="pm-help">Još nema vaših stopa; kalkulacija koristi procenu servera. Dodajte stopu ispod.</p>
+        }
+        else
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table">
+                    <thead>
+                        <tr><th>Država</th><th>Vozila</th><th>EUR/km</th><th>Procena servera</th><th>Napomena</th><th><span class="pm-sr-only">Akcije</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rate in Model.Rates)
+                        {
+                            <tr>
+                                <td><strong>@rate.CountryCode</strong></td>
+                                <td>@ProMapCargo.Api.Pages.Settings.TollsModel.Describe(rate)</td>
+                                <td>@Rate(rate.EurPerKm)</td>
+                                <td>@(Model.Defaults.TryGetValue(rate.CountryCode, out var estimate) ? Rate(estimate) : "—")</td>
+                                <td>@rate.Note</td>
+                                <td>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@rate.Id" data-confirm="Ukloniti stopu za @rate.CountryCode (@ProMapCargo.Api.Pages.Settings.TollsModel.Describe(rate))?">
+                                        <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Ukloni</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <form method="post" asp-page-handler="Save" novalidate>
+        <section class="vehicle-card pm-panel" aria-labelledby="tollAddTitle">
+            <div class="vehicle-card-header pm-panel-heading">
+                <div><div class="vehicle-card-eyebrow">NOVA ILI IZMENJENA</div><h2 id="tollAddTitle">Stopa putarine</h2></div>
+                <div class="vehicle-card-icon"><i data-lucide="plus" aria-hidden="true"></i></div>
+            </div>
+            <div asp-validation-summary="All" class="pm-text-danger" role="alert"></div>
+            <p class="pm-help">Ista država, osovine i euro klasa menjaju postojeću stopu. Prazne osovine ili klasa znače „sva vozila“.</p>
+            <div class="vehicle-form-grid">
+                <div class="vehicle-field"><label for="country">Država *</label><input id="country" asp-for="Input.CountryCode" maxlength="2" placeholder="HU" autocomplete="off" required /></div>
+                <div class="vehicle-field">
+                    <label for="axles">Osovine</label>
+                    <select id="axles" asp-for="Input.Axles">
+                        <option value="">Sva vozila</option>
+                        <option value="2">2 osovine</option>
+                        <option value="3">3 osovine</option>
+                        <option value="4">4 osovine</option>
+                        <option value="5">5 i više osovina</option>
+                    </select>
+                </div>
+                <div class="vehicle-field"><label for="emission">Euro klasa</label><input id="emission" asp-for="Input.EmissionClass" maxlength="20" placeholder="EURO 6 (prazno: sve)" autocomplete="off" /></div>
+                <div class="vehicle-field"><label for="rate">EUR po km *</label><input id="rate" asp-for="Input.EurPerKm" inputmode="decimal" maxlength="12" placeholder="0,150" autocomplete="off" required /></div>
+                <div class="vehicle-field vehicle-field-wide"><label for="note">Napomena</label><input id="note" asp-for="Input.Note" maxlength="500" placeholder="npr. HU-GO cenovnik 2026, J4 kategorija" /></div>
+            </div>
+            <div class="pm-page-actions"><button type="submit" class="pm-btn pm-btn-primary"><i data-lucide="save" aria-hidden="true"></i> Sačuvaj stopu</button></div>
+        </section>
+    </form>
+</div>

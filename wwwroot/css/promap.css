@@ -21577,3 +21577,71 @@ body > .pm-page {
   .pm-app-install-backdrop,
   .pm-app-install-dialog { transition: none; }
 }
+/* SENT (/sent): cards, status pills, locator table. The form fields use the vehicle-field look. */
+.pm-page--sent .pm-sent-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+
+.pm-page--sent .pm-sent-card > h2 {
+  margin: 0;
+  font-size: var(--pm-font-lg);
+}
+
+.pm-page--sent .pm-sent-hint {
+  margin: 0;
+  color: var(--pm-text-soft);
+  font-size: var(--pm-font-sm);
+  line-height: 1.5;
+}
+
+.pm-page--sent .pm-sent-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  padding: 0;
+}
+
+.pm-page--sent .pm-field > span:first-child {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--pm-text-soft);
+  font-size: var(--pm-font-xs);
+}
+
+.pm-page--sent .pm-sent-table td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--pm-text-dim);
+  font-size: var(--pm-font-2xs);
+}
+
+.pm-page--sent .pm-sent-table td.vehicle-field input {
+  min-width: 170px;
+}
+
+.pm-page--sent .pm-sent-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--pm-font-2xs);
+  font-weight: 600;
+  background: rgba(var(--pm-bg-deep-rgb), 0.66);
+  border: 1px solid var(--pm-border);
+}
+
+.pm-page--sent .pm-sent-status.is-ok { color: var(--pm-success); border-color: currentColor; }
+.pm-page--sent .pm-sent-status.is-error { color: var(--pm-danger); border-color: currentColor; }
+.pm-page--sent .pm-sent-status.is-warning { color: var(--pm-warning); border-color: currentColor; }
+.pm-page--sent .pm-sent-status.is-info { color: var(--pm-info, var(--pm-text-soft)); }
+
+.pm-page--sent .pm-sent-switches,
+.pm-page--sent .pm-sent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+
+.pm-page--sent .pm-sent-actions {
+  margin-top: 16px;
+}

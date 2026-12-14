@@ -48,6 +48,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();
     public DbSet<SentSettings> SentSettings => Set<SentSettings>();
     public DbSet<SentDeclaration> SentDeclarations => Set<SentDeclaration>();
+    public DbSet<TollRate> TollRates => Set<TollRate>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -238,6 +239,18 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.FromAddress).HasMaxLength(320);
             e.Property(x => x.Subject).HasMaxLength(1000);
             e.Property(x => x.Snippet).HasMaxLength(300);
+        });
+
+        // Company toll rates (2026-12-15): EUR/km per country, optionally per axles and emission class.
+        b.Entity<TollRate>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.EmissionClass).HasMaxLength(20);
+            e.Property(x => x.EurPerKm).HasPrecision(8, 4);
+            e.Property(x => x.Note).HasMaxLength(500);
+            e.HasIndex(x => new { x.CompanyId, x.CountryCode });
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Polish SENT (2026-12-14): PUESC connection per company, one notification per order.

@@ -2300,6 +2300,55 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("telematics_links", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.TollRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Axles")
+                        .HasColumnType("integer")
+                        .HasColumnName("axles");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<string>("EmissionClass")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("emission_class");
+
+                    b.Property<decimal>("EurPerKm")
+                        .HasPrecision(8, 4)
+                        .HasColumnType("numeric(8,4)")
+                        .HasColumnName("eur_per_km");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_toll_rates");
+
+                    b.HasIndex("CompanyId", "CountryCode")
+                        .HasDatabaseName("ix_toll_rates_company_id_country_code");
+
+                    b.ToTable("toll_rates", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.TrailerAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4106,6 +4155,16 @@ namespace ProMapCargo.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_telematics_links_companies_company_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TollRate", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_toll_rates_companies_company_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.TrailerAssignment", b =>
