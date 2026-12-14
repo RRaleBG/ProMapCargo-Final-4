@@ -70,6 +70,7 @@
     <None Remove="wwwroot\maps\**\*.pmtiles" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="App_Data\uploads\" />
     <Folder Include="wwwroot\icons\" />
     <Folder Include="wwwroot\uploads\profiles\" />
   </ItemGroup>

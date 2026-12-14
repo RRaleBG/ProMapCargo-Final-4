@@ -1,9 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ProMapCargo.Api.Infrastructure.Web;
-using ProMapCargo.Api.Services;
-using ProMapCargo.Api.Services.Administration;
 
 namespace ProMapCargo.Api.Controllers;
 

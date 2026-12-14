@@ -55,6 +55,7 @@ public sealed class SentAutomationService(
         try
         {
             using var scope = scopes.CreateScope();
+
             var db = scope.ServiceProvider.GetRequiredService<ProMapCargoDbContext>();
             var client = scope.ServiceProvider.GetRequiredService<PuescClient>();
 
@@ -63,6 +64,7 @@ public sealed class SentAutomationService(
                 .Where(d => d.Status != SentDeclarationStatus.Confirmed && d.Status != SentDeclarationStatus.Rejected
                     || d.UpdatedAt > DateTimeOffset.UtcNow.AddDays(-30))
                 .ToListAsync(ct);
+
             if (open.Count == 0)
             {
                 return;

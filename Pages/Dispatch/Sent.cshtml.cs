@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
-using ProMapCargo.Api.Services;
 using ProMapCargo.Api.Services.Sent;
 
 namespace ProMapCargo.Api.Pages.Dispatch;
@@ -50,7 +49,7 @@ public sealed class SentModel(
         [StringLength(60)] public string? City { get; set; }
         [StringLength(9)] public string? PostalCode { get; set; }
         [StringLength(2, MinimumLength = 2, ErrorMessage = "Država: dvoslovna oznaka (npr. RS).")] public string? Country { get; set; }
-        [EmailAddress(ErrorMessage = "Neispravna e-adresa.")] [StringLength(255)] public string? FailoverEmail { get; set; }
+        [EmailAddress(ErrorMessage = "Neispravna e-adresa.")][StringLength(255)] public string? FailoverEmail { get; set; }
         [StringLength(80)] public string? SignerFirstName { get; set; }
         [StringLength(80)] public string? SignerLastName { get; set; }
     }
@@ -151,9 +150,13 @@ public sealed class SentModel(
 
     public async Task<IActionResult> OnPostAddAsync(CancellationToken ct)
     {
-        if (current.CompanyId is not Guid companyId) return Forbid();
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
         ClearOther(nameof(Setup));
+
         var number = Input.SentNumber.Trim().ToUpperInvariant();
+
         if (ModelState.IsValid && !await db.TransportOrders.AnyAsync(o => o.Id == Input.OrderId && o.CompanyId == companyId, ct))
         {
             ModelState.AddModelError("Input.OrderId", "Nalog nije pronađen.");
@@ -198,19 +201,27 @@ public sealed class SentModel(
             Status = SentDeclarationStatus.Ready,
             StatusMessage = "Čeka slanje.",
         });
+
         await db.SaveChangesAsync(ct);
         await automation.RunOnceAsync(companyId, ct);
+
         TempData["Toast.Success"] = $"SENT {number} je dodat; status je u listi.";
+
         return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostLocatorAsync(Guid vehicleId, string? geo, string? failover, CancellationToken ct)
     {
-        if (current.CompanyId is not Guid companyId) return Forbid();
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
         var vehicle = await db.Vehicles.FirstOrDefaultAsync(v => v.Id == vehicleId && v.CompanyId == companyId, ct);
-        if (vehicle is null) return NotFound();
+        if (vehicle is null)
+            return NotFound();
+
         geo = Clean(geo)?.ToUpperInvariant();
         failover = Clean(failover)?.ToUpperInvariant();
+
         if (geo is not null && !SentXmlBuilder.IsGeoLocator(geo) || failover is not null && !SentXmlBuilder.IsFailoverLocator(failover))
         {
             TempData["Toast.Error"] = $"{vehicle.Registration}: broj lokatora nije u SENT obliku (npr. Z01-AB12CD-3).";
@@ -221,25 +232,35 @@ public sealed class SentModel(
         vehicle.SentFailoverLocatorNumber = failover;
         await db.SaveChangesAsync(ct);
         TempData["Toast.Success"] = $"{vehicle.Registration}: lokator je sačuvan.";
+
         return RedirectToPage(null, null, "lokatori");
     }
 
     public async Task<IActionResult> OnPostSendNowAsync(CancellationToken ct)
     {
-        if (current.CompanyId is not Guid companyId) return Forbid();
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
         await automation.RunOnceAsync(companyId, ct);
+
         TempData["Toast.Success"] = "SENT prijave su proverene; status je u listi.";
+
         return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(Guid id, CancellationToken ct)
     {
-        if (current.CompanyId is not Guid companyId) return Forbid();
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
         var d = await db.SentDeclarations.FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
-        if (d is null) return NotFound();
+        if (d is null)
+            return NotFound();
+
         db.SentDeclarations.Remove(d);
         await db.SaveChangesAsync(ct);
         TempData["Toast.Success"] = $"SENT {d.SentNumber} je uklonjen iz automatike (u PUESC-u ostaje kako je).";
+
         return RedirectToPage();
     }
 

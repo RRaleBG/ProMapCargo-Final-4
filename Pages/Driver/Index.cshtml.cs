@@ -27,8 +27,11 @@ public sealed class IndexModel(DriverPortalQueries portal, IDriverAppService dri
         }
 
         var data = await portal.PortalAsync(ct);
-        if (data is null) return Unauthorized();
+        if (data is null)
+            return Unauthorized();
+
         Portal = data.View;
+
         Problem = Portal is null ? "Nalog nije povezan sa profilom vozača. Administrator ga povezuje na strani Vozači." : null;
         return Page();
     }
