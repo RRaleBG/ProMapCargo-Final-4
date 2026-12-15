@@ -53,9 +53,33 @@
                 notify(message);
             }
         });
-        // Back after a dead connection: the count may have changed meanwhile.
-        connection.onreconnected(() => refresh());
-        connection.start().catch(() => {});
+        // Automatic reconnect handles an established connection, not a failed first start.
+        // Retry initial/terminal failures too; otherwise messages silently stop until reload.
+        let retryDelay = 2000;
+        let retryTimer = null;
+        const scheduleStart = () => {
+            if (retryTimer !== null) return;
+            retryTimer = window.setTimeout(async () => {
+                retryTimer = null;
+                if (connection.state !== signalR.HubConnectionState.Disconnected) return;
+                try {
+                    await connection.start();
+                    retryDelay = 2000;
+                } catch {
+                    retryDelay = Math.min(retryDelay * 2, 30000);
+                    scheduleStart();
+                }
+            }, retryDelay);
+        };
+        connection.onreconnected(async () => {
+            retryDelay = 2000;
+            await refresh();
+        });
+        connection.onclose(() => scheduleStart());
+        connection.start().catch(() => {
+            retryDelay = 2000;
+            scheduleStart();
+        });
     }
 
     // The Poruke page tells the total after it opens or reads a conversation.
