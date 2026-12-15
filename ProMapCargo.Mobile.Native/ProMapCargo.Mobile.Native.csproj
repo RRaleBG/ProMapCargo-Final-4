@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		The phone app with a native map (MapLibre Native) instead of the web page in a WebView.
+		Everything else IS ProMapCargo.Mobile: its files are compiled here from where they are,
+		so a change there is in both apps. Only ProMapCargo.Mobile/Maps is replaced by Maps/ here
+		(classes of the same name and members). Android only.
+	-->
+	<PropertyGroup>
+		<TargetFramework>net10.0-android</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>ProMapCargo.Mobile</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+		<App>$(MSBuildThisFileDirectory)..\ProMapCargo.Mobile\</App>
+		<Web>$(MSBuildThisFileDirectory)..\wwwroot\</Web>
+
+		<!-- Its own app on the phone, beside the released one (other id and name). -->
+		<ApplicationTitle>ProMap Native</ApplicationTitle>
+		<ApplicationId>rs.promapcargo.mobile.maplibre</ApplicationId>
+		<ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
+		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+		<RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
+
+		<!-- The server offers the WebView app's APK: this one must not install it as its own update. -->
+		<DefineConstants>$(DefineConstants);NATIVE_MAP</DefineConstants>
+
+		<AndroidManifest>Platforms\Android\AndroidManifest.xml</AndroidManifest>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<RunAOTCompilation>true</RunAOTCompilation>
+		<AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+	</PropertyGroup>
+
+	<!-- The shared app -->
+	<ItemGroup>
+		<Compile Include="$(App)**\*.cs" Exclude="$(App)bin\**;$(App)obj\**;$(App)Platforms\**;$(App)Maps\**" Link="App\%(RecursiveDir)%(Filename)%(Extension)" />
+		<Compile Include="$(App)Platforms\Android\**\*.cs" Link="App\Platforms\Android\%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiXaml Include="$(App)**\*.xaml" Exclude="$(App)bin\**;$(App)obj\**;$(App)Platforms\**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+		<AndroidResource Include="$(App)Platforms\Android\Resources\**\*.xml" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiIcon Include="$(App)Resources\AppIcon\appicon.svg" Color="#0B3B5C" />
+		<MauiSplashScreen Include="$(App)Resources\Splash\splash.svg" Color="#031712" BaseSize="456,456" />
+		<MauiImage Include="$(App)Resources\Images\*" />
+		<MauiFont Include="$(App)Resources\Fonts\*" />
+		<MauiAsset Include="$(App)Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiAsset Include="$(Web)welcome-scene.html" LogicalName="welcome-scene.html" />
+		<MauiAsset Include="$(Web)js\pages\cargo-scene.js" LogicalName="cargo-scene.js" />
+		<Compile Include="..\Infrastructure\Web\ProductLicense.cs" Link="App\Services\ProductLicense.cs" />
+		<ProjectReference Include="..\OfflineRouting\ProMapCargo.OfflineRouting.csproj" />
+	</ItemGroup>
+
+	<!-- The native map: fonts and icons made by Tools/native-map/build-assets.mjs, styles of the web map -->
+	<ItemGroup>
+		<MauiImage Include="Resources\Images\*" />
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- MapLibre asks for the @2x names on dense screens; one sheet serves both. -->
+		<MauiAsset Include="$(Web)styles\promap-dark3.json" LogicalName="map/promap-dark3.json" />
+		<MauiAsset Include="$(Web)styles\promap-day.json" LogicalName="map/promap-day.json" />
+		<MauiAsset Include="$(Web)data\truck-ban-countries.geojson" LogicalName="map/truck-ban-countries.geojson" />
+	</ItemGroup>
+
+	<!-- The packages of ProMapCargo.Mobile (keep the versions the same) and the map -->
+	<ItemGroup>
+		<!-- 5.0 is a pre-release; the stable 4.5 has no 32-bit library (Galaxy Tab A) and is 100 MB larger. -->
+		<PackageReference Include="MapLibreNative.Maui.Handlers" Version="5.0.0-pre.5" />
+		<PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.12" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.12" />
+		<PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.11.2.1" />
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
+		<PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.13.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.8.9.3" />
+		<PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.Runtime.Ktx" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModelSavedState" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModel.Ktx" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Ktx" Version="1.5.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.6.0.1" />
+	</ItemGroup>
+
+</Project>

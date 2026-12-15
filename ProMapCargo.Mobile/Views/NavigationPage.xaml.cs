@@ -15,7 +15,7 @@ public partial class MobileNavigationPage : ContentPage
     private readonly OfflineWebCache offlineWebCache;
     private bool pageActive;
     private int mapLoadAttempt;
-    private bool webViewReady;
+    private bool mapReady;
     // The address the map was loaded from (null until it loaded); kept across tab switches.
     private string? loadedMapUrl;
     private bool routePopupOpen;
@@ -46,7 +46,7 @@ public partial class MobileNavigationPage : ContentPage
 
         BindingContext = viewModel;
 
-        NavigationWebView.Navigated += OnWebViewNavigated;
+        NavigationMap.MapLoaded += OnMapLoaded;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.RouteVisualizationChanged += OnRouteVisualizationChanged;
 
@@ -72,20 +72,20 @@ public partial class MobileNavigationPage : ContentPage
         var keepMap = loadedMapUrl == NavigationUrl;
         if (keepMap)
         {
-            webViewReady = true;
+            mapReady = true;
             mapState.ForceRouteResend();
             LoadingOverlay.IsVisible = false;
         }
         else
         {
-            webViewReady = false;
+            mapReady = false;
             ShowMapLoading();
 
             // Several regional maps: serve the one covering the truck (or the planned route).
             var where = viewModel.CurrentLocation ?? viewModel.RouteStartPoint;
             offlineWebCache.PreferredPoint = where is null ? null : (where.Lat, where.Lon);
             offlineWebCache.InvalidateLocalMap();
-            NavigationWebView.Source = NavigationUrl;
+            NavigationMap.Load(NavigationUrl);
         }
 
         StartThenFillAnimation();
@@ -102,7 +102,7 @@ public partial class MobileNavigationPage : ContentPage
                 return;
             }
 
-            await PushStateToWebAsync(force: true);
+            await PushStateToMapAsync(force: true);
 
             // "Kuda idemo?" or a recent destination tapped on the home screen.
             // Keep the fresh request ahead of any stale saved route, so a newly assigned trip
@@ -140,7 +140,7 @@ public partial class MobileNavigationPage : ContentPage
     {
         this.AbortAnimation(ThenFillAnimationName);
         pageActive = false;
-        webViewReady = false;
+        mapReady = false;
 
         // A route being driven keeps its GPS (and with it rerouting and arrival) while the
         // driver looks at Poruke or the trip; only an idle navigation screen lets it go.
@@ -152,13 +152,13 @@ public partial class MobileNavigationPage : ContentPage
         base.OnDisappearing();
     }
 
-    private void OnWebViewNavigated(object? sender, WebNavigatedEventArgs e)
+    private void OnMapLoaded(object? sender, bool loaded)
     {
-        webViewReady = e.Result == WebNavigationResult.Success;
+        mapReady = loaded;
         mapState.ForceRouteResend();
-        loadedMapUrl = webViewReady ? NavigationUrl : null;
+        loadedMapUrl = mapReady ? NavigationUrl : null;
 
-        if (webViewReady)
+        if (mapReady)
         {
             // A route restored while the page was loading: its map may be another file.
             var end = viewModel.HasRoute ? viewModel.RouteDestinationPoint : null;
@@ -175,9 +175,9 @@ public partial class MobileNavigationPage : ContentPage
             _ = offlineWebCache.PrefetchGlyphsAsync();
             SafeUi.Run(async () =>
             {
-                await ApplyEmbeddedMobileLayoutTweaksAsync();
+                await NavigationMap.PrepareAsync();
                 await notifier.ShowSuccessAsync("Mapa za navigaciju je spremna.");
-                await PushStateToWebAsync(force: true);
+                await PushStateToMapAsync(force: true);
             });
             return;
         }
@@ -199,7 +199,7 @@ public partial class MobileNavigationPage : ContentPage
         var attempt = ++mapLoadAttempt;
         Dispatcher.DispatchDelayed(MapLoadTimeout, () =>
         {
-            if (pageActive && !webViewReady && attempt == mapLoadAttempt)
+            if (pageActive && !mapReady && attempt == mapLoadAttempt)
             {
                 ShowMapLoadError();
             }
@@ -223,11 +223,11 @@ public partial class MobileNavigationPage : ContentPage
 
     private void OnRetryMapClicked(object? sender, EventArgs e)
     {
-        webViewReady = false;
+        mapReady = false;
         loadedMapUrl = null;
         ShowMapLoading();
         // A new URL forces a real reload even when the address did not change.
-        NavigationWebView.Source = $"{NavigationUrl}&t={DateTime.UtcNow.Ticks}";
+        NavigationMap.Load($"{NavigationUrl}&t={DateTime.UtcNow.Ticks}");
     }
 
     private async void OnOpenServerSettingsClicked(object? sender, EventArgs e)
@@ -254,7 +254,7 @@ public partial class MobileNavigationPage : ContentPage
 
     private async Task RecenterAsync()
     {
-        if (!webViewReady)
+        if (!mapReady)
         {
             return;
         }
@@ -264,15 +264,13 @@ public partial class MobileNavigationPage : ContentPage
             return;
         }
 
-        await PushStateToWebAsync(force: true);
+        await PushStateToMapAsync(force: true);
 
         try
         {
-            var result = await NavigationWebView.EvaluateJavaScriptAsync("window.proMapMobile?.recenter?.() ?? false;");
-            if (!string.Equals(result, "true", StringComparison.OrdinalIgnoreCase) && viewModel.CurrentLocation is { } current)
+            if (!await NavigationMap.RecenterAsync() && viewModel.CurrentLocation is { } current)
             {
-                await NavigationWebView.EvaluateJavaScriptAsync(
-                    $"window.proMapMobile?.updateLocation?.({{ latitude: {current.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}, longitude: {current.Lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}, follow: true }}) ?? false;");
+                await NavigationMap.ShowLocationAsync(current.Lat, current.Lon);
             }
         }
         catch (Exception ex)
@@ -286,7 +284,7 @@ public partial class MobileNavigationPage : ContentPage
     private void OnFinishRouteClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
     {
         viewModel.ResetRoute();
-        await PushStateToWebAsync(force: true);
+        await PushStateToMapAsync(force: true);
     });
 
     // Route overview: "Kreni" hides the summary and follows the truck.
@@ -308,7 +306,7 @@ public partial class MobileNavigationPage : ContentPage
         }
 
         viewModel.ResetRoute();
-        await PushStateToWebAsync(force: true);
+        await PushStateToMapAsync(force: true);
     }
 
     private void OnRouteVisualizationChanged(object? sender, EventArgs e)
@@ -317,7 +315,7 @@ public partial class MobileNavigationPage : ContentPage
         // reload the map when that is another file than the one shown.
         var end = viewModel.HasRoute ? viewModel.RouteDestinationPoint : null;
         var start = viewModel.CurrentLocation ?? viewModel.RouteStartPoint;
-        if (webViewReady &&
+        if (mapReady &&
             offlineWebCache.SelectMapForRoute(start is null ? null : (start.Lat, start.Lon), end is null ? null : (end.Lat, end.Lon)))
         {
             OnRetryMapClicked(null, EventArgs.Empty);
@@ -326,7 +324,7 @@ public partial class MobileNavigationPage : ContentPage
 
         SafeUi.Run(async () =>
         {
-            await PushStateToWebAsync(force: true);
+            await PushStateToMapAsync(force: true);
             await WarnAboutBansOnRouteAsync(++banCheckVersion);
         });
     }
@@ -375,7 +373,7 @@ public partial class MobileNavigationPage : ContentPage
     private int banCheckVersion;
     private GeoPoint? lastMapCheckPoint;
 
-    // The map knows the ban calendar and the country borders (promap-truck-bans.js): ask it
+    // The map knows the ban calendar and the country borders: ask it
     // whether the new route reaches a country while a truck ban is in force there. The
     // calendar may still be loading right after the page opened, so ask a few times.
     private async Task WarnAboutBansOnRouteAsync(int version)
@@ -385,17 +383,14 @@ public partial class MobileNavigationPage : ContentPage
             string? text = null;
             try
             {
-                text = await NavigationWebView.EvaluateJavaScriptAsync(
-                    "(function(){var w=window.ProMapTruckBans&&window.ProMapTruckBans.routeWarning&&window.ProMapTruckBans.routeWarning();return w===null||w===undefined?'?':w;})()");
+                text = await NavigationMap.RouteBanWarningAsync();
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Ban check failed: {ex.Message}");
             }
 
-            // EvaluateJavaScriptAsync returns JS strings escaped (\n as "\\n").
-            text = text?.Replace("\\n", "\n").Trim('"');
-            if (text is not null && text != "?")
+            if (text is not null)
             {
                 if (text.Length > 0 && version == banCheckVersion)
                 {
@@ -422,7 +417,7 @@ public partial class MobileNavigationPage : ContentPage
             or nameof(NavigationViewModel.StatusText)
             or nameof(NavigationViewModel.ErrorMessage))
         {
-            _ = PushStateToWebAsync();
+            _ = PushStateToMapAsync();
         }
 
         // GPS or the route arrived after the page opened: if another installed region covers
@@ -430,7 +425,7 @@ public partial class MobileNavigationPage : ContentPage
         // Checked again only after about a kilometre: the lookup reads the manifest and every
         // map file's header, and ran on the UI thread with every GPS fix.
         if (e.PropertyName is nameof(NavigationViewModel.CurrentLocation) or nameof(NavigationViewModel.RouteStartPoint) &&
-            webViewReady &&
+            mapReady &&
             (viewModel.CurrentLocation ?? viewModel.RouteStartPoint) is { } where &&
             (lastMapCheckPoint is null || Location.CalculateDistance(lastMapCheckPoint.Lat, lastMapCheckPoint.Lon, where.Lat, where.Lon, DistanceUnits.Kilometers) > 1))
         {
@@ -447,21 +442,19 @@ public partial class MobileNavigationPage : ContentPage
         }
 
         // Route overview: the whole route from above; closing it follows the truck again.
-        if (e.PropertyName == nameof(NavigationViewModel.IsRouteOverviewVisible) && webViewReady)
+        if (e.PropertyName == nameof(NavigationViewModel.IsRouteOverviewVisible) && mapReady)
         {
             SafeUi.Run(async () =>
             {
-                await PushStateToWebAsync(force: true);
-                await NavigationWebView.EvaluateJavaScriptAsync(viewModel.IsRouteOverviewVisible
-                    ? "window.proMapMobile?.overview?.() ?? false;"
-                    : "window.proMapMobile?.recenter?.() ?? false;");
+                await PushStateToMapAsync(force: true);
+                await (viewModel.IsRouteOverviewVisible ? NavigationMap.ShowOverviewAsync() : NavigationMap.RecenterAsync());
             });
         }
     }
 
-    private async Task PushStateToWebAsync(bool force = false)
+    private async Task PushStateToMapAsync(bool force = false)
     {
-        if (!pageActive || !webViewReady)
+        if (!pageActive || !mapReady)
         {
             return;
         }
@@ -475,10 +468,7 @@ public partial class MobileNavigationPage : ContentPage
         {
             try
             {
-                var result = await NavigationWebView.EvaluateJavaScriptAsync(
-                    $"window.proMapMobile?.applyState?.({update.Json}) ?? false;");
-
-                if (string.Equals(result, "true", StringComparison.OrdinalIgnoreCase))
+                if (await NavigationMap.ApplyStateAsync(update))
                 {
                     mapState.Delivered(update);
                     return;
@@ -565,22 +555,4 @@ public partial class MobileNavigationPage : ContentPage
         }
     }
 
-    private async Task ApplyEmbeddedMobileLayoutTweaksAsync()
-    {
-        if (!webViewReady)
-        {
-            return;
-        }
-
-        const string cleanupScript = "(function(){try{var selectors=['.route-planner','.route-input','.route-form','.route-card','.route-panel','.mobile-route-panel','.pm-route-panel','.panel-bottom','.navigation-bottom','.planner-card','.planner-panel'];selectors.forEach(function(sel){document.querySelectorAll(sel).forEach(function(el){if(el){el.style.display='none';el.style.visibility='hidden';el.style.opacity='0';el.style.pointerEvents='none';}});});var mapHosts=['#map','.map-container','.leaflet-container','.navigation-map'];mapHosts.forEach(function(sel){document.querySelectorAll(sel).forEach(function(el){if(el){el.style.bottom='0';el.style.height='100%';}});});return true;}catch(e){return false;}})();";
-
-        try
-        {
-            await NavigationWebView.EvaluateJavaScriptAsync(cleanupScript);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Mobile embedded layout tweak failed: {ex.Message}");
-        }
-    }
 }

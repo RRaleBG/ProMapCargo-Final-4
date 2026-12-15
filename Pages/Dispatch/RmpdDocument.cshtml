@@ -24,8 +24,8 @@
 <body>
     <nav class="bar" lang="sr-Latn">
         <a asp-page="/Dispatch/Rmpd" asp-route-id="@Model.Id">Nazad na prijavu</a>
-        <button type="button" data-print>Sačuvaj kao PDF</button>
-        <span>U prozoru za štampu izaberite „Sačuvaj kao PDF”.</span>
+        <a class="primary" asp-page-handler="File" asp-route-id="@Model.Id">Preuzmi PDF</a>
+        <button type="button" data-print>Štampaj</button>
     </nav>
 
     <main class="sheet">

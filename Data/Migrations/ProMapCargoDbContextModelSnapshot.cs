@@ -3071,6 +3071,11 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("bank_account");
 
+                    b.Property<string>("CarrierKey")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("carrier_key");
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")

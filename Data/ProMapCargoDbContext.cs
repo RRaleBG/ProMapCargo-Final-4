@@ -81,6 +81,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
             e.Property(x => x.InvoiceNote).HasMaxLength(1000);
             e.Property(x => x.SignerFirstName).HasMaxLength(100);
             e.Property(x => x.SignerLastName).HasMaxLength(100);
+            e.Property(x => x.CarrierKey).HasMaxLength(2048);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<ApplicationUser>().HasIndex(x => x.CompanyId);

@@ -9,7 +9,7 @@ using ProMapCargo.Api.Services.Sent;
 
 namespace ProMapCargo.Api.Pages.Dispatch;
 
-/// <summary>/sent/rmpd/{id}/pdf: the RMPD confirmation on one sheet, as PUESC prints it.</summary>
+/// <summary>/sent/rmpd/{id}/pdf: the RMPD confirmation on one sheet, as PUESC prints it; ?handler=File is the PDF itself.</summary>
 [Authorize(Policy = "dispatch.manage")]
 public sealed class RmpdDocumentModel(ProMapCargoDbContext db, ICurrentUserContext current, SentSecretProtector secrets) : PageModel
 {
@@ -19,7 +19,13 @@ public sealed class RmpdDocumentModel(ProMapCargoDbContext db, ICurrentUserConte
     /// <summary>The browser offers the title as the name of the PDF.</summary>
     public string FileName => string.Join(' ', new[] { Document.TruckNumber, Document.StartDate, Document.Number }.Where(x => !string.IsNullOrEmpty(x)));
 
-    public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct)
+    public async Task<IActionResult> OnGetAsync(Guid id, CancellationToken ct) => await LoadAsync(id, ct) ?? Page();
+
+    public async Task<IActionResult> OnGetFileAsync(Guid id, CancellationToken ct)
+        => await LoadAsync(id, ct) ?? File(RmpdPdf.Render(Document), "application/pdf", FileName + ".pdf");
+
+    /// <summary>Fills <see cref="Document"/>; a result instead when there is nothing to show.</summary>
+    private async Task<IActionResult?> LoadAsync(Guid id, CancellationToken ct)
     {
         if (current.CompanyId is not Guid companyId) return Forbid();
         var d = await db.RmpdDeclarations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.CompanyId == companyId, ct);
@@ -35,7 +41,7 @@ public sealed class RmpdDocumentModel(ProMapCargoDbContext db, ICurrentUserConte
         if (secrets.Reveal(d.ConfirmationXml) is { } xml)
         {
             Document = RmpdDocument.FromAnswer(XDocument.Parse(xml), key);
-            return Page();
+            return null;
         }
 
         var trip = (await RmpdAutomationService.LatestTripsAsync(db, [d.TransportOrderId], ct)).GetValueOrDefault(d.TransportOrderId);
@@ -45,6 +51,6 @@ public sealed class RmpdDocumentModel(ProMapCargoDbContext db, ICurrentUserConte
         var settings = await db.SentSettings.AsNoTracking().FirstOrDefaultAsync(s => s.CompanyId == companyId, ct);
         var permit = d.PermitId is { } p ? await db.TransportPermits.AsNoTracking().FirstOrDefaultAsync(x => x.Id == p && x.CompanyId == companyId, ct) : null;
         Document = RmpdDocument.FromData(d, key, settings, trip, truck, trailer, permit);
-        return Page();
+        return null;
     }
 }

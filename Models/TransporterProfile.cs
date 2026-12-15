@@ -19,6 +19,11 @@ public sealed class TransporterProfile
     public string? InvoiceNote { get; set; }
     public string SignerFirstName { get; set; } = "Saša";
     public string SignerLastName { get; set; } = "Smiljanić";
+    /// <summary>
+    /// Not used: PUESC gives a new carrier key (KD-…) with every notification, so a key belongs to
+    /// its RmpdDeclaration / SentDeclaration and must never be copied to another one.
+    /// </summary>
+    public string? CarrierKey { get; set; }
     public bool IsInvoiceIssuer { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

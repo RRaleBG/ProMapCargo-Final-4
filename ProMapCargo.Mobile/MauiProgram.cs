@@ -1,3 +1,8 @@
+#if DEBUG
+// AddDebug below exists only in Debug: outside the #if a Release "remove unused usings"
+// deletes this line and the Debug build breaks.
+using Microsoft.Extensions.Logging;
+#endif
 using Microsoft.Extensions.Options;
 using ProMapCargo.Mobile.Models;
 using ProMapCargo.Mobile.Services;
@@ -29,6 +34,7 @@ public static class MauiProgram
             })
             .ConfigureMauiHandlers(handlers =>
             {
+                Maps.NavigationMapView.AddHandlers(handlers);
 #if ANDROID
                 // Number badge on the Poruke tab (TabBadges).
                 handlers.AddHandler(typeof(Shell), typeof(BadgeShellRenderer));

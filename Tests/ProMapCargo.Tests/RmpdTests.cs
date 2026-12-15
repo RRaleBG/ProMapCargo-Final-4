@@ -280,6 +280,43 @@ public class RmpdTests
         Assert.Equal(("Mokiny 22", "PZ047BV", "DK19"), (document.Start!.Address, document.TruckNumber, document.Exit!.Road));
     }
 
+    [Fact]
+    public void Confirmation_becomes_a_one_page_pdf_file()
+    {
+        var pdf = RmpdPdf.Render(RmpdDocument.FromAnswer(Confirmation(), null));
+        using var document = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(pdf), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        Assert.Equal(1, document.PageCount);
+        Assert.Equal("RMPD20260930002004", document.Info.Title);
+        if (Environment.GetEnvironmentVariable("RMPD_PDF_OUT") is { Length: > 0 } path)
+        {
+            File.WriteAllBytes(path, pdf);
+        }
+    }
+
+    /// <summary>The whole way from RMPD's stored answer to the downloaded file, only for the notification's own company.</summary>
+    [Fact]
+    public async Task Pdf_is_downloaded_from_the_stored_confirmation()
+    {
+        var company = Guid.NewGuid();
+        var secrets = new SentSecretProtector(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        await using var db = MailTestDb.Create();
+        var d = new RmpdDeclaration
+        {
+            Id = Guid.NewGuid(), CompanyId = company, TransportOrderId = Guid.NewGuid(), RmpdNumber = "RMPD20260930002004",
+            ConfirmationXml = secrets.Protect(Confirmation().ToString(SaveOptions.DisableFormatting)),
+        };
+        db.RmpdDeclarations.Add(d);
+        await db.SaveChangesAsync();
+
+        var own = new Api.Pages.Dispatch.RmpdDocumentModel(db, new FakeCurrentUser(Guid.NewGuid(), company), secrets);
+        var file = Assert.IsType<Microsoft.AspNetCore.Mvc.FileContentResult>(await own.OnGetFileAsync(d.Id, default));
+        Assert.Equal(("application/pdf", "PZ047BV 2026-09-30 RMPD20260930002004.pdf"), (file.ContentType, file.FileDownloadName));
+        Assert.Equal("%PDF"u8.ToArray(), file.FileContents[..4]);
+
+        var other = new Api.Pages.Dispatch.RmpdDocumentModel(db, new FakeCurrentUser(Guid.NewGuid(), Guid.NewGuid()), secrets);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(await other.OnGetFileAsync(d.Id, default));
+    }
+
     private static void AssertValid(XDocument doc)
     {
         var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };

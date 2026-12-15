@@ -2,15 +2,16 @@
 <!--
   Flota uživo (dispatch): the company's vehicles on the navigation map with the list under it,
   refreshed every 15 s. A vehicle chosen in the list opens downwards (every tracking value,
-  its trip, call the driver) and the map goes to it. The map is the same web page as
+  its trip, call the driver) and the map goes to it. The map is the same as in
   navigation (offline maps work); the vehicles come from api/dispatch/vehicles with the app's
-  sign-in and are handed to window.ProMapFleet.
+  sign-in and are handed to the map (Maps/FleetMapView).
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.FleetMapPage"
     xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:maps="clr-namespace:ProMapCargo.Mobile.Maps"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     Title="{loc:T Text='Flota uživo'}"
     BackgroundColor="{StaticResource SurfaceBase}"
@@ -39,8 +40,8 @@
             </VerticalStackLayout>
         </Grid>
 
-        <WebView
-            x:Name="FleetWebView"
+        <maps:FleetMapView
+            x:Name="FleetMap"
             Grid.Row="1"
             BackgroundColor="{StaticResource SurfaceBase}"
             HorizontalOptions="Fill"
