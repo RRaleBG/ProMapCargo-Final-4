@@ -61,7 +61,7 @@
             panel.innerHTML = await response.text();
             remember();
             // Under 1200 px the panel is below the list.
-            if (window.matchMedia("(max-width: 1200px)").matches) panel.closest(".pm-alerts-card").scrollIntoView({ behavior: "smooth", block: "start" });
+            if (window.matchMedia("(max-width: 1200px)").matches) panel.closest(".pm-alerts-card").scrollIntoView({ block: "start" });
         } catch (error) {
             if (error.name === "AbortError") return;
             mark(chosen());

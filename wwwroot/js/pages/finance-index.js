@@ -101,7 +101,7 @@
             window.jQuery("#financeCategoryFilter").val("").trigger("change");
             window.jQuery("#financeStatusFilter").val("Pending").trigger("change");
             window.jQuery("#financeSearch").val(pending.dataset.searchFor).trigger("input");
-            $("financeTransactionTable").scrollIntoView({ behavior: "smooth", block: "start" });
+            $("financeTransactionTable").scrollIntoView({ block: "start" });
             return;
         }
 

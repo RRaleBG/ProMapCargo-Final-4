@@ -99,7 +99,7 @@
   }
 
   .pm-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm font-medium text-pm-text transition-colors duration-150 ease-out hover:bg-[color:var(--pm-surface-hover)];
+    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm font-medium text-pm-text hover:bg-[color:var(--pm-surface-hover)];
   }
 
   .pm-btn-primary,
@@ -185,7 +185,7 @@
   }
 
   .pm-filter-btn {
-    @apply inline-flex items-center gap-1 rounded-full border border-pm-border bg-pm-surface/70 px-3 py-1.5 text-xs font-semibold text-pm-text transition-colors duration-150 hover:bg-[color:var(--pm-surface-hover)];
+    @apply inline-flex items-center gap-1 rounded-full border border-pm-border bg-pm-surface/70 px-3 py-1.5 text-xs font-semibold text-pm-text hover:bg-[color:var(--pm-surface-hover)];
   }
 
   .pm-filter-btn.active,
@@ -226,6 +226,6 @@
   }
 
   .pm-map-control {
-    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-100 transition-colors duration-150 hover:bg-cyan-500/25;
+    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-500/25;
   }
 }

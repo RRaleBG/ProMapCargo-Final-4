@@ -51,7 +51,7 @@
             if (!response.ok) throw new Error(`Detalji vozila nisu učitani (${response.status}).`);
             panel.innerHTML = await response.text();
             remember();
-            if (window.matchMedia("(max-width: 1100px)").matches) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (window.matchMedia("(max-width: 1100px)").matches) panel.scrollIntoView({ block: "start" });
         } catch (error) {
             if (error.name !== "AbortError") toast?.show({ title: "Usklađenost", text: error.message }, "warning");
         } finally {

@@ -5006,7 +5006,6 @@ window.ProMap = window.ProMap || {};
 
             if (warnings && !warnings.hidden) {
                 warnings.scrollIntoView({
-                    behavior: "smooth",
                     block: "nearest",
                 });
             } else {

@@ -6,7 +6,8 @@
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    // No motion in the app (only the KPI cards move): the scene is drawn once, as with reduced motion.
+    const motion = { matches: true, addEventListener() {} };
     let width = 1, height = 1, frame = 0, visible = true, paused = false, elapsed = 0, last = 0;
     let pointerX = 0, pointerY = 0, yaw = -0.56, pitch = 0.62, scale = 1;
     let faces = [];

@@ -16,38 +16,37 @@
 .pm-home-experience .pm-eyebrow{background:none;border:0;padding:0;color:var(--home-lime);font-size:11px;letter-spacing:2px;text-transform:uppercase;box-shadow:none}
 .pm-home-experience .pm-eyebrow-dot{background:var(--home-lime);box-shadow:0 0 16px #b9f77966}
 .pm-home-experience .pm-hero-title{font-size:clamp(48px,5.6vw,88px);line-height:1.02;font-weight:650;letter-spacing:-.065em;margin-top:26px;perspective:1000px}
-.pm-home-experience .pm-hero-title-line{animation:homeTitle 1s both;transform-origin:50% 100%}
-.pm-home-experience .pm-hero-title-line:nth-child(2){animation-delay:.12s}
-.pm-home-experience .pm-hero-title-line:nth-child(3){font-size:.46em;letter-spacing:-.035em;font-weight:450;margin-top:22px;color:#afc9c9;animation-delay:.24s}
+.pm-home-experience .pm-hero-title-line{transform-origin:50% 100%}
+.pm-home-experience .pm-hero-title-line:nth-child(3){font-size:.46em;letter-spacing:-.035em;font-weight:450;margin-top:22px;color:#afc9c9}
 .pm-home-experience .pm-hero-title-accent{background:none;color:var(--home-lime);-webkit-text-fill-color:var(--home-lime);white-space:normal}
 .pm-home-experience .pm-hero-description{max-width:470px;color:var(--home-muted);font-size:16px;line-height:1.85;margin-top:28px}
 .pm-home-experience .pm-hero-actions{margin-top:32px;gap:12px}
-.pm-home-experience .pm-hero-btn{border-radius:12px;min-height:54px;font-size:13px;transition:transform .25s,background .25s,box-shadow .25s}
+.pm-home-experience .pm-hero-btn{border-radius:12px;min-height:54px;font-size:13px}
 .pm-home-experience .pm-hero-btn-primary{background:var(--home-lime);color:#102b26;border-color:var(--home-lime);box-shadow:0 8px 0 #719b49,0 22px 32px #0003}
-.pm-home-experience .pm-hero-btn-primary:hover{transform:translateY(-3px);background:#caff8f;box-shadow:0 11px 0 #719b49,0 25px 32px #0004}
+.pm-home-experience .pm-hero-btn-primary:hover{background:#caff8f;box-shadow:0 11px 0 #719b49,0 25px 32px #0004}
 .pm-home-experience .pm-hero-btn-secondary{border-color:#426169;background:#102b33;color:#d6e8e5}
 .pm-home-experience .pm-hero-proof{margin-top:38px;gap:18px;flex-wrap:wrap;color:#9ab8bd;font-size:11px}
 .pm-home-experience .pm-proof-icon{color:var(--home-lime)}
-.pm-home-experience .pm-hero-visual.pm-world{display:block;position:relative;width:100%;height:570px;min-height:0;perspective:none;transform:none;animation:homeSceneEnter 1.2s both;overflow:visible}
+.pm-home-experience .pm-hero-visual.pm-world{display:block;position:relative;width:100%;height:570px;min-height:0;perspective:none;transform:none;overflow:visible}
 .pm-world canvas{display:block;width:112%;height:100%;margin-left:-6%;position:relative}
 .pm-world-heading,.pm-world-caption{position:absolute;left:8%;right:2%;display:flex;align-items:center;justify-content:space-between;gap:16px;z-index:1;font-size:9px;letter-spacing:1.8px;color:#89a9ad}
 .pm-world-heading{top:14px;border-top:1px solid #42616966;padding-top:18px}
 .pm-world-dot{color:var(--home-lime)}
 .pm-world-caption{bottom:10px;letter-spacing:.3px;font-size:11px}
 .pm-world-caption button{border:1px solid #426169;background:#102b33;color:#c6dcda;padding:9px 12px;min-height:44px;border-radius:8px;font:inherit;cursor:pointer}
-.pm-world-tag{position:absolute;right:3%;bottom:86px;display:grid;gap:7px;padding:17px 22px;background:#12323be8;border:1px solid #52727466;border-radius:12px;box-shadow:0 16px 28px #0004;transform:perspective(800px) rotateY(-12deg);animation:homeTagFloat 6s ease-in-out infinite}
+.pm-world-tag{position:absolute;right:3%;bottom:86px;display:grid;gap:7px;padding:17px 22px;background:#12323be8;border:1px solid #52727466;border-radius:12px;box-shadow:0 16px 28px #0004;transform:perspective(800px) rotateY(-12deg)}
 .pm-world-tag span{font-size:9px;letter-spacing:2px;color:var(--home-lime)}
 .pm-world-tag strong{font-size:16px;font-weight:500}
 .pm-scroll-cue{position:absolute;bottom:28px;left:48px;display:flex;align-items:center;gap:26px;color:#91afb3;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;text-decoration:none;min-height:44px}
-.pm-scroll-cue span:last-child{font-size:22px;color:var(--home-lime);animation:homeArrow 2s ease-in-out infinite}
+.pm-scroll-cue span:last-child{font-size:22px;color:var(--home-lime)}
 .pm-home-experience .pm-section{width:min(1340px,calc(100% - 96px));padding:100px 0;scroll-margin-top:90px;perspective:1400px}
 .pm-home-experience .pm-section-header{max-width:750px;margin-bottom:45px}
 .pm-home-experience .pm-section-kicker{color:var(--home-lime);font-size:10px;letter-spacing:2px}
 .pm-home-experience .pm-section-title{font-size:clamp(32px,3.6vw,56px);font-weight:550;letter-spacing:-.045em;line-height:1.13}
 .pm-home-experience .pm-section-description{color:var(--home-muted);font-size:15px;line-height:1.8}
 .pm-home-experience .pm-platform{border-top:1px solid var(--home-edge)}
-.pm-home-experience :is(.pm-feature-card,.pm-capability,.pm-ops-stat,.pm-engine-node){background:linear-gradient(135deg,#14333c,#0a252d);border:1px solid #35535b;box-shadow:0 7px 0 #04151b,0 22px 35px #0003;border-radius:18px;transform-style:preserve-3d;transition:transform .35s,border-color .35s,box-shadow .35s}
-.pm-home-experience :is(.pm-feature-card,.pm-capability):hover{transform:perspective(900px) rotateX(4deg) rotateY(-5deg) translateY(-8px);border-color:#91bb7c;box-shadow:4px 12px 0 #04151b,0 30px 40px #0004}
+.pm-home-experience :is(.pm-feature-card,.pm-capability,.pm-ops-stat,.pm-engine-node){background:linear-gradient(135deg,#14333c,#0a252d);border:1px solid #35535b;box-shadow:0 7px 0 #04151b,0 22px 35px #0003;border-radius:18px;transform-style:preserve-3d}
+.pm-home-experience :is(.pm-feature-card,.pm-capability):hover{border-color:#91bb7c;box-shadow:4px 12px 0 #04151b,0 30px 40px #0004}
 .pm-home-experience .pm-feature-card{min-height:300px;padding:32px}
 .pm-home-experience .pm-feature-number{color:#70918f;opacity:.6}
 .pm-home-experience :is(.pm-feature-icon,.pm-engine-icon){color:var(--home-lime);background:#223f3c;border-color:#456347;box-shadow:0 5px 0 #0a201f;transform:translateZ(18px);border-radius:12px}
@@ -56,20 +55,12 @@
 .pm-home-experience .pm-engine{background:linear-gradient(140deg,#102e37,#071e26);border:1px solid #35535b;box-shadow:0 14px 0 #03151b,0 35px 50px #0003;transform:perspective(1600px) rotateX(3deg);border-radius:24px}
 .pm-home-experience .pm-engine-node.active{border-color:var(--home-lime);transform:translateY(-8px);box-shadow:0 10px 0 #04151b,0 0 35px #b9f77912}
 .pm-home-experience .pm-ops-panel{border-color:#35535b;background:#0d2a33;box-shadow:0 12px 0 #03151b,0 30px 50px #0004;transform:perspective(1400px) rotateY(4deg);border-radius:20px}
-.pm-home-experience .pm-ops-stat:hover{transform:translateX(-6px) rotateY(-4deg)}
 .pm-home-experience .pm-ops-map{background-color:#0d2a33}
 .pm-home-experience .pm-ops-map-route{border-bottom-color:var(--home-lime)}
 .pm-home-experience .pm-cta{background:radial-gradient(ellipse at 80% 10%,#365a43,transparent 70%),#15343a;border-color:#577953;border-radius:28px;box-shadow:0 12px 0 #03151b,0 35px 70px #0005;transform:perspective(1600px) rotateX(3deg)}
 .pm-home-experience .pm-cta-title{letter-spacing:-.05em}
 .pm-home-experience .pm-public-footer{background:#04151b;border-top:1px solid var(--home-edge)}
 .pm-home-experience .pm-footer-brand span{color:var(--home-lime)}
-.pm-home-experience .pm-reveal{opacity:1;transform:none}
-.pm-home-experience.home-motion .pm-reveal{opacity:0;transform:perspective(1100px) translateY(42px) rotateX(10deg);transition:opacity .7s,transform .7s}
-.pm-home-experience.home-motion .pm-reveal.visible{opacity:1;transform:perspective(1100px) translateY(0) rotateX(0)}
-@keyframes homeTitle{from{opacity:0;transform:translateY(28px) rotateX(22deg)}to{opacity:1;transform:none}}
-@keyframes homeSceneEnter{from{opacity:0;translate:0 28px}to{opacity:1;translate:0 0}}
-@keyframes homeTagFloat{50%{translate:0 -9px}}
-@keyframes homeArrow{50%{translate:0 5px}}
 @media(min-width:1600px){.pm-home-experience .pm-hero-visual.pm-world{height:670px}}
 @media(max-width:1100px){
  .pm-home-experience .pm-hero{padding-top:120px}
@@ -101,8 +92,7 @@
  .pm-home-experience .pm-ops-panel{transform:none}
 }
 @media(prefers-reduced-motion:reduce){
- .pm-home-experience *, .pm-home-experience *::before,.pm-home-experience *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
- .pm-home-experience.home-motion .pm-reveal{opacity:1;transform:none}
+ .pm-home-experience *, .pm-home-experience *::before,.pm-home-experience *::after{scroll-behavior:auto!important}
 }
 @media(max-width:760px){
  .pm-home-experience .pm-hero-inner{display:grid;grid-template-columns:minmax(0,1fr)}

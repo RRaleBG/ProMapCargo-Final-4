@@ -44,55 +44,9 @@
         });
     }
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (!reduceMotion.matches) document.querySelector('.pm-home-experience')?.classList.add('home-motion');
-    const revealElements = document.querySelectorAll(".pm-reveal");
-
-    if ("IntersectionObserver" in window) {
-        const revealObserver = new IntersectionObserver(
-            entries => {
-                entries.forEach(entry => {
-                    if (!entry.isIntersecting) {
-                        return;
-                    }
-
-                    entry.target.classList.add("visible");
-                    revealObserver.unobserve(entry.target);
-                });
-            },
-            {
-                threshold: 0.12,
-                rootMargin: "0px 0px -50px 0px"
-            }
-        );
-
-        revealElements.forEach((element, index) => {
-            element.style.transitionDelay = `${Math.min(index % 4, 3) * 70}ms`;
-            revealObserver.observe(element);
-        });
-    } else {
-        revealElements.forEach(element => {
-            element.classList.add("visible");
-        });
-    }
-
-    const engineNodes = document.querySelectorAll(".pm-engine-node");
-
-    if (engineNodes.length > 0) {
-        let activeIndex = 0;
-
-        setInterval(() => {
-            if (document.hidden || reduceMotion.matches) return;
-            engineNodes.forEach(node => {
-                node.classList.remove("active");
-            });
-
-            engineNodes[activeIndex].classList.add("active");
-            activeIndex = (activeIndex + 1) % engineNodes.length;
-        }, 1800);
-    }
-
-    const prefersReducedMotion = reduceMotion.matches;
+    // No motion in the app (only the KPI cards move): sections are simply there (no reveal on scroll),
+    // the engine steps do not cycle and in-page links jump.
+    const prefersReducedMotion = true;
 
     document.querySelectorAll('a[href^="#"]').forEach(link => {
         link.addEventListener("click", event => {

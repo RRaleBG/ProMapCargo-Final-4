@@ -5,7 +5,8 @@
     // How long a toast stays (ms) when the caller does not say: errors need time to be read.
     const DefaultTimeout = { success: 4000, info: 4500, warning: 6500, danger: 8000 };
     const MaxVisible = 4;
-    const LeaveMs = 180;
+    // No motion in the app (only the KPI cards move): a closed toast goes at once.
+    const LeaveMs = 0;
 
     function ensureHost() {
         let host = document.getElementById("pm-toast-host");
@@ -115,13 +116,6 @@
 
         item.append(iconWrap, content, close);
 
-        let progress = null;
-        if (ms > 0) {
-            progress = document.createElement("span");
-            progress.className = "pm-toast-progress";
-            progress.style.animationDuration = `${ms}ms`;
-            item.appendChild(progress);
-        }
 
         host.appendChild(item);
         if (root.icons?.refresh) {
@@ -159,13 +153,7 @@
                     countHolder.appendChild(badge);
                 }
                 badge.textContent = `×${count}`;
-                if (progress) {
-                    // Restart the bar and the time for the repeated message.
-                    progress.style.animation = "none";
-                    void progress.offsetWidth;
-                    progress.style.animation = "";
-                    progress.style.animationDuration = `${ms}ms`;
-                }
+                // The repeated message gets its full time again.
                 startTimer();
             },
         };

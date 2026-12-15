@@ -69,7 +69,7 @@
         renderMarkers();
         if (state.reveal) {
             state.reveal = false;
-            root.querySelector(".pm-dispatch-item.is-open")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            root.querySelector(".pm-dispatch-item.is-open")?.scrollIntoView({ block: "nearest" });
         }
     }
 
