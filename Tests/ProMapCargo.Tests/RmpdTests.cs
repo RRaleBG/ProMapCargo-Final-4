@@ -219,6 +219,67 @@ public class RmpdTests
         Assert.Null(RmpdAnswers.Interpret([]));
     }
 
+    /// <summary>An RMPD_110 the schema accepts, with the fields of the developer's printed confirmation.</summary>
+    private static XDocument Confirmation() => XDocument.Parse("""
+        <RMPD_110 xmlns="http://www.mf.gov.pl/RMPD/2024/03/18/RMPD_110.xsd" xmlns:t="http://www.mf.gov.pl/RMPD/2024/03/18/PTypes.xsd">
+          <RmpdNumber>RMPD20260930002004</RmpdNumber>
+          <CarrierKey>KD-78CL</CarrierKey>
+          <RegisteredRmpdInfo>
+            <t:CreationDate>2026-09-30T12:11:47</t:CreationDate><t:Creator>Petar Petrovic</t:Creator>
+            <t:ModificationDate>2026-09-30T10:11:47Z</t:ModificationDate><t:Modifier>Petar Petrovic</t:Modifier>
+            <t:ChecksumOfSourceDocument>de472acc71d81a5684f02a8dfc3d0a1c62a24945</t:ChecksumOfSourceDocument>
+            <t:RmpdId>1</t:RmpdId><t:RmpdStatus>COMPLETE</t:RmpdStatus>
+          </RegisteredRmpdInfo>
+          <Carrier>
+            <t:TraderInfo><t:TraderName>PREVOZ DOO</t:TraderName><t:TraderIdentityType>INNY</t:TraderIdentityType><t:TraderIdentityNumber>100000001</t:TraderIdentityNumber></t:TraderInfo>
+            <t:TraderAddress><t:Street>Milicevo Selo</t:Street><t:HouseNumber>bb</t:HouseNumber><t:City>POZEGA</t:City><t:Country>RS</t:Country><t:PostalCode>31210</t:PostalCode></t:TraderAddress>
+          </Carrier>
+          <PermissionInfo>
+            <t:StartTransportDate>2026-09-30</t:StartTransportDate><t:EndTransportDate>2026-10-02</t:EndTransportDate>
+            <t:CountryLoadCode>PL</t:CountryLoadCode><t:CountryUnloadCode>RS</t:CountryUnloadCode><t:Loaded>true</t:Loaded>
+            <t:TransportDocuments><t:TypeOfTransportDocument>CMR</t:TypeOfTransportDocument><t:NumberOfTransportDocument>311981</t:NumberOfTransportDocument></t:TransportDocuments>
+            <t:TypeOfRoadTransport>BILATERAL_TRANSPORT</t:TypeOfRoadTransport><t:TypeOfPermission>ROAD_PERMISSION</t:TypeOfPermission>
+            <t:PermissionHeader><t:PermissionCountry>RS</t:PermissionCountry><t:ValidFrom>2026-09-18</t:ValidFrom><t:ValidTo>2026-12-31</t:ValidTo><t:PermissionNumber>9289444</t:PermissionNumber></t:PermissionHeader>
+            <t:JourneyDirection>2</t:JourneyDirection>
+            <t:StartEndPlaceJourney>
+              <t:ExitFromPoland><t:RoutePlace>Barwinek - Vyzny Komarnik</t:RoutePlace><t:RouteNumber>DK19</t:RouteNumber><t:Province>18</t:Province></t:ExitFromPoland>
+              <t:StartInsidePL><t:Street>Mokiny</t:Street><t:HouseNumber>22</t:HouseNumber><t:City>Mokiny</t:City><t:Country>PL</t:Country><t:PostalCode>11-010</t:PostalCode><t:CodeTERC>28</t:CodeTERC><t:Latitude>53.79625386</t:Latitude><t:Longitude>20.700168</t:Longitude></t:StartInsidePL>
+            </t:StartEndPlaceJourney>
+          </PermissionInfo>
+          <MeansOfTransport><t:TruckCountry>RS</t:TruckCountry><t:TruckNumber>PZ047BV</t:TruckNumber><t:TrailerCountry>RS</t:TrailerCountry><t:TrailerNumber>AB490PZ</t:TrailerNumber><t:GeoLocatorNumber>U24-SP25KK-8</t:GeoLocatorNumber></MeansOfTransport>
+        </RMPD_110>
+        """);
+
+    [Fact]
+    public void Confirmation_document_shows_what_the_PUESC_sheet_shows()
+    {
+        var xml = Confirmation();
+        AssertValid(xml);
+        var verdict = RmpdAnswers.Interpret([new PuescDocument("RMPD_110", xml)]);
+        var d = RmpdDocument.FromAnswer(XDocument.Parse(verdict!.Confirmation!.ToString(SaveOptions.DisableFormatting)), null);
+        Assert.True(d.Official);
+        Assert.Equal(("RMPD20260930002004", "COMPLETE", "KD-78CL"), (d.Number, d.Status, d.CarrierKey));
+        Assert.Equal("2026-09-30 godz.12:11:47", d.Report!.Registered);
+        Assert.Equal("2026-09-30 godz.12:11:47", d.Report.Modified);
+        Assert.Equal(("Milicevo Selo bb", "31210 POZEGA, RS"), (d.Carrier.Address, d.Carrier.City));
+        Assert.Equal(("Bilateral transport", "Disposable permit", "Return journey in accordance with the permit template"), (d.TransportType, d.PermitType, d.JourneyDirection));
+        Assert.Equal(new RmpdDocument.Place("Mokiny 22", "11-010 Mokiny, PL", "warmińsko-mazurskie", "28", "53.79625386, 20.700168"), d.Start);
+        Assert.Equal(new RmpdDocument.Border("Barwinek - Vyzny Komarnik", "podkarpackie", "DK19", null), d.Exit);
+        Assert.Equal(("PZ047BV", "AB490PZ", "U24-SP25KK-8"), (d.TruckNumber, d.TrailerNumber, d.Locator));
+    }
+
+    [Fact]
+    public void Document_from_our_own_data_is_never_called_official()
+    {
+        var d = Complete();
+        d.RmpdNumber = "RMPD20260930002004";
+        var document = RmpdDocument.FromData(d, null, Settings(), null, new Vehicle { Registration = "PZ 047-BV" }, null, Permit);
+        Assert.False(document.Official);
+        Assert.Null(document.Report);
+        Assert.Null(document.Entry);
+        Assert.Equal(("Mokiny 22", "PZ047BV", "DK19"), (document.Start!.Address, document.TruckNumber, document.Exit!.Road));
+    }
+
     private static void AssertValid(XDocument doc)
     {
         var schemas = new XmlSchemaSet { XmlResolver = new XmlUrlResolver() };

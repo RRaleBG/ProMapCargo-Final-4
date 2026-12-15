@@ -123,6 +123,7 @@
     <script src="~/lib/lucide-icons.js" asp-append-version="true" defer></script>
     <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
     <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+    <script src="~/js/core/validation.js" asp-append-version="true" defer></script>
 
     <script>
         document.addEventListener("DOMContentLoaded", function () {
@@ -142,46 +143,6 @@
                 });
             });
 
-            const form = document.querySelector(".pm-form-stack");
-            if (!form) {
-                return;
-            }
-
-            const inputs = Array.from(form.querySelectorAll("input[type='text'], input[type='email'], input[type='password']"));
-
-            const applyValidationState = function (input) {
-                const hasValue = (input.value || "").trim().length > 0;
-                const isValid = input.checkValidity();
-
-                input.classList.remove("pm-field-valid", "pm-field-ring", "pm-field-valid-ring", "pm-field-invalid", "pm-field-invalid-ring");
-
-                if (!hasValue) {
-                    return;
-                }
-
-                if (isValid) {
-                    input.classList.add("pm-field-valid", "pm-field-ring", "pm-field-valid-ring");
-                    input.setAttribute("aria-invalid", "false");
-                    return;
-                }
-
-                input.classList.add("pm-field-invalid", "pm-field-ring", "pm-field-invalid-ring");
-                input.setAttribute("aria-invalid", "true");
-            };
-
-            inputs.forEach(function (input) {
-                input.addEventListener("input", function () {
-                    applyValidationState(input);
-                });
-                input.addEventListener("blur", function () {
-                    applyValidationState(input);
-                });
-                applyValidationState(input);
-            });
-
-            form.addEventListener("submit", function () {
-                inputs.forEach(applyValidationState);
-            });
         });
     </script>
 </body>

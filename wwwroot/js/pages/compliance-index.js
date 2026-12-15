@@ -169,6 +169,7 @@
             window.location.assign(address());
         } catch (error) {
             message.className = "compliance-save-status compliance-save-status-error";
+            window.ProMapCargo.validation?.showErrors(error?.payload?.errors, form);
             message.textContent = error?.message || "Čuvanje nije uspelo. Pokušajte ponovo.";
             toast?.show({ title: "Čuvanje nije uspelo", text: message.textContent }, "danger");
             button.disabled = false;

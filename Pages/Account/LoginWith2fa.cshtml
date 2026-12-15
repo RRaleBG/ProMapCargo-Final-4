@@ -41,7 +41,7 @@
                 <form method="post" class="pm-form-stack" novalidate>
                     <input asp-for="RememberMe" type="hidden" />
                     <input asp-for="ReturnUrl" type="hidden" />
-                    <div asp-validation-summary="All" class="pm-error"></div>
+                    <div asp-validation-summary="ModelOnly" class="pm-error"></div>
 
                     <div class="pm-field">
                         <label for="code">Kod</label>
@@ -75,5 +75,12 @@
             </footer>
         </section>
     </main>
+
+<partial name="_Toasts" />
+
+<script src="~/lib/lucide-icons.js" asp-append-version="true" defer></script>
+<script src="~/js/core/icons.js" asp-append-version="true" defer></script>
+<script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+<script src="~/js/core/validation.js" asp-append-version="true" defer></script>
 </body>
 </html>

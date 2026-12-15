@@ -18,6 +18,10 @@
         </div>
         <div class="pm-header-actions">
             <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Sent">Nazad na SENT i RMPD</a>
+            @if (d.RmpdNumber is not null)
+            {
+                <a class="pm-btn pm-btn-primary" asp-page="/Dispatch/RmpdDocument" asp-route-id="@d.Id" target="_blank" rel="noopener">@(d.ConfirmationXml is null ? "PDF pregled" : "PDF potvrda RMPD_110")</a>
+            }
         </div>
     </header>
 

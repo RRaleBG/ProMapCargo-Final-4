@@ -352,7 +352,11 @@ public sealed class SentModel(
         await automation.RunOnceAsync(companyId, ct);
         await rmpd.RunOnceAsync(companyId, ct);
 
-        TempData["Toast.Success"] = "RMPD i SENT prijave su proverene; status je u listama.";
+        var rmpdOpen = await db.RmpdDeclarations.AsNoTracking().Where(d => d.CompanyId == companyId
+            && d.Status != RmpdDeclarationStatus.Cancelled && d.Status != RmpdDeclarationStatus.Completed).Select(d => d.Status).ToListAsync(ct);
+        var sentOpen = await db.SentDeclarations.AsNoTracking().CountAsync(d => d.CompanyId == companyId && d.Status != SentDeclarationStatus.Confirmed, ct);
+        var sending = await db.SentSettings.AnyAsync(s => s.CompanyId == companyId && s.Enabled, ct);
+        TempData[sending ? "Toast.Success" : "Toast.Info"] = CheckedText(rmpdOpen, sentOpen, sending);
 
         return RedirectToPage();
     }
@@ -391,6 +395,21 @@ public sealed class SentModel(
         SentDeclarationStatus.NeedsData => "is-warning",
         _ => "is-info",
     };
+
+    /// <summary>What "Proveri i pošalji sada" found, in plain words.</summary>
+    public static string CheckedText(IReadOnlyCollection<RmpdDeclarationStatus> rmpd, int sent, bool sending)
+    {
+        var text = rmpd.Count == 0 && sent == 0
+            ? "Nema otvorenih prijava."
+            : $"Otvorene prijave: RMPD {rmpd.Count}, SENT {sent}.";
+        var incomplete = rmpd.Count(s => s == RmpdDeclarationStatus.NeedsData);
+        if (incomplete > 0)
+        {
+            text += $" Podaci nedostaju na {incomplete} RMPD; kliknite „Otvori” u tabeli „RMPD prijave prevoza”.";
+        }
+
+        return sending ? text : text + " Ništa nije poslato: slanje u PUESC nije uključeno.";
+    }
 
     public static string RmpdStatusLabel(RmpdDeclarationStatus s) => s switch
     {

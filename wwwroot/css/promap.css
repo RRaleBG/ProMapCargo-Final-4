@@ -222,13 +222,6 @@ svg {
    margin-bottom: 6px;
 }
 
-.pm-field-error {
-   display: block;
-   margin-top: 6px;
-   color: var(--pm-danger);
-   font-size: var(--pm-font-2xs);
-}
-
 .pm-link-inline {
    color: var(--pm-teal);
    font-size: var(--pm-font-2xs);
@@ -3330,8 +3323,70 @@ svg.lucide,
   color: var(--pm-text-dim);
   cursor: not-allowed;
 }
-:is(.pm-input, .pm-select, .pm-textarea, .vehicle-field input, .vehicle-field select, .vehicle-field textarea):is(.input-validation-error, .invalid, [aria-invalid="true"]) {
-  border-color: var(--pm-danger);
+/* Validation, the only style of it in the web app (js/core/validation.js sets the states):
+   a wrong field is red with a message under it, a checked one is green, a hint is quiet text. */
+:is(input, select, textarea):is(.input-validation-error, [aria-invalid="true"]):not([type="checkbox"]):not([type="radio"]),
+:is(.pm-input-wrap, .finance-money-input):has([aria-invalid="true"], .input-validation-error) {
+  border-color: var(--pm-danger) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pm-danger) 16%, transparent) !important;
+}
+:is(.pm-input-wrap, .finance-money-input) :is(input, select):is([aria-invalid="true"], .input-validation-error) {
+  box-shadow: none !important;
+}
+:is(input, select, textarea).is-valid,
+.pm-input-wrap:has(.is-valid) {
+  border-color: color-mix(in srgb, var(--pm-success) 55%, transparent);
+}
+:is(input[type="checkbox"], input[type="radio"])[aria-invalid="true"] {
+  outline: 2px solid var(--pm-danger);
+  outline-offset: 2px;
+}
+.pm-field-msg,
+.field-validation-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-text-dim);
+  font-size: var(--pm-font-2xs);
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+}
+.pm-field-msg[hidden],
+.pm-field-msg:empty,
+.field-validation-valid {
+  display: none;
+}
+.pm-field-msg.is-error,
+.field-validation-error {
+  color: var(--pm-danger);
+  font-weight: 600;
+}
+.pm-field-msg:is(.is-error, .is-info)::before,
+.field-validation-error::before {
+  content: "!";
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+.pm-field-msg.is-info::before {
+  content: "i";
+}
+.pm-required::after {
+  content: "*";
+  margin-left: 3px;
+  color: var(--pm-danger);
 }
 /* Search boxes: room for the icon on the left. */
 .pm-search-input,
@@ -3497,7 +3552,6 @@ svg.lucide,
 }
 
 .pm-validation-summary,
-.field-validation-error,
 .validation-summary-errors {
   display: block;
   padding: var(--pm-space-3) var(--pm-space-4);
@@ -3512,23 +3566,6 @@ svg.lucide,
 /* An empty summary (no errors yet) takes no space: it showed as an empty box on the 2FA page. */
 .validation-summary-valid {
   display: none;
-}
-
-.field-validation-valid {
-  display: none;
-}
-
-input.input-validation-error,
-select.input-validation-error,
-textarea.input-validation-error {
-  border-color: color-mix(in srgb, var(--pm-danger) 65%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pm-danger) 10%, transparent);
-}
-
-input:valid:not(:placeholder-shown),
-select:valid,
-textarea:valid {
-  border-color: color-mix(in srgb, var(--pm-success) 34%, transparent);
 }
 
 .pm-status,
@@ -18162,28 +18199,6 @@ a.pm-orders-action {
   }
 }
 
-/* Login validation / interaction states */
-
-.pm-field-ring {
-  box-shadow: 0 0 0 2px transparent;
-}
-
-.pm-field-valid {
-  border-color: var(--pm-emerald-400);
-}
-
-.pm-field-valid-ring {
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
-}
-
-.pm-field-invalid {
-  border-color: var(--pm-danger);
-}
-
-.pm-field-invalid-ring {
-  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18) !important;
-}
-
 /* Leaflet integration (zoom buttons only: popups size themselves) */
 .leaflet-control-zoom a {
   width: 30px !important;
@@ -19210,8 +19225,6 @@ body > .pm-page {
 .pm-auth-page .pm-input-wrap { background: var(--pm-field); border-color: var(--pm-field-border); }
 .pm-auth-page .pm-input-wrap:focus-within { border-color: var(--pm-teal); box-shadow: var(--pm-focus-ring); }
 .pm-auth-page .pm-input-wrap .pm-input { border: 0; background: transparent; box-shadow: none; }
-.pm-auth-page .pm-input-wrap:has(.input-validation-error),
-.pm-auth-page .pm-input-wrap:has([aria-invalid="true"]) { border-color: var(--pm-danger); }
 
 /* ── Android app install popup (js/core/app-install.js) ─────────────────────────── */
 .pm-app-install {

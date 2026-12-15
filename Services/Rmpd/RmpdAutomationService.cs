@@ -332,6 +332,11 @@ public sealed class RmpdAutomationService(
                     return;
                 }
 
+                if (verdict.Confirmation is { } confirmation)
+                {
+                    d.ConfirmationXml = secrets.Protect(confirmation.ToString(System.Xml.Linq.SaveOptions.DisableFormatting));
+                }
+
                 if (d.LastResponseType == CancelSent)
                 {
                     // The answer to RMPD_104: accepted ends the notification, refused (R26: already started) leaves it registered.

@@ -96,7 +96,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="vin" name="Form.Vin" value="@Model.Form.Vin" type="text" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
+                            <input id="vin" name="Form.Vin" value="@Model.Form.Vin" type="text" minlength="17" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
                                    autocomplete="off" required />
 
                             <small>17 karaktera za standardni VIN.</small>
@@ -829,65 +829,8 @@
         }
 
 
-        function validateField(input) {
-
-            if (!input) {
-                return true;
-            }
-
-            const value = normalize(input.value);
-
-            let valid = true;
-
-            if (input.hasAttribute("required") && !value) {
-                valid = false;
-            }
-
-            if (input === vinInput && value && value.length !== 17) {
-                valid = false;
-            }
-
-            input.classList.toggle("invalid", !valid);
-
-            return valid;
-        }
-
-
-        function validateForm() {
-
-            const fields = [
-                nameInput,
-                registrationInput,
-                vinInput,
-                typeInput,
-                registrationExpiryInput
-            ];
-
-            let valid = true;
-
-            fields.forEach(function (field) {
-
-                if (!validateField(field)) {
-                    valid = false;
-                }
-
-            });
-
-            return valid;
-        }
-
-
-        function showMessage(text, isError) {
-            window.ProMapCargo?.toast?.show(text, isError ? "danger" : "success");
-        }
-
-        // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
-        form.addEventListener("submit", function (event) {
-            if (!validateForm()) {
-                event.preventDefault();
-                showMessage("Popunite sva obavezna polja. VIN mora sadržati tačno 17 karaktera.", true);
-                return;
-            }
+        // Checked by js/core/validation.js first, saved by the page (NewModel.OnPostAsync).
+        form.addEventListener("submit", function () {
             [saveButton, saveTopButton].forEach(function (button) { if (button) button.disabled = true; });
         });
 
@@ -944,23 +887,6 @@
 
             updatePreview();
             updateChecklist();
-
-        });
-
-
-        [
-            nameInput,
-            registrationInput,
-            vinInput,
-            typeInput,
-            registrationExpiryInput
-        ].forEach(function (input) {
-
-            input.addEventListener("blur", function () {
-
-                validateField(input);
-
-            });
 
         });
 

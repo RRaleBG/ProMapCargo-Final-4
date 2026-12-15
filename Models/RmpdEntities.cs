@@ -129,6 +129,11 @@ public sealed class RmpdDeclaration
     public string? RmpdNumber { get; set; }
     /// <summary>Carrier key (KD-…) from RMPD_110, encrypted with Data Protection.</summary>
     public string? CarrierKey { get; set; }
+    /// <summary>
+    /// The last RMPD_110/RMPD_111 as received, encrypted like the key it carries: the confirmation
+    /// document (PDF) is drawn from it. Null for a number entered by hand.
+    /// </summary>
+    public string? ConfirmationXml { get; set; }
     /// <summary>Status RMPD reported (e.g. COMPLETE).</summary>
     public string? RemoteStatus { get; set; }
 

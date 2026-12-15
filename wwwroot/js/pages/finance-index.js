@@ -10,7 +10,6 @@
     if (!root) return;
 
     const $ = id => document.getElementById(id);
-    const toast = window.ProMapCargo?.toast;
     const modal = $("expenseModal");
     const form = $("expenseForm");
     if (!modal || !form) return;
@@ -127,15 +126,8 @@
         $("expenseReceiptName").textContent = file ? `${file.name} · ${Math.round(file.size / 1024)} KB` : "Dodaj račun ili dokument";
     });
 
-    // The form goes to the server as it is; only an empty amount is stopped here.
-    form.addEventListener("submit", event => {
-        if (!(Number(field("Amount").value) > 0)) {
-            event.preventDefault();
-            toast?.show({ title: "Nedostaje iznos", text: "Unesite iznos troška veći od nule." }, "warning");
-            field("Amount").focus();
-            return;
-        }
-
+    // Checked by js/core/validation.js (required category, amount above zero), then sent as it is.
+    form.addEventListener("submit", () => {
         const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
         button.textContent = "Čuvanje...";

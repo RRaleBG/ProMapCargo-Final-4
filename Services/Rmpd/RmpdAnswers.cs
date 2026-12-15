@@ -4,7 +4,8 @@ using ProMapCargo.Api.Services.Sent;
 
 namespace ProMapCargo.Api.Services.Rmpd;
 
-public sealed record RmpdVerdict(RmpdDeclarationStatus Status, string Type, string Message, string? RmpdNumber, string? CarrierKey, string? RemoteStatus);
+public sealed record RmpdVerdict(RmpdDeclarationStatus Status, string Type, string Message, string? RmpdNumber, string? CarrierKey, string? RemoteStatus,
+    XDocument? Confirmation = null);
 
 /// <summary>
 /// Reads RMPD's answers: RMPD_110 (registration confirmed) and RMPD_111 (view after an update or
@@ -26,7 +27,7 @@ public static class RmpdAnswers
                     var status = Value(root, "RmpdStatus");
                     verdict = new RmpdVerdict(RmpdDeclarationStatus.Registered, doc.MessageType,
                         $"RMPD je potvrdio prijavu{(number is null ? "" : " " + number)}{(status is null ? "" : $" (status {status})")}.",
-                        number, Value(root, "CarrierKey"), status);
+                        number, Value(root, "CarrierKey"), status, doc.Xml);
                     break;
                 case "RMPD_500":
                     var messages = root.Descendants().Where(e => e.Name.LocalName == "ListOfMessages")

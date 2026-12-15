@@ -65,7 +65,12 @@
                                     <span class="pm-sent-status @ProMapCargo.Api.Pages.Dispatch.SentModel.RmpdStatusClass(d.Status)">@ProMapCargo.Api.Pages.Dispatch.SentModel.RmpdStatusLabel(d.Status)</span>
                                     <small>@d.StatusMessage</small>
                                 </td>
-                                <td><a class="pm-btn pm-btn-secondary pm-btn-sm" asp-page="/Dispatch/Rmpd" asp-route-id="@d.Id" aria-label="Otvori RMPD prijavu za nalog @row.OrderNumber">Otvori</a></td>
+                                <td><a class="pm-btn pm-btn-secondary pm-btn-sm" asp-page="/Dispatch/Rmpd" asp-route-id="@d.Id" aria-label="Otvori RMPD prijavu za nalog @row.OrderNumber">Otvori</a>
+                                    @if (d.RmpdNumber is not null)
+                                    {
+                                        <a class="pm-btn pm-btn-ghost pm-btn-sm" asp-page="/Dispatch/RmpdDocument" asp-route-id="@d.Id" target="_blank" rel="noopener" aria-label="PDF za @d.RmpdNumber">PDF</a>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>

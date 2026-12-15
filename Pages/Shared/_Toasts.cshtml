@@ -16,3 +16,13 @@
         <div data-server-toast="@type" hidden>@message</div>
     }
 }
+@* ModelState errors by field: wwwroot/js/core/validation.js puts each one under its field, the rest into a toast. *@
+@{
+    var modelErrors = ViewContext.ViewData.ModelState
+        .Where(x => x.Value!.Errors.Count > 0)
+        .ToDictionary(x => x.Key, x => x.Value!.Errors.Select(e => string.IsNullOrEmpty(e.ErrorMessage) ? "Vrednost nije ispravna." : e.ErrorMessage).ToArray());
+}
+@if (modelErrors.Count > 0)
+{
+    <script type="application/json" id="pmModelErrors">@Json.Serialize(modelErrors)</script>
+}

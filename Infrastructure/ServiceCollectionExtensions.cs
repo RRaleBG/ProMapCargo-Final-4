@@ -38,6 +38,8 @@ public static class ServiceCollectionExtensions
         });
         // Pages by role (RolePageFilter): a driver typing a fleet address goes to his portal.
         services.Configure<MvcOptions>(options => options.Filters.Add<RolePageFilter>());
+        // Serbian validation messages for every page and controller.
+        services.Configure<MvcOptions>(ProMapCargo.Api.Infrastructure.Web.ValidationMessages.Configure);
         services.Configure<ProMapCargo.Api.Services.Mail.MailOptions>(configuration.GetSection("Mail"));
         services.AddProblemDetails();
         services.AddMemoryCache();

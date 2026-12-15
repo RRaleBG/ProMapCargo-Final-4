@@ -362,7 +362,6 @@
                 return;
             }
 
-            const required = ["fullName", "phone", "licenseNumber", "licenseExpiry"].map(function (id) { return document.getElementById(id); });
             const saveButtons = [document.getElementById("saveDriver"), document.getElementById("saveDriverTop")];
             const accountSelect = document.getElementById("userAccount");
 
@@ -395,30 +394,6 @@
             }
 
 
-            function validate() {
-                let valid = true;
-
-                required.forEach(function (input) {
-                    const ok = input.value.trim().length > 0;
-                    input.classList.toggle("invalid", !ok);
-                    if (!ok) valid = false;
-                });
-
-                const email = document.getElementById("email");
-                if (email.value.trim() && !email.checkValidity()) {
-                    email.classList.add("invalid");
-                    valid = false;
-                }
-
-                return valid;
-            }
-
-
-            function showMessage(text, isError) {
-                window.ProMapCargo?.toast?.show(text, isError ? "danger" : "success");
-            }
-
-
             // A profile made from an account takes the account's name and e-mail (locked here).
             function applyAccount() {
                 const option = accountSelect.options[accountSelect.selectedIndex];
@@ -439,13 +414,8 @@
 
             if (!accountSelect.disabled) accountSelect.addEventListener("change", applyAccount);
 
-            // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
-            form.addEventListener("submit", function (event) {
-                if (!validate()) {
-                    event.preventDefault();
-                    showMessage("Popunite obavezna polja: ime i prezime, telefon, broj i datum važenja vozačke dozvole.", true);
-                    return;
-                }
+            // Checked by js/core/validation.js first, saved by the page (NewModel.OnPostAsync).
+            form.addEventListener("submit", function () {
                 saveButtons.forEach(function (button) { if (button) button.disabled = true; });
             });
             form.addEventListener("input", updatePreview);

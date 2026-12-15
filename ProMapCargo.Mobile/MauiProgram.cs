@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ProMapCargo.Mobile.Models;
 using ProMapCargo.Mobile.Services;
@@ -128,14 +127,14 @@ public static class MauiProgram
         // Mail screens: fields without the Android underline.
         Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("PlainEntry", (handler, view) =>
         {
-            if (view is ProMapCargo.Mobile.Views.PlainEntry)
+            if (view is PlainEntry)
             {
                 handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
             }
         });
         Microsoft.Maui.Handlers.EditorHandler.Mapper.AppendToMapping("PlainEditor", (handler, view) =>
         {
-            if (view is ProMapCargo.Mobile.Views.PlainEditor)
+            if (view is PlainEditor)
             {
                 handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent);
             }
@@ -143,7 +142,7 @@ public static class MauiProgram
         // Mail bodies: no JavaScript, no file or content access (the HTML comes from strangers).
         Microsoft.Maui.Handlers.WebViewHandler.Mapper.AppendToMapping("MailNoScript", (handler, view) =>
         {
-            if (view is ProMapCargo.Mobile.Views.MailBodyView)
+            if (view is MailBodyView)
             {
                 handler.PlatformView.Settings.JavaScriptEnabled = false;
                 handler.PlatformView.Settings.AllowFileAccess = false;

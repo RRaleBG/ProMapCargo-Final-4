@@ -29,13 +29,13 @@ public sealed class CompanyModel(ProMapCargoDbContext db, ICurrentUserContext cu
 
         if (string.IsNullOrWhiteSpace(Form.Name))
         {
-            ModelState.AddModelError(string.Empty, "Naziv firme je obavezan.");
+            ModelState.AddModelError("Form.Name", "Naziv firme je obavezan.");
             return Page();
         }
 
         if (Clean(Form.TaxNumber) is { } pib && company.CountryCode == "RS" && !System.Text.RegularExpressions.Regex.IsMatch(pib, @"^\d{9}$"))
         {
-            ModelState.AddModelError(string.Empty, "PIB firme iz Srbije ima 9 cifara.");
+            ModelState.AddModelError("Form.TaxNumber", "PIB firme iz Srbije ima 9 cifara.");
             return Page();
         }
 

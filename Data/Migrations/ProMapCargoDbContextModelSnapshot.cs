@@ -1820,6 +1820,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("company_id");
 
+                    b.Property<string>("ConfirmationXml")
+                        .HasColumnType("text")
+                        .HasColumnName("confirmation_xml");
+
                     b.Property<string>("CountryLoad")
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)")
