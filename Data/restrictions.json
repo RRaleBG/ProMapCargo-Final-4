@@ -1,9 +1,9 @@
 [
   {
     "id": "demo-height-001",
-    "name": "Visinsko ograničenje 3.80 m",
+    "name": "Visinsko ograničenje 4.80 m",
     "type": "maxheight",
-    "maxHeightMeters": 3.80,
+    "maxHeightMeters": 4.80,
     "center": [44.8178, 20.4573],
     "radiusMeters": 120
   },

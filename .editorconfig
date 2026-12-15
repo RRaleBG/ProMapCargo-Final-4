@@ -79,3 +79,4 @@ dotnet_naming_style.pascal.capitalization = pascal_case
 # CA2016: forward the CancellationToken; CA1849: call async methods in async code.
 dotnet_diagnostic.CA2016.severity = suggestion
 dotnet_diagnostic.CA1849.severity = suggestion
+dotnet_diagnostic.CA1873.severity = none
