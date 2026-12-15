@@ -98,6 +98,8 @@ public static class AlertBoardBuilder
         ["Incident"] = new("driver", "Incident prijavljen od vozača", "Kontaktirajte vozača i evidentirajte rešenje.", "/dispatch"),
         ["Border"] = new("border", "Granični prelaz", "Pratite čekanje na granici u dispečerskom centru.", "/dispatch"),
         [Sent.SentAutomationService.AlertType] = new("border", "SENT je odbio prijavu", "Otvorite SENT, ispravite podatke iz poruke (vozilo, lokator, CMR, prelaz), sistem šalje prijavu ponovo.", "/sent"),
+        [Rmpd.RmpdAutomationService.RejectedAlert] = new("border", "RMPD je odbio prijavu prevoza", "Otvorite RMPD prijavu na strani SENT, ispravite podatke iz poruke; sistem šalje prijavu ponovo.", "/sent"),
+        [Rmpd.RmpdAutomationService.MissingAlert] = new("border", "Vozilo ide u Poljsku bez RMPD broja", "Prijava prevoza mora biti registrovana pre ulaska u Poljsku. Otvorite RMPD prijavu i dopunite podatke ili je pošaljite.", "/sent"),
         ["Fuel"] = new("fuel", "Gorivo / kartica", "Proverite transakcije u finansijama.", "/finance"),
         ["FuelDrop"] = new("fuel", "Gorivo nestalo dok vozilo stoji", "Pozovite vozača i proverite vozilo (istakanje ili curenje goriva).", "/vehicles"),
         ["Finance"] = new("finance", "Finansijsko upozorenje", "Proverite troškove u finansijama.", "/finance"),

@@ -129,6 +129,12 @@ internal static class ProMapCargoRelationships
         Company<SentDeclaration>(b);
         b.Entity<SentDeclaration>().HasOne<TransportOrder>().WithMany().HasForeignKey(x => x.TransportOrderId).OnDelete(DeleteBehavior.Cascade);
 
+        // RMPD: the company's permits; a notification goes with its order and keeps its permit optional.
+        Company<TransportPermit>(b);
+        Company<RmpdDeclaration>(b);
+        b.Entity<RmpdDeclaration>().HasOne<TransportOrder>().WithMany().HasForeignKey(x => x.TransportOrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<RmpdDeclaration>().HasOne<TransportPermit>().WithMany().HasForeignKey(x => x.PermitId).OnDelete(DeleteBehavior.SetNull);
+
         // The audit list is read newest first per company (it grows with every sign-in).
         b.Entity<AuditLog>().HasIndex(x => new { x.CompanyId, x.CreatedAt }).IsDescending(false, true);
     }

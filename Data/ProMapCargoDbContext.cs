@@ -48,6 +48,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<MailMessage> MailMessages => Set<MailMessage>();
     public DbSet<SentSettings> SentSettings => Set<SentSettings>();
     public DbSet<SentDeclaration> SentDeclarations => Set<SentDeclaration>();
+    public DbSet<TransportPermit> TransportPermits => Set<TransportPermit>();
+    public DbSet<RmpdDeclaration> RmpdDeclarations => Set<RmpdDeclaration>();
     public DbSet<TollRate> TollRates => Set<TollRate>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
@@ -334,6 +336,83 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         });
         b.Entity<Vehicle>().Property(x => x.SentGeoLocatorNumber).HasMaxLength(20);
         b.Entity<Vehicle>().Property(x => x.SentFailoverLocatorNumber).HasMaxLength(20);
+
+        // RMPD (2026-12-15): the carrier's own notification of a carriage through Poland.
+        b.Entity<TransportPermit>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CompanyId);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Number).HasMaxLength(32);
+            e.Property(x => x.Country).HasMaxLength(2);
+            e.Property(x => x.Notes).HasMaxLength(500);
+        });
+        b.Entity<RmpdDeclaration>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CompanyId);
+            e.HasIndex(x => x.TransportOrderId);
+            e.HasIndex(x => x.Status);
+            e.HasIndex(x => new { x.CompanyId, x.RmpdNumber }).IsUnique().HasFilter("\"rmpd_number\" IS NOT NULL");
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(12);
+            e.Property(x => x.TransportType).HasConversion<string>().HasMaxLength(14);
+            e.Property(x => x.PermitType).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.StatusMessage).HasMaxLength(2000);
+            e.Property(x => x.RmpdNumber).HasMaxLength(18);
+            e.Property(x => x.CarrierKey).HasMaxLength(2048);
+            e.Property(x => x.RemoteStatus).HasMaxLength(40);
+            e.Property(x => x.NotObligedLegalBase).HasMaxLength(200);
+            e.Property(x => x.PreviousRmpdNumber).HasMaxLength(18);
+            e.Property(x => x.CountryLoad).HasMaxLength(2);
+            e.Property(x => x.CountryUnload).HasMaxLength(2);
+            e.Property(x => x.DocumentType).HasMaxLength(32);
+            e.Property(x => x.DocumentNumber).HasMaxLength(32);
+            e.Property(x => x.TruckCountry).HasMaxLength(2);
+            e.Property(x => x.TrailerCountry).HasMaxLength(2);
+            e.Property(x => x.Comments).HasMaxLength(5000);
+            e.Property(x => x.SentDataHash).HasMaxLength(64);
+            e.Property(x => x.SysRef).HasMaxLength(100);
+            e.Property(x => x.LastResponseType).HasMaxLength(20);
+            foreach (var party in new[] { nameof(RmpdDeclaration.Sender), nameof(RmpdDeclaration.Recipient) })
+            {
+                e.OwnsOne(typeof(RmpdParty), party, o =>
+                {
+                    o.Property(nameof(RmpdParty.Name)).HasMaxLength(300);
+                    o.Property(nameof(RmpdParty.IdentityType)).HasMaxLength(10);
+                    o.Property(nameof(RmpdParty.IdentityNumber)).HasMaxLength(32);
+                    o.Property(nameof(RmpdParty.Street)).HasMaxLength(80);
+                    o.Property(nameof(RmpdParty.HouseNumber)).HasMaxLength(10);
+                    o.Property(nameof(RmpdParty.City)).HasMaxLength(60);
+                    o.Property(nameof(RmpdParty.PostalCode)).HasMaxLength(9);
+                    o.Property(nameof(RmpdParty.Country)).HasMaxLength(2);
+                });
+                e.Navigation(party).IsRequired();
+            }
+
+            foreach (var border in new[] { nameof(RmpdDeclaration.Entry), nameof(RmpdDeclaration.Exit) })
+            {
+                e.OwnsOne(typeof(RmpdBorder), border, o =>
+                {
+                    o.Property(nameof(RmpdBorder.Place)).HasMaxLength(255);
+                    o.Property(nameof(RmpdBorder.Road)).HasMaxLength(32);
+                    o.Property(nameof(RmpdBorder.Province)).HasMaxLength(2);
+                });
+                e.Navigation(border).IsRequired();
+            }
+
+            foreach (var place in new[] { nameof(RmpdDeclaration.StartInPoland), nameof(RmpdDeclaration.EndInPoland) })
+            {
+                e.OwnsOne(typeof(RmpdPlace), place, o =>
+                {
+                    o.Property(nameof(RmpdPlace.Street)).HasMaxLength(80);
+                    o.Property(nameof(RmpdPlace.HouseNumber)).HasMaxLength(10);
+                    o.Property(nameof(RmpdPlace.City)).HasMaxLength(60);
+                    o.Property(nameof(RmpdPlace.PostalCode)).HasMaxLength(9);
+                    o.Property(nameof(RmpdPlace.Province)).HasMaxLength(2);
+                });
+                e.Navigation(place).IsRequired();
+            }
+        });
 
         ProMapCargoRelationships.Apply(b);
     }

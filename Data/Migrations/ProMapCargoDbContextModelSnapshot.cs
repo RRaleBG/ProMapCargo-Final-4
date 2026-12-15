@@ -1791,6 +1791,191 @@ namespace ProMapCargo.Api.Data.Migrations
                     b.ToTable("order_tracking_links", (string)null);
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.RmpdDeclaration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("BorderAlertAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("border_alert_at");
+
+                    b.Property<string>("CarrierKey")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("carrier_key");
+
+                    b.Property<string>("Comments")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("comments");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CountryLoad")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_load");
+
+                    b.Property<string>("CountryUnload")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_unload");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("CreatedAutomatically")
+                        .HasColumnType("boolean")
+                        .HasColumnName("created_automatically");
+
+                    b.Property<string>("DocumentNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("document_number");
+
+                    b.Property<string>("DocumentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("document_type");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<int>("JourneyDirection")
+                        .HasColumnType("integer")
+                        .HasColumnName("journey_direction");
+
+                    b.Property<string>("LastResponseType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("last_response_type");
+
+                    b.Property<DateTimeOffset?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at");
+
+                    b.Property<bool>("Loaded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("loaded");
+
+                    b.Property<string>("NotObligedLegalBase")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("not_obliged_legal_base");
+
+                    b.Property<Guid?>("PermitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permit_id");
+
+                    b.Property<string>("PermitType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("permit_type");
+
+                    b.Property<string>("PreviousRmpdNumber")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)")
+                        .HasColumnName("previous_rmpd_number");
+
+                    b.Property<DateTimeOffset?>("RegisteredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at");
+
+                    b.Property<string>("RemoteStatus")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("remote_status");
+
+                    b.Property<string>("RmpdNumber")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)")
+                        .HasColumnName("rmpd_number");
+
+                    b.Property<string>("SentDataHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sent_data_hash");
+
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StatusMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("status_message");
+
+                    b.Property<string>("SysRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sys_ref");
+
+                    b.Property<string>("TrailerCountry")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("trailer_country");
+
+                    b.Property<Guid>("TransportOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transport_order_id");
+
+                    b.Property<string>("TransportType")
+                        .IsRequired()
+                        .HasMaxLength(14)
+                        .HasColumnType("character varying(14)")
+                        .HasColumnName("transport_type");
+
+                    b.Property<string>("TruckCountry")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("truck_country");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rmpd_declarations");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_rmpd_declarations_company_id");
+
+                    b.HasIndex("PermitId")
+                        .HasDatabaseName("ix_rmpd_declarations_permit_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_rmpd_declarations_status");
+
+                    b.HasIndex("TransportOrderId")
+                        .HasDatabaseName("ix_rmpd_declarations_transport_order_id");
+
+                    b.HasIndex("CompanyId", "RmpdNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_rmpd_declarations_company_id_rmpd_number")
+                        .HasFilter("\"rmpd_number\" IS NOT NULL");
+
+                    b.ToTable("rmpd_declarations", (string)null);
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.RoadRestriction", b =>
                 {
                     b.Property<long>("Id")
@@ -2705,6 +2890,69 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasDatabaseName("ix_transport_orders_company_id_order_number");
 
                     b.ToTable("transport_orders", (string)null);
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransportPermit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("number");
+
+                    b.Property<bool>("SingleUse")
+                        .HasColumnType("boolean")
+                        .HasColumnName("single_use");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transport_permits");
+
+                    b.HasIndex("CompanyId")
+                        .HasDatabaseName("ix_transport_permits_company_id");
+
+                    b.ToTable("transport_permits", (string)null);
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.TransportStop", b =>
@@ -4268,6 +4516,329 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasConstraintName("fk_order_tracking_links_transport_orders_transport_order_id");
                 });
 
+            modelBuilder.Entity("ProMapCargo.Api.Models.RmpdDeclaration", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_rmpd_declarations_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportPermit", null)
+                        .WithMany()
+                        .HasForeignKey("PermitId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_rmpd_declarations_transport_permits_permit_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransportOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TransportOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_rmpd_declarations_transport_orders_transport_order_id");
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdPlace", "EndInPoland", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("City")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("end_in_poland_city");
+
+                            b1.Property<string>("HouseNumber")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("end_in_poland_house_number");
+
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("end_in_poland_latitude");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("end_in_poland_longitude");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(9)
+                                .HasColumnType("character varying(9)")
+                                .HasColumnName("end_in_poland_postal_code");
+
+                            b1.Property<string>("Province")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("end_in_poland_province");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("end_in_poland_street");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdBorder", "Entry", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("entry_latitude");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("entry_longitude");
+
+                            b1.Property<string>("Place")
+                                .HasMaxLength(255)
+                                .HasColumnType("character varying(255)")
+                                .HasColumnName("entry_place");
+
+                            b1.Property<string>("Province")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("entry_province");
+
+                            b1.Property<string>("Road")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("entry_road");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdBorder", "Exit", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("exit_latitude");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("exit_longitude");
+
+                            b1.Property<string>("Place")
+                                .HasMaxLength(255)
+                                .HasColumnType("character varying(255)")
+                                .HasColumnName("exit_place");
+
+                            b1.Property<string>("Province")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("exit_province");
+
+                            b1.Property<string>("Road")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("exit_road");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdParty", "Recipient", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("City")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("recipient_city");
+
+                            b1.Property<string>("Country")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("recipient_country");
+
+                            b1.Property<string>("HouseNumber")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("recipient_house_number");
+
+                            b1.Property<string>("IdentityNumber")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("recipient_identity_number");
+
+                            b1.Property<string>("IdentityType")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("recipient_identity_type");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("recipient_name");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(9)
+                                .HasColumnType("character varying(9)")
+                                .HasColumnName("recipient_postal_code");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("recipient_street");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdParty", "Sender", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("City")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("sender_city");
+
+                            b1.Property<string>("Country")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("sender_country");
+
+                            b1.Property<string>("HouseNumber")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("sender_house_number");
+
+                            b1.Property<string>("IdentityNumber")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("sender_identity_number");
+
+                            b1.Property<string>("IdentityType")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("sender_identity_type");
+
+                            b1.Property<string>("Name")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("sender_name");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(9)
+                                .HasColumnType("character varying(9)")
+                                .HasColumnName("sender_postal_code");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("sender_street");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.OwnsOne("ProMapCargo.Api.Models.RmpdPlace", "StartInPoland", b1 =>
+                        {
+                            b1.Property<Guid>("RmpdDeclarationId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("City")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("start_in_poland_city");
+
+                            b1.Property<string>("HouseNumber")
+                                .HasMaxLength(10)
+                                .HasColumnType("character varying(10)")
+                                .HasColumnName("start_in_poland_house_number");
+
+                            b1.Property<double?>("Latitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("start_in_poland_latitude");
+
+                            b1.Property<double?>("Longitude")
+                                .HasColumnType("double precision")
+                                .HasColumnName("start_in_poland_longitude");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(9)
+                                .HasColumnType("character varying(9)")
+                                .HasColumnName("start_in_poland_postal_code");
+
+                            b1.Property<string>("Province")
+                                .HasMaxLength(2)
+                                .HasColumnType("character varying(2)")
+                                .HasColumnName("start_in_poland_province");
+
+                            b1.Property<string>("Street")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("start_in_poland_street");
+
+                            b1.HasKey("RmpdDeclarationId");
+
+                            b1.ToTable("rmpd_declarations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RmpdDeclarationId")
+                                .HasConstraintName("fk_rmpd_declarations_rmpd_declarations_id");
+                        });
+
+                    b.Navigation("EndInPoland")
+                        .IsRequired();
+
+                    b.Navigation("Entry")
+                        .IsRequired();
+
+                    b.Navigation("Exit")
+                        .IsRequired();
+
+                    b.Navigation("Recipient")
+                        .IsRequired();
+
+                    b.Navigation("Sender")
+                        .IsRequired();
+
+                    b.Navigation("StartInPoland")
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ProMapCargo.Api.Models.RouteCountrySegment", b =>
                 {
                     b.HasOne("ProMapCargo.Api.Models.BorderCrossing", null)
@@ -4475,6 +5046,16 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasForeignKey("VehicleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_transport_orders_vehicles_vehicle_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransportPermit", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transport_permits_companies_company_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.TransportStop", b =>

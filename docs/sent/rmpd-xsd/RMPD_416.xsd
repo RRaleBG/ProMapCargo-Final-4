@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema targetNamespace="http://www.mf.gov.pl/RMPD/2024/03/18/RMPD_416.xsd"
+           xmlns:tp="http://www.mf.gov.pl/RMPD/2024/03/18/PTypes.xsd"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           elementFormDefault="qualified" attributeFormDefault="unqualified">
+
+    <xs:import schemaLocation="PTypes.xsd" namespace="http://www.mf.gov.pl/RMPD/2024/03/18/PTypes.xsd"/>
+
+    <xs:annotation>
+        <xs:appinfo>RMPD</xs:appinfo>
+        <xs:documentation source="doc" xml:lang="pl">RMPD_416 - POTWIERDZENIE WAŻNOŚCI NUMERU RMPD ORAZ PREZENTACJA
+            OSTATNIEJ ZAPISANEJ W SENT-GEO LOKALIZACJI URZĄDZENIA GPS
+        </xs:documentation>
+        <xs:documentation source="doc" xml:lang="pl">Podstawa prawna: Art.28b ustawy z dnia 6 września 2001r. o
+            transporcie drogowym
+        </xs:documentation>
+        <xs:documentation source="doc" xml:lang="en">RMPD_416 - CONFIRMATION OF THE VALIDITY OF THE RMPD NUMBER AND
+            PRESENTING THE LAST SAVED IN THE SENT-GEO LOCATION OF THE GPS DEVICE
+        </xs:documentation>
+        <xs:documentation source="doc" xml:lang="en">Legal basis: Article 28b of the Act of 6 september 2001 on the road
+            transport
+        </xs:documentation>
+    </xs:annotation>
+    <xs:element name="RMPD_416">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Element główny komunikatu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Main element of the message</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="RmpdNumber" type="tp:RmpdNumber" minOccurs="1" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Numer zgłoszenia</xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">Notification number</xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+                <xs:element name="RmpdCreationDate" type="tp:DateTime" minOccurs="1" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Data utworzenia zgłoszenia przewozu
+                        </xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">Creation date of the notification of the carriage
+                        </xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+                <xs:element name="RmpdStatus" type="tp:RmpdStatus" minOccurs="1" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Status zgłoszenia</xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">Status of notification</xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+                <xs:element name="Carrier" type="tp:Trader" minOccurs="1" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Informacje o przewoźniku</xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">Information on the carrier
+                        </xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+                <xs:element name="GeoLocatorNumber" type="tp:LocatorNumber" minOccurs="1" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Numer urządzenia/lokalizatora GPS wskazanego w
+                            zgłoszeniu przewozu
+                        </xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">GPS device/locator number indicated in the carriage
+                            of goods
+                        </xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+                <xs:element name="lastGPSPosition" type="tp:GPSPosition" minOccurs="0" maxOccurs="1">
+                    <xs:annotation>
+                        <xs:documentation source="doc" xml:lang="pl">Ostatnia zapisana w SENT-GEO lokalizacja urządzenia
+                            GPS zgłoszonego w przewozie
+                        </xs:documentation>
+                        <xs:documentation source="doc" xml:lang="en">The last saved in SENT-GEO location of the GPS
+                            device reported in the transport
+                        </xs:documentation>
+                    </xs:annotation>
+                </xs:element>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>
