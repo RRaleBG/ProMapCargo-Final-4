@@ -50,35 +50,21 @@
   border-spacing: 0;
 }
 
+/* The look comes from .pm-table (promap.css); here only the sticky header and top-aligned cells. */
 [data-module="account-admin"] .pm-account-admin-users th {
   position: sticky;
   top: 0;
   z-index: 2;
   /* Opaque for sticky rows, using the same surface as the other web panels. */
   background: var(--pm-surface);
-  padding: 14px 16px;
-  color: var(--pm-text-muted);
-  font-size: 11px;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--pm-border);
 }
 
 [data-module="account-admin"] .pm-account-admin-users td {
-  padding: 18px 16px;
   vertical-align: top;
-  border-bottom: 1px solid var(--pm-border-soft);
-  line-height: 1.5;
 }
 
-[data-module="account-admin"] .pm-account-admin-users tbody tr:nth-child(even) {
-  background: rgba(255, 255, 255, .018);
-}
-
-[data-module="account-admin"] .pm-account-admin-users tbody tr:hover,
 [data-module="account-admin"] .pm-account-admin-users tbody tr:focus-within {
-  background: rgba(45, 212, 191, .06);
+  background: rgba(16, 185, 129, 0.045);
 }
 
 [data-module="account-admin"] .pm-account-admin-user-title {
@@ -228,7 +214,7 @@
 [data-module="account-admin"] .pm-header-actions .pm-btn i { width: 16px; height: 16px; }
 
 /* Users table */
-[data-module="account-admin"] .pm-account-admin-users td { vertical-align: middle; padding-top: 14px; padding-bottom: 14px; }
+[data-module="account-admin"] .pm-account-admin-users td { vertical-align: middle; }
 [data-module="account-admin"] .pm-account-admin-user-title { display: flex; align-items: center; gap: 12px; min-width: 260px; }
 [data-module="account-admin"] .pm-account-admin-avatar,
 [data-module="account-admin"] .pm-account-admin-avatar-fallback {

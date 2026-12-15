@@ -3943,6 +3943,8 @@ textarea:valid {
   min-width: 720px;
 }
 
+/* The one table look of the web app. Every list table carries .pm-table; its own class
+   only adds layout (min-width, column widths, sticky header, phone cards). */
 .pm-table th,
 .pm-table td {
   padding: 12px 14px;
@@ -3951,25 +3953,45 @@ textarea:valid {
   vertical-align: middle;
 }
 
-.pm-table th {
+.pm-table thead th {
   color: var(--pm-text-muted);
-  font-size: var(--pm-font-xs);
+  font-size: var(--pm-font-2xs);
   font-weight: 700;
+  line-height: 1.3;
   letter-spacing: 0.07em;
   text-transform: uppercase;
+  white-space: nowrap;
   background: rgba(255, 255, 255, 0.02);
+  border-bottom-color: var(--pm-border);
+}
+
+.pm-table tbody th {
+  color: var(--pm-text);
+  font-size: var(--pm-font-xs);
+  font-weight: 600;
 }
 
 .pm-table td {
   color: var(--pm-text-soft);
-  font-size: var(--pm-font-sm);
+  font-size: var(--pm-font-xs);
+  line-height: 1.45;
+}
+
+.pm-table tbody tr {
+  transition: background-color 0.16s ease;
 }
 
 .pm-table tbody tr:hover {
   background: rgba(16, 185, 129, 0.045);
 }
 
-.pm-table tbody tr:last-child td {
+.pm-table tbody tr.selected {
+  background: rgba(16, 185, 129, 0.075);
+  box-shadow: inset 3px 0 0 var(--pm-emerald-400);
+}
+
+.pm-table tbody tr:last-child > td,
+.pm-table tbody tr:last-child > th {
   border-bottom: 0;
 }
 
@@ -8045,38 +8067,8 @@ textarea:valid {
   border-collapse: collapse;
 }
 
-.pm-drivers-table th {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--pm-border-soft);
-  color: var(--pm-text-dim);
-  font-size: var(--pm-font-2xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pm-drivers-table td {
-  padding: 13px 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
-  color: var(--pm-text-soft);
-  font-size: var(--pm-font-2xs);
-  vertical-align: middle;
-}
-
 .pm-drivers-table tbody tr {
   cursor: pointer;
-  transition: background 0.16s ease;
-}
-
-.pm-drivers-table tbody tr:hover {
-  background: rgba(16, 185, 129, 0.045);
-}
-
-.pm-drivers-table tbody tr.selected {
-  background: rgba(16, 185, 129, 0.075);
-  box-shadow: inset 3px 0 0 var(--pm-emerald-400);
 }
 
 .pm-driver-person {
@@ -9715,23 +9707,6 @@ a.finance-mode-button {
   min-width: 760px;
 }
 
-.finance-table th {
-  padding: 8px 8px;
-  color: var(--pm-text-dim);
-  font-size: var(--pm-font-2xs);
-  text-align: left;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  border-bottom: 1px solid var(--pm-border);
-}
-
-.finance-table td {
-  padding: 8px;
-  border-bottom: 1px solid var(--pm-border-soft);
-  color: var(--pm-text-soft);
-  font-size: var(--pm-font-2xs);
-}
 
 .finance-table tbody tr {
   transition:
@@ -9740,9 +9715,6 @@ a.finance-mode-button {
     opacity 0.2s ease;
 }
 
-.finance-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.018);
-}
 
 .finance-table-transaction {
   display: flex;
@@ -15665,7 +15637,6 @@ select:focus-visible {
 }
 
 /* Same type scale as the other lists: readable cells, headings 700, no 900-weight text. */
-.pm-page--orders .pm-orders-table td,
 .pm-page--orders .pm-orders-customer,
 .pm-page--orders .pm-orders-cargo,
 .pm-page--orders .pm-orders-weight,
@@ -15674,8 +15645,7 @@ select:focus-visible {
   font-size: var(--pm-font-xs);
 }
 
-.pm-page--orders .pm-orders-label,
-.pm-page--orders .pm-orders-table th {
+.pm-page--orders .pm-orders-label {
   font-weight: 700;
 }
 
@@ -15988,40 +15958,8 @@ select:focus-visible {
   table-layout: fixed;
 }
 
-.pm-orders-table th {
-  height: 43px;
-  padding: 0 13px;
-  border-bottom: 1px solid rgba(45, 212, 191, 0.09);
-  color: var(--orders-dim);
-  font-size: var(--pm-font-2xs);
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pm-orders-table td {
-  padding: 14px 13px;
-  border-bottom: 1px solid rgba(45, 212, 191, 0.065);
-  color: var(--orders-muted);
-  font-size: var(--pm-font-2xs);
-  line-height: 1.4;
-  vertical-align: middle;
-}
-
 .pm-orders-table tbody tr {
   cursor: pointer;
-  transition: background 0.16s ease;
-}
-
-.pm-orders-table tbody tr:hover td {
-  background: rgba(45, 212, 191, 0.035);
-}
-
-.pm-orders-table tbody tr.selected td {
-  background: rgba(16, 185, 129, 0.065);
 }
 
 .pm-orders-order-id {
@@ -18258,38 +18196,8 @@ a.pm-orders-action {
   border-collapse: collapse;
 }
 
-.pm-vehicles-table th {
-  padding: 12px 12px;
-  border-bottom: 1px solid var(--pm-border-soft);
-  color: var(--pm-text-dim);
-  font-size: var(--pm-font-2xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-align: left;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.pm-vehicles-table td {
-  padding: 11px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
-  color: var(--pm-text-soft);
-  font-size: var(--pm-font-2xs);
-  vertical-align: middle;
-}
-
 .pm-vehicles-table tbody tr {
   cursor: pointer;
-  transition: background 0.16s ease;
-}
-
-.pm-vehicles-table tbody tr:hover {
-  background: rgba(16, 185, 129, 0.045);
-}
-
-.pm-vehicles-table tbody tr.selected {
-  background: rgba(16, 185, 129, 0.075);
-  box-shadow: inset 3px 0 0 var(--pm-emerald-400);
 }
 
 .pm-vehicle-identity {
@@ -19883,27 +19791,9 @@ a.pm-orders-action {
   background: var(--pm-surface);
 }
 
-.pm-trip-table-head tr {
-  border-bottom: 1px solid var(--pm-border);
-  color: var(--pm-text-muted);
-  font-size: var(--pm-font-2xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.pm-trip-table th,
-.pm-trip-table td {
-  padding: 12px 16px;
-}
-
-.pm-trip-table-body tr {
-  border-bottom: 1px solid var(--pm-border);
-  transition: background-color var(--pm-motion-fast) var(--pm-motion-ease-soft);
-}
-
-.pm-trip-table-body tr:hover {
-  background: rgba(255, 255, 255, 0.025);
+/* Sticky header over scrolling rows: opaque cells. */
+.pm-trip-table-head th {
+  background: var(--pm-surface);
 }
 
 .pm-trip-table-row--interactive {
@@ -20107,29 +19997,9 @@ a.pm-orders-action {
   border-radius: 9px;
 }
 
-.pm-trip-cost-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.pm-trip-cost-table th,
-.pm-trip-cost-table td {
-  padding: 11px 10px;
-  border-top: 1px solid var(--pm-border-soft);
-  text-align: left;
-  vertical-align: top;
-}
-
-.pm-trip-cost-table th {
-  color: var(--pm-text-muted);
-  font-size: var(--pm-font-2xs);
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.pm-trip-cost-table tbody tr:hover {
-  background: rgba(16, 185, 129, 0.04);
+/* Detail panel: narrow, so no minimum width. */
+.pm-table.pm-trip-cost-table {
+  min-width: 0;
 }
 
 .pm-trip-detail-people {
@@ -20617,40 +20487,20 @@ body > .pm-page {
   text-align: left;
 }
 
-.finance-dispatcher-table th,
 .finance-dispatcher-table td {
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
-  font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
-}
-
-.finance-dispatcher-table thead th {
-  color: #92ada2;
-  background: rgba(0, 0, 0, 0.14);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .finance-dispatcher-table tbody th {
   min-width: 170px;
-  color: #e5f4ed;
-  font-weight: 600;
 }
 
 .finance-dispatcher-table tbody th small {
   display: block;
   margin-top: 4px;
-  color: #839f94;
-  font-size: 0.72rem;
+  color: var(--pm-text-dim);
+  font-size: var(--pm-font-2xs);
   font-weight: 400;
-}
-
-.finance-dispatcher-table tbody tr:last-child th,
-.finance-dispatcher-table tbody tr:last-child td {
-  border-bottom: 0;
 }
 
 .pm-page--audit {
@@ -20713,18 +20563,6 @@ body > .pm-page {
   top: 0;
   z-index: 2;
   background: var(--pm-surface);
-  color: #a3bdb2;
-  font-size: 0.72rem;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-}
-
-.pm-audit-table tbody tr {
-  transition: background 140ms ease;
-}
-
-.pm-audit-table tbody tr:hover {
-  background: rgba(44, 156, 119, 0.08);
 }
 
 .pm-audit-table tbody tr.is-warning {
@@ -20732,8 +20570,6 @@ body > .pm-page {
 }
 
 .pm-audit-table td {
-  padding: 13px 15px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
   vertical-align: top;
 }
 
