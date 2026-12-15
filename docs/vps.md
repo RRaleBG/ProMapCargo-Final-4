@@ -16,7 +16,7 @@ pwsh Tools/release/deploy-vps.ps1 -Rollback                                 # pr
 ```
 
 Šta se dešava:
-1. Na PC-ju: smanjeni JS/CSS, `dotnet publish -r linux-x64` (server ima .NET 10 runtime), paket ~70 MB.
+1. Na PC-ju: smanjeni JS/CSS, `dotnet publish -r linux-x64` (server ima .NET 11 runtime), paket ~70 MB.
 2. Jedno slanje (server blokira IP posle mnogo brzih SSH konekcija: nikad jedna konekcija po fajlu).
 3. Na serveru: backup podataka firme (`backups/predeploy-*.dump`, 10 poslednjih), nova verzija pored stare,
    zamena, restart `promapcargo.service` (~10-20 s prekida), `/health` do 4 min; ako ne prođe, sama vraća prethodnu.
