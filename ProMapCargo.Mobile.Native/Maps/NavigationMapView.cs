@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Android.Views;
 using ProMapCargo.Mobile.Services;
 using ProMapCargo.Mobile.ViewModels;
 
@@ -23,7 +22,7 @@ public sealed class NavigationMapView : NativeMapView
     };
 
     private readonly Image truck;
-    private readonly FrameLoop frames;
+    private readonly IDispatcherTimer frames;
     private readonly IDispatcherTimer resumeTimer;
     private RouteTrack route = new([]);
     private IReadOnlyList<Maneuver> maneuvers = [];
@@ -55,7 +54,16 @@ public sealed class NavigationMapView : NativeMapView
         };
         Children.Add(truck);
 
-        frames = new FrameLoop(OnFrame);
+        frames = Dispatcher.CreateTimer();
+        frames.Interval = TimeSpan.FromMilliseconds(16);
+        frames.IsRepeating = true;
+        frames.Tick += (_, _) =>
+        {
+            if (!OnFrame())
+            {
+                frames.Stop();
+            }
+        };
         resumeTimer = Dispatcher.CreateTimer();
         resumeTimer.Interval = FollowResume;
         resumeTimer.IsRepeating = false;
@@ -367,41 +375,4 @@ public sealed class NavigationMapView : NativeMapView
 
     private readonly record struct Spot(double Lat, double Lon, double? Distance);
 
-    /// <summary>Calls back before every screen refresh until the callback returns false.</summary>
-    private sealed class FrameLoop(Func<bool> frame) : Java.Lang.Object, Choreographer.IFrameCallback
-    {
-        private bool running;
-
-        public void Start()
-        {
-            if (!running)
-            {
-                running = true;
-                Choreographer.Instance!.PostFrameCallback(this);
-            }
-        }
-
-        public void Stop()
-        {
-            running = false;
-            Choreographer.Instance!.RemoveFrameCallback(this);
-        }
-
-        public void DoFrame(long frameTimeNanos)
-        {
-            if (!running)
-            {
-                return;
-            }
-
-            if (frame())
-            {
-                Choreographer.Instance!.PostFrameCallback(this);
-            }
-            else
-            {
-                running = false;
-            }
-        }
-    }
 }
