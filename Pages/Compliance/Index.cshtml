@@ -123,9 +123,9 @@
 
     <section class="compliance-workspace pm-workspace-split">
 
-        <div class="vehicle-list-panel pm-panel">
+        <div class="vehicle-list-panel pm-card">
 
-            <div class="panel-heading pm-panel-heading">
+            <div class="panel-heading pm-card-header">
                 <div>
                     <span class="panel-kicker pm-page-kicker">FLOTA</span>
                     <h2>Vozila</h2>
@@ -166,7 +166,7 @@
                         }
                     </article>
                 }
-                <div class="compliance-empty-state" id="vehicleListEmpty" data-live-empty hidden="@(total > 0)">
+                <div class="pm-empty compliance-empty-state" id="vehicleListEmpty" data-live-empty hidden="@(total > 0)">
                     <strong>Nema vozila</strong>
                     <span>@(total == 0 ? "Vozila se unose na strani Vozila." : "Promenite filter ili pretragu.")</span>
                 </div>
@@ -174,7 +174,7 @@
 
         </div>
 
-        <div class="vehicle-detail-panel" id="vehicleDetailPanel" aria-live="polite">
+        <div class="pm-card vehicle-detail-panel" id="vehicleDetailPanel" aria-live="polite">
             @if (Model.Panel is { } panel)
             {
                 <partial name="_CompliancePanel" model="panel" />
@@ -194,9 +194,9 @@
 
 <div class="compliance-modal" id="documentModal" role="dialog" aria-modal="true" aria-labelledby="documentModalTitle" aria-hidden="true">
 
-    <div class="compliance-modal-backdrop" data-close-modal></div>
+    <div class="pm-dialog-backdrop compliance-modal-backdrop" data-close-modal></div>
 
-    <div class="compliance-modal-dialog">
+    <div class="pm-dialog compliance-modal-dialog">
 
         <div class="compliance-modal-header">
 
@@ -330,9 +330,9 @@
 
 <div class="compliance-modal" id="logModal" role="dialog" aria-modal="true" aria-labelledby="logModalTitle" aria-hidden="true">
 
-    <div class="compliance-modal-backdrop" data-close-modal></div>
+    <div class="pm-dialog-backdrop compliance-modal-backdrop" data-close-modal></div>
 
-    <div class="compliance-modal-dialog">
+    <div class="pm-dialog compliance-modal-dialog">
 
         <div class="compliance-modal-header">
 
@@ -431,9 +431,9 @@
 
 <div class="compliance-modal" id="trailerModal" role="dialog" aria-modal="true" aria-labelledby="trailerModalTitle" aria-hidden="true">
 
-    <div class="compliance-modal-backdrop" data-close-modal></div>
+    <div class="pm-dialog-backdrop compliance-modal-backdrop" data-close-modal></div>
 
-    <div class="compliance-modal-dialog">
+    <div class="pm-dialog compliance-modal-dialog">
 
         <div class="compliance-modal-header">
 

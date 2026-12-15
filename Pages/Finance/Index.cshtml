@@ -67,7 +67,7 @@
 
     @if (!b.IsDriverAccount)
     {
-        <section class="pm-card pm-panel" aria-label="Finansije po vozaču">
+        <section class="pm-card" aria-label="Finansije po vozaču">
             <header class="pm-card-header">
                 <div><h2 class="pm-card-title">Finansije po vozaču</h2><p class="pm-card-subtitle">@(User.IsInRole("Accountant") ? "Svi detalji troškova svih vozača kompanije." : "Pregled i troškovi dostupnih vozača.")</p></div>
             </header>
@@ -104,7 +104,7 @@
 
     @if (b.DispatchMode && b.CompanySummary is { } company)
     {
-        <section class="finance-company-overview pm-card pm-panel" aria-labelledby="financeCompanyTitle">
+        <section class="finance-company-overview pm-card" aria-labelledby="financeCompanyTitle">
             <header class="finance-card-header">
                 <div>
                     <div class="finance-card-kicker">PREGLED KOMPANIJE</div>
@@ -184,9 +184,9 @@
             @if (!b.DispatchMode)
             {
             <!-- CURRENT TRIP -->
-            <article class="finance-card finance-trip-card finance-reveal finance-delay-3 pm-panel pm-card pm-reveal">
+            <article class="finance-card finance-trip-card finance-reveal finance-delay-3 pm-card pm-reveal">
 
-                <header class="finance-card-header pm-panel-heading">
+                <header class="finance-card-header pm-card-header">
                     <div>
                         <div class="finance-card-kicker">
                             AKTIVNA TURA
@@ -306,9 +306,9 @@
             </article>
 
             <!-- FUEL CARD -->
-            <article class="finance-card finance-reveal finance-delay-4 pm-panel pm-card pm-reveal">
+            <article class="finance-card finance-reveal finance-delay-4 pm-card pm-reveal">
 
-                <header class="finance-card-header pm-panel-heading">
+                <header class="finance-card-header pm-card-header">
                     <div>
                         <div class="finance-card-kicker">
                             GORIVO I KARTICE
@@ -603,7 +603,7 @@
 
                 </div>
 
-                <div class="finance-table-empty"
+                <div class="pm-empty finance-table-empty"
                      id="financeTableEmpty" data-live-empty
                      style="@(b.Rows.Count == 0 ? "display:block" : null)">
                     <div>⌕</div>
@@ -684,9 +684,9 @@
             @if (!b.DispatchMode)
             {
             <!-- PREVIOUS TRIP -->
-            <article class="finance-card finance-reveal finance-delay-4 pm-panel pm-card pm-reveal">
+            <article class="finance-card finance-reveal finance-delay-4 pm-card pm-reveal">
 
-                <header class="finance-card-header compact pm-panel-heading">
+                <header class="finance-card-header compact pm-card-header">
                     <div>
                         <div class="finance-card-kicker">
                             PRETHODNA TURA
@@ -781,11 +781,11 @@
                 <div class="finance-assigned-cards">
                     @if (b.Cards.Count == 0)
                     {
-                        <div class="finance-assigned-card"><div><strong>Nema dodeljenih kartica</strong><span>Kartica se upisuje na vozilu</span></div></div>
+                        <div class="pm-tile finance-assigned-card"><div><strong>Nema dodeljenih kartica</strong><span>Kartica se upisuje na vozilu</span></div></div>
                     }
                     @foreach (var card in b.Cards)
                     {
-                        <div class="finance-assigned-card">
+                        <div class="pm-tile finance-assigned-card">
                             <span class="finance-assigned-logo @card.LogoCss">@card.Logo</span>
                             <div>
                                 <strong>@card.Label</strong>
@@ -809,10 +809,10 @@
          id="expenseModal"
          aria-hidden="true">
 
-        <div class="finance-modal-backdrop"
+        <div class="pm-dialog-backdrop finance-modal-backdrop"
              data-close-expense-modal></div>
 
-        <div class="finance-modal-dialog">
+        <div class="pm-dialog finance-modal-dialog">
 
             <div class="finance-modal-header">
                 <div>

@@ -21,7 +21,7 @@
 
     @if (Model.MailAccounts.Count == 0)
     {
-        <p class="pm-mail-accounts-empty">Još nema povezanih naloga. Povežite ProMap mail, Gmail, Yahoo, Outlook.com ili bilo koji IMAP nalog.</p>
+        <p class="pm-empty pm-mail-accounts-empty">Još nema povezanih naloga. Povežite ProMap mail, Gmail, Yahoo, Outlook.com ili bilo koji IMAP nalog.</p>
     }
     else
     {
@@ -89,7 +89,7 @@
     }
 </article>
 
-<dialog id="mailAccountDialog" class="pm-mail-account-dialog" aria-labelledby="mailAccountTitle">
+<dialog id="mailAccountDialog" class="pm-dialog pm-mail-account-dialog" aria-labelledby="mailAccountTitle">
     <form method="post" asp-page-handler="MailSave" class="pm-mail-account-form">
         <header class="pm-mail-account-dialog-head">
             <h2 id="mailAccountTitle" data-mail-title>Poveži mail nalog</h2>

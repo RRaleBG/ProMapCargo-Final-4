@@ -10,7 +10,7 @@
     <summary>Ture u toku (@k.ActiveTrips)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
     @if (Model.Board.Trips.Count == 0)
     {
-        <div class="pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
+        <div class="pm-empty pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
     }
     @foreach (var t in Model.Board.Trips)
     {
@@ -30,7 +30,7 @@
     <summary>Upozorenja (@k.OpenAlerts)@(k.Delays + k.Incidents > 0 ? $" · {k.Delays} kašnjenja · {k.Incidents} incidenata" : "")</summary>
     @if (Model.Board.Alerts.Count == 0)
     {
-        <div class="pm-dispatch-empty">Nema otvorenih upozorenja.</div>
+        <div class="pm-empty pm-dispatch-empty">Nema otvorenih upozorenja.</div>
     }
     @foreach (var a in Model.Board.Alerts)
     {

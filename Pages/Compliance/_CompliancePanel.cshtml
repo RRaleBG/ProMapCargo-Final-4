@@ -74,10 +74,10 @@
     </section>
 }
 
-<nav class="detail-tabs" role="tablist" aria-label="Detalji usklađenosti">
+<nav class="pm-tabs detail-tabs" role="tablist" aria-label="Detalji usklađenosti">
     @foreach (var tab in tabs)
     {
-        <button type="button" class="detail-tab @Active(tab.Tab)" data-tab="@tab.Tab" role="tab" aria-selected="@(tab.Tab == Model.Tab ? "true" : "false")" tabindex="@(tab.Tab == Model.Tab ? 0 : -1)">
+        <button type="button" class="pm-tab detail-tab @Active(tab.Tab)" data-tab="@tab.Tab" role="tab" aria-selected="@(tab.Tab == Model.Tab ? "true" : "false")" tabindex="@(tab.Tab == Model.Tab ? 0 : -1)">
             @tab.Label
             @if (tab.Count is { } count)
             {
@@ -154,7 +154,7 @@
 
     @if (v.Link is { } link)
     {
-        <div class="combination-card">
+        <div class="pm-tile combination-card">
             <div class="combination-vehicle">
                 <div class="combination-icon">🚛</div>
                 <span>VOZILO</span>
@@ -345,11 +345,11 @@
     <div class="notes-list">
         @if (v.Notes.Count == 0)
         {
-            <article class="note-card"><strong>Nema napomena</strong></article>
+            <article class="pm-tile note-card"><strong>Nema napomena</strong></article>
         }
         @foreach (var item in v.Notes)
         {
-            <article class="note-card">
+            <article class="pm-tile note-card">
                 <div class="note-date">@item.Date</div>
                 <strong>@item.Title</strong>
                 <span>@item.Line</span>

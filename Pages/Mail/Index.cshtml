@@ -15,7 +15,7 @@
 
     @if (Model.Accounts.Count == 0)
     {
-        <section class="pm-card pm-mailbox-empty">
+        <section class="pm-empty pm-card pm-mailbox-empty">
             <i data-lucide="mail-plus" aria-hidden="true"></i>
             <h2>Povežite mail nalog</h2>
             <p>U Moj nalog povežite ProMap mail, Gmail, Yahoo, Outlook.com ili bilo koji IMAP nalog. Mail se zatim čita i šalje ovde.</p>
@@ -56,7 +56,7 @@
 
         <datalist id="mailContacts"></datalist>
 
-        <dialog class="pm-mailbox-compose-dialog" id="mailCompose" aria-labelledby="mailComposeTitle">
+        <dialog class="pm-dialog pm-mailbox-compose-dialog" id="mailCompose" aria-labelledby="mailComposeTitle">
             <form class="pm-mailbox-compose-form" data-compose-form>
                 <header class="pm-mailbox-compose-head">
                     <h2 id="mailComposeTitle" data-compose-title>Novi mail</h2>

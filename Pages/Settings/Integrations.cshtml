@@ -25,8 +25,8 @@
 
     @if (Model.Revealed is { } secret)
     {
-        <section class="vehicle-card pm-panel pm-integration-reveal" role="status">
-            <div class="vehicle-card-header pm-panel-heading">
+        <section class="pm-card pm-integration-reveal" role="status">
+            <div class="pm-card-header">
                 <div><div class="vehicle-card-eyebrow">PRIKAZUJE SE SAMO SADA</div><h2>@Model.RevealedLabel</h2></div>
                 <div class="vehicle-card-icon"><i data-lucide="key-round" aria-hidden="true"></i></div>
             </div>
@@ -40,8 +40,8 @@
         </section>
     }
 
-    <section class="vehicle-card pm-panel" aria-labelledby="keysTitle">
-        <div class="vehicle-card-header pm-panel-heading">
+    <section class="pm-card" aria-labelledby="keysTitle">
+        <div class="pm-card-header">
             <div><div class="vehicle-card-eyebrow">API · ČITANJE</div><h2 id="keysTitle">API ključevi (@Model.Keys.Count(k => k.RevokedAt == null) aktivnih)</h2></div>
             <div class="vehicle-card-icon"><i data-lucide="key-round" aria-hidden="true"></i></div>
         </div>
@@ -91,8 +91,8 @@
         </form>
     </section>
 
-    <section class="vehicle-card pm-panel" aria-labelledby="hooksTitle">
-        <div class="vehicle-card-header pm-panel-heading">
+    <section class="pm-card" aria-labelledby="hooksTitle">
+        <div class="pm-card-header">
             <div><div class="vehicle-card-eyebrow">WEBHOOK · OBAVEŠTENJA</div><h2 id="hooksTitle">Adrese za obaveštenja (@Model.Endpoints.Count)</h2></div>
             <div class="vehicle-card-icon"><i data-lucide="webhook" aria-hidden="true"></i></div>
         </div>
@@ -141,8 +141,8 @@
 
     @if (Model.Deliveries.Count > 0)
     {
-        <section class="vehicle-card pm-panel" aria-labelledby="deliveriesTitle">
-            <div class="vehicle-card-header pm-panel-heading">
+        <section class="pm-card" aria-labelledby="deliveriesTitle">
+            <div class="pm-card-header">
                 <div><div class="vehicle-card-eyebrow">POSLEDNJIH 30</div><h2 id="deliveriesTitle">Poslata obaveštenja</h2></div>
                 <div class="vehicle-card-icon"><i data-lucide="send" aria-hidden="true"></i></div>
             </div>
@@ -167,8 +167,8 @@
         </section>
     }
 
-    <section class="vehicle-card pm-panel" aria-labelledby="docsTitle">
-        <div class="vehicle-card-header pm-panel-heading">
+    <section class="pm-card" aria-labelledby="docsTitle">
+        <div class="pm-card-header">
             <div><div class="vehicle-card-eyebrow">ZA PROGRAMERA KLIJENTA</div><h2 id="docsTitle">Kako se koristi</h2></div>
             <div class="vehicle-card-icon"><i data-lucide="code" aria-hidden="true"></i></div>
         </div>

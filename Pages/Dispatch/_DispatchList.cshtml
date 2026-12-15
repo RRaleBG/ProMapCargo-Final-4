@@ -2,7 +2,7 @@
 @using ProMapCargo.Api.Pages.Dispatch
 @if (Model.Board.Vehicles.Count == 0)
 {
-    <div class="pm-dispatch-empty">Nema vozila. Dodajte vozilo ručno ili preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
+    <div class="pm-empty pm-dispatch-empty">Nema vozila. Dodajte vozilo ručno ili preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
 }
 @* One row per vehicle; the chosen one is open and shows its details under the row. *@
 @foreach (var v in Model.Board.Vehicles)

@@ -4,7 +4,7 @@
     var o = Model;
     string At(DateTimeOffset? value) => value is { } v ? DisplayFormat.Local(v).ToString("dd.MM.yyyy. · HH:mm", DisplayFormat.Culture) : "—";
 }
-<div class="pm-orders-detail-head pm-panel-heading">
+<div class="pm-orders-detail-head pm-card-header">
 
     <div class="pm-orders-detail-kicker">
         Izabrani nalog
@@ -22,11 +22,11 @@
 
 </div>
 
-<div class="pm-orders-detail-body pm-panel-body">
+<div class="pm-orders-detail-body pm-card-body">
 
     <section class="pm-orders-detail-section">
 
-        <div class="pm-orders-detail-section-title pm-panel-title">
+        <div class="pm-orders-detail-section-title pm-card-title">
             Ruta transporta
         </div>
 
@@ -57,7 +57,7 @@
 
     <section class="pm-orders-detail-section">
 
-        <div class="pm-orders-detail-section-title pm-panel-title">
+        <div class="pm-orders-detail-section-title pm-card-title">
             Teret
         </div>
 
@@ -84,7 +84,7 @@
 
     <section class="pm-orders-detail-section">
 
-        <div class="pm-orders-detail-section-title pm-panel-title">
+        <div class="pm-orders-detail-section-title pm-card-title">
             Izvršenje
         </div>
 
@@ -139,7 +139,7 @@
     @* Every amount in its own currency: the order's for price and earnings, EUR and RSD for the advance, costs per currency. *@
     <section class="pm-orders-detail-section">
 
-        <div class="pm-orders-detail-section-title pm-panel-title">
+        <div class="pm-orders-detail-section-title pm-card-title">
             Finansije
         </div>
 
@@ -197,7 +197,7 @@
 
     <section class="pm-orders-detail-section">
 
-        <div class="pm-orders-detail-section-title pm-panel-title">
+        <div class="pm-orders-detail-section-title pm-card-title">
             Akcije
         </div>
 

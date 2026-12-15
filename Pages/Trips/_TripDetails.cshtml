@@ -16,7 +16,7 @@
 }
 
 <section class="pm-trip-details" aria-label="Detalji ture">
-    <header class="pm-orders-detail-head pm-panel-heading">
+    <header class="pm-orders-detail-head pm-card-header">
         <div class="pm-trip-detail-heading">
             <div class="pm-orders-detail-kicker">Detalji ture</div>
             <h2 class="pm-orders-detail-title">Tura @(t.TripNumber ?? t.Id.ToString()[..8].ToUpperInvariant())</h2>
@@ -45,9 +45,9 @@
         }
     </header>
 
-    <div class="pm-orders-detail-body pm-panel-body">
+    <div class="pm-orders-detail-body pm-card-body">
         <section class="pm-orders-detail-section">
-            <div class="pm-orders-detail-section-title pm-panel-title">Pregled ture</div>
+            <div class="pm-orders-detail-section-title pm-card-title">Pregled ture</div>
             <div class="pm-orders-detail-grid pm-trip-detail-summary">
                 <div class="pm-orders-detail-stat">
                     <div class="pm-orders-detail-stat-label">Ruta</div>
@@ -68,7 +68,7 @@
         </section>
 
         <section class="pm-orders-detail-section pm-trip-detail-finance">
-            <div class="pm-orders-detail-section-title pm-panel-title">Finansije ture</div>
+            <div class="pm-orders-detail-section-title pm-card-title">Finansije ture</div>
             <p class="pm-trip-detail-description">@(dispatch ? "Cena prevoza, zarada vozača, akontacija i troškovi ture." : "Cena ture, vaša zarada, akontacija i troškovi koje opravdavate.")</p>
             <div class="pm-orders-detail-grid pm-trip-detail-finance-grid">
                 <div class="pm-orders-detail-stat">
@@ -164,7 +164,7 @@
     </section>
 
 <section class="pm-orders-detail-section">
-    <div class="pm-orders-detail-section-title pm-panel-title">Vozač i vozilo</div>
+    <div class="pm-orders-detail-section-title pm-card-title">Vozač i vozilo</div>
     <div class="pm-trip-detail-people">
         <article class="pm-trip-detail-person">
             <h4 class="pm-orders-detail-section-title">Vozač</h4>
@@ -217,7 +217,7 @@
 </section>
 
         <section class="pm-orders-detail-section">
-            <div class="pm-orders-detail-section-title pm-panel-title">Nalog i stanice</div>
+            <div class="pm-orders-detail-section-title pm-card-title">Nalog i stanice</div>
             <p class="pm-trip-detail-description">Teret, napomene za vozača i redosled stanica.</p>
             <div class="pm-trip-detail-people">
                 <article class="pm-trip-detail-person">

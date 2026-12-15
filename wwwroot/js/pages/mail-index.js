@@ -138,7 +138,7 @@
 
     function renderList(total) {
         if (state.items.length === 0) {
-            list.replaceChildren(el("p", { class: "pm-mailbox-list-empty", text: state.q || state.unread ? "Nema mailova za ovu pretragu." : "Ovaj folder je prazan." }));
+            list.replaceChildren(el("p", { class: "pm-empty pm-mailbox-list-empty", text: state.q || state.unread ? "Nema mailova za ovu pretragu." : "Ovaj folder je prazan." }));
         } else {
             list.replaceChildren(...state.items.map(listItem));
         }

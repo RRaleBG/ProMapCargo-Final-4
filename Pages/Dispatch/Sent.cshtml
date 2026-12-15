@@ -25,7 +25,7 @@
         </div>
     </header>
 
-    <section class="pm-card vehicle-card pm-sent-card" aria-labelledby="sentListTitle">
+    <section class="pm-card pm-sent-card" aria-labelledby="sentListTitle">
         <h2 id="sentListTitle">Prijave (@Model.Rows.Count)</h2>
         @if (Model.Rows.Count == 0)
         {
@@ -68,7 +68,7 @@
         }
     </section>
 
-    <section class="pm-card vehicle-card pm-sent-card" aria-labelledby="sentAddTitle">
+    <section class="pm-card pm-sent-card" aria-labelledby="sentAddTitle">
         <h2 id="sentAddTitle">Nova SENT prijava</h2>
         <p class="pm-sent-hint">SENT broj i ključ prevoznika (KD-…) šalje poljski primalac (uvoz) ili pošiljalac (izvoz). Ključ se čuva šifrovan.</p>
         <form method="post" asp-page-handler="Add" novalidate>
@@ -142,7 +142,7 @@
         </form>
     </section>
 
-    <section class="pm-card vehicle-card pm-sent-card" id="lokatori" aria-labelledby="sentLocatorTitle">
+    <section class="pm-card pm-sent-card" id="lokatori" aria-labelledby="sentLocatorTitle">
         <h2 id="sentLocatorTitle">SENT lokatori vozila</h2>
         <p class="pm-sent-hint">Broj lokatora iz SENT-GEO (npr. Z01-AB12CE-3), jednom po vozilu. Rezervni lokator (A/M/U…) nije obavezan.</p>
         <div class="pm-table-wrap">
@@ -168,7 +168,7 @@
         </div>
     </section>
 
-    <section class="pm-card vehicle-card pm-sent-card" aria-labelledby="sentSetupTitle">
+    <section class="pm-card pm-sent-card" aria-labelledby="sentSetupTitle">
         <h2 id="sentSetupTitle">PUESC nalog i prevoznik</h2>
         <p class="pm-sent-hint">
             Sistemski nalog na PUESC-u (puesc.gov.pl) za web servis. Prvo radite na test okruženju; produkciju uključite kad test prođe.

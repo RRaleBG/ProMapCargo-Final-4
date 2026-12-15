@@ -62,30 +62,6 @@
     @apply flex flex-wrap items-center gap-2;
   }
 
-  .pm-card {
-    @apply rounded-pm-lg border border-pm-border bg-pm-surface/85 shadow-pm-soft backdrop-blur-pm;
-  }
-
-  .pm-card-header {
-    @apply border-b border-pm-border/70 px-4 py-3 md:px-5;
-  }
-
-  .pm-card-body {
-    @apply px-4 py-4 md:px-5;
-  }
-
-  .pm-card-title {
-    @apply text-base font-semibold text-pm-text md:text-lg;
-  }
-
-  .pm-card-subtitle {
-    @apply mt-1 text-sm text-pm-muted;
-  }
-
-  .pm-card-actions {
-    @apply mt-4 flex flex-wrap items-center gap-2;
-  }
-
   .pm-kpi-grid {
     @apply grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6;
   }
@@ -142,10 +118,6 @@
     @apply grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px];
   }
 
-  .pm-toolbar {
-    @apply flex flex-wrap items-center justify-between gap-3;
-  }
-
   .pm-filter-group {
     @apply flex flex-wrap items-center gap-2;
   }
@@ -157,26 +129,6 @@
   .pm-filter-btn.active,
   .pm-filter-btn[aria-pressed="true"] {
     @apply border-emerald-400/45 bg-emerald-500/20 text-emerald-100;
-  }
-
-  .pm-panel {
-    @apply rounded-pm-lg border border-pm-border bg-pm-surface/85 shadow-pm-soft;
-  }
-
-  .pm-panel-heading {
-    @apply flex items-start justify-between gap-3 border-b border-pm-border/70 px-4 py-3 md:px-5;
-  }
-
-  .pm-panel-title {
-    @apply text-base font-semibold text-pm-text;
-  }
-
-  .pm-panel-subtitle {
-    @apply mt-1 text-sm text-pm-muted;
-  }
-
-  .pm-panel-body {
-    @apply px-4 py-4 md:px-5;
   }
 
   .pm-list {

@@ -113,19 +113,19 @@
 
     </section>
 
-    <section class="pm-card pm-panel pm-account-admin-tabs-shell">
+    <section class="pm-account-admin-tabs-shell">
 
-        <div class="pm-account-admin-tabs pm-filter-group" role="tablist" aria-label="Admin sekcije">
-            <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "users" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "users" ? "true" : "false")" data-tab-target="users">Korisnici</button>
-            <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "roles" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "roles" ? "true" : "false")" data-tab-target="roles">Role i dozvole</button>
-            <button type="button" class="pm-account-admin-tab pm-filter-btn @(Model.Tab == "audit" ? "is-active" : "") pm-btn" role="tab" aria-selected="@(Model.Tab == "audit" ? "true" : "false")" data-tab-target="audit">Audit</button>
+        <div class="pm-tabs pm-account-admin-tabs" role="tablist" aria-label="Admin sekcije">
+            <button type="button" class="pm-tab pm-account-admin-tab @(Model.Tab == "users" ? "is-active" : "")" role="tab" aria-selected="@(Model.Tab == "users" ? "true" : "false")" data-tab-target="users">Korisnici</button>
+            <button type="button" class="pm-tab pm-account-admin-tab @(Model.Tab == "roles" ? "is-active" : "")" role="tab" aria-selected="@(Model.Tab == "roles" ? "true" : "false")" data-tab-target="roles">Role i dozvole</button>
+            <button type="button" class="pm-tab pm-account-admin-tab @(Model.Tab == "audit" ? "is-active" : "")" role="tab" aria-selected="@(Model.Tab == "audit" ? "true" : "false")" data-tab-target="audit">Audit</button>
         </div>
 
     </section>
 
     @* "Novi korisnik": the form in a dialog; it opens by itself when the last try was refused. *@
     <dialog id="createUserDialog" class="pm-admin-dialog" @(TempData["Admin.OpenCreate"] is true ? "data-open-on-load" : "")>
-            <form method="post" enctype="multipart/form-data" asp-page-handler="CreateUser" class="pm-account-admin-form-card pm-account-admin-create-user-form">
+            <form method="post" enctype="multipart/form-data" asp-page-handler="CreateUser" class="pm-tile pm-account-admin-form-card pm-account-admin-create-user-form">
                 <header class="pm-admin-dialog-head">
                     <div>
                         <h2 class="pm-card-title">Novi korisnik</h2>
@@ -205,7 +205,7 @@
     @if (Model.SignInCard is { } card)
     {
         <dialog id="signInCardDialog" class="pm-admin-dialog pm-account-admin-signin-card" data-open-on-load aria-labelledby="signInCardTitle">
-            <div class="pm-account-admin-form-card">
+            <div class="pm-tile pm-account-admin-form-card">
                 <header class="pm-admin-dialog-head">
                     <div>
                         <h2 class="pm-card-title" id="signInCardTitle">Podaci za prijavu</h2>
@@ -236,7 +236,7 @@
     @if (Model.PendingUsers.Count > 0)
     {
         var isMaster = User.IsInRole(AppRoles.Master);
-        <section class="pm-card pm-panel pm-account-admin-pending pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Nalozi koji čekaju odobrenje">
+        <section class="pm-card pm-account-admin-pending pm-account-admin-tab-panel @(Model.Tab =="users" ? "is-active" : "")" data-tab-panel="users" aria-label="Nalozi koji čekaju odobrenje">
             <h3>Čekaju odobrenje (@Model.PendingUsers.Count)</h3>
             <p>Registrovani nalozi bez uloge nemaju nikakav uvid u sistem. Dodelom uloge nalog ulazi u vašu firmu.</p>
             @foreach (var pending in Model.PendingUsers)
@@ -266,7 +266,7 @@
         </section>
     }
 
-    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Pretraga korisnika">
+    <section class="pm-card pm-account-admin-tab-panel @(Model.Tab =="users" ? "is-active" : "")" data-tab-panel="users" aria-label="Pretraga korisnika">
         <form method="get" class="pm-toolbar moderation-toolbar pm-account-admin-search">
                 <input type="hidden" name="Tab" value="users" />
                 <input type="search" name="Search" value="@Model.Search" placeholder="Pretraga korisnika (ime/email)" class="pm-input" aria-label="Pretraga po imenu ili email adresi" />
@@ -295,7 +295,7 @@
 
     </section>
 
-    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "users" ? "is-active" : "")" data-tab-panel="users" aria-label="Lista korisnika">
+    <section class="pm-card pm-account-admin-tab-panel @(Model.Tab =="users" ? "is-active" : "")" data-tab-panel="users" aria-label="Lista korisnika">
             <header class="pm-card-header">
                 <div>
                     <h2 class="pm-card-title">Korisnici</h2>
@@ -539,7 +539,7 @@
         </dialog>
     }
 
-    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "roles" ? "is-active" : "")" data-tab-panel="roles">
+    <section class="pm-card pm-account-admin-tab-panel @(Model.Tab =="roles" ? "is-active" : "")" data-tab-panel="roles">
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Role i dozvole</h2>
@@ -550,7 +550,7 @@
         @{
             var chosenUser = Model.UserPermissions.FirstOrDefault(x => x.UserId == Model.PermUser);
         }
-        <article class="pm-account-admin-role-card pm-account-admin-user-permissions" id="userPermissions">
+        <article class="pm-tile pm-account-admin-role-card pm-account-admin-user-permissions" id="userPermissions">
             <h3>Dozvole po korisniku</h3>
             <form method="get" class="pm-account-admin-user-pick">
                 <input type="hidden" name="Tab" value="roles" />
@@ -629,7 +629,7 @@
         <div class="pm-account-admin-permissions">
             @foreach (var role in Model.RolePermissions)
             {
-                <article class="pm-account-admin-role-card">
+                <article class="pm-tile pm-account-admin-role-card">
                     <h3>Uloga: @RoleLabel(role.RoleName)</h3>
                     @foreach (var group in role.AllPermissions.GroupBy(p => p.Split('.')[0], StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key))
                     {
@@ -665,7 +665,7 @@
         </div>
     </section>
 
-    <section class="pm-card pm-panel pm-account-admin-tab-panel @(Model.Tab == "audit" ? "is-active" : "")" data-tab-panel="audit">
+    <section class="pm-card pm-account-admin-tab-panel @(Model.Tab =="audit" ? "is-active" : "")" data-tab-panel="audit">
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Poslednje administratorske aktivnosti</h2>

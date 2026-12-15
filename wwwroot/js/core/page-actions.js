@@ -12,7 +12,7 @@
 
     function build() {
         dialog = document.createElement("dialog");
-        dialog.className = "pm-confirm-dialog";
+        dialog.className = "pm-dialog pm-confirm-dialog";
         dialog.setAttribute("aria-labelledby", "pmConfirmText");
         dialog.innerHTML =
             '<form method="dialog">' +

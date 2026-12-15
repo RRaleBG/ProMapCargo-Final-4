@@ -138,7 +138,7 @@
 
                 @if (board.Rows.Count == 0)
                 {
-                    <div class="pm-alerts-empty">
+                    <div class="pm-empty pm-alerts-empty">
                         <div class="pm-alerts-empty-icon">✓</div>
                         <strong>Nema upozorenja</strong>
                         <span>Kada sistem ili vozač prijavi problem, pojaviće se ovde.</span>
@@ -146,7 +146,7 @@
                 }
                 else
                 {
-                    <div class="pm-alerts-empty" id="alertsEmpty" data-live-empty hidden="@(shown > 0)">
+                    <div class="pm-empty pm-alerts-empty" id="alertsEmpty" data-live-empty hidden="@(shown > 0)">
                         <div class="pm-alerts-empty-icon">✓</div>
                         <strong>Nema upozorenja za izabrane filtere</strong>
                         <span>Promenite pretragu, prioritet, kategoriju ili status.</span>
@@ -172,7 +172,7 @@
                     }
                     else
                     {
-                        <div class="pm-alert-detail-empty">
+                        <div class="pm-empty pm-alert-detail-empty">
                             <div>!</div>
                             <strong>Izaberite upozorenje</strong>
                             <span>Kliknite na upozorenje iz liste da vidite sve podatke i akcije.</span>

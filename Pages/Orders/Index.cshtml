@@ -67,15 +67,15 @@
         }
     </section>
 
-    <section class="pm-orders-filter-card pm-panel pm-card">
+    <section class="pm-orders-filter-card pm-card">
 
         <div class="pm-orders-filter-head pm-toolbar">
 
             <div>
-                <div class="pm-orders-filter-title pm-panel-title">
+                <div class="pm-orders-filter-title pm-card-title">
                     Pretraga i filteri
                 </div>
-                <div class="pm-orders-filter-subtitle pm-panel-subtitle">
+                <div class="pm-orders-filter-subtitle pm-card-subtitle">
                     Filtriraj naloge prema klijentu, relaciji, statusu i datumu
                 </div>
             </div>
@@ -173,9 +173,9 @@
 
     <section class="pm-orders-main-grid">
 
-        <article class="pm-orders-table-card pm-panel">
+        <article class="pm-orders-table-card pm-card">
 
-            <div class="pm-orders-table-head pm-panel-heading">
+            <div class="pm-orders-table-head pm-card-header">
 
                 <div>
                     <div class="pm-orders-table-title">
@@ -194,7 +194,7 @@
 
             </div>
 
-            <div class="pm-orders-table-scroll pm-panel-body">
+            <div class="pm-orders-table-scroll pm-card-body">
 
                 <table class="pm-table pm-orders-table">
 
@@ -270,7 +270,7 @@
 
                 </table>
 
-                <div class="pm-orders-empty" id="ordersEmpty" data-live-empty style="@(total == 0 ? "display:block" : null)">
+                <div class="pm-empty pm-orders-empty" id="ordersEmpty" data-live-empty style="@(total == 0 ? "display:block" : null)">
                     @(total == 0 ? "Nema naloga. Prvi nalog se unosi dugmetom „Novi nalog“." : "Nema naloga koji odgovaraju izabranim filterima.")
                 </div>
 
@@ -283,14 +283,14 @@
 
         </article>
 
-        <aside class="pm-orders-detail-card pm-panel pm-card" id="orderDetails" aria-live="polite">
+        <aside class="pm-orders-detail-card pm-card" id="orderDetails" aria-live="polite">
             @if (Model.Selected is { } selected)
             {
                 <partial name="_OrderPanel" model="selected" />
             }
             else
             {
-                <div class="pm-orders-detail-head pm-panel-heading">
+                <div class="pm-orders-detail-head pm-card-header">
                     <div class="pm-orders-detail-kicker">Izabrani nalog</div>
                     <div class="pm-orders-detail-title">Nema naloga</div>
                     <div class="pm-orders-detail-customer">Prvi nalog se unosi dugmetom „Novi nalog“.</div>
