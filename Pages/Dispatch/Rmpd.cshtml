@@ -11,6 +11,7 @@
 }
 
 <div class="pm-page pm-page--sent">
+
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
@@ -67,14 +68,19 @@
     </section>
 
     <form method="post" asp-page-handler="Save" asp-route-id="@d.Id" novalidate>
+
         <fieldset class="pm-sent-fieldset" disabled="@Model.Closed">
+
             <legend class="pm-sr-only">Podaci prijave</legend>
+
             <section class="pm-card pm-sent-card" aria-labelledby="rmpdTransportTitle">
                 <h2 id="rmpdTransportTitle">Prevoz i dozvola</h2>
                 <div asp-validation-summary="All" class="pm-validation-summary" role="alert"></div>
                 <div class="pm-sent-switches">
-                    <label class="pm-check"><input asp-for="Input.Loaded" /><span class="pm-check-box"></span>Vozilo prevozi robu (isključite za prazan prelaz)</label>
+                    <label class="pm-check">
+                        <input asp-for="Input.Loaded" /><span class="pm-check-box"></span>Vozilo prevozi robu (isključite za prazan prelaz)</label>
                 </div>
+
                 <div class="vehicle-form-grid pm-sent-grid">
                     <div class="vehicle-field"><label asp-for="Input.CountryLoad">Država utovara (2 slova)</label><input asp-for="Input.CountryLoad" maxlength="2" /></div>
                     <div class="vehicle-field"><label asp-for="Input.CountryUnload">Država istovara (2 slova)</label><input asp-for="Input.CountryUnload" maxlength="2" /></div>
@@ -87,7 +93,12 @@
                             }
                         </select>
                     </div>
-                    <div class="vehicle-field"><label asp-for="Input.DocumentNumber">Broj CMR-a</label><input asp-for="Input.DocumentNumber" autocomplete="off" /><input asp-for="Input.DocumentType" type="hidden" /></div>
+
+                    <div class="vehicle-field">
+                        <label asp-for="Input.DocumentNumber">Broj CMR-a</label><input asp-for="Input.DocumentNumber" autocomplete="off" />
+                        <input asp-for="Input.DocumentType" type="hidden" />
+                    </div>
+
                     <div class="vehicle-field">
                         <label asp-for="Input.PermitType">Osnov prevoza</label>
                         <select asp-for="Input.PermitType">
@@ -97,6 +108,7 @@
                             }
                         </select>
                     </div>
+
                     <div class="vehicle-field">
                         <label asp-for="Input.PermitId">Dozvola</label>
                         <select asp-for="Input.PermitId">
@@ -108,7 +120,14 @@
                         </select>
                         <small>Nove dozvole dodajete na strani SENT, deo „Dozvole za prevoz”.</small>
                     </div>
-                    <div class="vehicle-field"><label asp-for="Input.NotObligedLegalBase">Pravni osnov bez dozvole</label><input asp-for="Input.NotObligedLegalBase" /><small>Samo kad dozvola nije potrebna: vrednost iz PUESC šifarnika PDR 2147.</small></div>
+
+
+                    <div class="vehicle-field">
+                        <label asp-for="Input.NotObligedLegalBase">Pravni osnov bez dozvole</label>
+                        <input asp-for="Input.NotObligedLegalBase" />
+                        <small>Samo kad dozvola nije potrebna: vrednost iz PUESC šifarnika PDR 2147.</small>
+                    </div>
+
                     <div class="vehicle-field">
                         <label asp-for="Input.JourneyDirection">Smer po dozvoli</label>
                         <select asp-for="Input.JourneyDirection">
@@ -116,6 +135,7 @@
                             <option value="2">Povratak po istoj dozvoli</option>
                         </select>
                     </div>
+
                     <div class="vehicle-field"><label asp-for="Input.PreviousRmpdNumber">RMPD broj odlaska</label><input asp-for="Input.PreviousRmpdNumber" autocomplete="off" placeholder="RMPD20260930002004" /><small>Samo za povratak.</small></div>
                     <div class="vehicle-field"><label asp-for="Input.StartDate">Početak prevoza</label><input asp-for="Input.StartDate" type="date" /><small>Prazno: datum sa ture. Ako je prošao, šalje se današnji (pravilo RMPD-a).</small></div>
                     <div class="vehicle-field"><label asp-for="Input.EndDate">Kraj prevoza</label><input asp-for="Input.EndDate" type="date" /><small>Prazno: datum sa ture.</small></div>
@@ -123,6 +143,8 @@
                     <div class="vehicle-field"><label asp-for="Input.TrailerCountry">Država registracije prikolice</label><input asp-for="Input.TrailerCountry" maxlength="2" /><small>Prazno: država prevoznika.</small></div>
                 </div>
             </section>
+
+            <br/>
 
             <section class="pm-card pm-sent-card" aria-labelledby="rmpdPartiesTitle">
                 <h2 id="rmpdPartiesTitle">Pošiljalac i primalac</h2>
@@ -154,6 +176,8 @@
                     </div>
                 }
             </section>
+
+             <br/>
 
             <section class="pm-card pm-sent-card" aria-labelledby="rmpdPlacesTitle">
                 <h2 id="rmpdPlacesTitle">Ulazak u Poljsku i izlazak iz nje</h2>
@@ -215,6 +239,8 @@
                     }
                 </div>
             </section>
+
+
         </fieldset>
     </form>
 
