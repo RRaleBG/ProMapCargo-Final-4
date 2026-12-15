@@ -431,9 +431,11 @@
         // does not retry a failed initial start, so retry that path explicitly as well.
         let retryDelay = 2000;
         let retryTimer = null;
-        const joinFleet = () => connection.invoke("JoinCompany").catch(error => {
-            console.warn("Pridruživanje fleet grupi nije uspelo:", error);
-        });
+        const joinFleet = async () => {
+            // Let the caller's retry path handle a failed group join; swallowing this error
+            // leaves a connected socket that silently receives no vehicle positions.
+            await connection.invoke("JoinCompany");
+        };
         const scheduleStart = () => {
             if (retryTimer !== null) return;
             retryTimer = window.setTimeout(async () => {
