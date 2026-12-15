@@ -427,12 +427,40 @@
             .configureLogging(signalR.LogLevel.Warning)
             .build();
         connection.on("vehiclePositionUpdated", applyLivePosition);
-        connection.onreconnected(() => connection.invoke("JoinCompany").catch(() => { }));
+        // Rejoin the fleet group after every successful connection. Automatic reconnect
+        // does not retry a failed initial start, so retry that path explicitly as well.
+        let retryDelay = 2000;
+        let retryTimer = null;
+        const joinFleet = () => connection.invoke("JoinCompany").catch(error => {
+            console.warn("Pridruživanje fleet grupi nije uspelo:", error);
+        });
+        const scheduleStart = () => {
+            if (retryTimer !== null) return;
+            retryTimer = window.setTimeout(async () => {
+                retryTimer = null;
+                if (connection.state !== signalR.HubConnectionState.Disconnected) return;
+                try {
+                    await connection.start();
+                    retryDelay = 2000;
+                    await joinFleet();
+                } catch (error) {
+                    console.warn("Realtime veza nije dostupna; pokušavam ponovo:", error);
+                    retryDelay = Math.min(retryDelay * 2, 30000);
+                    scheduleStart();
+                }
+            }, retryDelay);
+        };
+        connection.onreconnected(async () => {
+            retryDelay = 2000;
+            await joinFleet();
+        });
+        connection.onclose(() => scheduleStart());
         try {
             await connection.start();
-            await connection.invoke("JoinCompany");
+            await joinFleet();
         } catch (error) {
-            console.warn("Uživo pozicije nisu dostupne:", error);
+            console.warn("Uživo pozicije nisu dostupne; pokušavam ponovo:", error);
+            scheduleStart();
         }
     }
 
