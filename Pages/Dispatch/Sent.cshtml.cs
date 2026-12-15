@@ -188,7 +188,8 @@ public sealed class SentModel(
         ClearOther(nameof(Setup));
         ClearOther(nameof(Permit));
 
-        var number = Input.SentNumber.Trim().ToUpperInvariant();
+        // An empty field is bound as null; ModelState already carries its message.
+        var number = Clean(Input.SentNumber)?.ToUpperInvariant() ?? "";
 
         if (ModelState.IsValid && !await db.TransportOrders.AnyAsync(o => o.Id == Input.OrderId && o.CompanyId == companyId, ct))
         {
@@ -213,6 +214,8 @@ public sealed class SentModel(
         if (!ModelState.IsValid)
         {
             await LoadAsync(ct);
+            // Otherwise the settings form comes back empty and the next save would wipe the account.
+            Setup = ToInput(Settings);
             return Page();
         }
 
