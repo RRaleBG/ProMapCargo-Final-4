@@ -1081,9 +1081,24 @@ body { font-family: var(--pm-font-family); }
 @media print {
   @page { size: A4; margin: 0; }
   body { background: #fff !important; }
-  .pm-sidebar, .pm-topbar, .pm-no-print, .pm-toast-container { display: none !important; }
+  .pm-sidebar, .pm-topbar, .pm-no-print, #pm-toast-host, .pm-confirm-dialog { display: none !important; }
   .pm-content, .pm-page, .pm-app-shell { padding: 0 !important; margin: 0 !important; background: #fff !important; }
   .pm-invoice-sheet { box-shadow: none; border-radius: 0; margin: 0; max-width: none; }
+}
+
+/* A printed list or report ("Preuzmi PDF" = print, "Sačuvaj kao PDF"): black on white, the whole
+   table on the paper (no scroll box, no minimum width). The invoice sheet has its own rules above. */
+@media print {
+  .pm-print-sheet { padding: 12mm !important; }
+  .pm-print-sheet, .pm-print-sheet .pm-card { color: #111 !important; background: #fff !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+  .pm-print-sheet .pm-card-header { padding: 0 0 8px !important; border: 0 !important; }
+  .pm-print-sheet .pm-card-title, .pm-print-sheet .pm-card-subtitle { color: #111 !important; }
+  .pm-print-sheet .pm-table-wrap { overflow: visible !important; border: 0 !important; border-radius: 0 !important; }
+  .pm-print-sheet .pm-table { min-width: 0 !important; }
+  .pm-print-sheet .pm-table th,
+  .pm-print-sheet .pm-table td { padding: 4px 6px !important; color: #111 !important; background: #fff !important; border-bottom: 1px solid #bbb !important; font-size: 10px !important; white-space: normal !important; }
+  .pm-print-sheet .pm-table thead { display: table-header-group; }
+  .pm-print-sheet .pm-table tr { break-inside: avoid; }
 }
 
 /* ---- Trip calculation (W6) ---- */

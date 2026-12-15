@@ -7,7 +7,7 @@
 }
 
 <div class="pm-page pm-page--reports" data-module="reports">
-    <header class="pm-page-header pm-header">
+    <header class="pm-page-header pm-header pm-no-print">
         <div class="pm-page-heading">
             <partial name="_PageHeading" />
             <p class="pm-page-subtitle">Operativni, flotni i routing pokazatelji.</p>
@@ -19,7 +19,7 @@
         </div>
     </header>
 
-    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--3" aria-label="Ključni pokazatelji">
+    <section class="moderation-kpi-grid pm-kpi-grid pm-kpi-grid--3 pm-no-print" aria-label="Ključni pokazatelji">
         <article class="compliance-kpi compliance-kpi-info pm-kpi">
             <div class="compliance-kpi-top">
                 <span class="compliance-kpi-label">Iskorišćenost flote</span>
@@ -50,7 +50,7 @@
         </article>
     </section>
 
-    <section class="pm-card">
+    <section class="pm-card pm-no-print">
         <header class="pm-card-header">
             <div>
                 <h2 class="pm-card-title">Generisanje izveštaja</h2>
@@ -81,7 +81,7 @@
         </div>
     </section>
 
-    <section class="pm-card" id="reportResult" aria-live="polite">
+    <section class="pm-card pm-print-sheet" id="reportResult" aria-live="polite">
         <partial name="_ReportResult" model="Model" />
     </section>
 </div>
