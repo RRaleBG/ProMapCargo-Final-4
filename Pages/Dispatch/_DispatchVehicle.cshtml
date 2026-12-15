@@ -26,18 +26,18 @@
 <div class="pm-dispatch-actions">
     @if (!string.IsNullOrWhiteSpace(v.DriverPhone))
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="tel:@v.DriverPhone">Pozovi</a>
+        <a class="pm-btn pm-btn-sm" href="tel:@v.DriverPhone">Pozovi</a>
     }
     @if (v.DriverId is { } driverId)
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="/messages?driver=@driverId">Poruka</a>
+        <a class="pm-btn pm-btn-sm" href="/messages?driver=@driverId">Poruka</a>
     }
     @if (v.Trip is { } trip)
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="/trips/details/@trip.Id">Tura</a>
+        <a class="pm-btn pm-btn-sm" href="/trips/details/@trip.Id">Tura</a>
     }
-    <a class="pm-dispatch-small-btn pm-btn" href="/vehicles/details/@v.Id">Karton</a>
-    <button type="button" class="pm-dispatch-small-btn pm-btn" data-track>Trag 12 h</button>
+    <a class="pm-btn pm-btn-sm" href="/vehicles/details/@v.Id">Karton</a>
+    <button type="button" class="pm-btn pm-btn-sm" data-track>Trag 12 h</button>
 </div>
 
 @if (v.Trip is { } t)

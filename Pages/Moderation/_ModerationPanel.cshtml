@@ -63,8 +63,8 @@
             {
                 <form method="post" asp-page-handler="ReviewCost" asp-route-id="@cost.Id">
                     <div class="decision-actions">
-                        <button class="decision-btn decision-approve pm-btn" name="decision" value="Approved" type="submit">✓ Odobri</button>
-                        <button class="decision-btn decision-reject pm-btn" name="decision" value="Rejected" type="submit">× Odbij</button>
+                        <button class="pm-btn pm-btn-primary" name="decision" value="Approved" type="submit">✓ Odobri</button>
+                        <button class="pm-btn pm-btn-danger" name="decision" value="Rejected" type="submit">× Odbij</button>
                     </div>
                 </form>
                 <p class="pm-muted">Odluka važi i u turi, nalogu i Finansijama.</p>
@@ -165,9 +165,9 @@ else
                 <form method="post" asp-page-handler="Decide" asp-route-id="@item.Id">
                     <textarea name="note" maxlength="2000" placeholder="Obrazloženje je obavezno za odbijanje, vraćanje na dopunu i odobrenje zahteva visokog rizika."></textarea>
                     <div class="decision-actions">
-                        <button class="decision-btn decision-approve pm-btn" name="decision" value="approved" type="submit">✓ Odobri</button>
-                        <button class="decision-btn decision-changes pm-btn" name="decision" value="changes" type="submit">↺ Traži izmene</button>
-                        <button class="decision-btn decision-reject pm-btn" name="decision" value="rejected" type="submit">× Odbij</button>
+                        <button class="pm-btn pm-btn-primary" name="decision" value="approved" type="submit">✓ Odobri</button>
+                        <button class="pm-btn" name="decision" value="changes" type="submit">↺ Traži izmene</button>
+                        <button class="pm-btn pm-btn-danger" name="decision" value="rejected" type="submit">× Odbij</button>
                     </div>
                 </form>
             }

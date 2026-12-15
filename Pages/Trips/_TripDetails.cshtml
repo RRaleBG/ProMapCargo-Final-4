@@ -35,11 +35,11 @@
             <div class="pm-orders-detail-actions pm-trip-detail-actions pm-filter-group">
                 @if (o is not null)
                 {
-                    <a class="pm-orders-btn pm-btn" href="/orders/new?id=@o.Id">Izmeni nalog</a>
+                    <a class="pm-btn" href="/orders/new?id=@o.Id">Izmeni nalog</a>
                 }
                 @if (v is not null)
                 {
-                    <a class="pm-orders-btn pm-btn" href="/dispatch?vehicle=@v.Id">Na mapi</a>
+                    <a class="pm-btn" href="/dispatch?vehicle=@v.Id">Na mapi</a>
                 }
             </div>
         }

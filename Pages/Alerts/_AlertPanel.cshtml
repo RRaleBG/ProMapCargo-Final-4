@@ -56,11 +56,11 @@
         <input type="hidden" name="q" />
         @foreach (var action in a.Actions)
         {
-            <button type="submit" class="pm-alert-detail-btn @(action.Primary ? "primary" : "") pm-btn" name="newStatus" value="@action.Status" formaction="@Url.Page("/Alerts/Index", "Status", new { id = a.Id, hours = action.Hours })">@action.Label</button>
+            <button type="submit" class="pm-btn @(action.Primary ? "pm-btn-primary" : "")" name="newStatus" value="@action.Status" formaction="@Url.Page("/Alerts/Index", "Status", new { id = a.Id, hours = action.Hours })">@action.Label</button>
         }
         @if (a.ModuleUrl is not null)
         {
-            <a class="pm-alert-detail-btn pm-btn" href="@a.ModuleUrl">Otvori modul</a>
+            <a class="pm-btn" href="@a.ModuleUrl">Otvori modul</a>
         }
     </form>
 

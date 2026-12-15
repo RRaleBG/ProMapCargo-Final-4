@@ -330,7 +330,6 @@
 .pm-ees-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .pm-ees-form label { display: grid; gap: 3px; font-size: var(--pm-font-2xs); color: var(--pm-text-muted, #9fb3ad); }
 .pm-ees-form-note { flex: 1 1 220px; }
-.pm-ees-form input { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: inherit; }
 
 .pm-dd-trip { border-bottom: 1px solid rgba(255, 255, 255, 0.04); font-size: var(--pm-font-xs); }
 .pm-dd-trip:last-child { border-bottom: 0; }
@@ -435,7 +434,6 @@ html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white
 .pm-itrack-form { display: grid; grid-template-columns: minmax(280px, 3fr) minmax(160px, 1fr) auto; gap: 12px; align-items: end; }
 .pm-itrack-form .pm-validation-summary { grid-column: 1 / -1; }
 .pm-itrack-field { display: grid; gap: 6px; font-size: var(--pm-font-xs); }
-.pm-itrack-field input { min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(45, 212, 191, 0.2); background: rgba(255, 255, 255, 0.04); color: inherit; }
 .pm-itrack-list { display: grid; gap: 10px; }
 .pm-itrack-row { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(45, 212, 191, 0.12); background: rgba(255, 255, 255, 0.02); }
 .pm-itrack-main { display: grid; gap: 3px; min-width: 0; }
@@ -474,7 +472,7 @@ html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white
 .pm-alert-severity-bars > div.medium i { background: var(--pm-warning); }
 .pm-alert-severity-bars > div.info i { background: var(--pm-info); }
 /* "Otvori modul" is a link among the buttons of the panel. */
-.pm-alert-detail-actions a.pm-alert-detail-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pm-alert-detail-actions a.pm-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* ---- Accounts waiting for approval (administration) and the waiting page itself ---- */
 .pm-account-admin-pending { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--pm-warning, #f59e0b); border-radius: 12px; background: var(--pm-warning-bg, rgba(245, 158, 11, 0.08)); }
@@ -1117,24 +1115,7 @@ body { font-family: var(--pm-font-family); }
 .pm-body .pm-sidebar,
 .pm-body .pm-topbar { background: var(--pm-chrome); }
 .pm-body .pm-global-search { background: var(--pm-field); border-color: var(--pm-border); }
-.pm-body :is(.pm-input, .pm-select, .pm-textarea) {
-    background-color: var(--pm-field);
-    border-color: var(--pm-field-border);
-    color: var(--pm-text);
-}
-.pm-body :is(.pm-input, .pm-textarea)::placeholder { color: var(--pm-text-dim); opacity: 1; }
-.pm-body :is(.pm-input, .pm-select, .pm-textarea):focus {
-    border-color: var(--pm-teal);
-    box-shadow: var(--pm-focus-ring);
-}
-.pm-body :is(.pm-input, .pm-select, .pm-textarea):disabled {
-    background-color: var(--pm-surface-soft);
-    color: var(--pm-text-dim);
-    cursor: not-allowed;
-}
-.pm-body :is(.pm-input, .pm-select, .pm-textarea):is(.input-validation-error, [aria-invalid="true"]) {
-    border-color: var(--pm-danger);
-}
+
 .pm-body .pm-nav-section-title { color: var(--pm-text-dim); }
 .pm-body .pm-nav-item:not(.active):hover { background: var(--pm-surface-hover); }
 .pm-body ::-webkit-scrollbar-thumb { background: #3b535a; }

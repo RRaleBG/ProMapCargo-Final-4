@@ -32,12 +32,12 @@
             <div asp-validation-summary="ModelOnly" class="pm-validation-summary" role="alert"></div>
             <div class="pm-itrack-field pm-itrack-field-wide">
                 <label asp-for="Input.Link">iTrack link</label>
-                <input asp-for="Input.Link" type="url" autocomplete="off" spellcheck="false" placeholder="https://share.m.itrack.hu/tracking?t=…" />
+                <input asp-for="Input.Link" class="pm-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://share.m.itrack.hu/tracking?t=…" />
                 <span asp-validation-for="Input.Link" class="field-validation-error"></span>
             </div>
             <div class="pm-itrack-field">
                 <label asp-for="Input.Label">Naziv (nije obavezno)</label>
-                <input asp-for="Input.Label" autocomplete="off" placeholder="npr. Kamion 1" />
+                <input asp-for="Input.Label" class="pm-input" autocomplete="off" placeholder="npr. Kamion 1" />
             </div>
             <button type="submit" class="pm-btn pm-btn-primary">Proveri i dodaj</button>
         </form>

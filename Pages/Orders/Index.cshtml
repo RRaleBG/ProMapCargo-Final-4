@@ -92,7 +92,7 @@
                 <label class="pm-orders-label pm-label" for="orderSearch">
                     Pretraga
                 </label>
-                <input id="orderSearch" data-live-search class="pm-orders-input pm-input" type="search"
+                <input id="orderSearch" data-live-search class="pm-input" type="search"
                        placeholder="ID naloga, klijent, referenca..." autocomplete="off" />
             </div>
 
@@ -100,7 +100,7 @@
                 <label class="pm-orders-label pm-label" for="orderCustomer">
                     Klijent
                 </label>
-                <select id="orderCustomer" data-live-field="customer" class="pm-orders-select pm-select">
+                <select id="orderCustomer" data-live-field="customer" class="pm-select">
                     <option value="">Svi klijenti</option>
                     @foreach (var customer in b.Customers)
                     {
@@ -113,7 +113,7 @@
                 <label class="pm-orders-label pm-label" for="orderPickup">
                     Utovar
                 </label>
-                <select id="orderPickup" data-live-field="pickup" class="pm-orders-select pm-select">
+                <select id="orderPickup" data-live-field="pickup" class="pm-select">
                     <option value="">Sve lokacije</option>
                     @foreach (var pickup in b.Pickups)
                     {
@@ -126,7 +126,7 @@
                 <label class="pm-orders-label pm-label" for="orderStatus">
                     Status
                 </label>
-                <select id="orderStatus" data-live-field="group" class="pm-orders-select pm-select">
+                <select id="orderStatus" data-live-field="group" class="pm-select">
                     <option value="">Svi statusi</option>
                     @foreach (var group in groups.Append("cancelled"))
                     {
@@ -140,7 +140,7 @@
                     Datum
                 </label>
                 @* By the planned pickup; the server marks each row (data-when), in Europe/Belgrade. *@
-                <select id="orderDate" data-live-field="when" class="pm-orders-select pm-select">
+                <select id="orderDate" data-live-field="when" class="pm-select">
                     <option value="">Svi datumi</option>
                     <option value="today">Danas</option>
                     <option value="tomorrow">Sutra</option>

@@ -50,13 +50,13 @@
         <div class="pm-page-heading"><partial name="_PageHeading" /></div>
 
         <div class="finance-header-actions pm-page-actions">
-            <a class="finance-btn pm-btn" href="@self" id="financeRefreshButton">
+            <a class="pm-btn" href="@self" id="financeRefreshButton">
                 <i data-lucide="rotate-cw" class="pm-icon" aria-hidden="true"></i>
                 Osveži
             </a>
 
             <button type="button"
-                    class="finance-btn finance-btn-primary pm-btn pm-btn-primary"
+                    class="pm-btn pm-btn-primary"
                     id="openExpenseModal">
                 <i data-lucide="plus" class="pm-icon" aria-hidden="true"></i>
                 Novi trošak
@@ -447,7 +447,7 @@
                     </div>
 
                     <div class="finance-card-actions">
-                        <a class="finance-btn finance-btn-small pm-btn"
+                        <a class="pm-btn pm-btn-sm"
                            id="exportFinanceButton"
                            href="@exportUrl">
                             ⇩ Izvoz
@@ -466,7 +466,7 @@
                                placeholder="Pretraži transakcije..." />
                     </label>
 
-                    <select id="financeCategoryFilter" data-live-field="category" class="pm-select finance-select" aria-label="Kategorija">
+                    <select id="financeCategoryFilter" data-live-field="category" class="pm-select" aria-label="Kategorija">
                         <option value="">Sve kategorije</option>
                         <option value="fuel">Gorivo</option>
                         <option value="toll">Putarina</option>
@@ -476,7 +476,7 @@
                         <option value="other">Ostalo</option>
                     </select>
 
-                    <select id="financeStatusFilter" data-live-field="status" class="pm-select finance-select" aria-label="Status">
+                    <select id="financeStatusFilter" data-live-field="status" class="pm-select" aria-label="Status">
                         <option value="">Svi statusi</option>
                         @foreach (var status in new[] { "Pending", "Approved", "Paid", "Rejected" })
                         {
@@ -568,13 +568,13 @@
                                         {
                                             <form method="post" asp-page-handler="Review" asp-route-mode="@Request.Query["mode"]" asp-route-driverId="@Request.Query["driverId"]" class="finance-table-sub">
                                                 <input type="hidden" name="id" value="@row.Id" />
-                                                <button type="submit" name="status" value="Approved" class="finance-btn finance-btn-small">Odobri</button>
-                                                <button type="submit" name="status" value="Rejected" class="finance-btn finance-btn-small">Odbij</button>
+                                                <button type="submit" name="status" value="Approved" class="pm-btn pm-btn-sm">Odobri</button>
+                                                <button type="submit" name="status" value="Rejected" class="pm-btn pm-btn-sm">Odbij</button>
                                             </form>
                                         }
                                         @if (row.Edit is { } edit && (b.CanReview || (b.IsDriverAccount && row.Status is "Pending" or "Rejected")))
                                         {
-                                            <button type="button" class="finance-btn finance-btn-small"
+                                            <button type="button" class="pm-btn pm-btn-sm"
                                                     data-edit-cost
                                                     data-edit-id="@edit.Id"
                                                     data-edit-category="@edit.Category"
@@ -719,7 +719,7 @@
 
                 @if (previous is not null)
                 {
-                    <a class="finance-btn finance-btn-full pm-btn" href="/trips/details/@previous.Id">
+                    <a class="pm-btn pm-btn-full" href="/trips/details/@previous.Id">
                         Detalji prethodne ture
                         <span>→</span>
                     </a>
@@ -990,7 +990,7 @@
                         </span>
                     </div>
 
-                    <button type="button" class="finance-btn finance-btn-small pm-btn" id="expenseReceiptButton">
+                    <button type="button" class="pm-btn pm-btn-sm" id="expenseReceiptButton">
                         Izaberi fajl
                     </button>
                     <input type="file" id="expenseReceipt" name="NewCost.Receipt" accept=".pdf,.jpg,.jpeg,.png" hidden />
@@ -999,13 +999,13 @@
                 <div class="finance-modal-footer">
 
                     <button type="button"
-                            class="finance-btn pm-btn"
+                            class="pm-btn"
                             data-close-expense-modal>
                         Otkaži
                     </button>
 
                     <button type="submit"
-                            class="finance-btn finance-btn-primary pm-btn"
+                            class="pm-btn pm-btn-primary"
                             id="expenseSubmit">
                         Sačuvaj trošak
                     </button>

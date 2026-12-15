@@ -98,31 +98,6 @@
     @apply rounded-pm border border-pm-border bg-[color:var(--pm-bg-deep)];
   }
 
-  .pm-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm font-medium text-pm-text hover:bg-[color:var(--pm-surface-hover)];
-  }
-
-  .pm-btn-primary,
-  .pm-btn--primary,
-  .pm-btn.primary {
-    @apply border-emerald-500/40 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30;
-  }
-
-  .pm-btn-secondary,
-  .pm-btn--secondary {
-    @apply border-cyan-400/35 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25;
-  }
-
-  .pm-btn-ghost,
-  .pm-btn--ghost {
-    @apply border-transparent bg-transparent text-pm-muted hover:border-pm-border hover:bg-pm-surface/70 hover:text-pm-text;
-  }
-
-  .pm-btn-danger,
-  .pm-btn--danger {
-    @apply border-rose-400/35 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25;
-  }
-
   .pm-form-grid,
   .pm-form-grid-2,
   .pm-form-grid-3,
@@ -134,20 +109,11 @@
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-pm-muted;
   }
 
-  .pm-input,
-  .pm-select,
-  .pm-search-input,
   .pm-global-search input {
     @apply w-full rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm text-pm-text placeholder:text-pm-muted focus:border-emerald-400/60 focus:outline-none;
   }
 
-  .pm-table-primary {
-    @apply overflow-hidden rounded-pm-lg border border-pm-border bg-pm-surface/80;
-  }
 
-  .pm-table-primary table {
-    @apply w-full border-collapse text-sm;
-  }
 
   .pm-badge {
     @apply inline-flex items-center rounded-full border border-pm-border px-2.5 py-0.5 text-xs font-semibold tracking-wide text-pm-text;

@@ -130,8 +130,8 @@
                     </div>
 
                     <div class="pm-profile-header-actions pm-header-actions">
-                        <a asp-page="/Account/Manage/Index" class="pm-profile-btn pm-profile-btn-secondary pm-btn pm-btn-secondary">Poništi izmene</a>
-                        <button type="submit" class="pm-profile-btn pm-profile-btn-primary pm-btn pm-btn-primary">Sačuvaj profil</button>
+                        <a asp-page="/Account/Manage/Index" class="pm-btn pm-btn-secondary">Poništi izmene</a>
+                        <button type="submit" class="pm-btn pm-btn-primary">Sačuvaj profil</button>
                     </div>
                 </form>
             </article>
@@ -157,7 +157,7 @@
                         }
                     </div>
                     <div class="pm-profile-header-actions pm-header-actions">
-                        <a class="pm-profile-btn pm-btn pm-btn-secondary" href="/driver">Moja tura i troškovi</a>
+                        <a class="pm-btn pm-btn-secondary" href="/driver">Moja tura i troškovi</a>
                     </div>
                 </article>
             }
@@ -178,8 +178,8 @@
                         <div><span>Vozila i prikolice</span><b>@company.Vehicles</b></div>
                     </div>
                     <div class="pm-profile-header-actions pm-header-actions">
-                        <a class="pm-profile-btn pm-btn pm-btn-primary" href="/Account/Admin/Index@(company.PendingApprovals > 0 ? "?Status=pending" : "")">@(company.PendingApprovals > 0 ? "Odobri naloge" : "Nalozi i uloge")</a>
-                        <a class="pm-profile-btn pm-btn pm-btn-secondary" href="/audit">Revizija</a>
+                        <a class="pm-btn pm-btn-primary" href="/Account/Admin/Index@(company.PendingApprovals > 0 ? "?Status=pending" : "")">@(company.PendingApprovals > 0 ? "Odobri naloge" : "Nalozi i uloge")</a>
+                        <a class="pm-btn pm-btn-secondary" href="/audit">Revizija</a>
                     </div>
                 </article>
             }
@@ -206,7 +206,7 @@
                             <strong>Lozinka</strong>
                             <span>Najmanje 8 karaktera</span>
                         </div>
-                        <a asp-page="/Account/ChangePassword" class="pm-profile-link-btn pm-btn">Promeni</a>
+                        <a asp-page="/Account/ChangePassword" class="pm-btn pm-btn-ghost pm-btn-sm">Promeni</a>
                     </div>
 
                     <div class="pm-profile-security-item">
@@ -215,7 +215,7 @@
                             <strong>Prijava u dva koraka</strong>
                             <span>@(user.TwoFactorEnabled ? "Uključena (kod iz aplikacije)" : "Isključena")</span>
                         </div>
-                        <a asp-page="/Account/TwoFactor" class="pm-profile-link-btn pm-btn">@(user.TwoFactorEnabled ? "Podešavanja" : "Uključi")</a>
+                        <a asp-page="/Account/TwoFactor" class="pm-btn pm-btn-ghost pm-btn-sm">@(user.TwoFactorEnabled ? "Podešavanja" : "Uključi")</a>
                     </div>
 
                     <div class="pm-profile-security-item">
@@ -244,7 +244,7 @@
                         @if (Model.PhoneSessions.Count > 0)
                         {
                             <form method="post" asp-page-handler="SignOutPhones">
-                                <button type="submit" class="pm-profile-link-btn pm-btn">Odjavi sve</button>
+                                <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Odjavi sve</button>
                             </form>
                         }
                     </div>
@@ -256,13 +256,13 @@
                             <span>Odjava sa svih drugih pregledača</span>
                         </div>
                         <form method="post" asp-page-handler="SignOutOtherSessions">
-                            <button type="submit" class="pm-profile-link-btn pm-btn">Odjavi ostale</button>
+                            <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Odjavi ostale</button>
                         </form>
                     </div>
                 </div>
 
                 <form method="post" asp-page="/Account/Logout">
-                    <button type="submit" class="pm-profile-wide-btn pm-btn">Odjavi se</button>
+                    <button type="submit" class="pm-btn pm-btn-full">Odjavi se</button>
                 </form>
             </article>
 
