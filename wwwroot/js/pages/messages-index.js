@@ -303,8 +303,36 @@
             if (current && other) open(current, true); else loadContacts();
         });
         connection.on("userMessagesRead", () => { if (current) open(current, true); });
-        connection.onreconnected(() => { loadContacts(); if (current) open(current, true); });
-        connection.start().catch(() => { });
+        // withAutomaticReconnect only applies after the first successful connection.
+        // A temporary outage during page load must not leave chat permanently offline.
+        let retryDelay = 2000;
+        let retryTimer = null;
+        const scheduleStart = () => {
+            if (retryTimer !== null) return;
+            retryTimer = window.setTimeout(async () => {
+                retryTimer = null;
+                if (connection.state !== signalR.HubConnectionState.Disconnected) return;
+                try {
+                    await connection.start();
+                    retryDelay = 2000;
+                    loadContacts();
+                    if (current) open(current, true);
+                } catch {
+                    retryDelay = Math.min(retryDelay * 2, 30000);
+                    scheduleStart();
+                }
+            }, retryDelay);
+        };
+        connection.onreconnected(() => {
+            retryDelay = 2000;
+            loadContacts();
+            if (current) open(current, true);
+        });
+        connection.onclose(() => scheduleStart());
+        connection.start().catch(() => {
+            retryDelay = 2000;
+            scheduleStart();
+        });
     }
 
     autosize();

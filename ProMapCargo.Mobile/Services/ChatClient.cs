@@ -104,7 +104,8 @@ public sealed class ChatClient
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private HubConnection? connection;
-    private int retryPending;
+    private readonly object retrySync = new();
+    private CancellationTokenSource? retryCancellation;
     private Guid? driverId;
     // Administrator / dispatcher: the company group (messages of every driver).
     private bool dispatchMode;
@@ -224,23 +225,55 @@ public sealed class ChatClient
         connection = hub;
     }
 
-    // One pending retry at a time: failed starts and Closed events must not each start
-    // their own endless 30-s chain (radio and battery on the road).
+    // One retry per active connection. A replaced/stopped connection cancels its own
+    // timer so it cannot suppress retries for the next signed-in account or driver.
     private void ScheduleRetry(HubConnection forConnection, TimeSpan delay)
     {
-        if (Interlocked.Exchange(ref retryPending, 1) == 1)
+        CancellationTokenSource retry;
+        lock (retrySync)
+        {
+            if (!ReferenceEquals(forConnection, connection) || retryCancellation is not null)
+            {
+                return;
+            }
+
+            retry = new CancellationTokenSource();
+            retryCancellation = retry;
+        }
+
+        _ = RetryAfterDelayAsync(forConnection, delay, retry);
+    }
+
+    private async Task RetryAfterDelayAsync(
+        HubConnection forConnection,
+        TimeSpan delay,
+        CancellationTokenSource retry)
+    {
+        try
+        {
+            await Task.Delay(delay, retry.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
         {
             return;
         }
-
-        _ = Task.Delay(delay).ContinueWith(async _ =>
+        finally
         {
-            Interlocked.Exchange(ref retryPending, 0);
-            if (ReferenceEquals(forConnection, connection))
+            lock (retrySync)
             {
-                await TryConnectAsync().ConfigureAwait(false);
+                if (ReferenceEquals(retryCancellation, retry))
+                {
+                    retryCancellation = null;
+                }
             }
-        }, TaskScheduler.Default);
+
+            retry.Dispose();
+        }
+
+        if (ReferenceEquals(forConnection, connection))
+        {
+            await TryConnectAsync().ConfigureAwait(false);
+        }
     }
 
     public async Task StopAsync()
@@ -424,6 +457,12 @@ public sealed class ChatClient
 
     private async Task StopCoreAsync()
     {
+        lock (retrySync)
+        {
+            retryCancellation?.Cancel();
+            retryCancellation = null;
+        }
+
         if (connection is not null)
         {
             var old = connection;
