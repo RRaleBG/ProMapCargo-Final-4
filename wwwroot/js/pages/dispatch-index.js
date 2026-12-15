@@ -431,10 +431,26 @@
         // does not retry a failed initial start, so retry that path explicitly as well.
         let retryDelay = 2000;
         let retryTimer = null;
+        let joinRetryDelay = 2000;
+        let joinRetryTimer = null;
         const joinFleet = async () => {
-            // Let the caller's retry path handle a failed group join; swallowing this error
-            // leaves a connected socket that silently receives no vehicle positions.
-            await connection.invoke("JoinCompany");
+            try {
+                await connection.invoke("JoinCompany");
+                joinRetryDelay = 2000;
+            } catch (error) {
+                console.warn("Pridruživanje fleet grupi nije uspelo:", error);
+                // The socket may be connected while the group invocation failed. Retry the
+                // invocation itself; restarting an already-connected HubConnection won't work.
+                if (joinRetryTimer === null) {
+                    joinRetryTimer = window.setTimeout(async () => {
+                        joinRetryTimer = null;
+                        if (connection.state === signalR.HubConnectionState.Connected) {
+                            await joinFleet();
+                        }
+                    }, joinRetryDelay);
+                    joinRetryDelay = Math.min(joinRetryDelay * 2, 30000);
+                }
+            }
         };
         const scheduleStart = () => {
             if (retryTimer !== null) return;
