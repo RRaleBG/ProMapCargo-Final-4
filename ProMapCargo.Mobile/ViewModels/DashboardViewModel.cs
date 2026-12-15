@@ -236,6 +236,11 @@ public sealed class DashboardViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The number the driver shows at a Polish roadside check, or that there is none yet.</summary>
+    public string TripRmpdText => Trip?.Rmpd is not { } rmpd ? string.Empty
+        : rmpd.Number is { Length: > 0 } number ? $"RMPD (Poljska): {number}"
+        : "RMPD (Poljska): prijava još nije registrovana";
+
     public string TripNotesText => string.IsNullOrWhiteSpace(portal?.Notes) ? "Nema posebnih napomena za vozača." : portal.Notes!;
 
     public string TripFinancialSummary
@@ -777,7 +782,7 @@ public sealed class DashboardViewModel : ViewModelBase
                      nameof(HasTrip), nameof(ShowNoTrip), nameof(ShowNotDriver), nameof(TripTitle), nameof(TripRoute),
                      nameof(TripStatusText), nameof(IsTripActive), nameof(IsTripPaused), nameof(IsTripPlanned),
                      nameof(CanPause), nameof(PauseButtonText), nameof(TripProgress), nameof(TripProgressText),
-                     nameof(TripDetailText), nameof(TripNotesText), nameof(TripFinancialSummary), nameof(TripEarningsSummary), nameof(EuStaySummary), nameof(EuStayDetailText), nameof(CostLedgerSummary), nameof(HasDriverTrips), nameof(VehicleRepairsSummary), nameof(PortalUpdatedText), nameof(HasNextStop), nameof(NextStopTitle),
+                     nameof(TripDetailText), nameof(TripRmpdText), nameof(TripNotesText), nameof(TripFinancialSummary), nameof(TripEarningsSummary), nameof(EuStaySummary), nameof(EuStayDetailText), nameof(CostLedgerSummary), nameof(HasDriverTrips), nameof(VehicleRepairsSummary), nameof(PortalUpdatedText), nameof(HasNextStop), nameof(NextStopTitle),
                      nameof(NextStopDetail), nameof(NextStopActionText), nameof(CanNavigateToNextStop),
                      nameof(HasPendingRoute), nameof(PendingRouteText), nameof(HasDispatchPhone), nameof(GpsStatusText),
                      nameof(TruckProfileText), nameof(TruckProfileBadge),

@@ -57,8 +57,8 @@ public sealed class TransportPermit
     public RmpdPermitType Type { get; set; } = RmpdPermitType.RoadPermission;
     /// <summary>PermissionNumber, e.g. 9289444.</summary>
     public string Number { get; set; } = "";
-    /// <summary>PermissionCountry: the country the permit is for (two letters, e.g. PL or RS as printed on it).</summary>
-    public string Country { get; set; } = "PL";
+    /// <summary>PermissionCountry: two letters; RS on the confirmations Serbian carriers get.</summary>
+    public string Country { get; set; } = "RS";
     public DateOnly ValidFrom { get; set; }
     public DateOnly? ValidTo { get; set; }
     /// <summary>Single-journey permit: used once out and once back (the return names the first RMPD number).</summary>

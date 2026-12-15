@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services.Rmpd;
 using ProMapCargo.Api.Services.Sent;
 
 namespace ProMapCargo.Api.Pages.Dispatch;
@@ -21,13 +22,41 @@ public sealed class SentModel(
     ProMapCargoDbContext db,
     ICurrentUserContext current,
     SentSecretProtector secrets,
-    SentAutomationService automation) : PageModel
+    SentAutomationService automation,
+    RmpdAutomationService rmpd) : PageModel
 {
     public SentSettings Settings { get; private set; } = new();
     public bool HasPassword { get; private set; }
     public IReadOnlyList<Row> Rows { get; private set; } = [];
     public IReadOnlyList<(Guid Id, string Label)> Orders { get; private set; } = [];
     public IReadOnlyList<Vehicle> Vehicles { get; private set; } = [];
+
+    public IReadOnlyList<RmpdRow> RmpdRows { get; private set; } = [];
+    public IReadOnlyList<TransportPermit> Permits { get; private set; } = [];
+
+    public sealed record RmpdRow(RmpdDeclaration Declaration, string OrderNumber, string? Customer, string? Truck, string? Trailer);
+
+    public sealed class PermitInput
+    {
+        public RmpdPermitType Type { get; set; } = RmpdPermitType.RoadPermission;
+
+        [Required(ErrorMessage = "Unesite broj dozvole.")]
+        [StringLength(32, ErrorMessage = "Broj dozvole: najviše 32 znaka.")]
+        public string Number { get; set; } = "";
+
+        [Required(ErrorMessage = "Unesite državu.")]
+        [RegularExpression("^\\s*[A-Za-z]{2}\\s*$", ErrorMessage = "Država: dvoslovna oznaka (npr. RS).")]
+        public string Country { get; set; } = "RS";
+
+        [Required(ErrorMessage = "Unesite od kada važi.")]
+        public DateOnly? ValidFrom { get; set; }
+
+        public DateOnly? ValidTo { get; set; }
+        public bool SingleUse { get; set; }
+    }
+
+    [BindProperty]
+    public PermitInput Permit { get; set; } = new();
 
     [BindProperty]
     public SettingsInput Setup { get; set; } = new();
@@ -95,6 +124,7 @@ public sealed class SentModel(
     {
         if (current.CompanyId is not Guid companyId) return Forbid();
         ClearOther(nameof(Input));
+        ClearOther(nameof(Permit));
         if (!ModelState.IsValid)
         {
             await LoadAsync(ct);
@@ -156,6 +186,7 @@ public sealed class SentModel(
             return Forbid();
 
         ClearOther(nameof(Setup));
+        ClearOther(nameof(Permit));
 
         var number = Input.SentNumber.Trim().ToUpperInvariant();
 
@@ -238,14 +269,87 @@ public sealed class SentModel(
         return RedirectToPage(null, null, "lokatori");
     }
 
+    /// <summary>"Nova RMPD prijava": filled from the order, then completed on its own page.</summary>
+    public async Task<IActionResult> OnPostRmpdAsync(Guid? orderId, CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
+        if (orderId is not { } id || !await db.TransportOrders.AnyAsync(o => o.Id == id && o.CompanyId == companyId, ct))
+        {
+            TempData["Toast.Error"] = "Izaberite nalog za RMPD prijavu.";
+            return RedirectToPage();
+        }
+
+        var d = await RmpdAutomationService.OpenForOrderAsync(db, companyId, id, automatic: false, ct);
+        return RedirectToPage("/Dispatch/Rmpd", new { id = d.Id });
+    }
+
+    public async Task<IActionResult> OnPostPermitAsync(CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
+        ClearOther(nameof(Setup));
+        ClearOther(nameof(Input));
+        if (Permit.Type == RmpdPermitType.NotObliged)
+        {
+            ModelState.AddModelError("Permit.Type", "Izaberite vrstu dozvole.");
+        }
+
+        if (Permit.ValidFrom is { } from && Permit.ValidTo is { } to && to < from)
+        {
+            ModelState.AddModelError("Permit.ValidTo", "Kraj važenja ne može biti pre početka.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            await LoadAsync(ct);
+            Setup = ToInput(Settings);
+            return Page();
+        }
+
+        db.TransportPermits.Add(new TransportPermit
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            Type = Permit.Type,
+            Number = Permit.Number.Trim(),
+            Country = Permit.Country.Trim().ToUpperInvariant(),
+            ValidFrom = Permit.ValidFrom!.Value,
+            ValidTo = Permit.ValidTo,
+            SingleUse = Permit.SingleUse,
+        });
+        await db.SaveChangesAsync(ct);
+        TempData["Toast.Success"] = $"Dozvola {Permit.Number.Trim()} je dodata.";
+        return RedirectToPage(null, null, "dozvole");
+    }
+
+    /// <summary>A permit stays on the notifications that used it; here it only leaves the choice.</summary>
+    public async Task<IActionResult> OnPostPermitOffAsync(Guid id, CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid companyId)
+            return Forbid();
+
+        var permit = await db.TransportPermits.FirstOrDefaultAsync(p => p.Id == id && p.CompanyId == companyId, ct);
+        if (permit is null)
+            return NotFound();
+
+        permit.IsActive = false;
+        await db.SaveChangesAsync(ct);
+        TempData["Toast.Success"] = $"Dozvola {permit.Number} je povučena iz izbora.";
+        return RedirectToPage(null, null, "dozvole");
+    }
+
     public async Task<IActionResult> OnPostSendNowAsync(CancellationToken ct)
     {
         if (current.CompanyId is not Guid companyId)
             return Forbid();
 
         await automation.RunOnceAsync(companyId, ct);
+        await rmpd.RunOnceAsync(companyId, ct);
 
-        TempData["Toast.Success"] = "SENT prijave su proverene; status je u listi.";
+        TempData["Toast.Success"] = "RMPD i SENT prijave su proverene; status je u listama.";
 
         return RedirectToPage();
     }
@@ -285,9 +389,62 @@ public sealed class SentModel(
         _ => "is-info",
     };
 
+    public static string RmpdStatusLabel(RmpdDeclarationStatus s) => s switch
+    {
+        RmpdDeclarationStatus.NeedsData => "Nedostaju podaci",
+        RmpdDeclarationStatus.Ready => "Čeka slanje",
+        RmpdDeclarationStatus.Sent => "Poslato",
+        RmpdDeclarationStatus.Registered => "Registrovano",
+        RmpdDeclarationStatus.Rejected => "Odbijeno",
+        RmpdDeclarationStatus.Failed => "Greška slanja",
+        RmpdDeclarationStatus.Cancelled => "Otkazano",
+        RmpdDeclarationStatus.Completed => "Završeno",
+        _ => s.ToString(),
+    };
+
+    public static string RmpdStatusClass(RmpdDeclarationStatus s) => s switch
+    {
+        RmpdDeclarationStatus.Registered or RmpdDeclarationStatus.Completed => "is-ok",
+        RmpdDeclarationStatus.Rejected or RmpdDeclarationStatus.Failed => "is-error",
+        RmpdDeclarationStatus.NeedsData => "is-warning",
+        _ => "is-info",
+    };
+
+    public static string TransportTypeLabel(RmpdTransportType t) => t switch
+    {
+        RmpdTransportType.Transit => "Tranzit kroz Poljsku",
+        RmpdTransportType.ThirdCountry => "Treća zemlja",
+        RmpdTransportType.Cabotage => "Kabotaža",
+        _ => "Bilateralni",
+    };
+
+    public static string PermitTypeLabel(RmpdPermitType t) => t switch
+    {
+        RmpdPermitType.EkmtPermission => "CEMT / EKMT dozvola",
+        RmpdPermitType.Cabotage => "Dozvola za kabotažu",
+        RmpdPermitType.NotObliged => "Dozvola nije potrebna",
+        _ => "Bilateralna dozvola",
+    };
+
     private async Task LoadAsync(CancellationToken ct)
     {
         var companyId = current.CompanyId!.Value;
+        var notifications = await db.RmpdDeclarations.AsNoTracking().Where(d => d.CompanyId == companyId)
+            .OrderByDescending(d => d.CreatedAt).Take(200).ToListAsync(ct);
+        var rmpdOrderIds = notifications.Select(d => d.TransportOrderId).Distinct().ToList();
+        var rmpdOrders = await db.TransportOrders.AsNoTracking().Where(o => rmpdOrderIds.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id, o => (o.OrderNumber, o.CustomerName), ct);
+        var rmpdTrips = await RmpdAutomationService.LatestTripsAsync(db, rmpdOrderIds, ct);
+        var rmpdVehicles = await RmpdAutomationService.VehiclesAsync(db, rmpdTrips.Values, ct);
+        RmpdRows = notifications.Select(d =>
+        {
+            var o = rmpdOrders.GetValueOrDefault(d.TransportOrderId);
+            var truck = rmpdTrips.GetValueOrDefault(d.TransportOrderId)?.VehicleId is { } v ? rmpdVehicles.GetValueOrDefault(v) : null;
+            var trailer = truck?.TrailerId is { } t ? rmpdVehicles.GetValueOrDefault(t) : null;
+            return new RmpdRow(d, o.OrderNumber ?? "?", o.CustomerName, truck?.Registration, trailer?.Registration);
+        }).ToList();
+        Permits = await db.TransportPermits.AsNoTracking().Where(p => p.CompanyId == companyId && p.IsActive)
+            .OrderBy(p => p.ValidTo == null).ThenBy(p => p.ValidTo).ToListAsync(ct);
         Settings = await db.SentSettings.AsNoTracking().FirstOrDefaultAsync(x => x.CompanyId == companyId, ct) ?? new SentSettings { CompanyId = companyId };
         HasPassword = !string.IsNullOrEmpty(Settings.Password);
 

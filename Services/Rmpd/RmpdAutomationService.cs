@@ -31,6 +31,9 @@ public sealed class RmpdAutomationService(
         TransportOrderStatus.Loaded, TransportOrderStatus.InTransit, TransportOrderStatus.AtBorder, TransportOrderStatus.Unloading,
     ];
 
+    /// <summary>Marks (LastResponseType) a notification whose last message was the cancellation, until RMPD answers.</summary>
+    private const string CancelSent = "RMPD_104 sent";
+
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public bool Enabled => configuration.GetValue("Rmpd:Automation:Enabled", true);
@@ -76,6 +79,55 @@ public sealed class RmpdAutomationService(
             await DetectAsync(db, onlyCompany, ct);
             await ProcessAsync(db, client, onlyCompany, ct);
             await BorderAlertsAsync(db, onlyCompany, ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Cancels a notification from /sent: without an RMPD number only here, with one by RMPD_104.
+    /// Returns what happened, in Serbian. Throws PuescException / HttpRequestException when PUESC refuses the call.
+    /// </summary>
+    public async Task<string> CancelAsync(Guid companyId, Guid id, string reason, CancellationToken ct)
+    {
+        await gate.WaitAsync(ct);
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ProMapCargoDbContext>();
+            var client = scope.ServiceProvider.GetRequiredService<PuescClient>();
+            var d = await db.RmpdDeclarations.FirstAsync(x => x.Id == id && x.CompanyId == companyId, ct);
+            if (d.Status == RmpdDeclarationStatus.Sent)
+            {
+                return "Prijava je poslata i čeka odgovor RMPD-a; otkažite je kad odgovor stigne.";
+            }
+
+            if (d.RmpdNumber is null)
+            {
+                SetStatus(d, RmpdDeclarationStatus.Cancelled, "Zatvorena bez slanja: " + Cut(reason, 500));
+                await db.SaveChangesAsync(ct);
+                return "Prijava je zatvorena; u RMPD ništa nije poslato.";
+            }
+
+            var s = await db.SentSettings.FirstOrDefaultAsync(x => x.CompanyId == companyId, ct);
+            var key = secrets.Reveal(d.CarrierKey);
+            var password = secrets.Reveal(s?.Password);
+            if (s is not { Enabled: true } || password is null || string.IsNullOrWhiteSpace(s.Username)
+                || string.IsNullOrWhiteSpace(s.SignerFirstName) || string.IsNullOrWhiteSpace(s.SignerLastName) || !SentXmlBuilder.IsCarrierKey(key))
+            {
+                return "Otkazivanje nije poslato: potrebni su uključeno slanje, PUESC nalog, potpisnik i ključ prevoznika. Otkažite prijavu na PUESC portalu.";
+            }
+
+            d.Attempts++;
+            var xml = RmpdXmlBuilder.ToXml(RmpdXmlBuilder.Cancel(d.RmpdNumber, key!, reason, RmpdPlanner.DocumentId(d.Id, d.Attempts), s.SignerFirstName, s.SignerLastName));
+            d.SysRef = await client.AcceptDocumentAsync(s.UseTestEnvironment, s.Username, password, $"RMPD_104_{d.Id:N}_{d.Attempts}.xml", xml, ct);
+            d.LastSentAt = DateTimeOffset.UtcNow;
+            d.LastResponseType = CancelSent;
+            SetStatus(d, RmpdDeclarationStatus.Sent, "Poslato otkazivanje (RMPD_104), čeka se odgovor RMPD-a.");
+            await db.SaveChangesAsync(ct);
+            return "Otkazivanje je poslato; status stiže sa odgovorom RMPD-a.";
         }
         finally
         {
@@ -199,16 +251,24 @@ public sealed class RmpdAutomationService(
             }
             catch (PuescException e)
             {
-                Fail(d, Cut($"PUESC ({e.Code}): {e.Message}"));
+                Fail(d, plan.Step, Cut($"PUESC ({e.Code}): {e.Message}"));
                 logger.LogWarning("RMPD {Id}: PUESC {Code} {Message}", d.Id, e.Code, e.Message);
             }
             catch (HttpRequestException e)
             {
-                Fail(d, Cut("PUESC nije dostupan: " + e.Message));
+                Fail(d, plan.Step, Cut("PUESC nije dostupan: " + e.Message));
             }
             catch (TaskCanceledException) when (!ct.IsCancellationRequested)
             {
-                Fail(d, "PUESC nije odgovorio na vreme.");
+                if (plan.Step == RmpdStep.Poll)
+                {
+                    continue;
+                }
+
+                // PUESC may have taken it: sending again by itself could register the carriage twice.
+                d.LastSentAt = DateTimeOffset.UtcNow;
+                SetStatus(d, RmpdDeclarationStatus.Rejected,
+                    "PUESC nije odgovorio na vreme. Proverite na portalu da li je prijava primljena: ako jeste, upišite RMPD broj; ako nije, pošaljite ponovo.");
             }
 
             await db.SaveChangesAsync(ct);
@@ -220,6 +280,11 @@ public sealed class RmpdAutomationService(
     {
         switch (plan.Step)
         {
+            case RmpdStep.Nothing when d.RmpdNumber is not null && plan.Hash is not null
+                && d.Status is (RmpdDeclarationStatus.NeedsData or RmpdDeclarationStatus.Ready):
+                SetStatus(d, RmpdDeclarationStatus.Registered, "Registrovano; podaci su isti kao u RMPD-u.");
+                return;
+
             case RmpdStep.NeedsData:
                 SetStatus(d, RmpdDeclarationStatus.NeedsData, Cut("Nedostaje: " + string.Join(", ", plan.Missing) + "."));
                 return;
@@ -245,8 +310,9 @@ public sealed class RmpdAutomationService(
                 var update = plan.Step == RmpdStep.Update;
                 var xml = RmpdXmlBuilder.ToXml(RmpdXmlBuilder.Build(notification, update ? d.RmpdNumber : null, update ? secrets.Reveal(d.CarrierKey) : null));
                 var message = update ? "RMPD_101" : "RMPD_100";
-                d.SysRef = await client.AcceptDocumentAsync(s.UseTestEnvironment, s.Username!, password, $"{message}_{d.Id:N}_{d.Attempts}.xml", xml, ct);
+                // Set before the call: a failed send of the same data waits for the retry delay.
                 d.SentDataHash = plan.Hash;
+                d.SysRef = await client.AcceptDocumentAsync(s.UseTestEnvironment, s.Username!, password, $"{message}_{d.Id:N}_{d.Attempts}.xml", xml, ct);
                 d.LastSentAt = DateTimeOffset.UtcNow;
                 SetStatus(d, RmpdDeclarationStatus.Sent,
                     $"Poslato ({message}{(update ? ", izmena" : "")}{(s.UseTestEnvironment ? ", test okruženje" : "")}), čeka se odgovor RMPD-a.");
@@ -263,6 +329,16 @@ public sealed class RmpdAutomationService(
                 var answers = await client.GetAnswersAsync(s.UseTestEnvironment, s.Username!, pass, d.SysRef, ct);
                 if (RmpdAnswers.Interpret(answers) is not { } verdict)
                 {
+                    return;
+                }
+
+                if (d.LastResponseType == CancelSent)
+                {
+                    // The answer to RMPD_104: accepted ends the notification, refused (R26: already started) leaves it registered.
+                    d.LastResponseType = verdict.Type;
+                    var cancelled = verdict.Status == RmpdDeclarationStatus.Registered;
+                    SetStatus(d, cancelled ? RmpdDeclarationStatus.Cancelled : RmpdDeclarationStatus.Registered,
+                        Cut(cancelled ? "Prijava je otkazana u RMPD-u." : "Otkazivanje nije prihvaćeno, prijava i dalje važi. " + verdict.Message));
                     return;
                 }
 
@@ -294,23 +370,44 @@ public sealed class RmpdAutomationService(
 
     private async Task BorderAlertsAsync(ProMapCargoDbContext db, Guid? onlyCompany, CancellationToken ct)
     {
+        var fresh = DateTimeOffset.UtcNow.AddMinutes(-30);
         var active = await db.Trips
             .Where(t => onlyCompany == null || t.CompanyId == onlyCompany)
-            .Where(t => t.Status == TripStatus.Active && t.CurrentLatitude != null && t.CurrentLongitude != null)
-            .Where(t => t.LastGpsAt > DateTimeOffset.UtcNow.AddMinutes(-30))
+            .Where(t => t.Status == TripStatus.Active)
             .ToListAsync(ct);
+        var vehicleIds = active.Where(t => t.VehicleId != null).Select(t => t.VehicleId!.Value).Distinct().ToList();
+        var links = await db.VehicleTelematics.AsNoTracking()
+            .Where(v => vehicleIds.Contains(v.VehicleId) && v.FixAt > fresh && v.Latitude != null && v.Longitude != null)
+            .ToDictionaryAsync(v => v.VehicleId, ct);
         foreach (var trip in active)
         {
-            var km = PolandGeo.DistanceKm(trip.CurrentLatitude!.Value, trip.CurrentLongitude!.Value);
+            // The phone writes the trip's position, iTrack the vehicle's: the newer one counts.
+            (double Lat, double Lon, DateTimeOffset At)? position =
+                trip.LastGpsAt is { } gps && gps > fresh && trip.CurrentLatitude is { } tripLat && trip.CurrentLongitude is { } tripLon ? (tripLat, tripLon, gps) : null;
+            if (trip.VehicleId is { } vehicleId && links.TryGetValue(vehicleId, out var link) && (position is null || link.FixAt > position.Value.At))
+            {
+                position = (link.Latitude!.Value, link.Longitude!.Value, link.FixAt!.Value);
+            }
+
+            if (position is null)
+            {
+                continue;
+            }
+
+            var km = PolandGeo.DistanceKm(position.Value.Lat, position.Value.Lon);
             if (km > AlertDistanceKm)
             {
                 continue;
             }
 
-            var d = await db.RmpdDeclarations.FirstOrDefaultAsync(x => x.TransportOrderId == trip.TransportOrderId
-                && x.Status != RmpdDeclarationStatus.Cancelled && x.Status != RmpdDeclarationStatus.Completed, ct)
-                ?? await OpenForOrderAsync(db, trip.CompanyId, trip.TransportOrderId, automatic: true, ct);
-            if (d.Status == RmpdDeclarationStatus.Registered || d.BorderAlertAt is not null)
+            // The newest one; a cancelled one means the dispatcher decided that none is needed.
+            var d = await db.RmpdDeclarations.Where(x => x.TransportOrderId == trip.TransportOrderId)
+                .OrderByDescending(x => x.CreatedAt).FirstOrDefaultAsync(ct);
+            // Nothing on the order says Poland: the truck may only be passing near the border.
+            var unexpected = d is null && km > 0;
+            d ??= await OpenForOrderAsync(db, trip.CompanyId, trip.TransportOrderId, automatic: true, ct);
+            if (d.RmpdNumber is not null || d.BorderAlertAt is not null
+                || d.Status is RmpdDeclarationStatus.Cancelled or RmpdDeclarationStatus.Completed)
             {
                 continue;
             }
@@ -318,8 +415,9 @@ public sealed class RmpdAutomationService(
             var order = await db.TransportOrders.AsNoTracking().FirstAsync(o => o.Id == trip.TransportOrderId, ct);
             var where = km == 0 ? "je u Poljskoj" : $"je {km:0} km od Poljske";
             d.BorderAlertAt = DateTimeOffset.UtcNow;
-            db.OperationalAlerts.Add(Alert(d, MissingAlert, "Critical", trip, null,
-                $"Vozilo naloga {order.OrderNumber} {where}, a RMPD prijava nije registrovana ({StatusText(d.Status)})."));
+            db.OperationalAlerts.Add(Alert(d, MissingAlert, unexpected ? "Warning" : "Critical", trip, null,
+                $"Vozilo naloga {order.OrderNumber} {where}, a RMPD prijava nije registrovana ({StatusText(d.Status)})."
+                + (unexpected ? " Ako ne ulazi u Poljsku, na prijavi izaberite da nije potrebna." : "")));
             await db.SaveChangesAsync(ct);
             logger.LogWarning("RMPD {Id}: truck of order {Order} {Where} without an RMPD number.", d.Id, order.OrderNumber, where);
         }
@@ -380,8 +478,15 @@ public sealed class RmpdAutomationService(
         d.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    private static void Fail(RmpdDeclaration d, string message)
+    private static void Fail(RmpdDeclaration d, RmpdStep step, string message)
     {
+        if (step == RmpdStep.Poll)
+        {
+            // Only the answer could not be read; the notification itself is at PUESC.
+            SetStatus(d, RmpdDeclarationStatus.Sent, Cut("Poslato; odgovor još nije preuzet. " + message));
+            return;
+        }
+
         d.LastSentAt = DateTimeOffset.UtcNow;
         SetStatus(d, RmpdDeclarationStatus.Failed, message);
     }

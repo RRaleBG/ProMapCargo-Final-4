@@ -1,0 +1,231 @@
+@page "/sent/rmpd/{id:guid}"
+@model ProMapCargo.Api.Pages.Dispatch.RmpdModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Models
+@using ProMapCargo.Api.Services.Rmpd
+@{
+    ViewData["Title"] = "RMPD prijava";
+    ViewData["Section"] = "Operacije · SENT";
+    var d = Model.Declaration;
+    string Day(DateTimeOffset? at) => at is { } a ? DisplayFormat.Local(a).ToString("dd.MM.yyyy.") : "—";
+}
+
+<div class="pm-page pm-page--sent">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Prijava prevoza kroz Poljsku za nalog <strong>@Model.Order.OrderNumber</strong> (@Model.Order.CustomerName).</p>
+        </div>
+        <div class="pm-header-actions">
+            <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Sent">Nazad na SENT i RMPD</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-sent-card" aria-labelledby="rmpdStateTitle">
+        <h2 id="rmpdStateTitle">@(d.RmpdNumber ?? "Još nema RMPD broja")</h2>
+        <div>
+            <span class="pm-sent-status @SentModel.RmpdStatusClass(d.Status)">@SentModel.RmpdStatusLabel(d.Status)</span>
+            @if (d.RemoteStatus is not null)
+            {
+                <span class="pm-sent-status is-info">RMPD: @d.RemoteStatus</span>
+            }
+        </div>
+        <p class="pm-sent-hint">@d.StatusMessage</p>
+        <div class="pm-table-wrap">
+            <table class="pm-table pm-sent-table">
+                <thead><tr><th>Vozilo</th><th>Prikolica</th><th>GPS lokator</th><th>Početak sa ture</th><th>Kraj sa ture</th><th>Ključ prevoznika</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td>@(Model.Truck?.Registration ?? "nema na turi")</td>
+                        <td>@(Model.Trailer?.Registration ?? "—")</td>
+                        <td>@(Model.Truck?.SentGeoLocatorNumber ?? "nije upisan")</td>
+                        <td>@Day(Model.Trip?.StartedAt ?? Model.Trip?.PlannedStartAt)</td>
+                        <td>@Day(Model.Trip?.PlannedArrivalAt)</td>
+                        <td>@(Model.HasCarrierKey ? "sačuvan (šifrovan)" : "—")</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        @if (!Model.Closed)
+        {
+            <div class="pm-sent-actions">
+                @if (d.Status is RmpdDeclarationStatus.Rejected or RmpdDeclarationStatus.Failed)
+                {
+                    <form method="post" asp-page-handler="Resend" asp-route-id="@d.Id" data-confirm="Poslati prijavu ponovo? Ako prethodno slanje nije dobilo odgovor, prvo proverite na PUESC portalu da prijava već ne postoji.">
+                        <button type="submit" class="pm-btn pm-btn-secondary">Pošalji ponovo</button>
+                    </form>
+                }
+                <form method="post" asp-page-handler="Cancel" asp-route-id="@d.Id" data-confirm="@(d.RmpdNumber is null ? "Zatvoriti prijavu? U RMPD ništa nije poslato." : $"Otkazati {d.RmpdNumber} u RMPD-u? Moguće je samo pre početka prevoza.")">
+                    <button type="submit" class="pm-btn pm-btn-danger">@(d.RmpdNumber is null ? "Prijava nije potrebna" : "Otkaži prijavu")</button>
+                </form>
+            </div>
+        }
+    </section>
+
+    <form method="post" asp-page-handler="Save" asp-route-id="@d.Id" novalidate>
+        <fieldset class="pm-sent-fieldset" disabled="@Model.Closed">
+            <legend class="pm-sr-only">Podaci prijave</legend>
+            <section class="pm-card pm-sent-card" aria-labelledby="rmpdTransportTitle">
+                <h2 id="rmpdTransportTitle">Prevoz i dozvola</h2>
+                <div asp-validation-summary="All" class="pm-validation-summary" role="alert"></div>
+                <div class="pm-sent-switches">
+                    <label class="pm-check"><input asp-for="Input.Loaded" /><span class="pm-check-box"></span>Vozilo prevozi robu (isključite za prazan prelaz)</label>
+                </div>
+                <div class="vehicle-form-grid pm-sent-grid">
+                    <div class="vehicle-field"><label asp-for="Input.CountryLoad">Država utovara (2 slova)</label><input asp-for="Input.CountryLoad" maxlength="2" /></div>
+                    <div class="vehicle-field"><label asp-for="Input.CountryUnload">Država istovara (2 slova)</label><input asp-for="Input.CountryUnload" maxlength="2" /></div>
+                    <div class="vehicle-field">
+                        <label asp-for="Input.TransportType">Vrsta prevoza</label>
+                        <select asp-for="Input.TransportType">
+                            @foreach (var t in Enum.GetValues<RmpdTransportType>())
+                            {
+                                <option value="@t">@SentModel.TransportTypeLabel(t)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="vehicle-field"><label asp-for="Input.DocumentNumber">Broj CMR-a</label><input asp-for="Input.DocumentNumber" autocomplete="off" /><input asp-for="Input.DocumentType" type="hidden" /></div>
+                    <div class="vehicle-field">
+                        <label asp-for="Input.PermitType">Osnov prevoza</label>
+                        <select asp-for="Input.PermitType">
+                            @foreach (var t in Enum.GetValues<RmpdPermitType>())
+                            {
+                                <option value="@t">@SentModel.PermitTypeLabel(t)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="vehicle-field">
+                        <label asp-for="Input.PermitId">Dozvola</label>
+                        <select asp-for="Input.PermitId">
+                            <option value="">Izaberite dozvolu</option>
+                            @foreach (var p in Model.Permits)
+                            {
+                                <option value="@p.Id">@p.Number · @SentModel.PermitTypeLabel(p.Type) · do @(p.ValidTo?.ToString("dd.MM.yyyy.") ?? "bez kraja")</option>
+                            }
+                        </select>
+                        <small>Nove dozvole dodajete na strani SENT, deo „Dozvole za prevoz”.</small>
+                    </div>
+                    <div class="vehicle-field"><label asp-for="Input.NotObligedLegalBase">Pravni osnov bez dozvole</label><input asp-for="Input.NotObligedLegalBase" /><small>Samo kad dozvola nije potrebna: vrednost iz PUESC šifarnika PDR 2147.</small></div>
+                    <div class="vehicle-field">
+                        <label asp-for="Input.JourneyDirection">Smer po dozvoli</label>
+                        <select asp-for="Input.JourneyDirection">
+                            <option value="1">Odlazak</option>
+                            <option value="2">Povratak po istoj dozvoli</option>
+                        </select>
+                    </div>
+                    <div class="vehicle-field"><label asp-for="Input.PreviousRmpdNumber">RMPD broj odlaska</label><input asp-for="Input.PreviousRmpdNumber" autocomplete="off" placeholder="RMPD20260930002004" /><small>Samo za povratak.</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.StartDate">Početak prevoza</label><input asp-for="Input.StartDate" type="date" /><small>Prazno: datum sa ture. Ako je prošao, šalje se današnji (pravilo RMPD-a).</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.EndDate">Kraj prevoza</label><input asp-for="Input.EndDate" type="date" /><small>Prazno: datum sa ture.</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.TruckCountry">Država registracije kamiona</label><input asp-for="Input.TruckCountry" maxlength="2" /><small>Prazno: država prevoznika.</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.TrailerCountry">Država registracije prikolice</label><input asp-for="Input.TrailerCountry" maxlength="2" /><small>Prazno: država prevoznika.</small></div>
+                </div>
+            </section>
+
+            <section class="pm-card pm-sent-card" aria-labelledby="rmpdPartiesTitle">
+                <h2 id="rmpdPartiesTitle">Pošiljalac i primalac</h2>
+                <p class="pm-sent-hint">Popunjeno iz stanica naloga. Kad ulica ili broj ne postoje, RMPD traži reč BRAK. Za PIB van EU izaberite INNY.</p>
+                @foreach (var side in new[] { (Key: "Sender", Title: "Pošiljalac", P: Model.Input.Sender), (Key: "Recipient", Title: "Primalac", P: Model.Input.Recipient) })
+                {
+                    var n = $"Input.{side.Key}.";
+                    var i = $"rmpd{side.Key}";
+                    <div>
+                        <h3>@side.Title</h3>
+                        <div class="vehicle-form-grid pm-sent-grid">
+                            <div class="vehicle-field"><label for="@(i)Name">Naziv</label><input id="@(i)Name" name="@(n)Name" value="@side.P.Name" maxlength="300" /></div>
+                            <div class="vehicle-field">
+                                <label for="@(i)Type">Identifikator</label>
+                                <select id="@(i)Type" name="@(n)IdentityType">
+                                    @foreach (var t in RmpdModel.IdentityTypes)
+                                    {
+                                        <option value="@t" selected="@(t == side.P.IdentityType)">@(t == "BRAK" ? "BRAK (nepoznat)" : t)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="vehicle-field"><label for="@(i)Number">Broj identifikatora</label><input id="@(i)Number" name="@(n)IdentityNumber" value="@side.P.IdentityNumber" maxlength="32" /></div>
+                            <div class="vehicle-field"><label for="@(i)Street">Ulica</label><input id="@(i)Street" name="@(n)Street" value="@side.P.Street" maxlength="80" /></div>
+                            <div class="vehicle-field"><label for="@(i)House">Broj</label><input id="@(i)House" name="@(n)HouseNumber" value="@side.P.HouseNumber" maxlength="10" /></div>
+                            <div class="vehicle-field"><label for="@(i)City">Mesto</label><input id="@(i)City" name="@(n)City" value="@side.P.City" maxlength="60" /></div>
+                            <div class="vehicle-field"><label for="@(i)Postal">Poštanski broj</label><input id="@(i)Postal" name="@(n)PostalCode" value="@side.P.PostalCode" maxlength="9" /></div>
+                            <div class="vehicle-field"><label for="@(i)Country">Država (2 slova)</label><input id="@(i)Country" name="@(n)Country" value="@side.P.Country" maxlength="2" /></div>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="pm-card pm-sent-card" aria-labelledby="rmpdPlacesTitle">
+                <h2 id="rmpdPlacesTitle">Ulazak u Poljsku i izlazak iz nje</h2>
+                <p class="pm-sent-hint">
+                    Kad je utovar (istovar) u Poljskoj, popunjava se adresa; inače granični prelaz. Vojvodstvo je predlog po koordinatama, proverite ga.
+                </p>
+                <datalist id="rmpdCrossings">
+                    @foreach (var c in PolandGeo.Crossings)
+                    {
+                        <option value="@c.Name">@c.Road</option>
+                    }
+                </datalist>
+                @foreach (var side in new[]
+                {
+                    (Key: "Entry", Title: "Granični prelaz ulaska (utovar van Poljske)", P: Model.Input.Entry, Border: true),
+                    (Key: "StartInPoland", Title: "Mesto početka u Poljskoj (utovar u Poljskoj)", P: Model.Input.StartInPoland, Border: false),
+                    (Key: "Exit", Title: "Granični prelaz izlaska (istovar van Poljske)", P: Model.Input.Exit, Border: true),
+                    (Key: "EndInPoland", Title: "Mesto završetka u Poljskoj (istovar u Poljskoj)", P: Model.Input.EndInPoland, Border: false),
+                })
+                {
+                    var n = $"Input.{side.Key}.";
+                    var i = $"rmpd{side.Key}";
+                    <div data-rmpd-place="@side.Key">
+                        <h3>@side.Title</h3>
+                        <div class="vehicle-form-grid pm-sent-grid">
+                            @if (side.Border)
+                            {
+                                <div class="vehicle-field"><label for="@(i)Place">Prelaz</label><input id="@(i)Place" name="@(n)Place" value="@side.P.Place" maxlength="255" list="rmpdCrossings" autocomplete="off" data-rmpd-crossing /></div>
+                                <div class="vehicle-field"><label for="@(i)Road">Put</label><input id="@(i)Road" name="@(n)Road" value="@side.P.Road" maxlength="32" placeholder="npr. DK19" /></div>
+                            }
+                            else
+                            {
+                                <div class="vehicle-field"><label for="@(i)Street">Ulica</label><input id="@(i)Street" name="@(n)Street" value="@side.P.Street" maxlength="80" /></div>
+                                <div class="vehicle-field"><label for="@(i)House">Broj</label><input id="@(i)House" name="@(n)HouseNumber" value="@side.P.HouseNumber" maxlength="10" /></div>
+                                <div class="vehicle-field"><label for="@(i)City">Mesto</label><input id="@(i)City" name="@(n)City" value="@side.P.City" maxlength="60" /></div>
+                                <div class="vehicle-field"><label for="@(i)Postal">Poštanski broj</label><input id="@(i)Postal" name="@(n)PostalCode" value="@side.P.PostalCode" maxlength="9" placeholder="00-000" /></div>
+                            }
+                            <div class="vehicle-field">
+                                <label for="@(i)Province">Vojvodstvo</label>
+                                <select id="@(i)Province" name="@(n)Province">
+                                    <option value="">Izaberite</option>
+                                    @foreach (var p in PolandGeo.Provinces)
+                                    {
+                                        <option value="@p.Code" selected="@(p.Code == side.P.Province)">@p.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="vehicle-field"><label for="@(i)Lat">Geografska širina</label><input id="@(i)Lat" name="@(n)Latitude" value="@side.P.Latitude" inputmode="decimal" maxlength="20" /></div>
+                            <div class="vehicle-field"><label for="@(i)Lon">Geografska dužina</label><input id="@(i)Lon" name="@(n)Longitude" value="@side.P.Longitude" inputmode="decimal" maxlength="20" /></div>
+                        </div>
+                    </div>
+                }
+                <div class="vehicle-field"><label asp-for="Input.Comments">Napomena za RMPD</label><textarea asp-for="Input.Comments" rows="2" maxlength="5000"></textarea></div>
+                <div class="pm-sent-actions">
+                    <button type="submit" class="pm-btn pm-btn-primary">@(Model.SendingOn ? "Sačuvaj i pošalji kad je kompletno" : "Sačuvaj")</button>
+                    @if (!Model.SendingOn)
+                    {
+                        <span class="pm-sent-hint">Automatsko slanje je isključeno; prijavu podnosite na PUESC portalu i broj upisujete ispod.</span>
+                    }
+                </div>
+            </section>
+        </fieldset>
+    </form>
+
+    @if (!Model.Closed)
+    {
+        <section class="pm-card pm-sent-card" aria-labelledby="rmpdNumberTitle">
+            <h2 id="rmpdNumberTitle">Prijava podneta na PUESC portalu</h2>
+            <p class="pm-sent-hint">Upišite broj i ključ sa potvrde (RMPD_110). Takvu prijavu sistem više ne menja sam.</p>
+            <form method="post" asp-page-handler="Number" asp-route-id="@d.Id" class="pm-sent-open">
+                <div class="vehicle-field"><label for="rmpdNumber">RMPD broj</label><input id="rmpdNumber" name="number" autocomplete="off" spellcheck="false" placeholder="RMPD20260930002004" required /></div>
+                <div class="vehicle-field"><label for="rmpdKey">Ključ prevoznika</label><input id="rmpdKey" name="key" autocomplete="off" spellcheck="false" placeholder="KD-78CL" /></div>
+                <button type="submit" class="pm-btn pm-btn-secondary">Upiši broj</button>
+            </form>
+        </section>
+    }
+</div>
+
+<script type="application/json" id="rmpdCrossingData">@Json.Serialize(PolandGeo.Crossings)</script>

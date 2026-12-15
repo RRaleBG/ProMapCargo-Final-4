@@ -19473,6 +19473,22 @@ body > .pm-page {
 .pm-page--sent .pm-sent-actions {
   margin-top: 16px;
 }
+
+.pm-page--sent .pm-sent-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.pm-page--sent .pm-sent-open .vehicle-field {
+  flex: 1 1 260px;
+  max-width: 460px;
+}
+
+.pm-page--sent .pm-sent-card h3 {
+  margin: 18px 0 10px;
+}
 /* Integrations (/settings/integrations): key reveal, row actions, the short API description. */
 .pm-page--integrations .pm-integration-reveal input {
   font-family: var(--pm-font-mono, ui-monospace, monospace);

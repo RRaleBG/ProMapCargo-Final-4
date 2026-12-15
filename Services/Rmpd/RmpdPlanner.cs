@@ -38,8 +38,6 @@ public static partial class RmpdPlanner
     /// <summary>RMPD accepts the start at most 9 days ahead (R06).</summary>
     public const int DaysAhead = 9;
 
-    public static readonly TimeSpan AnswerTimeout = TimeSpan.FromDays(2);
-
     public static RmpdPlan Plan(
         RmpdDeclaration d,
         SentSettings? settings,
@@ -57,6 +55,13 @@ public static partial class RmpdPlanner
             || trip?.Status == TripStatus.Cancelled)
         {
             return new RmpdPlan(RmpdStep.Nothing, null, null, []);
+        }
+
+        if (d.Status == RmpdDeclarationStatus.Sent)
+        {
+            // Already at PUESC: whatever changed meanwhile waits for the answer. A second RMPD_100
+            // would register the same carriage twice, so it is never sent again by itself.
+            return new RmpdPlan(RmpdStep.Poll, null, null, []);
         }
 
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
@@ -182,9 +187,14 @@ public static partial class RmpdPlanner
                 missing.Add("registracija vozila");
             }
 
-            if (!SentXmlBuilder.IsGeoLocator(truck.SentGeoLocatorNumber))
+            // RMPD takes Z, U and M locators only (no A, which SENT allows).
+            if (!IsLocator(truck.SentGeoLocatorNumber))
             {
                 missing.Add($"broj GPS lokatora (SENT-GEO) za vozilo {truck.Registration}");
+            }
+            else if (!string.IsNullOrWhiteSpace(truck.SentFailoverLocatorNumber) && !IsLocator(truck.SentFailoverLocatorNumber))
+            {
+                missing.Add($"ispravan rezervni lokator za vozilo {truck.Registration}");
             }
             else if (string.Equals(truck.SentGeoLocatorNumber?.Trim(), truck.SentFailoverLocatorNumber?.Trim(), StringComparison.OrdinalIgnoreCase))
             {
@@ -214,7 +224,7 @@ public static partial class RmpdPlanner
         }
 
         var updating = RmpdXmlBuilder.IsRmpdNumber(d.RmpdNumber);
-        if (updating && d.Status == RmpdDeclarationStatus.Registered && !SentXmlBuilder.IsCarrierKey(carrierKey))
+        if (updating && !SentXmlBuilder.IsCarrierKey(carrierKey))
         {
             missing.Add("ključ prevoznika (KD-…) iz potvrde, za slanje izmene");
         }
@@ -224,8 +234,8 @@ public static partial class RmpdPlanner
             return new RmpdPlan(RmpdStep.NeedsData, null, null, missing);
         }
 
-        // R06 / R15: the start date may not lie before the day of registration (of the first registration for an update).
-        var floor = updating && d.RegisteredAt is { } reg ? Max(today, Day(reg, zone)!.Value) : today;
+        // R06: a registration may not start before today. R15: an update not before the day it was registered.
+        var floor = updating && d.RegisteredAt is { } reg ? Day(reg, zone)!.Value : today;
         var start = Max(plannedStart!.Value, floor);
         if (end!.Value < start)
         {
@@ -277,8 +287,8 @@ public static partial class RmpdPlanner
 
         var step = d.Status switch
         {
-            RmpdDeclarationStatus.Sent when d.LastSentAt is { } at && now - at > AnswerTimeout => send,
-            RmpdDeclarationStatus.Sent => RmpdStep.Poll,
+            // Registered, data went missing for a while and is back as it was: nothing new to send.
+            RmpdDeclarationStatus.NeedsData or RmpdDeclarationStatus.Ready when updating && hash == d.SentDataHash => RmpdStep.Nothing,
             RmpdDeclarationStatus.Registered or RmpdDeclarationStatus.Rejected when hash == d.SentDataHash => RmpdStep.Nothing,
             RmpdDeclarationStatus.Failed when hash == d.SentDataHash && d.LastSentAt is { } at && now - at < SentPlanner.RetryDelay(d.Attempts) => RmpdStep.Nothing,
             _ => send,
@@ -370,8 +380,11 @@ public static partial class RmpdPlanner
         return sum != 10 && sum == value[9] - '0';
     }
 
+    private static bool IsLocator(string? value)
+        => SentXmlBuilder.IsGeoLocator(value) && !value!.TrimStart().StartsWith("A", StringComparison.OrdinalIgnoreCase);
+
     private static string? Country(string? value)
-        => value is { } v && v.Trim().Length == 2 && v.Trim().All(char.IsAsciiLetter) ? v.Trim().ToUpperInvariant() : null;
+        => value is { } v && v.Trim().Length == 2 && v.Trim().All(char.IsAsciiLetter) ? RmpdDetector.CountryCode(v) : null;
 
     private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
 

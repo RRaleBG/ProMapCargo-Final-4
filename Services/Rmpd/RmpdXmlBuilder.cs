@@ -253,9 +253,46 @@ public static partial class RmpdXmlBuilder
 
     private static string Date(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// R01: RMPD takes latin1 and Polish letters only. Serbian, Czech and Slovak letters outside them
+    /// lose the mark (Požega -> Pozega), đ becomes dj, Serbian Cyrillic goes to Latin.
+    /// </summary>
+    public static string Text(string value)
+    {
+        const string polish = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ";
+        const string cyrillic = "абвгдежзијклмнопрстћуфхцчш";
+        const string latin = "abvgdezzijklmnoprstcufhccs";
+        var sb = new StringBuilder(value.Length);
+        foreach (var c in value.Normalize(NormalizationForm.FormC))
+        {
+            if (c < 0x100 || polish.Contains(c))
+            {
+                sb.Append(c);
+                continue;
+            }
+
+            var lower = char.ToLowerInvariant(c);
+            var at = cyrillic.IndexOf(lower);
+            var mapped = at >= 0 ? latin[at].ToString() : lower switch
+            {
+                'đ' or 'ђ' => "dj",
+                'љ' => "lj",
+                'њ' => "nj",
+                'џ' => "dz",
+                '\u2013' or '\u2014' => "-",
+                '\u2018' or '\u2019' => "'",
+                '\u201C' or '\u201D' or '\u201E' => "\"",
+                _ => new string(lower.ToString().Normalize(NormalizationForm.FormD).Where(ch => ch < 0x100).ToArray()),
+            };
+            sb.Append(char.IsUpper(c) && mapped.Length > 0 ? char.ToUpperInvariant(mapped[0]) + mapped[1..] : mapped);
+        }
+
+        return sb.ToString();
+    }
+
     private static string Cut(string value, int max)
     {
-        value = value.Trim();
+        value = Text(value).Trim();
         return value.Length > max ? value[..max] : value;
     }
 

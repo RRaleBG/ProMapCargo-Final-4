@@ -292,6 +292,10 @@
                                 IsVisible="{Binding TripDetailText, Converter={StaticResource StringNotEmptyConverter}}"
                                 Style="{StaticResource PmRowDetailLabel}"
                                 Text="{Binding TripDetailText}" />
+                            <Label
+                                IsVisible="{Binding TripRmpdText, Converter={StaticResource StringNotEmptyConverter}}"
+                                Style="{StaticResource PmRowDetailLabel}"
+                                Text="{Binding TripRmpdText}" />
                             <Grid
                                 ColumnDefinitions="*,Auto"
                                 ColumnSpacing="10"

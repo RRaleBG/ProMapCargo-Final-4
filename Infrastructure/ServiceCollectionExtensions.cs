@@ -207,6 +207,9 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<ProMapCargo.Api.Services.Sent.PuescClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<ProMapCargo.Api.Services.Sent.SentAutomationService>();
         services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Sent.SentAutomationService>());
+        // RMPD: the carrier's own notification of a carriage through Poland (/sent).
+        services.AddSingleton<ProMapCargo.Api.Services.Rmpd.RmpdAutomationService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Rmpd.RmpdAutomationService>());
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

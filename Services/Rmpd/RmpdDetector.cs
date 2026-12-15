@@ -233,11 +233,14 @@ public static partial class RmpdDetector
 
         if (s.CountryCode is { } c && c.Trim().Length == 2)
         {
-            return c.Trim().ToUpperInvariant();
+            return CountryCode(c);
         }
 
         return PolandGeo.Contains(s.Latitude, s.Longitude) ? "PL" : null;
     }
+
+    /// <summary>The two-letter code RMPD takes. Kosovo is XK in the customs list, some orders carry RK.</summary>
+    public static string CountryCode(string code) => code.Trim().ToUpperInvariant() is var c && c == "RK" ? "XK" : c;
 
     private static bool IsPoland(string? country) => string.Equals(country?.Trim(), "PL", StringComparison.OrdinalIgnoreCase);
 

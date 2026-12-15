@@ -38,7 +38,13 @@ public sealed record DriverPortalTrip(
     [property: JsonPropertyName("vehicleId")] Guid? VehicleId,
     [property: JsonPropertyName("truckProfile")] DriverTruckProfile? TruckProfile = null,
     [property: JsonPropertyName("trailer")] string? Trailer = null,
-    [property: JsonPropertyName("paymentCards")] IReadOnlyList<string>? PaymentCards = null);
+    [property: JsonPropertyName("paymentCards")] IReadOnlyList<string>? PaymentCards = null,
+    [property: JsonPropertyName("rmpd")] DriverPortalRmpd? Rmpd = null);
+
+/// <summary>Polish RMPD notification of the trip's order; Number is null until it is registered.</summary>
+public sealed record DriverPortalRmpd(
+    [property: JsonPropertyName("number")] string? Number,
+    [property: JsonPropertyName("status")] string? Status);
 
 /// <summary>Dimensions of the trip's vehicle (fleet record).</summary>
 public sealed record DriverTruckProfile(
