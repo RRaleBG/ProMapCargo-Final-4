@@ -2404,6 +2404,10 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("street");
 
+                    b.Property<Guid?>("TransporterProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transporter_profile_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2419,6 +2423,9 @@ namespace ProMapCargo.Api.Data.Migrations
 
                     b.HasKey("CompanyId")
                         .HasName("pk_sent_settings");
+
+                    b.HasIndex("TransporterProfileId")
+                        .HasDatabaseName("ix_sent_settings_transporter_profile_id");
 
                     b.ToTable("sent_settings", (string)null);
                 });
@@ -3045,6 +3052,116 @@ namespace ProMapCargo.Api.Data.Migrations
                         .HasDatabaseName("ix_transport_stops_transport_order_id");
 
                     b.ToTable("transport_stops", (string)null);
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransporterProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BankAccount")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("bank_account");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("company_id");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DispatchPhone")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("dispatch_phone");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("InvoiceNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("invoice_note");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsInvoiceIssuer")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_invoice_issuer");
+
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("legal_name");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("postal_code");
+
+                    b.Property<string>("RegistrationNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("registration_number");
+
+                    b.Property<string>("SignerFirstName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("signer_first_name");
+
+                    b.Property<string>("SignerLastName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("signer_last_name");
+
+                    b.Property<string>("TaxNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tax_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transporter_profiles");
+
+                    b.HasIndex("CompanyId", "IsInvoiceIssuer")
+                        .HasDatabaseName("ix_transporter_profiles_company_id_is_invoice_issuer");
+
+                    b.HasIndex("CompanyId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_transporter_profiles_company_id_name");
+
+                    b.ToTable("transporter_profiles", (string)null);
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.Trip", b =>
@@ -4929,6 +5046,12 @@ namespace ProMapCargo.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_sent_settings_companies_company_id");
+
+                    b.HasOne("ProMapCargo.Api.Models.TransporterProfile", null)
+                        .WithMany()
+                        .HasForeignKey("TransporterProfileId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_sent_settings_transporter_profiles_transporter_profile_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.StoredFile", b =>
@@ -5077,6 +5200,16 @@ namespace ProMapCargo.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_transport_stops_transport_orders_transport_order_id");
+                });
+
+            modelBuilder.Entity("ProMapCargo.Api.Models.TransporterProfile", b =>
+                {
+                    b.HasOne("ProMapCargo.Api.Models.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_transporter_profiles_companies_company_id");
                 });
 
             modelBuilder.Entity("ProMapCargo.Api.Models.Trip", b =>

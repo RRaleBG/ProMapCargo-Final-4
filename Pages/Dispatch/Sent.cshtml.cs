@@ -30,6 +30,7 @@ public sealed class SentModel(
     public IReadOnlyList<Row> Rows { get; private set; } = [];
     public IReadOnlyList<(Guid Id, string Label)> Orders { get; private set; } = [];
     public IReadOnlyList<Vehicle> Vehicles { get; private set; } = [];
+    public IReadOnlyList<TransporterProfile> Transporters { get; private set; } = [];
 
     public IReadOnlyList<RmpdRow> RmpdRows { get; private set; } = [];
     public IReadOnlyList<TransportPermit> Permits { get; private set; } = [];
@@ -72,6 +73,7 @@ public sealed class SentModel(
         public bool UseTestEnvironment { get; set; } = true;
         [StringLength(200)] public string? Username { get; set; }
         [StringLength(200)] public string? Password { get; set; }
+        public Guid? TransporterProfileId { get; set; }
         [StringLength(300)] public string? CarrierName { get; set; }
         [StringLength(10)] public string? IdentityType { get; set; } = "INNY";
         [RegularExpression("^\\s*\\d{9}\\s*$", ErrorMessage = "Srpski PIB mora imati 9 cifara.")]
@@ -119,30 +121,16 @@ public sealed class SentModel(
         if (current.CompanyId is null) return Forbid();
         await LoadAsync(ct);
         Setup = ToInput(Settings);
+        Setup.TransporterProfileId ??= Transporters.FirstOrDefault()?.Id;
         return Page();
     }
 
     public async Task<IActionResult> OnPostSettingsAsync(CancellationToken ct)
     {
         if (current.CompanyId is not Guid companyId) return Forbid();
+        Transporters = await TransporterProfileDefaults.EnsureAsync(db, companyId, ct);
         ClearOther(nameof(Input));
         ClearOther(nameof(Permit));
-        if (!ModelState.IsValid)
-        {
-            await LoadAsync(ct);
-            return Page();
-        }
-
-        if (!string.Equals(Clean(Setup.IdentityType), "INNY", StringComparison.OrdinalIgnoreCase))
-        {
-            ModelState.AddModelError("Setup.IdentityType", "Za prevoznika iz Srbije koristite PUESC identifikator INNY.");
-        }
-
-        if (!string.Equals(Clean(Setup.Country), "RS", StringComparison.OrdinalIgnoreCase))
-        {
-            ModelState.AddModelError("Setup.Country", "Prevoznik na ovoj aplikaciji mora biti registrovan u Srbiji (RS).");
-        }
-
         if (!ModelState.IsValid)
         {
             await LoadAsync(ct);
@@ -156,6 +144,14 @@ public sealed class SentModel(
             db.SentSettings.Add(s);
         }
 
+        var transporter = Transporters.FirstOrDefault(x => x.Id == Setup.TransporterProfileId);
+        if (transporter is null)
+        {
+            ModelState.AddModelError("Setup.TransporterProfileId", "Izaberite prevoznika.");
+            await LoadAsync(ct);
+            return Page();
+        }
+
         s.Enabled = Setup.Enabled;
         s.UseTestEnvironment = Setup.UseTestEnvironment;
         s.Username = Clean(Setup.Username);
@@ -164,17 +160,18 @@ public sealed class SentModel(
             s.Password = secrets.Protect(Setup.Password);
         }
 
-        s.CarrierName = Clean(Setup.CarrierName);
+        s.TransporterProfileId = transporter.Id;
+        s.CarrierName = transporter.LegalName ?? transporter.Name;
         s.IdentityType = "INNY";
-        s.IdentityNumber = Clean(Setup.IdentityNumber);
-        s.Street = Clean(Setup.Street);
-        s.HouseNumber = Clean(Setup.HouseNumber);
-        s.City = Clean(Setup.City);
-        s.PostalCode = Clean(Setup.PostalCode);
+        s.IdentityNumber = transporter.TaxNumber;
+        s.Street = transporter.Address;
+        s.HouseNumber = null;
+        s.City = transporter.City;
+        s.PostalCode = transporter.PostalCode;
         s.Country = "RS";
-        s.FailoverEmail = Clean(Setup.FailoverEmail);
-        s.SignerFirstName = Clean(Setup.SignerFirstName);
-        s.SignerLastName = Clean(Setup.SignerLastName);
+        s.FailoverEmail = transporter.Email;
+        s.SignerFirstName = transporter.SignerFirstName;
+        s.SignerLastName = transporter.SignerLastName;
         s.UpdatedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
         TempData["Toast.Success"] = s.Enabled ? "SENT podešavanja su sačuvana; automatika je uključena." : "SENT podešavanja su sačuvana.";
@@ -487,6 +484,7 @@ public sealed class SentModel(
         Permits = await db.TransportPermits.AsNoTracking().Where(p => p.CompanyId == companyId && p.IsActive)
             .OrderBy(p => p.ValidTo == null).ThenBy(p => p.ValidTo).ToListAsync(ct);
         Settings = await db.SentSettings.AsNoTracking().FirstOrDefaultAsync(x => x.CompanyId == companyId, ct) ?? new SentSettings { CompanyId = companyId };
+        Transporters = await TransporterProfileDefaults.EnsureAsync(db, companyId, ct);
         HasPassword = !string.IsNullOrEmpty(Settings.Password);
 
         var declarations = await db.SentDeclarations.AsNoTracking().Where(d => d.CompanyId == companyId)
@@ -522,6 +520,7 @@ public sealed class SentModel(
         Enabled = s.Enabled,
         UseTestEnvironment = s.UseTestEnvironment,
         Username = s.Username,
+        TransporterProfileId = s.TransporterProfileId,
         CarrierName = s.CarrierName,
         IdentityType = string.IsNullOrWhiteSpace(s.IdentityType) ? "INNY" : s.IdentityType,
         IdentityNumber = s.IdentityNumber,

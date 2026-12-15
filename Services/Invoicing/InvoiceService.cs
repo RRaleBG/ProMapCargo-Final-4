@@ -136,7 +136,7 @@ public sealed class InvoiceService(ProMapCargoDbContext context, ICurrentUserCon
 
         var issue = request.IssueDate ?? Today;
         var (net, vat, total) = InvoiceMath.Totals(orders.Select(x => (1m, x.Price)), request.VatRate);
-        var issuer = await db.Companies.AsNoTracking().SingleAsync(x => x.Id == companyId, ct);
+        var issuer = await IssuerAsync(companyId, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var sequence = (await db.Invoices.Where(x => x.CompanyId == companyId && x.Year == issue.Year).MaxAsync(x => (int?)x.Sequence, ct) ?? 0) + 1;
@@ -197,8 +197,38 @@ public sealed class InvoiceService(ProMapCargoDbContext context, ICurrentUserCon
         var invoice = await db.Invoices.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == id, ct);
         if (invoice is null) return null;
         var lines = await db.InvoiceLines.AsNoTracking().Where(x => x.InvoiceId == id).OrderBy(x => x.Position).ToListAsync(ct);
-        var issuer = await db.Companies.AsNoTracking().SingleAsync(x => x.Id == companyId, ct);
+        var issuer = await IssuerAsync(companyId, ct);
         return new InvoiceDocument(invoice, lines, issuer, InvoiceMath.Overdue(invoice.Status, invoice.DueDate, Today));
+    }
+
+    private async Task<Company> IssuerAsync(Guid companyId, CancellationToken ct)
+    {
+        var profile = await db.TransporterProfiles.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.IsActive && x.IsInvoiceIssuer)
+            .OrderBy(x => x.Name)
+            .FirstOrDefaultAsync(ct);
+        if (profile is null)
+        {
+            return await db.Companies.AsNoTracking().SingleAsync(x => x.Id == companyId, ct);
+        }
+
+        return new Company
+        {
+            Id = companyId,
+            Name = profile.Name,
+            LegalName = profile.LegalName,
+            TaxNumber = profile.TaxNumber,
+            CountryCode = profile.CountryCode,
+            Address = profile.Address,
+            City = profile.City,
+            PostalCode = profile.PostalCode,
+            DispatchPhone = profile.DispatchPhone,
+            RegistrationNumber = profile.RegistrationNumber,
+            BankAccount = profile.BankAccount,
+            Email = profile.Email,
+            InvoiceNote = profile.InvoiceNote,
+            IsActive = true,
+        };
     }
 
     public async Task SetStatusAsync(Guid id, InvoiceStatus status, DateOnly? paidDate, CancellationToken ct)

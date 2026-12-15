@@ -14,6 +14,7 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
     public DbSet<RouteCountrySegment> RouteCountrySegments => Set<RouteCountrySegment>();
     public DbSet<TransportCost> TransportCosts => Set<TransportCost>();
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<TransporterProfile> TransporterProfiles => Set<TransporterProfile>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<Driver> Drivers => Set<Driver>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
@@ -61,6 +62,27 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         base.OnModelCreating(b);
         b.HasPostgresExtension("postgis");
         b.Entity<Company>().HasKey(x => x.Id);
+        b.Entity<TransporterProfile>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.CompanyId, x.Name }).IsUnique();
+            e.HasIndex(x => new { x.CompanyId, x.IsInvoiceIssuer });
+            e.Property(x => x.Name).HasMaxLength(200);
+            e.Property(x => x.LegalName).HasMaxLength(300);
+            e.Property(x => x.TaxNumber).HasMaxLength(40);
+            e.Property(x => x.CountryCode).HasMaxLength(2);
+            e.Property(x => x.Address).HasMaxLength(300);
+            e.Property(x => x.City).HasMaxLength(100);
+            e.Property(x => x.PostalCode).HasMaxLength(20);
+            e.Property(x => x.DispatchPhone).HasMaxLength(40);
+            e.Property(x => x.RegistrationNumber).HasMaxLength(40);
+            e.Property(x => x.BankAccount).HasMaxLength(60);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.InvoiceNote).HasMaxLength(1000);
+            e.Property(x => x.SignerFirstName).HasMaxLength(100);
+            e.Property(x => x.SignerLastName).HasMaxLength(100);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<ApplicationUser>().HasIndex(x => x.CompanyId);
         b.Entity<RolePermission>().HasKey(x => new { x.RoleId, x.Permission });
 
@@ -299,6 +321,8 @@ public sealed class ProMapCargoDbContext(DbContextOptions<ProMapCargoDbContext> 
         b.Entity<SentSettings>(e =>
         {
             e.HasKey(x => x.CompanyId);
+            e.Property(x => x.TransporterProfileId);
+            e.HasOne<TransporterProfile>().WithMany().HasForeignKey(x => x.TransporterProfileId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.Username).HasMaxLength(200);
             e.Property(x => x.Password).HasMaxLength(2048);
             e.Property(x => x.CarrierName).HasMaxLength(512);

@@ -311,56 +311,20 @@
                     <small>@(Model.HasPassword ? "Lozinka je sačuvana. Upišite novu samo ako je menjate." : "Lozinka se čuva šifrovana.")</small>
                 </div>
                 <div class="vehicle-field vehicle-field-wide">
-                    <label for="sentCarrier">Naziv prevoznika</label>
-                    <input asp-for="Setup.CarrierName" id="sentCarrier" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentIdType">Vrsta identifikatora</label>
-                    <input asp-for="Setup.IdentityType" id="sentIdType" value="INNY" readonly />
-                    <small>Za prevoznika registrovanog u Srbiji PUESC koristi INNY.</small>
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentIdNumber">PIB prevoznika</label>
-                    <input asp-for="Setup.IdentityNumber" id="sentIdNumber" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentStreet">Ulica</label>
-                    <input asp-for="Setup.Street" id="sentStreet" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentHouse">Broj</label>
-                    <input asp-for="Setup.HouseNumber" id="sentHouse" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentCity">Mesto</label>
-                    <input asp-for="Setup.City" id="sentCity" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentPostal">Poštanski broj</label>
-                    <input asp-for="Setup.PostalCode" id="sentPostal" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentCountry">Država prevoznika</label>
-                    <input asp-for="Setup.Country" id="sentCountry" value="RS" maxlength="2" readonly />
-                    <span asp-validation-for="Setup.Country" class="field-validation-error"></span>
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentFailover">E-adresa kad lokator ne radi</label>
-                    <input asp-for="Setup.FailoverEmail" id="sentFailover" type="email" />
-                    <span asp-validation-for="Setup.FailoverEmail" class="field-validation-error"></span>
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentSignerFirst">Potpisnik: ime</label>
-                    <input asp-for="Setup.SignerFirstName" id="sentSignerFirst" />
-                </div>
-                <div class="vehicle-field">
-                    <label for="sentSignerLast">Potpisnik: prezime</label>
-                    <input asp-for="Setup.SignerLastName" id="sentSignerLast" />
+                    <label for="sentTransporter">Prevoznik</label>
+                    <select asp-for="Setup.TransporterProfileId" id="sentTransporter" required>
+                        <option value="">Izaberite prevoznika</option>
+                        @foreach (var transporter in Model.Transporters)
+                        {
+                            <option value="@transporter.Id">@(transporter.LegalName ?? transporter.Name) · PIB @transporter.TaxNumber</option>
+                        }
+                    </select>
+                    <small>Sva ostala SENT/RMPD polja preuzimaju se iz izabranog profila. PUESC korisnik i lozinka ostaju zasebni.</small>
+                    <span asp-validation-for="Setup.TransporterProfileId" class="field-validation-error"></span>
                 </div>
             </div>
             <div class="pm-sent-actions">
                 <button type="submit" class="pm-btn pm-btn-primary">Sačuvaj</button>
-                <button type="submit" class="pm-btn pm-btn-secondary" asp-page-handler="FromCompany" formnovalidate>Preuzmi podatke firme</button>
             </div>
         </form>
     </section>

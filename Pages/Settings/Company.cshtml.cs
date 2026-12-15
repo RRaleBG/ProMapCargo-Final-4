@@ -14,12 +14,35 @@ public sealed class CompanyModel(ProMapCargoDbContext db, ICurrentUserContext cu
 {
     [BindProperty]
     public Company Form { get; set; } = new();
+    public IReadOnlyList<TransporterProfile> Transporters { get; private set; } = [];
+
+    [BindProperty]
+    public Guid? SelectedInvoiceTransporterId { get; set; }
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
         if (await LoadAsync(ct) is not { } company) return NotFound();
+        Transporters = await TransporterProfileDefaults.EnsureAsync(db, company.Id, ct);
         Form = company;
+        SelectedInvoiceTransporterId = Transporters.FirstOrDefault(x => x.IsInvoiceIssuer)?.Id;
         return Page();
+    }
+
+    public async Task<IActionResult> OnPostInvoiceTransporterAsync(CancellationToken ct)
+    {
+        if (await LoadAsync(ct) is not { } company) return NotFound();
+        var profiles = await TransporterProfileDefaults.EnsureAsync(db, company.Id, ct);
+        var selected = profiles.FirstOrDefault(x => x.Id == SelectedInvoiceTransporterId);
+        if (selected is null)
+        {
+            TempData["Toast.Error"] = "Izaberite firmu za fakture.";
+            return RedirectToPage();
+        }
+
+        foreach (var profile in profiles) profile.IsInvoiceIssuer = profile.Id == selected.Id;
+        await db.SaveChangesAsync(ct);
+        TempData["Toast.Success"] = $"Za fakture je izabrana firma {selected.Name}.";
+        return RedirectToPage();
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)

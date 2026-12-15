@@ -7,6 +7,7 @@ namespace ProMapCargo.Api.Models;
 public sealed class SentSettings
 {
     public Guid CompanyId { get; set; }
+    public Guid? TransporterProfileId { get; set; }
 
     /// <summary>The automation sends supplements by itself only when switched on.</summary>
     public bool Enabled { get; set; }

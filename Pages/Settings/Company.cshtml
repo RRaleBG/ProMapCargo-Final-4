@@ -39,4 +39,42 @@
             </div>
         </section>
     </form>
+
+    <section class="pm-card" aria-labelledby="transportersTitle">
+        <div class="pm-card-header">
+            <div><div class="vehicle-card-eyebrow">TRANSPORTERI</div><h2 id="transportersTitle">Firme za SENT i fakture</h2></div>
+            <div class="vehicle-card-icon"><i data-lucide="truck" aria-hidden="true"></i></div>
+        </div>
+        <p class="pm-page-subtitle">SENT preuzima podatke izabranog prevoznika, a fakture koriste firmu označenu za fakturisanje.</p>
+        <form method="post" asp-page-handler="InvoiceTransporter">
+            <div class="vehicle-field vehicle-field-wide">
+                <label for="invoiceTransporter">Firma za fakture</label>
+                <select id="invoiceTransporter" asp-for="SelectedInvoiceTransporterId" required>
+                    <option value="">Izaberite firmu</option>
+                    @foreach (var transporter in Model.Transporters)
+                    {
+                        <option value="@transporter.Id">@(transporter.LegalName ?? transporter.Name) · PIB @transporter.TaxNumber</option>
+                    }
+                </select>
+            </div>
+            <div class="pm-sent-actions"><button type="submit" class="pm-btn pm-btn-primary">Sačuvaj izbor za fakture</button></div>
+        </form>
+        <div class="pm-table-wrap">
+            <table class="pm-table">
+                <thead><tr><th>Prevoznik</th><th>PIB</th><th>Adresa</th><th>SENT</th><th>Fakture</th></tr></thead>
+                <tbody>
+                    @foreach (var transporter in Model.Transporters)
+                    {
+                        <tr>
+                            <td>@(transporter.LegalName ?? transporter.Name)</td>
+                            <td>@transporter.TaxNumber</td>
+                            <td>@transporter.Address, @transporter.PostalCode @transporter.City</td>
+                            <td>Dropdown na SENT strani</td>
+                            <td>@(transporter.IsInvoiceIssuer ? "Izabrana" : "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
