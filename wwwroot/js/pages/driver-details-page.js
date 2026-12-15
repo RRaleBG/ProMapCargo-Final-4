@@ -26,7 +26,7 @@
 
     document.getElementById("eesStays")?.addEventListener("click", async function (event) {
         const id = event.target?.closest?.("[data-ees-delete]")?.dataset.eesDelete;
-        if (!id || !confirm("Obrisati ovaj boravak?")) return;
+        if (!id || !await window.ProMapCargo.confirm("Obrisati ovaj boravak?", { danger: true })) return;
         try {
             await http.delete(`/api/ees/stays/${encodeURIComponent(id)}`);
             window.location.reload();

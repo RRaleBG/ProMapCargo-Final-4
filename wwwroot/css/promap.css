@@ -3333,6 +3333,54 @@ svg.lucide,
   font-size: var(--pm-font-2xs);
 }
 
+/* The app's question dialog (ProMapCargo.confirm / prompt, form[data-confirm]) in place of the
+   browser's confirm()/prompt(). Behaviour in wwwroot/js/core/page-actions.js. */
+.pm-confirm-dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--pm-text);
+  background: linear-gradient(180deg, var(--pm-surface), var(--pm-chrome));
+  border: 1px solid var(--pm-border-strong);
+  border-radius: var(--pm-radius-lg);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.pm-confirm-dialog::backdrop {
+  background: rgba(var(--pm-bg-deep-rgb), 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.pm-confirm-dialog form {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 22px 24px 20px;
+}
+
+.pm-confirm-text {
+  margin: 0;
+  font-size: var(--pm-font-sm);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.pm-confirm-input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: var(--pm-text);
+  background: rgba(var(--pm-bg-deep-rgb), 0.66);
+  border: 1px solid var(--pm-border);
+  border-radius: var(--pm-radius-md, 10px);
+}
+
+.pm-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 /* Toasts: top right under the top bar on a desktop, at the bottom (thumb reach) on a phone.
    Solid surface (the page must not show through the text), a coloured edge and icon per type,
    a bar for the time left; hover or focus pauses it. Behaviour in wwwroot/js/core/toast.js. */

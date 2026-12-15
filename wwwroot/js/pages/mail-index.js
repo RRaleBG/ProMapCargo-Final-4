@@ -380,9 +380,9 @@
         }
     }
 
-    function closeCompose() {
+    async function closeCompose() {
         const dirty = editor.textContent.trim().length > 0 && !editor.textContent.includes("je napisao/la:") || files.length > 0;
-        if (dirty && !window.confirm("Odbaciti započeti mail?")) return;
+        if (dirty && !await root.confirm("Odbaciti započeti mail?", { okText: "Odbaci", danger: true })) return;
         dialog.close();
     }
 
@@ -429,12 +429,18 @@
         fileInput.value = "";
         renderFiles();
     });
-    dialog.querySelectorAll("[data-cmd]").forEach(button => button.addEventListener("click", () => {
+    dialog.querySelectorAll("[data-cmd]").forEach(button => button.addEventListener("click", async () => {
         editor.focus();
         const command = button.dataset.cmd;
         if (command === "createLink") {
-            const url = window.prompt("Adresa linka (https://…)");
-            if (url && /^(https?:|mailto:)/i.test(url.trim())) document.execCommand("createLink", false, url.trim());
+            // The question dialog takes the focus: keep the selected text to link it afterwards.
+            const selection = window.getSelection();
+            const range = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+            const url = await root.prompt("Adresa linka", { placeholder: "https://…" });
+            editor.focus();
+            if (range) { selection.removeAllRanges(); selection.addRange(range); }
+            if (url && /^(https?:|mailto:)/i.test(url)) document.execCommand("createLink", false, url);
+            else if (url) toast("Link mora da počinje sa https://, http:// ili mailto:", "warning");
             return;
         }
         document.execCommand(command, false);
