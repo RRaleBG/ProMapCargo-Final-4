@@ -1,3 +1,6 @@
+using Microsoft.Maui.Controls;
+using Microsoft.Maui;
+using Microsoft.Extensions.DependencyInjection;
 using Android.Content;
 using Android.Views;
 using Android.Widget;
