@@ -3,7 +3,7 @@
 @using ProMapCargo.Api.Infrastructure.Web
 @using ProMapCargo.Api.Models
 @{
-    ViewData["Title"] = "SENT (Poljska)";
+    ViewData["Title"] = "SENT i RMPD za Srbiju";
     ViewData["Section"] = "Operacije · SENT";
 }
 
@@ -12,7 +12,7 @@
         <div class="pm-heading">
             <partial name="_PageHeading" />
             <p class="pm-page-subtitle">
-                <strong>RMPD</strong> prijavljujete vi kao prevoznik, za svaki prevoz u Poljsku, iz nje ili kroz nju. Broj i ključ vraća PUESC.
+                <strong>RMPD</strong> prijavljujete vi kao prevoznik registrovan u Srbiji, za svaki prevoz u Poljsku, iz nje ili kroz nju. Broj i ključ vraća PUESC.
                 <strong>SENT</strong> se dopunjava samo za robu koju je prijavio poljski pošiljalac ili primalac.
                 Kamion, prikolicu i datume sistem uzima sa ture naloga i šalje izmenu kad se promene.
             </p>
@@ -27,7 +27,7 @@
 
     <section class="pm-card pm-sent-card" aria-labelledby="rmpdListTitle">
         <h2 id="rmpdListTitle">RMPD prijave prevoza (@Model.RmpdRows.Count)</h2>
-        <p class="pm-sent-hint">Nalog koji ide u Poljsku, iz nje ili kroz nju dobija prijavu sam. Za tranzit koji se ne vidi iz stanica naloga, otvorite prijavu ovde.</p>
+        <p class="pm-sent-hint">Aplikacija je namenjena prevoznicima iz Srbije. Nalog koji ide u Poljsku, iz nje ili kroz nju dobija prijavu sam. Za tranzit koji se ne vidi iz stanica naloga, otvorite prijavu ovde.</p>
         <form method="post" asp-page-handler="Rmpd" class="pm-sent-open">
             <div class="vehicle-field">
                 <label for="rmpdOrder">Nalog</label>
@@ -316,11 +316,11 @@
                 </div>
                 <div class="vehicle-field">
                     <label for="sentIdType">Vrsta identifikatora</label>
-                    <input asp-for="Setup.IdentityType" id="sentIdType" placeholder="npr. INNY" />
-                    <small>PUESC šifarnik PDR 1324: NIP, VAT UE, INNY… Prevoznik izvan EU obično INNY.</small>
+                    <input asp-for="Setup.IdentityType" id="sentIdType" value="INNY" readonly />
+                    <small>Za prevoznika registrovanog u Srbiji PUESC koristi INNY.</small>
                 </div>
                 <div class="vehicle-field">
-                    <label for="sentIdNumber">Identifikator (PIB / VAT)</label>
+                    <label for="sentIdNumber">PIB prevoznika</label>
                     <input asp-for="Setup.IdentityNumber" id="sentIdNumber" />
                 </div>
                 <div class="vehicle-field">
@@ -340,8 +340,8 @@
                     <input asp-for="Setup.PostalCode" id="sentPostal" />
                 </div>
                 <div class="vehicle-field">
-                    <label for="sentCountry">Država (2 slova)</label>
-                    <input asp-for="Setup.Country" id="sentCountry" maxlength="2" placeholder="RS" />
+                    <label for="sentCountry">Država prevoznika</label>
+                    <input asp-for="Setup.Country" id="sentCountry" value="RS" maxlength="2" readonly />
                     <span asp-validation-for="Setup.Country" class="field-validation-error"></span>
                 </div>
                 <div class="vehicle-field">

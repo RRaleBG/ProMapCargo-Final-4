@@ -73,13 +73,15 @@ public sealed class SentModel(
         [StringLength(200)] public string? Username { get; set; }
         [StringLength(200)] public string? Password { get; set; }
         [StringLength(300)] public string? CarrierName { get; set; }
-        [StringLength(10)] public string? IdentityType { get; set; }
+        [StringLength(10)] public string? IdentityType { get; set; } = "INNY";
+        [RegularExpression("^\\s*\\d{9}\\s*$", ErrorMessage = "Srpski PIB mora imati 9 cifara.")]
         [StringLength(32)] public string? IdentityNumber { get; set; }
         [StringLength(80)] public string? Street { get; set; }
         [StringLength(10)] public string? HouseNumber { get; set; }
         [StringLength(60)] public string? City { get; set; }
         [StringLength(9)] public string? PostalCode { get; set; }
-        [StringLength(2, MinimumLength = 2, ErrorMessage = "Država: dvoslovna oznaka (npr. RS).")] public string? Country { get; set; }
+        [RegularExpression("^\\s*RS\\s*$", ErrorMessage = "Prevoznik na ovoj aplikaciji mora biti registrovan u Srbiji (RS).")]
+        [StringLength(2, MinimumLength = 2, ErrorMessage = "Država prevoznika mora biti RS.")] public string? Country { get; set; } = "RS";
         [EmailAddress(ErrorMessage = "Neispravna e-adresa.")][StringLength(255)] public string? FailoverEmail { get; set; }
         [StringLength(80)] public string? SignerFirstName { get; set; }
         [StringLength(80)] public string? SignerLastName { get; set; }
@@ -131,6 +133,22 @@ public sealed class SentModel(
             return Page();
         }
 
+        if (!string.Equals(Clean(Setup.IdentityType), "INNY", StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError("Setup.IdentityType", "Za prevoznika iz Srbije koristite PUESC identifikator INNY.");
+        }
+
+        if (!string.Equals(Clean(Setup.Country), "RS", StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError("Setup.Country", "Prevoznik na ovoj aplikaciji mora biti registrovan u Srbiji (RS).");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            await LoadAsync(ct);
+            return Page();
+        }
+
         var s = await db.SentSettings.FirstOrDefaultAsync(x => x.CompanyId == companyId, ct);
         if (s is null)
         {
@@ -147,13 +165,13 @@ public sealed class SentModel(
         }
 
         s.CarrierName = Clean(Setup.CarrierName);
-        s.IdentityType = Clean(Setup.IdentityType)?.ToUpperInvariant();
+        s.IdentityType = "INNY";
         s.IdentityNumber = Clean(Setup.IdentityNumber);
         s.Street = Clean(Setup.Street);
         s.HouseNumber = Clean(Setup.HouseNumber);
         s.City = Clean(Setup.City);
         s.PostalCode = Clean(Setup.PostalCode);
-        s.Country = Clean(Setup.Country)?.ToUpperInvariant();
+        s.Country = "RS";
         s.FailoverEmail = Clean(Setup.FailoverEmail);
         s.SignerFirstName = Clean(Setup.SignerFirstName);
         s.SignerLastName = Clean(Setup.SignerLastName);
@@ -172,10 +190,11 @@ public sealed class SentModel(
         ModelState.Clear();
         Setup = ToInput(Settings);
         Setup.CarrierName = company.LegalName ?? company.Name;
+        Setup.IdentityType = "INNY";
         Setup.IdentityNumber = company.TaxNumber;
         Setup.City = company.City;
         Setup.PostalCode = company.PostalCode;
-        Setup.Country = company.CountryCode;
+        Setup.Country = "RS";
         Setup.Street = company.Address;
         return Page();
     }
@@ -504,13 +523,13 @@ public sealed class SentModel(
         UseTestEnvironment = s.UseTestEnvironment,
         Username = s.Username,
         CarrierName = s.CarrierName,
-        IdentityType = s.IdentityType,
+        IdentityType = string.IsNullOrWhiteSpace(s.IdentityType) ? "INNY" : s.IdentityType,
         IdentityNumber = s.IdentityNumber,
         Street = s.Street,
         HouseNumber = s.HouseNumber,
         City = s.City,
         PostalCode = s.PostalCode,
-        Country = s.Country,
+        Country = string.IsNullOrWhiteSpace(s.Country) ? "RS" : s.Country,
         FailoverEmail = s.FailoverEmail,
         SignerFirstName = s.SignerFirstName,
         SignerLastName = s.SignerLastName,

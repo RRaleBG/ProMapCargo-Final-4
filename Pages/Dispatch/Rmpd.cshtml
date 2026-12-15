@@ -15,7 +15,7 @@
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Prijava prevoza kroz Poljsku za nalog <strong>@Model.Order.OrderNumber</strong> (@Model.Order.CustomerName).</p>
+            <p class="pm-page-subtitle">Prijava prevoza srpskog prevoznika kroz Poljsku za nalog <strong>@Model.Order.OrderNumber</strong> (@Model.Order.CustomerName).</p>
         </div>
         <div class="pm-header-actions">
             <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Sent">Nazad na SENT i RMPD</a>
@@ -139,8 +139,8 @@
                     <div class="vehicle-field"><label asp-for="Input.PreviousRmpdNumber">RMPD broj odlaska</label><input asp-for="Input.PreviousRmpdNumber" autocomplete="off" placeholder="RMPD20260930002004" /><small>Samo za povratak.</small></div>
                     <div class="vehicle-field"><label asp-for="Input.StartDate">Početak prevoza</label><input asp-for="Input.StartDate" type="date" /><small>Prazno: datum sa ture. Ako je prošao, šalje se današnji (pravilo RMPD-a).</small></div>
                     <div class="vehicle-field"><label asp-for="Input.EndDate">Kraj prevoza</label><input asp-for="Input.EndDate" type="date" /><small>Prazno: datum sa ture.</small></div>
-                    <div class="vehicle-field"><label asp-for="Input.TruckCountry">Država registracije kamiona</label><input asp-for="Input.TruckCountry" maxlength="2" /><small>Prazno: država prevoznika.</small></div>
-                    <div class="vehicle-field"><label asp-for="Input.TrailerCountry">Država registracije prikolice</label><input asp-for="Input.TrailerCountry" maxlength="2" /><small>Prazno: država prevoznika.</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.TruckCountry">Država registracije kamiona</label><input asp-for="Input.TruckCountry" maxlength="2" placeholder="RS" /><small>Podrazumevano RS za srpskog prevoznika; promenite samo ako je vozilo registrovano u drugoj državi.</small></div>
+                    <div class="vehicle-field"><label asp-for="Input.TrailerCountry">Država registracije prikolice</label><input asp-for="Input.TrailerCountry" maxlength="2" placeholder="RS" /><small>Podrazumevano RS za srpskog prevoznika; promenite samo ako je prikolica registrovana u drugoj državi.</small></div>
                 </div>
             </section>
 
@@ -148,7 +148,7 @@
 
             <section class="pm-card pm-sent-card" aria-labelledby="rmpdPartiesTitle">
                 <h2 id="rmpdPartiesTitle">Pošiljalac i primalac</h2>
-                <p class="pm-sent-hint">Popunjeno iz stanica naloga. Kad ulica ili broj ne postoje, RMPD traži reč BRAK. Za PIB van EU izaberite INNY.</p>
+                <p class="pm-sent-hint">Podaci se preuzimaju iz stanica naloga. Kad ulica ili broj ne postoje, RMPD traži reč BRAK. Za srpskog prevoznika koristite INNY i PIB; za poljske firme koristite identifikator sa njihovih dokumenata.</p>
                 @foreach (var side in new[] { (Key: "Sender", Title: "Pošiljalac", P: Model.Input.Sender), (Key: "Recipient", Title: "Primalac", P: Model.Input.Recipient) })
                 {
                     var n = $"Input.{side.Key}.";
@@ -182,7 +182,7 @@
             <section class="pm-card pm-sent-card" aria-labelledby="rmpdPlacesTitle">
                 <h2 id="rmpdPlacesTitle">Ulazak u Poljsku i izlazak iz nje</h2>
                 <p class="pm-sent-hint">
-                    Kad je utovar (istovar) u Poljskoj, popunjava se adresa; inače granični prelaz. Vojvodstvo je predlog po koordinatama, proverite ga.
+                    Kad je utovar (istovar) u Poljskoj, popunjava se adresa; inače granični prelaz. Vojvodstvo je predlog po koordinatama, proverite ga. Prevoznik je registrovan u Srbiji, dok se ova polja odnose na lokacije i prelaze u Poljskoj.
                 </p>
                 <datalist id="rmpdCrossings">
                     @foreach (var c in PolandGeo.Crossings)
