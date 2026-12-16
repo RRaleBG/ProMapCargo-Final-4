@@ -248,7 +248,7 @@ public partial class MobileNavigationPage : ContentPage
             ? "Nema veze sa serverom, a navigacija još nije sačuvana na telefonu. Pokrenite aplikaciju jednom " +
               "dok ste na mreži (sačuva se sama), uz instalirane offline mape."
             : $"Server {serverEndpointService.CurrentApiBaseUrl} nije dostupan. Proverite da li server radi i da li je " +
-              "telefon na istoj mreži. Na telefonu unesite IP adresu računara (npr. http://192.168.1.10:8080/), " +
+              "telefon na istoj mreži. Na telefonu unesite IP adresu računara (npr. https://rajcicrados.rs/promapcargo/), " +
               "adresa 10.0.2.2 radi samo u emulatoru.";
     }
 

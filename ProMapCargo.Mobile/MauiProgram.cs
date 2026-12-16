@@ -51,6 +51,7 @@ public static class MauiProgram
                 .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
                 .OfType<System.Reflection.AssemblyMetadataAttribute>()
                 .FirstOrDefault(a => a.Key == "DefaultApiBaseUrl")?.Value;
+
             options.ApiBaseUrl = !string.IsNullOrWhiteSpace(builtIn)
                 ? (builtIn.EndsWith('/') ? builtIn : builtIn + "/")
                 : DeviceInfo.Platform != DevicePlatform.Android

@@ -40,7 +40,7 @@ public sealed class SettingsViewModel : ViewModelBase
         this.portalStore = portalStore;
         this.notifier = notifier;
         serverBaseUrl = serverEndpointService.CurrentApiBaseUrl;
-        serverStatusText = "Telefon i računar sa serverom moraju biti na istoj mreži.";
+        serverStatusText = "Povezivanje sa ProMap Cargo serverom. Proverite internet vezu ako server nije dostupan.";
 
         OpenMapManagementCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.InstallMaps));
         SignInCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Login));
