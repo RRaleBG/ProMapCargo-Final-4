@@ -423,8 +423,7 @@ public partial class NavigationViewModel
     public async Task<IReadOnlyList<Maps.MapPlace>> PlacesOnRouteAsync(CancellationToken cancellationToken)
     {
         var route = RoutePolylinePoints.ToList();
-        // The index of a large region takes tens of MB: not on a device that is short of memory.
-        if (route.Count < 2 || !DeviceMemory.CanTake(64 * 1024 * 1024))
+        if (route.Count < 2)
         {
             return [];
         }

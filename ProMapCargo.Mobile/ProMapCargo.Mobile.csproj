@@ -151,6 +151,13 @@
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
 		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+		<!-- The concurrent garbage collector (the default) frees objects that are still in use and the app
+		     dies in libmonosgen: "How can an object and a reference inside it not be in the same block?",
+		     SIGSEGV in "SGen worker". Not fixed in .NET 10: https://github.com/dotnet/runtime/issues/123537 -->
+		<AndroidEnableSGenConcurrent>false</AndroidEnableSGenConcurrent>
+		<!-- Without this a Release app shows and reports the name of a system message instead of its text
+		     ("TaskCanceledException_ctor_DefaultMessage"). -->
+		<UseSystemResourceKeys>false</UseSystemResourceKeys>
 		<!-- .NET 10 builds only 64-bit by default; 32-bit Android tablets/phones (e.g. Galaxy Tab A SM-T290) need android-arm. -->
 		<RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
 	</PropertyGroup>

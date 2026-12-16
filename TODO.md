@@ -10,7 +10,14 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 
 ## Open work (2026-12-06), in this order
 
-### 0. Native map and Dispečing 2026-12-16 (not committed, not released)
+### 00. Crashes of the phone app 2026-12-16 (builds 42-49)
+
+- [x] (2026-12-16, compiled, short start on the phone; to be confirmed with the real data) The app died every 10 s to a few minutes in `libmonosgen` ("How can an object and a reference inside it not be in the same block?", SIGSEGV in `SGen worker`): the concurrent collector of Mono in .NET 10, https://github.com/dotnet/runtime/issues/123537, no fix planned for .NET 10. `AndroidEnableSGenConcurrent=false` in the csproj (checked in the APK: `major=marksweep`). Look at it again with the move to .NET 11.
+- [x] (2026-12-16) What made it constant from build 46/47 on: showing a route read the whole place index of every installed region into memory for the icons on the map (Koridor Zapad: 916 MB, now 17 MB, the same 196 places). `PlaceIndex.ReadWithin`, one region, result kept per route. The "Duž rute" button waited for the same reading and gave up after 20 s without a word.
+- [ ] Place search still reads the whole index of every installed region (`OfflineRoutingEngine.PlaceIndexesAsync`): with Koridor Zapad or Zapadna Evropa about 1 GB. Proposal: search in the file (memory-mapped, as the graph), or the region around the truck first.
+- [x] (2026-12-16) U-turn in the offline router: `OfflineRouter.UTurns.cs` repairs a route that turns back on a road at a junction of two roads (1498 random routes in Belgrade: 209 with such a turn before, 1 after; median +0.0 min, p95 +1.5 min). No unit test yet. The packages themselves: `junctionDegree >= 3` in the builder leaves these places out; >= 2 with the next rebuild.
+
+## 0. Native map and Dispečing 2026-12-16 (not committed, not released)
 - [x] Android navigation on native MapLibre: route/passed/ban/limit lines, next-turn line, truck places with tap, camera by speed and turn, bans looked up again every minute. Seen on the SM-S928B in simulation.
 - [x] Dispečing: plates and speed on the map, direction from the last move, trip progress, EU 561 bars. The `--dispatch-text/-muted/-dim/-teal/-border-strong` colours were used but never defined, so progress bars had no fill.
 - [ ] Not tried yet: real GPS drive, day style, limits of a tall/heavy truck, tablet SM-T290 and Release/AOT APK.

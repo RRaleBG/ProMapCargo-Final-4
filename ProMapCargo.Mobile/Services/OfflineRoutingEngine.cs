@@ -17,6 +17,10 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     // Read by the background preload, search-as-you-type and routing at the same time.
     private readonly ConcurrentDictionary<string, GraphBundle.Header?> headers = new();
     private readonly ConcurrentDictionary<string, PlaceIndex> placeIndexes = new();
+    private readonly SemaphoreSlim placeGate = new(1, 1);
+    private readonly SemaphoreSlim alongGate = new(1, 1);
+    // The places of the route shown now: the map and the "Duž rute" list ask for the same ones.
+    private (string Route, List<PlaceAlongRoute> Places)? along;
     private OfflineRouter? router;
     private string? loadedKey;
 
@@ -46,6 +50,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             Release();
             headers.Clear();
             placeIndexes.Clear();
+            along = null;
             LoadProblem = null;
         }
         finally
@@ -347,18 +352,28 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         {
             if (!placeIndexes.TryGetValue(candidate.Key, out var index))
             {
+                // One at a time: every typed letter asks again, and without this each of them
+                // read the same large file into memory beside the others.
+                await placeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    index = await Task.Run(() =>
+                    if (!placeIndexes.TryGetValue(candidate.Key, out index))
                     {
-                        using var stream = new BufferedStream(File.OpenRead(candidate.Bundle.PlacesLocalPath), 1 << 20);
-                        return PlaceIndex.Read(stream);
-                    }, cancellationToken).ConfigureAwait(false);
-                    placeIndexes[candidate.Key] = index;
+                        index = await Task.Run(() =>
+                        {
+                            using var stream = new BufferedStream(File.OpenRead(candidate.Bundle.PlacesLocalPath), 1 << 20);
+                            return PlaceIndex.Read(stream);
+                        }, CancellationToken.None).ConfigureAwait(false);
+                        placeIndexes[candidate.Key] = index;
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException)
                 {
                     continue;
+                }
+                finally
+                {
+                    placeGate.Release();
                 }
             }
 
@@ -380,7 +395,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// </summary>
     public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, int limit, CancellationToken cancellationToken = default)
     {
-        var unique = await FindAlongAsync(route, fromMeters, AlongKinds, cancellationToken).ConfigureAwait(false);
+        var unique = (await FindAlongAsync(route, cancellationToken).ConfigureAwait(false))
+            .Where(place => place.AlongMeters >= fromMeters).ToList();
         // A city route has a pump every few hundred metres: a few of each kind, so truck
         // parking and the border further ahead are not pushed off the list.
         return unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
@@ -396,37 +412,85 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// those without room). At most a few hundred of a kind: a route through Europe passes thousands.
     /// </summary>
     public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesForMapAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken = default)
-        => (await FindAlongAsync(route, 0, [.. AlongKinds, PlaceKind.Warehouse], cancellationToken).ConfigureAwait(false))
+        => (await FindAlongAsync(route, cancellationToken).ConfigureAwait(false))
             .GroupBy(place => place.Kind)
             .SelectMany(kind => kind.Take(300))
             .ToList();
 
-    private static readonly PlaceKind[] AlongKinds = [PlaceKind.Fuel, PlaceKind.TruckStop, PlaceKind.TruckParking, PlaceKind.BorderCrossing];
+    private static readonly HashSet<PlaceKind> AlongKinds =
+        [PlaceKind.Fuel, PlaceKind.TruckStop, PlaceKind.TruckParking, PlaceKind.BorderCrossing, PlaceKind.Warehouse];
 
-    private async Task<List<PlaceAlongRoute>> FindAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, PlaceKind[] kinds, CancellationToken cancellationToken)
+    private async Task<List<PlaceAlongRoute>> FindAlongAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken)
     {
         if (route.Count < 2)
         {
             return [];
         }
 
-        var indexes = await PlaceIndexesAsync(cancellationToken).ConfigureAwait(false);
-        if (indexes.Count == 0)
+        var key = FormattableString.Invariant($"{route.Count}:{route[0].Lat},{route[0].Lon}:{route[route.Count / 2].Lat},{route[route.Count / 2].Lon}:{route[^1].Lat},{route[^1].Lon}");
+        await alongGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (along is { } known && known.Route == key)
+            {
+                return known.Places;
+            }
+
+            var places = await ReadAlongAsync(route, cancellationToken).ConfigureAwait(false);
+            along = (key, places);
+            return places;
+        }
+        finally
+        {
+            alongGate.Release();
+        }
+    }
+
+    private async Task<List<PlaceAlongRoute>> ReadAlongAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken)
+    {
+        const double margin = 0.03; // degrees, more than the 1.5 km of a border crossing
+        var (minLat, maxLat) = (route.Min(p => p.Lat) - margin, route.Max(p => p.Lat) + margin);
+        var (minLon, maxLon) = (route.Min(p => p.Lon) - margin, route.Max(p => p.Lon) + margin);
+
+        // The smallest region with the whole route; only without one all that touch it.
+        var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
+        var regions = installed.Where(c => route.All(p => c.Header.Contains(p.Lat, p.Lon))).OrderBy(c => c.Header.Area).Take(1).ToList();
+        if (regions.Count == 0)
+        {
+            regions = installed.Where(c => c.Header.MinLat <= maxLat && c.Header.MaxLat >= minLat &&
+                                           c.Header.MinLon <= maxLon && c.Header.MaxLon >= minLon).ToList();
+        }
+
+        if (regions.Count == 0)
         {
             return [];
         }
 
         return await Task.Run(() =>
         {
+            var entries = new List<PlaceEntry>();
+            foreach (var region in regions)
+            {
+                try
+                {
+                    using var stream = new FileStream(region.Bundle.PlacesLocalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+                    entries.AddRange(PlaceIndex.ReadWithin(stream, AlongKinds, minLat, minLon, maxLat, maxLon, cancellationToken));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException)
+                {
+                    // A broken package: the other regions still answer.
+                }
+            }
+
             // Distances along the route and a grid of the segments by cell, so each place is
             // checked only against the few segments near it.
-            var along = new double[route.Count];
+            var distance = new double[route.Count];
             var grid = new Dictionary<(int, int), List<int>>();
             for (var i = 0; i < route.Count; i++)
             {
                 if (i > 0)
                 {
-                    along[i] = along[i - 1] + Meters(route[i - 1], route[i]);
+                    distance[i] = distance[i - 1] + Meters(route[i - 1], route[i]);
                 }
 
                 if (i == route.Count - 1)
@@ -450,11 +514,10 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             }
 
             var found = new List<PlaceAlongRoute>();
-            foreach (var entry in indexes.SelectMany(index => index.Entries))
+            foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Array.IndexOf(kinds, entry.Kind) < 0 ||
-                    !grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
+                if (!grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
                 {
                     continue;
                 }
@@ -466,11 +529,11 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                     var (offset, fraction) = OffsetFromSegment(entry.Lat, entry.Lon, route[segment], route[segment + 1]);
                     if (offset < best.Offset)
                     {
-                        best = (offset, along[segment] + fraction * (along[segment + 1] - along[segment]));
+                        best = (offset, distance[segment] + fraction * (distance[segment + 1] - distance[segment]));
                     }
                 }
 
-                if (best.Offset <= maxOffset && best.Along >= fromMeters)
+                if (best.Offset <= maxOffset)
                 {
                     found.Add(new PlaceAlongRoute(entry.Kind, TextNormalizer.ToSerbianLatin(entry.Name), TextNormalizer.ToSerbianLatin(entry.Context),
                         entry.Lat, entry.Lon, best.Along, best.Offset));

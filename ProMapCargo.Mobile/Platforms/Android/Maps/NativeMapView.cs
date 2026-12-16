@@ -83,8 +83,13 @@ public abstract class NativeMapView : Grid
 
     protected IMapLibreMapController? Controller => (map.Handler as MapLibreMapHandler)?.Controller;
 
-    /// <summary>Physical pixels in one unit of the layout.</summary>
-    protected static double Density => DeviceDisplay.Current.MainDisplayInfo.Density is > 0 and var density ? density : 1;
+    /// <summary>
+    /// Physical pixels in one unit of the layout. Kept: the question to Android makes several Java
+    /// objects, and the map needs the answer many times in every frame.
+    /// </summary>
+    protected static double Density { get; private set; } = ReadDensity();
+
+    private static double ReadDensity() => DeviceDisplay.Current.MainDisplayInfo.Density is > 0 and var density ? density : 1;
 
     /// <summary>The map's zoom for a zoom of the web map (see MapStyle.Build).</summary>
     protected static double NativeZoom(double webZoom) => webZoom + Math.Log2(Density);
@@ -106,6 +111,8 @@ public abstract class NativeMapView : Grid
     /// <summary>Loads the style for the map file that covers the truck (OfflineWebCache), else the server's map.</summary>
     protected void LoadMap()
     {
+        // The display size can be changed in Android's settings while the app is open.
+        Density = ReadDensity();
         loadPending = true;
         StyleReady = false;
         var version = ++loadVersion;
