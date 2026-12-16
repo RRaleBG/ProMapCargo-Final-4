@@ -40,14 +40,14 @@ public sealed class SettingsViewModel : ViewModelBase
         this.portalStore = portalStore;
         this.notifier = notifier;
         serverBaseUrl = serverEndpointService.CurrentApiBaseUrl;
-        serverStatusText = "Telefon i računar sa serverom moraju biti na istoj mreži.";
+        serverStatusText = "Povezivanje sa ProMap Cargo serverom. Proverite internet vezu ako server nije dostupan.";
 
         OpenMapManagementCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.InstallMaps));
         SignInCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Login));
         SaveServerBaseUrlCommand = new Command(async () => await SaveServerBaseUrlAsync());
         TestServerCommand = new Command(async () => await TestServerAsync(), () => !isTestingServer);
         ClearCacheCommand = new Command(ClearCache);
-        BackCommand = new Command(async () => await AppNavigation.GoToAsync(AppNavigation.Dashboard));
+        BackCommand = new Command(async () => await AppNavigation.BackAsync());
         CheckUpdateCommand = new Command(async () => await updates.CheckAsync(userAsked: true));
 
         telemetry.StatusChanged += (_, _) => RaisePropertyChanged(nameof(LocationStatusText));
@@ -139,6 +139,59 @@ public sealed class SettingsViewModel : ViewModelBase
             if (AppSettings.KeepScreenOn == value) return;
             AppSettings.KeepScreenOn = value;
             AppSettings.ApplyKeepScreenOn();
+            RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>Fingerprint / face / PIN unlock (only when the phone has one set up).</summary>
+    public bool BiometricLock
+    {
+        get => AppSettings.BiometricLock;
+        set
+        {
+            if (AppSettings.BiometricLock == value) return;
+            AppSettings.BiometricLock = value && Services.BiometricLock.IsAvailable;
+            RaisePropertyChanged();
+        }
+    }
+
+    public string BiometricLockDetail => Services.BiometricLock.IsAvailable
+        ? "Pri pokretanju i posle 2 minuta neaktivnosti traži otisak prsta ili PIN telefona. Ne zaključava se dok navigacija radi."
+        : "Na telefonu nije podešen otisak prsta ni zaključavanje ekrana.";
+
+    public IReadOnlyList<string> Languages { get; } = ["Srpski", "English"];
+
+    /// <summary>App language (M8b); the pages show it after the app is opened again.</summary>
+    public int LanguageIndex
+    {
+        get => Localization.Loc.Language == "en" ? 1 : 0;
+        set
+        {
+            var language = value == 1 ? "en" : "sr";
+            if (Localization.Loc.Language == language) return;
+            Localization.Loc.Language = language;
+            RaisePropertyChanged();
+            // The pages read their texts when they are created: start the app again in the new language.
+            SafeUi.Run(async () =>
+            {
+                await notifier.ShowInfoAsync(language == "en" ? "Restarting in English…" : "Ponovno pokretanje na srpskom…");
+                await Task.Delay(1200);
+                Localization.AppRestart.Restart();
+            });
+        }
+    }
+
+    public IReadOnlyList<string> MapThemes { get; } = ["Noćna (tamna)", "Dnevna (svetla)", "Automatski (dan 7–19 h)"];
+
+    /// <summary>The map's colours; the map loads again with them when the navigation opens.</summary>
+    public int MapThemeIndex
+    {
+        get => AppSettings.MapTheme switch { "day" => 1, "auto" => 2, _ => 0 };
+        set
+        {
+            var theme = value switch { 1 => "day", 2 => "auto", _ => "night" };
+            if (AppSettings.MapTheme == theme) return;
+            AppSettings.MapTheme = theme;
             RaisePropertyChanged();
         }
     }

@@ -24,6 +24,9 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
     /// <summary>Schedules the check (once; kept across restarts and app updates).</summary>
     public static void Schedule(Context context)
     {
+#if PLAY_STORE
+        // Google Play announces and installs updates; the company server check stays off.
+#else
         try
         {
             var constraints = new Constraints.Builder()
@@ -38,6 +41,7 @@ public sealed class UpdateCheckWorker(Context context, WorkerParameters paramete
         {
             System.Diagnostics.Debug.WriteLine($"Update check not scheduled: {ex.Message}");
         }
+#endif
     }
 
     public override Result DoWork()

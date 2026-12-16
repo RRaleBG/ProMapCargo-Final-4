@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android</TargetFrameworks>
@@ -36,13 +36,13 @@
 
 		<!--
 			Versions: the one place the app's version is written. ApplicationDisplayVersion is
-			what the user sees ("1.1"); ApplicationVersion is the build number Android and the
+			what the user sees ("1.2"); ApplicationVersion is the build number Android and the
 			server's update check compare (it must grow with every published release).
 			Tools/release/build-release.ps1 uses these unless -Version / -Build are given;
 			the published copy is app-releases/version.json.
 		-->
-		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-		<ApplicationVersion>21</ApplicationVersion>
+		<ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+		<ApplicationVersion>50</ApplicationVersion>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
@@ -69,6 +69,19 @@
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<!-- Same local 3D scene as the public welcome page, available without a connection. -->
+		<MauiAsset Include="..\wwwroot\welcome-scene.html" LogicalName="welcome-scene.html" />
+		<MauiAsset Include="..\wwwroot\js\pages\cargo-scene.js" LogicalName="cargo-scene.js" />
+	</ItemGroup>
+
+	<!-- Native map: the web map's own styles; fonts and icons (Resources/Raw/map) come from Tools/native-map/build-assets.mjs. -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<MauiAsset Include="..\wwwroot\styles\promap-dark3.json" LogicalName="map/promap-dark3.json" />
+		<MauiAsset Include="..\wwwroot\styles\promap-day.json" LogicalName="map/promap-day.json" />
+		<MauiAsset Include="..\wwwroot\data\truck-ban-countries.geojson" LogicalName="map/truck-ban-countries.geojson" />
+		<!-- MapLibre asks for the @2x names on dense screens; one sheet serves both. -->
+		<MauiAsset Include="Resources\Raw\map\sprite.json" LogicalName="map/sprite@2x.json" />
+		<MauiAsset Include="Resources\Raw\map\sprite.png" LogicalName="map/sprite@2x.png" />
 	</ItemGroup>
 
 	<!--
@@ -87,6 +100,33 @@
 		<AndroidSigningStorePass>env:PROMAP_KEYSTORE_PASS</AndroidSigningStorePass>
 		<AndroidSigningKeyPass>env:PROMAP_KEYSTORE_PASS</AndroidSigningKeyPass>
 	</PropertyGroup>
+	<!-- jarsigner's AAB task does not support the MSBuild env: password prefix.
+	     The release script supplies file: properties for both APK and AAB builds. -->
+	<Target Name="PromapValidateBundleSigning" BeforeTargets="_ResolveAndroidSigningKey" Condition="'$(TargetFramework)' == 'net10.0-android' and '$(AndroidPackageFormat)' == 'aab' and '$(AndroidKeyStore)' == 'true'">
+		<Error Code="PROMAPSIGN001" Condition="'$(AndroidSigningStorePass)' == 'env:PROMAP_KEYSTORE_PASS' or '$(AndroidSigningKeyPass)' == 'env:PROMAP_KEYSTORE_PASS'" Text="AAB potpisivanje ne podrzava env: lozinku. Za APK pokrenite pwsh Tools/release/build-release.ps1; za Google Play dodajte -Aab -ServerUrl https://vas-server. Skripta bezbedno prosledjuje lozinku preko file: parametra." />
+	</Target>
+
+	<!--
+		Google Play build (Tools/release/build-release.ps1 -PlayStore -ServerUrl https://...):
+		no self-update from the company server (Play forbids installing APKs, updates come from
+		Play) and the public server as the default address instead of the office LAN.
+		Every other build keeps the self-update and its permission.
+	-->
+	<PropertyGroup Condition="'$(PlayStore)' == 'true'">
+		<DefineConstants>$(DefineConstants);PLAY_STORE</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(PlayStore)' != 'true'">
+		<AndroidManifestOverlay Include="Platforms\Android\SelfUpdateManifest.xml" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(DefaultApiBaseUrl)' != ''">
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>DefaultApiBaseUrl</_Parameter1>
+			<_Parameter2>$(DefaultApiBaseUrl)</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+	<Target Name="PromapRequirePlayServer" BeforeTargets="BeforeBuild" Condition="'$(PlayStore)' == 'true' and '$(DefaultApiBaseUrl)' == ''">
+		<Error Text="A Google Play build needs the public server address: -p:DefaultApiBaseUrl=https://..." />
+	</Target>
 
 	<!--
 		Debug (Visual Studio) is its own app on the device: another id and name, so it is
@@ -111,6 +151,13 @@
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
 		<EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+		<!-- The concurrent garbage collector (the default) frees objects that are still in use and the app
+		     dies in libmonosgen: "How can an object and a reference inside it not be in the same block?",
+		     SIGSEGV in "SGen worker". Not fixed in .NET 10: https://github.com/dotnet/runtime/issues/123537 -->
+		<AndroidEnableSGenConcurrent>false</AndroidEnableSGenConcurrent>
+		<!-- Without this a Release app shows and reports the name of a system message instead of its text
+		     ("TaskCanceledException_ctor_DefaultMessage"). -->
+		<UseSystemResourceKeys>false</UseSystemResourceKeys>
 		<!-- .NET 10 builds only 64-bit by default; 32-bit Android tablets/phones (e.g. Galaxy Tab A SM-T290) need android-arm. -->
 		<RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
 	</PropertyGroup>
@@ -118,6 +165,8 @@
 	<ItemGroup>
 		<!-- On-device truck routing and place search (offline). -->
 		<ProjectReference Include="..\OfflineRouting\ProMapCargo.OfflineRouting.csproj" />
+		<!-- One license text for web and app. -->
+		<Compile Include="..\Infrastructure\Web\ProductLicense.cs" Link="Services\ProductLicense.cs" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -129,7 +178,15 @@
 
 	<!-- Background update check when the app is closed (UpdateCheckWorker): Android only. -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<!-- The navigation map (Platforms/Android/Maps). A pre-release: the stable 4.5 has no 32-bit library
+		     (Galaxy Tab A) and adds about 100 MB per processor type. -->
+		<PackageReference Include="MapLibreNative.Maui.Handlers" Version="5.0.0-pre.5" />
 		<PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.11.2.1" />
+		<!-- Fingerprint / face / phone PIN unlock of the app (BiometricLock, M8). -->
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
+		<!-- Biometric brings Activity 1.13 / Fragment 1.8.9: the Ktx parts of the same versions (NU1608, duplicate classes otherwise). -->
+		<PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.13.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.8.9.3" />
 		<!-- Same version as the AndroidX.Core WorkManager brings (an older Core.Ktx duplicates its classes). -->
 		<PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.0.1" />
 		<!-- WorkManager brings Lifecycle 2.11 / Collection 1.6 while MAUI pins 2.9 / 1.5 (NU1608):

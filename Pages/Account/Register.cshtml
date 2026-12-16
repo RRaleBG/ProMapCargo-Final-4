@@ -10,8 +10,9 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#031c18" />
+    <meta name="theme-color" content="#080f12" />
     <title>@ViewData["Title"]</title>
+    <partial name="_SocialMeta" />
 
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
@@ -29,7 +30,7 @@
         <section class="pm-card pm-auth-card" aria-label="Registracija">
             <header class="pm-card-header pm-auth-header">
                 <div>
-                    <div class="pm-eyebrow">Account · Registration</div>
+                    <div class="pm-eyebrow">Nalog · Registracija</div>
                     <h2 class="pm-card-title">Kreiranje naloga</h2>
                     <p class="pm-card-subtitle">Napravite nalog za pristup ProMap Cargo platformi.</p>
                 </div>
@@ -37,6 +38,13 @@
             </header>
 
             <div class="pm-card-body">
+                @if (!Model.Enabled)
+                {
+                    <p class="pm-card-subtitle">Samostalna registracija je isključena. Nalog vam otvara administrator vaše firme; javite mu se, a zatim se prijavite.</p>
+                    <p><a class="pm-btn pm-btn-primary" href="/login">Na prijavu</a></p>
+                }
+                else
+                {
                 <form method="post" class="pm-form-stack" novalidate>
                     <div asp-validation-summary="ModelOnly" class="pm-error"></div>
 
@@ -88,6 +96,7 @@
                         <span class="pm-btn-arrow" aria-hidden="true">→</span>
                     </button>
                 </form>
+                }
             </div>
 
             <footer class="pm-card-footer">
@@ -114,6 +123,7 @@
     <script src="~/lib/lucide-icons.js" asp-append-version="true" defer></script>
     <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
     <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+    <script src="~/js/core/validation.js" asp-append-version="true" defer></script>
 
     <script>
         document.addEventListener("DOMContentLoaded", function () {
@@ -133,46 +143,6 @@
                 });
             });
 
-            const form = document.querySelector(".pm-form-stack");
-            if (!form) {
-                return;
-            }
-
-            const inputs = Array.from(form.querySelectorAll("input[type='text'], input[type='email'], input[type='password']"));
-
-            const applyValidationState = function (input) {
-                const hasValue = (input.value || "").trim().length > 0;
-                const isValid = input.checkValidity();
-
-                input.classList.remove("pm-field-valid", "pm-field-ring", "pm-field-valid-ring", "pm-field-invalid", "pm-field-invalid-ring");
-
-                if (!hasValue) {
-                    return;
-                }
-
-                if (isValid) {
-                    input.classList.add("pm-field-valid", "pm-field-ring", "pm-field-valid-ring");
-                    input.setAttribute("aria-invalid", "false");
-                    return;
-                }
-
-                input.classList.add("pm-field-invalid", "pm-field-ring", "pm-field-invalid-ring");
-                input.setAttribute("aria-invalid", "true");
-            };
-
-            inputs.forEach(function (input) {
-                input.addEventListener("input", function () {
-                    applyValidationState(input);
-                });
-                input.addEventListener("blur", function () {
-                    applyValidationState(input);
-                });
-                applyValidationState(input);
-            });
-
-            form.addEventListener("submit", function () {
-                inputs.forEach(applyValidationState);
-            });
         });
     </script>
 </body>

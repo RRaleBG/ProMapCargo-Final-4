@@ -28,6 +28,14 @@ public partial class ExpensesPage : ContentPage
 
     private void OnBackClicked(object? sender, EventArgs e) => SafeUi.Run(() => Shell.Current.GoToAsync(".."));
 
+    private void OnEditClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is ExpenseListItem { CostId: { } costId })
+        {
+            SafeUi.Run(() => Shell.Current.GoToAsync($"{AppNavigation.Expense}?cost={costId}"));
+        }
+    }
+
     private void OnReceiptClicked(object? sender, EventArgs e)
     {
         if ((sender as BindableObject)?.BindingContext is ExpenseListItem { ReceiptFileId: { } fileId })

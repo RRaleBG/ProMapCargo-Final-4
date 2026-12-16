@@ -15,6 +15,9 @@
     function problemMessage(payload, fallback) {
         if (!payload) return fallback;
         if (typeof payload === "string") return payload;
+        // ValidationProblemDetails: its title is a fixed English sentence, the errors say what is wrong.
+        const errors = Object.values(payload.errors || {}).flat().filter(x => typeof x === "string");
+        if (errors.length) return [...new Set(errors)].join(" ");
         return payload.detail || payload.title || payload.message || fallback;
     }
 

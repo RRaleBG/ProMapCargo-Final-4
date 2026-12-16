@@ -12,7 +12,19 @@ public static class DisplayFormat
 
     private static readonly TimeZoneInfo Zone = FindZone();
 
+    /// <summary>Belgrade: the calendar of the dispatch (days, weeks).</summary>
+    public static TimeZoneInfo TimeZone => Zone;
+
     public static DateTimeOffset Local(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, Zone);
+
+    /// <summary>Serbian count: Count(1, "klijent", "klijenta", "klijenata") = "1 klijent", 3 = "3 klijenta", 5 = "5 klijenata".</summary>
+    public static string Count(int n, string one, string few, string many)
+    {
+        var last = n % 10;
+        var lastTwo = n % 100;
+        var word = last == 1 && lastTwo != 11 ? one : last is >= 2 and <= 4 && lastTwo is < 12 or > 14 ? few : many;
+        return $"{n} {word}";
+    }
 
     /// <summary>"14.11.2026. 15:24".</summary>
     public static string DateTime(DateTimeOffset? value)

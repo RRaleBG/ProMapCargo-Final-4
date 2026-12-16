@@ -1,0 +1,71 @@
+/* The RMPD confirmation sheet (/sent/rmpd/{id}/pdf): the look of the PUESC document the drivers
+   and inspectors know, not the app's. Margins are on the body, so the browser adds no date or address. */
+@page { size: A4; margin: 0; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px 12px;
+  background: #e9ecef;
+  color: #444;
+  font: 12px/1.35 Arial, Helvetica, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  max-width: 794px;
+  margin: 0 auto 16px;
+  font-size: 14px;
+}
+.bar a { color: #0b5d4e; }
+.bar button, .bar .primary {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #0b7a63;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.sheet {
+  max-width: 794px;
+  margin: 0 auto;
+  border: 2px solid #dcdfe1;
+  background: #fff;
+}
+
+h1, h2, h3 { margin: 0; padding: 5px 8px; font-weight: 400; }
+h1 { background: #e0e4e6; color: #111; font-size: 12px; font-weight: 700; }
+h2 { border-top: 1px solid #dcdfe1; border-bottom: 1px solid #dcdfe1; background: #ebedee; color: #111; font-size: 11px; }
+h3 { border-bottom: 1px solid #dcdfe1; background: #f6f6f6; font-size: 11px; }
+h3:not(h2 + h3) { border-top: 1px solid #dcdfe1; }
+
+.number { display: grid; grid-template-columns: 1fr 1fr; align-items: baseline; padding: 4px 8px; }
+.number > strong { font-size: 19px; }
+.number > span strong { font-size: 19px; }
+
+section { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 8px; font-size: 11px; break-inside: avoid; }
+section > div { min-width: 0; padding-right: 8px; overflow-wrap: anywhere; }
+section > .wide { grid-column: 1 / -1; }
+p { margin: 0 0 2px; }
+footer { padding: 6px 8px; border-top: 1px solid #dcdfe1; color: #111; font-size: 11px; font-weight: 700; }
+
+@media (max-width: 600px) {
+  .number, section { grid-template-columns: 1fr; }
+}
+
+@media print {
+  body { padding: 8mm; background: #fff; }
+  .bar { display: none; }
+  .sheet { max-width: none; }
+  .number, section { grid-template-columns: 1fr 1fr; }
+}

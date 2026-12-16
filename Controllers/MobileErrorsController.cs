@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using ProMapCargo.Api.Infrastructure;
 using ProMapCargo.Api.Services;
 
 namespace ProMapCargo.Api.Controllers;
@@ -12,6 +14,7 @@ namespace ProMapCargo.Api.Controllers;
 /// </summary>
 [ApiController]
 [AllowAnonymous]
+[EnableRateLimiting(RateLimits.MobileErrors)]
 [Route("api/mobile/errors")]
 public sealed class MobileErrorsController(IMobileErrorService errors) : ControllerBase
 {

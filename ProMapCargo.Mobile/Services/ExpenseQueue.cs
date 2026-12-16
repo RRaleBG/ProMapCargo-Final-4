@@ -18,6 +18,7 @@ public sealed class ExpenseQueue
     private readonly string folder = Path.Combine(FileSystem.AppDataDirectory, "expense-queue");
     private DateTimeOffset retryAfter = DateTimeOffset.MinValue;
     private int flushing;
+    private int retryScheduled;
 
     // Stored without the receipt bytes; those go to a file next to it.
     private sealed record Pending(DriverExpenseDraft Draft, Guid UserId);
@@ -39,7 +40,9 @@ public sealed class ExpenseQueue
 
     public event EventHandler? Changed;
 
-    public int PendingCount => Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json").Length : 0;
+    public string? LastFailureMessage { get; private set; }
+
+    public int PendingCount => PendingDrafts().Count;
 
     /// <summary>The signed-in driver's expenses still waiting to be sent (without receipt bytes).</summary>
     public IReadOnlyList<DriverExpenseDraft> PendingDrafts()
@@ -73,6 +76,7 @@ public sealed class ExpenseQueue
     {
         // The same id on every send of this expense (now and from the queue later).
         draft = draft.ClientId is null ? draft with { ClientId = Guid.NewGuid() } : draft;
+        LastFailureMessage = null;
         try
         {
             await apiClient.AddTripCostAsync(draft, cancellationToken).ConfigureAwait(false);
@@ -81,15 +85,27 @@ public sealed class ExpenseQueue
         }
         catch (Exception ex) when (IsConnectionProblem(ex))
         {
+            LastFailureMessage = FailureMessage(ex);
             Save(draft);
+            retryAfter = DateTimeOffset.UtcNow + RetryDelay;
+            if (ex is not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
+            {
+                ScheduleRetry();
+            }
             return false;
         }
     }
 
-    /// <summary>Sends what is waiting, oldest first; stops at the first connection problem.</summary>
-    public async Task FlushAsync()
+    /// <summary>Sends waiting expenses oldest first; a manual refresh bypasses the automatic retry delay.</summary>
+    public async Task FlushAsync(bool force = false)
     {
-        if (DateTimeOffset.UtcNow < retryAfter || !session.IsSignedIn || !Directory.Exists(folder) ||
+        if (force)
+        {
+            retryAfter = DateTimeOffset.MinValue;
+            LastFailureMessage = null;
+        }
+
+        if ((!force && DateTimeOffset.UtcNow < retryAfter) || !session.IsSignedIn || !Directory.Exists(folder) ||
             Interlocked.Exchange(ref flushing, 1) == 1)
         {
             return;
@@ -122,6 +138,11 @@ public sealed class ExpenseQueue
                 catch (Exception ex) when (IsConnectionProblem(ex))
                 {
                     retryAfter = DateTimeOffset.UtcNow + RetryDelay;
+                    LastFailureMessage = FailureMessage(ex);
+                    if (ex is not HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
+                    {
+                        ScheduleRetry();
+                    }
                     break;
                 }
                 catch (Exception)
@@ -144,12 +165,41 @@ public sealed class ExpenseQueue
         }
     }
 
-    // Kept for later: no connection, the session must be renewed (401/403), too many requests
-    // or a server error. Only a refusal of the expense itself (400, 404, 409, 422) drops it.
+    private void ScheduleRetry()
+    {
+        if (Interlocked.Exchange(ref retryScheduled, 1) == 0)
+        {
+            _ = RetryLaterAsync();
+        }
+    }
+
+    private async Task RetryLaterAsync()
+    {
+        await Task.Delay(RetryDelay).ConfigureAwait(false);
+        Interlocked.Exchange(ref retryScheduled, 0);
+        retryAfter = DateTimeOffset.MinValue;
+        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet)
+        {
+            await FlushAsync().ConfigureAwait(false);
+        }
+    }
+
+    // Keep connection, authentication, rate-limit and server failures queued; only a refusal of
+    // the expense itself (400, 404, 409, 422) is removed.
     private static bool IsConnectionProblem(Exception ex)
         => ex is OperationCanceledException ||
            ex is HttpRequestException { StatusCode: null or HttpStatusCode.RequestTimeout or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } ||
            ex is HttpRequestException { StatusCode: >= HttpStatusCode.InternalServerError };
+
+    private static string FailureMessage(Exception ex) => ex switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => "Provera prijave sa serverom nije uspela. Prijavite se ponovo; trošak je sačuvan na telefonu.",
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => "Server je odbio slanje (403). Proverite dozvole naloga; trošak je sačuvan na telefonu.",
+        HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Server je privremeno ograničio slanje. Trošak je sačuvan na telefonu.",
+        HttpRequestException { StatusCode: { } status } when (int)status >= 500 => $"Server trenutno ne prihvata trošak (HTTP {(int)status}). Trošak je sačuvan na telefonu.",
+        OperationCanceledException => "Isteklo je vreme čekanja odgovora servera. Trošak je sačuvan na telefonu.",
+        _ => "Server trenutno nije dostupan. Trošak je sačuvan na telefonu.",
+    };
 
     private void Save(DriverExpenseDraft draft)
     {

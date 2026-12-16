@@ -65,6 +65,16 @@
                 </div>
             </header>
             <div class="pm-card-body pm-list" id="driverStops">
+                @if (trip?.Rmpd is { } rmpd)
+                {
+                    <div class="pm-list-row">
+                        <div>
+                            <strong>RMPD (Poljska): @(rmpd.Number ?? "još nema broja")</strong>
+                            <div class="pm-text-muted">@(rmpd.Number is null ? "Ne ulazite u Poljsku dok dispečer ne potvrdi broj." : "Ovaj broj pokazujete na kontroli u Poljskoj.")</div>
+                        </div>
+                        <span class="pm-badge @(rmpd.Number is null ? "pm-badge--warning" : "pm-badge--success")">@(rmpd.Number is null ? "Nije registrovano" : "Registrovano")</span>
+                    </div>
+                }
                 @if (p is null || p.Stops.Count == 0)
                 {
                     <div class="pm-list-row"><div><strong>Nema stanica</strong><div class="pm-text-muted">Nema aktivne ture.</div></div></div>

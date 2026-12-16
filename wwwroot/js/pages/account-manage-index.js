@@ -86,3 +86,69 @@
         form.requestSubmit();
     });
 })();
+
+// Mail nalozi: one dialog adds or edits an account. A preset fills the server data on the
+// server side, so only "Ostalo" shows the IMAP/SMTP fields; a ProMap mailbox edits only its
+// name, signature and template (the app holds its password).
+(() => {
+    "use strict";
+
+    const dialog = document.getElementById("mailAccountDialog");
+    if (!dialog) {
+        return;
+    }
+
+    const field = name => dialog.querySelector(`[data-field="${name}"]`);
+    const provider = field("provider");
+    const hint = dialog.querySelector("[data-provider-hint]");
+    const manual = dialog.querySelector("[data-manual]");
+    const title = dialog.querySelector("[data-mail-title]");
+    const passwordNote = dialog.querySelector("[data-password-note]");
+
+    function showProvider() {
+        const option = provider.selectedOptions[0];
+        const text = option?.dataset.hint || "";
+        hint.textContent = text;
+        hint.hidden = !text || provider.closest("[data-server-only]").hidden;
+        manual.hidden = provider.value !== "other" || provider.closest("[data-server-only]").hidden;
+    }
+
+    function open(data) {
+        const editing = Boolean(data.id);
+        const proMapBox = data.promapBox === "true";
+        title.textContent = editing ? "Izmena mail naloga" : "Poveži mail nalog";
+        field("id").value = data.id || "";
+        provider.value = data.provider || "gmail";
+        field("displayName").value = data.displayName || "";
+        field("address").value = data.address || "";
+        field("password").value = "";
+        field("password").required = !editing && !proMapBox;
+        field("address").required = !proMapBox;
+        field("userName").value = data.userName && data.userName !== data.address ? data.userName : "";
+        field("imapHost").value = data.imapHost || "";
+        field("imapPort").value = data.imapPort || "993";
+        field("imapSecurity").value = data.imapSecurity || "SslOnConnect";
+        field("smtpHost").value = data.smtpHost || "";
+        field("smtpPort").value = data.smtpPort || "587";
+        field("smtpSecurity").value = data.smtpSecurity || "StartTls";
+        field("signature").value = data.signature || "";
+        field("useTemplate").checked = data.useTemplate === "true";
+        passwordNote.hidden = !editing;
+        dialog.querySelectorAll("[data-server-only]").forEach(el => { el.hidden = proMapBox; });
+        showProvider();
+        dialog.showModal();
+        (proMapBox ? field("displayName") : field("address")).focus();
+    }
+
+    provider.addEventListener("change", showProvider);
+    document.querySelector("[data-mail-account-new]")?.addEventListener("click", () => open({}));
+    document.querySelectorAll("[data-mail-account-edit]").forEach(button =>
+        button.addEventListener("click", () => open(button.dataset)));
+    dialog.querySelectorAll("[data-mail-close]").forEach(button => button.addEventListener("click", () => dialog.close()));
+    dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
+    dialog.querySelector("form").addEventListener("submit", event => {
+        const button = event.target.querySelector("[type=submit]");
+        button.disabled = true;
+        button.textContent = "Proveravam vezu…";
+    });
+})();

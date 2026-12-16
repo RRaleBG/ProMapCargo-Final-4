@@ -48,6 +48,7 @@ public sealed record OrderRow(
     Guid Id,
     string Number,
     string Customer,
+    Guid CustomerId,
     // TransportOrderStatus by name, and its Serbian name.
     string Status,
     string StatusLabel,
@@ -80,13 +81,21 @@ public sealed record OrderRow(
     string? Vehicle,
     string? Progress,
     // Values of the date filter the pickup falls in: "today", "tomorrow", "week" (the next 7 days).
-    string When)
+    string When,
+    OrderInvoiceLink? Invoice = null)
 {
+    public Money? AdvanceEur { get; init; }
+    public Money? AdvanceRsd { get; init; }
+    public int PendingCostCount { get; init; }
+    public Guid? PendingCostId { get; init; }
+    public CurrencyTotals? PendingCosts { get; init; }
     /// <summary>Lower-case text the search box looks in.</summary>
     public string Search => string.Join(' ', new[] { Number, Customer, Cargo, TripNumber, Vehicle, Driver }
         .Concat(Stops.Select(x => x.FullPlace))
         .Where(x => !string.IsNullOrWhiteSpace(x))).ToLowerInvariant();
 }
+
+public sealed record OrderInvoiceLink(Guid Id, string Number, InvoiceStatus Status);
 
 /// <summary>What the board is made of: the company's newest orders and what belongs to them.</summary>
 public sealed record OrderBoardData(
@@ -96,7 +105,8 @@ public sealed record OrderBoardData(
     List<Trip> Trips,
     List<TransportCost> Costs,
     Dictionary<Guid, string> Drivers,
-    Dictionary<Guid, string> Vehicles);
+    Dictionary<Guid, string> Vehicles,
+    Dictionary<Guid, OrderInvoiceLink>? InvoicesByOrder = null);
 
 public static class OrderBoardBuilder
 {
@@ -111,7 +121,7 @@ public static class OrderBoardBuilder
         var tripOrders = data.Trips.ToDictionary(x => x.Id, x => x.TransportOrderId);
         var costs = data.Costs
             .Where(x => x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
-            .ToLookup(x => x.TransportOrderId ?? (x.TripId is { } tripId && tripOrders.TryGetValue(tripId, out var orderId) ? orderId : Guid.Empty));
+            .ToLookup(x => x.TripId is { } tripId ? tripOrders.GetValueOrDefault(tripId) : x.TransportOrderId ?? Guid.Empty);
 
         var rows = data.Orders.Select(order => Row(order, stops[order.Id].ToList(), trips[order.Id].FirstOrDefault(), costs[order.Id], data, now, today)).ToList();
 
@@ -164,6 +174,7 @@ public static class OrderBoardBuilder
             order.Id,
             order.OrderNumber,
             order.CustomerName,
+            order.CustomerId ?? Guid.Empty,
             order.Status.ToString(),
             OrderLabels.Status(order.Status),
             group,
@@ -191,7 +202,16 @@ public static class OrderBoardBuilder
             order.VehicleId,
             order.VehicleId is { } vehicleId ? data.Vehicles.GetValueOrDefault(vehicleId) : null,
             trip is null ? null : Quantity((decimal)Math.Round(trip.RouteProgressPercent), "%"),
-            When(pickup?.PlannedAt, today));
+            When(pickup?.PlannedAt, today),
+            data.InvoicesByOrder?.GetValueOrDefault(order.Id))
+        {
+            PendingCostCount = costs.Count(x => x.Status == TransportCostStatus.Pending),
+            PendingCostId = costs.FirstOrDefault(x => x.Status == TransportCostStatus.Pending)?.Id,
+            PendingCosts = costs.Any(x => x.Status == TransportCostStatus.Pending)
+                ? CurrencyTotals.Of(costs.Where(x => x.Status == TransportCostStatus.Pending).Select(x => new Money(Code(x.Currency), x.Amount))) : null,
+            AdvanceEur = order.AdvanceAmountEur is { } advanceEur ? new Money("EUR", advanceEur) : null,
+            AdvanceRsd = order.AdvanceAmountRsd is { } advanceRsd ? new Money("RSD", advanceRsd) : null,
+        };
     }
 
     private static OrderStop Stop(TransportStop stop) => new(

@@ -144,6 +144,16 @@ public sealed class ComplianceService(ProMapCargoDbContext db, ICurrentUserConte
             vehicle.OdometerKm = km;
         }
 
+        // A done service closes the service reminder of the vehicle.
+        if (kind is VehicleLogKind.ServiceMinor or VehicleLogKind.ServiceMajor)
+        {
+            foreach (var reminder in await db.OperationalAlerts.Where(x => x.CompanyId == c && x.VehicleId == vehicleId && x.Type == MaintenanceReminderService.AlertType && x.Status != "Resolved").ToListAsync(ct))
+            {
+                reminder.Status = "Resolved";
+                reminder.ResolvedAt = DateTimeOffset.UtcNow;
+            }
+        }
+
         audit.Add($"Compliance.{kind}", nameof(Vehicle), vehicleId, new { entry.Title, entry.Cost, Status = entry.Status.ToString() });
         await db.SaveChangesAsync(ct);
         return entry.Id;

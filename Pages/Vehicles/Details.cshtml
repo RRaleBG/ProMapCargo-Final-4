@@ -20,30 +20,47 @@
         .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.ExpiryDate).First().Id);
 }
 
-<div class="pm-page pm-page--vehicles">
+<main class="pm-page pm-page--vehicles pm-vehicle-record" id="vehicleDetailsPage">
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
-            <p class="pm-page-subtitle">Kompletan pregled vozila, vozača, ture, usklađenosti i servisne istorije.</p>
+            <p class="pm-page-subtitle">Osnovni podaci, operativno stanje i istorija vozila na jednom mestu.</p>
         </div>
         <div class="pm-header-actions">
             <a href="/vehicles" class="pm-btn">Nazad na vozila</a>
         </div>
     </header>
 
-    <section class="pm-vehicles-card pm-vehicle-details pm-panel pm-card" id="vehicleDetailsPage">
-        <div class="pm-vehicle-profile">
-            <div class="pm-vehicle-profile-top">
-                <div class="pm-vehicle-profile-icon"><i data-lucide="@(isTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
-                <div>
-                    <h2 class="pm-vehicle-profile-registration" id="detailRegistration">@(string.IsNullOrWhiteSpace(d.Registration) ? "Bez registracije" : d.Registration)</h2>
-                    <div class="pm-vehicle-profile-meta" id="detailVehicleName">@(description.Length == 0 ? typeLabel : $"{description} · {typeLabel}")</div>
-                    <div class="pm-vehicle-profile-status" id="detailStatus"><span class="pm-vehicle-status @statusCss"><span class="pm-vehicle-status-dot"></span>@statusLabel</span></div>
-                </div>
+    <header class="pm-vehicle-record-hero pm-card">
+        <div class="pm-vehicle-profile-top">
+            <div class="pm-vehicle-profile-icon"><i data-lucide="@(isTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
+            <div class="pm-vehicle-record-heading">
+                <h2 class="pm-vehicle-profile-registration" id="detailRegistration">@(string.IsNullOrWhiteSpace(d.Registration) ? "Bez registracije" : d.Registration)</h2>
+                <div class="pm-vehicle-profile-meta" id="detailVehicleName">@(description.Length == 0 ? typeLabel : $"{description} · {typeLabel}")</div>
+                <div class="pm-vehicle-profile-status" id="detailStatus"><span class="pm-vehicle-status @statusCss"><span class="pm-vehicle-status-dot"></span>@statusLabel</span></div>
             </div>
         </div>
+        <div class="pm-vehicle-record-actions">
+            <a class="pm-btn pm-btn-primary" href="/vehicles/new?id=@d.Id"><i data-lucide="pencil" aria-hidden="true"></i>Izmeni vozilo</a>
+            <a class="pm-btn" href="/compliance?vehicle=@d.Id">Usklađenost</a>
+        </div>
+    </header>
 
-        <div class="pm-vehicle-detail-section">
+    <nav class="pm-vehicle-record-nav" aria-label="Sadržaj kartona vozila">
+        <a href="#vehicleIdentity">Osnovno</a>
+        <a href="#vehicleOperational">Operativa</a>
+        <a href="#vehicleService">Servis</a>
+        <a href="#vehicleChecks">Provere</a>
+        @if (Model.Fuel is not null)
+        {
+            <a href="#vehicleFuel">Gorivo</a>
+        }
+        <a href="#vehicleDocuments">Dokumenta</a>
+        <a href="#vehicleTripHistory">Istorija tura</a>
+    </nav>
+
+    <div class="pm-vehicle-record-grid">
+        <div class="pm-vehicle-detail-section" id="vehicleIdentity">
             <h3 class="pm-vehicle-detail-heading">Identifikacija</h3>
             <div class="pm-vehicle-detail-grid">
                 <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Registracija</div><div class="pm-vehicle-detail-value" id="detailRegistrationValue">@Or(d.Registration)</div></div>
@@ -53,7 +70,7 @@
             </div>
         </div>
 
-        <div class="pm-vehicle-detail-section">
+        <div class="pm-vehicle-detail-section" id="vehicleOperational">
             <h3 class="pm-vehicle-detail-heading">Operativni status</h3>
             <div class="pm-vehicle-operational">
                 <div class="pm-vehicle-operation-row"><div class="pm-vehicle-operation-label">Vozač</div><div class="pm-vehicle-operation-value" id="detailDriver">@(d.Driver?.FullName ?? "Nije dodeljen")</div></div>
@@ -66,7 +83,7 @@
             </div>
         </div>
 
-        <div class="pm-vehicle-detail-section">
+        <div class="pm-vehicle-detail-section" id="vehicleTechnical">
             <h3 class="pm-vehicle-detail-heading">Tehnički podaci</h3>
             <div class="pm-vehicle-detail-grid">
                 <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Godina</div><div class="pm-vehicle-detail-value" id="detailYear">@(d.Year?.ToString() ?? "—")</div></div>
@@ -84,10 +101,103 @@
             </div>
         </div>
 
-        <div class="pm-vehicle-detail-section">
-            <h3 class="pm-vehicle-detail-heading">Dokumenta, servis i ture</h3>
-            <h4 class="pm-vehicle-detail-subheading">Dokumenta</h4>
-            <div id="vehicleDocuments" class="timeline">
+        <div class="pm-vehicle-detail-section" id="vehicleService">
+            <h3 class="pm-vehicle-detail-heading">Redovni servis</h3>
+            @if (Model.Service is { } service)
+            {
+                var (serviceLabel, serviceCss) = service.State switch
+                {
+                    ServiceState.Overdue => ("Servis kasni", "inactive"),
+                    ServiceState.Soon => ("Servis uskoro", "maintenance"),
+                    ServiceState.Ok => ("U redu", "active"),
+                    _ => ("Nema polazne tačke", ""),
+                };
+                <div class="pm-vehicle-detail-grid">
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Stanje</div><div class="pm-vehicle-detail-value" id="serviceState"><span class="pm-vehicle-status @serviceCss"><span class="pm-vehicle-status-dot"></span>@serviceLabel</span> · @service.Text</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Sledeći servis</div><div class="pm-vehicle-detail-value">@(service.DueKm is { } dueKm ? dueKm.ToString("N0", DisplayFormat.Culture) + " km" : "—")@(service.DueKm is not null && service.DueDate is not null ? " ili " : "")@(service.DueDate is { } dueDate ? Day(dueDate) : "")</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Poslednji servis</div><div class="pm-vehicle-detail-value">@(service.LastServiceDate is { } lastDate ? Day(lastDate) : "nije unet")@(service.LastServiceKm is { } lastKm ? " · " + lastKm.ToString("N0", DisplayFormat.Culture) + " km" : "")</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Kada je urađen</div><div class="pm-vehicle-detail-value"><a href="/compliance?vehicle=@d.Id&tab=service">Unesite servis u Usklađenost</a></div></div>
+                </div>
+            }
+            else
+            {
+                <div class="pm-trip-empty">Servisni interval nije podešen. <a href="/vehicles/new?id=@d.Id">Podesite ga u izmeni vozila</a> (na svakih … km i/ili meseci).</div>
+            }
+        </div>
+
+        <div class="pm-vehicle-detail-section" id="vehicleChecks">
+            <h3 class="pm-vehicle-detail-heading">Provere pre polaska</h3>
+            <div class="timeline">
+                @if (Model.Checks.Count == 0)
+                {
+                    <div class="pm-trip-empty">Vozač još nije poslao proveru vozila sa telefona.</div>
+                }
+                @foreach (var check in Model.Checks)
+                {
+                    var problems = check.Items.Where(x => !x.Ok).ToList();
+                    <div class="timeline-item">
+                        <span class="timeline-dot"></span>
+                        <div>
+                            <strong>@DisplayFormat.DateTime(check.At) · @check.DriverName</strong>
+                            <span>@(problems.Count == 0 ? $"Sve u redu ({check.Items.Count} stavki)" : string.Join("; ", problems.Select(p => p.Note is null ? p.Label : $"{p.Label}: {p.Note}")))@(check.OdometerKm is { } checkKm ? " · " + checkKm.ToString("N0", DisplayFormat.Culture) + " km" : "")@(check.Notes is null ? "" : " · " + check.Notes)</span>
+                            <span>
+                                <span class="pm-vehicle-status @(problems.Count == 0 ? "active" : "inactive")"><span class="pm-vehicle-status-dot"></span>@(problems.Count == 0 ? "U redu" : $"Problema: {problems.Count}")</span>
+                                @foreach (var photo in check.PhotoIds)
+                                {
+                                    <text> · </text><a href="/api/files/@photo/inline" target="_blank" rel="noopener">slika</a>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (Model.Fuel is { } fuel)
+        {
+            string Liters(decimal? value) => value is { } l ? l.ToString("N0", DisplayFormat.Culture) + " L" : "—";
+            string Per100(FuelSummary s) => s.LitersPer100Km is { } c
+                ? $"{c.ToString("0.0", DisplayFormat.Culture)} L/100 km · {Km(s.DrivenKm)}"
+                : $"premalo vožnje ({Km(s.DrivenKm ?? 0)}, potrebno bar {FuelAnalysis.MinKmForConsumption:0} km)";
+            string Km(decimal? value) => value is { } k ? k.ToString("N0", DisplayFormat.Culture) + " km" : "—";
+            var events = fuel.Month.Refuels.Select(x => (Event: x, Drop: false))
+                .Concat(fuel.Month.Drops.Select(x => (Event: x, Drop: true)))
+                .OrderByDescending(x => x.Event.At).Take(12).ToList();
+            <div class="pm-vehicle-detail-section" id="vehicleFuel">
+                <h3 class="pm-vehicle-detail-heading">Gorivo (iTrack)</h3>
+                <div class="pm-vehicle-detail-grid">
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Nivo sada</div><div class="pm-vehicle-detail-value" id="fuelLevel">@Liters(fuel.CurrentLiters)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Očitano</div><div class="pm-vehicle-detail-value">@DisplayFormat.DateTime(fuel.LastAt)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Potrošnja 7 dana</div><div class="pm-vehicle-detail-value" id="fuelWeek">@Per100(fuel.Week)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Potrošnja 30 dana</div><div class="pm-vehicle-detail-value" id="fuelMonth">@Per100(fuel.Month)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Utrošeno 30 dana</div><div class="pm-vehicle-detail-value">@Liters(fuel.Month.UsedLiters)</div></div>
+                    <div class="pm-vehicle-detail-item"><div class="pm-vehicle-detail-label">Točenja 30 dana</div><div class="pm-vehicle-detail-value">@fuel.Month.Refuels.Count · @Liters(fuel.Month.Refuels.Sum(x => x.Liters))</div></div>
+                </div>
+                <h4 class="pm-vehicle-detail-subheading">Točenja i pad goriva u mirovanju</h4>
+                <div class="timeline" id="fuelEvents">
+                    @if (events.Count == 0)
+                    {
+                        <div class="pm-trip-empty">Nema točenja ni pada goriva u poslednjih 30 dana.</div>
+                    }
+                    @foreach (var (e, drop) in events)
+                    {
+                        <div class="timeline-item">
+                            <span class="timeline-dot"></span>
+                            <div>
+                                <strong>@(drop ? "Pad goriva dok vozilo stoji" : "Točenje")</strong>
+                                <span>@DisplayFormat.DateTime(e.At)@(e.OdometerKm is { } odo ? " · " + odo.ToString("N0", DisplayFormat.Culture) + " km" : "")</span>
+                                <span><span class="pm-vehicle-status @(drop ? "inactive" : "active")"><span class="pm-vehicle-status-dot"></span>@(drop ? "−" : "+")@Liters(e.Liters)</span></span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <section class="pm-vehicle-detail-section pm-vehicle-record-history">
+            <h3 class="pm-vehicle-detail-heading">Dokumenta i istorija</h3>
+            <h4 class="pm-vehicle-detail-subheading" id="vehicleDocuments">Dokumenta</h4>
+            <div class="timeline">
                 @if (d.Documents.Count == 0)
                 {
                     <div class="pm-trip-empty">Nema dokumenata za vozilo.</div>
@@ -127,8 +237,8 @@
                     </div>
                 }
             </div>
-            <h4 class="pm-vehicle-detail-subheading">Istorija tura</h4>
-            <div id="vehicleTripHistory" class="timeline">
+            <h4 class="pm-vehicle-detail-subheading" id="vehicleTripHistory">Istorija tura</h4>
+            <div class="timeline">
                 @if (d.TripHistory.Count == 0)
                 {
                     <div class="pm-trip-empty">Nema istorije tura za ovo vozilo.</div>
@@ -145,6 +255,6 @@
                     </div>
                 }
             </div>
-        </div>
-    </section>
-</div>
+        </section>
+    </div>
+</main>

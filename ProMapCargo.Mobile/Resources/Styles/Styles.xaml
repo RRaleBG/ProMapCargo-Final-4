@@ -90,7 +90,7 @@
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="MinimumHeightRequest" Value="44" />
         <Setter Property="MinimumWidthRequest" Value="44" />
         <Setter Property="VisualStateManager.VisualStateGroups">
@@ -112,7 +112,7 @@
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="MinimumHeightRequest" Value="44" />
         <Setter Property="MinimumWidthRequest" Value="44" />
         <Setter Property="VisualStateManager.VisualStateGroups">
@@ -250,7 +250,7 @@
 
     <Style TargetType="SearchBar">
         <Setter Property="TextColor" Value="{StaticResource White}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="CancelButtonColor" Value="{StaticResource Gray500}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="OpenSansRegular" />
@@ -274,7 +274,7 @@
 
     <Style TargetType="SearchHandler">
         <Setter Property="TextColor" Value="{StaticResource White}" />
-        <Setter Property="PlaceholderColor" Value="{StaticResource Gray500}" />
+        <Setter Property="PlaceholderColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="BackgroundColor" Value="Transparent" />
         <Setter Property="FontFamily" Value="OpenSansRegular" />
         <Setter Property="FontSize" Value="14" />
@@ -442,6 +442,12 @@
     <Style x:Key="PmCardBorder" TargetType="Border">
         <Setter Property="Padding" Value="16" />
         <Setter Property="BackgroundColor" Value="{StaticResource SurfaceOverlay}" />
+        <Setter Property="Background">
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Offset="0" Color="{StaticResource SurfaceElevated}" />
+                <GradientStop Offset="1" Color="{StaticResource SurfaceInset}" />
+            </LinearGradientBrush>
+        </Setter>
         <Setter Property="Stroke" Value="{StaticResource StrokeSubtle}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 20" />
         <Setter Property="StrokeThickness" Value="1" />
@@ -457,7 +463,7 @@
 
     <Style x:Key="PmHeroBorder" TargetType="Border">
         <Setter Property="Padding" Value="20" />
-        <Setter Property="Stroke" Value="{StaticResource StrokeStrong}" />
+        <Setter Property="Stroke" Value="{StaticResource StrokeSubtle}" />
         <Setter Property="StrokeShape" Value="RoundRectangle 24" />
         <Setter Property="StrokeThickness" Value="1" />
         <Setter Property="Background">
@@ -873,7 +879,7 @@
         <Setter Property="Shell.DisabledColor" Value="{StaticResource Gray500}" />
         <Setter Property="Shell.UnselectedColor" Value="{StaticResource TextTertiary}" />
         <Setter Property="Shell.NavBarHasShadow" Value="False" />
-        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource SurfaceElevated}" />
+        <Setter Property="Shell.TabBarBackgroundColor" Value="{StaticResource SurfaceInset}" />
         <Setter Property="Shell.TabBarForegroundColor" Value="{StaticResource Brand}" />
         <Setter Property="Shell.TabBarTitleColor" Value="{StaticResource Brand}" />
         <Setter Property="Shell.TabBarUnselectedColor" Value="{StaticResource TextTertiary}" />
@@ -892,4 +898,34 @@
         <Setter Property="SelectedTabColor" Value="{StaticResource Gray200}" />
     </Style>
 
+
+    <!--  Mail screens: toolbar icons, sender avatar, folder chips.  -->
+    <Style x:Key="PmToolbarIconButton" TargetType="ImageButton">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="22" />
+        <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="WidthRequest" Value="44" />
+        <Setter Property="Padding" Value="11" />
+        <Setter Property="Aspect" Value="AspectFit" />
+    </Style>
+    <Style x:Key="PmAvatar" TargetType="Border">
+        <Setter Property="HeightRequest" Value="42" />
+        <Setter Property="WidthRequest" Value="42" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 21" />
+        <Setter Property="VerticalOptions" Value="Start" />
+    </Style>
+    <Style x:Key="PmAvatarLabel" TargetType="Label">
+        <Setter Property="FontFamily" Value="OpenSansSemibold" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="TextColor" Value="{StaticResource BrandOn}" />
+        <Setter Property="HorizontalOptions" Value="Center" />
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+    <Style x:Key="PmFolderChip" TargetType="Button" BasedOn="{StaticResource PmChipButton}">
+        <Setter Property="HeightRequest" Value="38" />
+        <Setter Property="CornerRadius" Value="19" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
 </ResourceDictionary>

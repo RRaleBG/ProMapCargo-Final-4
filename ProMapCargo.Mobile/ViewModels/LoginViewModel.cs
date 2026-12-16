@@ -11,6 +11,8 @@ public sealed class LoginViewModel : ViewModelBase
     private CancellationTokenSource? loginCancellationTokenSource;
     private string email = string.Empty;
     private string password = string.Empty;
+    private string twoFactorCode = string.Empty;
+    private bool showTwoFactor;
     private string? errorMessage;
     private bool isBusy;
     private bool isPasswordHidden = true;
@@ -43,6 +45,19 @@ public sealed class LoginViewModel : ViewModelBase
     {
         get => password;
         set => SetProperty(ref password, value);
+    }
+
+    /// <summary>The authenticator code: asked for after the server says the account needs it.</summary>
+    public string TwoFactorCode
+    {
+        get => twoFactorCode;
+        set => SetProperty(ref twoFactorCode, value);
+    }
+
+    public bool ShowTwoFactor
+    {
+        get => showTwoFactor;
+        private set => SetProperty(ref showTwoFactor, value);
     }
 
     public string? ErrorMessage
@@ -115,10 +130,24 @@ public sealed class LoginViewModel : ViewModelBase
         try
         {
             IsBusy = true;
-            var response = await sessionService.LoginAsync(Email.Trim(), Password, loginCancellationTokenSource.Token).ConfigureAwait(false);
-            Password = string.Empty;
+            var response = await sessionService.LoginAsync(Email.Trim(), Password, loginCancellationTokenSource.Token, ShowTwoFactor ? TwoFactorCode : null).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                Password = string.Empty;
+                TwoFactorCode = string.Empty;
+                ShowTwoFactor = false;
+            });
             await notifier.ShowSuccessAsync($"Dobrodošli, {response.User.DisplayName}.").ConfigureAwait(false);
             LoginSucceeded?.Invoke(this, EventArgs.Empty);
+        }
+        catch (TwoFactorRequiredException ex)
+        {
+            // Password accepted: the same button sends the code next.
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                ShowTwoFactor = true;
+                ErrorMessage = ex.Message;
+            });
         }
         catch (ArgumentException ex)
         {

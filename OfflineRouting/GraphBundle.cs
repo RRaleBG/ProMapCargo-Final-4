@@ -13,8 +13,12 @@ namespace ProMapCargo.OfflineRouting;
 /// in the "up" list of u when v ranks higher, else in the "down" list of v (searched
 /// backwards from the destination).
 /// </summary>
-public sealed class GraphBundle
+public sealed unsafe class GraphBundle : IDisposable
 {
+    // A package mapped into memory (Map): kept open while the arrays point into it.
+    private System.IO.MemoryMappedFiles.MemoryMappedFile? mapped;
+    private System.IO.MemoryMappedFiles.MemoryMappedViewAccessor? view;
+
     public const int FormatVersion = 3;
     private static readonly byte[] Magic = "PMGB"u8.ToArray();
 
@@ -57,22 +61,22 @@ public sealed class GraphBundle
     }
 
     // Junctions, microdegrees.
-    public int[] NodeLat { get; set; } = [];
-    public int[] NodeLon { get; set; } = [];
+    public BundleArray<int> NodeLat { get; set; } = Array.Empty<int>();
+    public BundleArray<int> NodeLon { get; set; } = Array.Empty<int>();
 
     // Road segments between junctions (geometry and naming carriers).
-    public int[] RoadFrom { get; set; } = [];
-    public int[] RoadTo { get; set; } = [];
+    public BundleArray<int> RoadFrom { get; set; } = Array.Empty<int>();
+    public BundleArray<int> RoadTo { get; set; } = Array.Empty<int>();
     /// <summary>1 = only from→to, -1 = only to→from, 0 = both (as road_edges.direction).</summary>
-    public sbyte[] RoadDirection { get; set; } = [];
+    public BundleArray<sbyte> RoadDirection { get; set; } = Array.Empty<sbyte>();
     /// <summary>Travel time in deciseconds for the truck profile.</summary>
-    public int[] RoadWeight { get; set; } = [];
-    public float[] RoadLength { get; set; } = [];
-    public int[] RoadName { get; set; } = [];
-    public int[] RoadRef { get; set; } = [];
-    public byte[] RoadClass { get; set; } = [];
-    public long[] RoadGeometryOffset { get; set; } = [];
-    public int[] RoadPointCount { get; set; } = [];
+    public BundleArray<int> RoadWeight { get; set; } = Array.Empty<int>();
+    public BundleArray<float> RoadLength { get; set; } = Array.Empty<float>();
+    public BundleArray<int> RoadName { get; set; } = Array.Empty<int>();
+    public BundleArray<int> RoadRef { get; set; } = Array.Empty<int>();
+    public BundleArray<byte> RoadClass { get; set; } = Array.Empty<byte>();
+    public BundleArray<long> RoadGeometryOffset { get; set; } = Array.Empty<long>();
+    public BundleArray<int> RoadPointCount { get; set; } = Array.Empty<int>();
 
     public string[] Strings { get; set; } = [];
 
@@ -80,37 +84,37 @@ public sealed class GraphBundle
     // arriving road direction, each with only the allowed exits. Per directed road
     // ("arc code" = road*2 + backward): the node reached at its end, and the nodes it
     // can be started from.
-    public int[] ArriveNode { get; set; } = [];
-    public int[] DepartOffsets { get; set; } = [];
-    public int[] DepartNodes { get; set; } = [];
+    public BundleArray<int> ArriveNode { get; set; } = Array.Empty<int>();
+    public BundleArray<int> DepartOffsets { get; set; } = Array.Empty<int>();
+    public BundleArray<int> DepartNodes { get; set; } = Array.Empty<int>();
 
     // Posted limits of roads that have any (sparse; 0 = none), to check a route against
     // a truck larger than the one the package was built for.
-    public int[] LimitRoad { get; set; } = [];
-    public float[] LimitHeight { get; set; } = [];
-    public float[] LimitWidth { get; set; } = [];
-    public float[] LimitLength { get; set; } = [];
-    public float[] LimitWeight { get; set; } = [];
+    public BundleArray<int> LimitRoad { get; set; } = Array.Empty<int>();
+    public BundleArray<float> LimitHeight { get; set; } = Array.Empty<float>();
+    public BundleArray<float> LimitWidth { get; set; } = Array.Empty<float>();
+    public BundleArray<float> LimitLength { get; set; } = Array.Empty<float>();
+    public BundleArray<float> LimitWeight { get; set; } = Array.Empty<float>();
 
     /// <summary>Zigzag-varint delta-encoded microdegree points (lat, lon) per road.</summary>
-    public byte[] Geometry { get; set; } = [];
+    public BundleArray<byte> Geometry { get; set; } = Array.Empty<byte>();
 
     // Arcs for unpacking: original arcs have ArcA = -(road*2 + backward) - 1, ArcB = -1;
     // shortcuts reference their two child arcs.
-    public int[] ArcA { get; set; } = [];
-    public int[] ArcB { get; set; } = [];
+    public BundleArray<int> ArcA { get; set; } = Array.Empty<int>();
+    public BundleArray<int> ArcB { get; set; } = Array.Empty<int>();
 
     // Upward search graph (CSR): neighbour, weight (deciseconds) and arc id.
-    public int[] UpOffsets { get; set; } = [];
-    public int[] UpNode { get; set; } = [];
-    public int[] UpWeight { get; set; } = [];
-    public int[] UpArc { get; set; } = [];
+    public BundleArray<int> UpOffsets { get; set; } = Array.Empty<int>();
+    public BundleArray<int> UpNode { get; set; } = Array.Empty<int>();
+    public BundleArray<int> UpWeight { get; set; } = Array.Empty<int>();
+    public BundleArray<int> UpArc { get; set; } = Array.Empty<int>();
 
     // Backward upward graph (CSR): for node v the arcs u→v with rank(u) > rank(v).
-    public int[] DownOffsets { get; set; } = [];
-    public int[] DownNode { get; set; } = [];
-    public int[] DownWeight { get; set; } = [];
-    public int[] DownArc { get; set; } = [];
+    public BundleArray<int> DownOffsets { get; set; } = Array.Empty<int>();
+    public BundleArray<int> DownNode { get; set; } = Array.Empty<int>();
+    public BundleArray<int> DownWeight { get; set; } = Array.Empty<int>();
+    public BundleArray<int> DownArc { get; set; } = Array.Empty<int>();
 
     // Snapping grid: roads whose bounding box touches each cell.
     public double GridMinLat { get; set; }
@@ -118,25 +122,25 @@ public sealed class GraphBundle
     public double GridCellDegrees { get; set; }
     public int GridColumns { get; set; }
     public int GridRows { get; set; }
-    public int[] GridOffsets { get; set; } = [];
-    public int[] GridRoads { get; set; } = [];
+    public BundleArray<int> GridOffsets { get; set; } = Array.Empty<int>();
+    public BundleArray<int> GridRoads { get; set; } = Array.Empty<int>();
 
     // ---- Guidance extension (optional, after the grid) ----
     // Written after everything an older app reads, so an older app still loads a new package
     // (it stops reading after the grid) and a new app loads an older package (all empty).
 
     /// <summary>Per road: bit 0 = part of a roundabout. Empty in older packages.</summary>
-    public byte[] RoadFlags { get; set; } = [];
+    public BundleArray<byte> RoadFlags { get; set; } = Array.Empty<byte>();
     /// <summary>Per road: posted speed limit for trucks (maxspeed:hgv, else maxspeed), km/h; 0 = unknown.</summary>
-    public byte[] RoadMaxSpeed { get; set; } = [];
+    public BundleArray<byte> RoadMaxSpeed { get; set; } = Array.Empty<byte>();
     /// <summary>Per road: OSM turn:lanes in the stored direction (string index, -1 = none), e.g. "left|through|through;right".</summary>
-    public int[] RoadLanesForward { get; set; } = [];
+    public BundleArray<int> RoadLanesForward { get; set; } = Array.Empty<int>();
     /// <summary>Per road: turn:lanes against the stored direction (string index, -1 = none).</summary>
-    public int[] RoadLanesBackward { get; set; } = [];
+    public BundleArray<int> RoadLanesBackward { get; set; } = Array.Empty<int>();
     /// <summary>Per road: signposted destination ("A1 · Beograd, Niš"), string index, -1 = none.</summary>
-    public int[] RoadDestination { get; set; } = [];
+    public BundleArray<int> RoadDestination { get; set; } = Array.Empty<int>();
     /// <summary>Per road: exit number of the motorway junction the road starts at (string index, -1 = none).</summary>
-    public int[] RoadExitRef { get; set; } = [];
+    public BundleArray<int> RoadExitRef { get; set; } = Array.Empty<int>();
 
     private static readonly byte[] GuidanceMagic = "PMX1"u8.ToArray();
 
@@ -200,10 +204,11 @@ public sealed class GraphBundle
         var offset = (int)RoadGeometryOffset[road];
         var count = RoadPointCount[road];
         int lat = 0, lon = 0;
+        var geometry = Geometry.AsSpan();
         for (var i = 0; i < count; i++)
         {
-            lat += ReadZigZag(Geometry, ref offset);
-            lon += ReadZigZag(Geometry, ref offset);
+            lat += ReadZigZag(geometry, ref offset);
+            lon += ReadZigZag(geometry, ref offset);
             target.Add((lat, lon));
         }
     }
@@ -284,7 +289,52 @@ public sealed class GraphBundle
         }
     }
 
-    public static GraphBundle Read(Stream stream)
+    public static GraphBundle Read(Stream stream) => Read(stream, null);
+
+    /// <summary>
+    /// The package file mapped into memory instead of read onto the heap (the phone): the arrays
+    /// point into the file, the operating system pages in what a route touches and can drop it
+    /// again under memory pressure. Dispose the bundle to close the file.
+    /// </summary>
+    public static GraphBundle Map(string path)
+    {
+        var length = new FileInfo(path).Length;
+        var file = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(path, FileMode.Open, null, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read);
+        var view = file.CreateViewAccessor(0, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read);
+        byte* pointer = null;
+        try
+        {
+            view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
+            pointer += view.PointerOffset;
+            using var stream = new UnmanagedMemoryStream(pointer, length);
+            var bundle = Read(stream, pointer);
+            bundle.mapped = file;
+            bundle.view = view;
+            return bundle;
+        }
+        catch
+        {
+            if (pointer != null) view.SafeMemoryMappedViewHandle.ReleasePointer();
+            view.Dispose();
+            file.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (view is not null)
+        {
+            view.SafeMemoryMappedViewHandle.ReleasePointer();
+            view.Dispose();
+            view = null;
+        }
+
+        mapped?.Dispose();
+        mapped = null;
+    }
+
+    private static GraphBundle Read(Stream stream, byte* mapBase)
     {
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var magic = reader.ReadBytes(4);
@@ -308,18 +358,18 @@ public sealed class GraphBundle
             MinLon = reader.ReadDouble(),
             MaxLat = reader.ReadDouble(),
             MaxLon = reader.ReadDouble(),
-            NodeLat = ReadArray<int>(reader),
-            NodeLon = ReadArray<int>(reader),
-            RoadFrom = ReadArray<int>(reader),
-            RoadTo = ReadArray<int>(reader),
-            RoadDirection = ReadArray<sbyte>(reader),
-            RoadWeight = ReadArray<int>(reader),
-            RoadLength = ReadArray<float>(reader),
-            RoadName = ReadArray<int>(reader),
-            RoadRef = ReadArray<int>(reader),
-            RoadClass = ReadArray<byte>(reader),
-            RoadGeometryOffset = ReadArray<long>(reader),
-            RoadPointCount = ReadArray<int>(reader),
+            NodeLat = ReadArray<int>(reader, mapBase),
+            NodeLon = ReadArray<int>(reader, mapBase),
+            RoadFrom = ReadArray<int>(reader, mapBase),
+            RoadTo = ReadArray<int>(reader, mapBase),
+            RoadDirection = ReadArray<sbyte>(reader, mapBase),
+            RoadWeight = ReadArray<int>(reader, mapBase),
+            RoadLength = ReadArray<float>(reader, mapBase),
+            RoadName = ReadArray<int>(reader, mapBase),
+            RoadRef = ReadArray<int>(reader, mapBase),
+            RoadClass = ReadArray<byte>(reader, mapBase),
+            RoadGeometryOffset = ReadArray<long>(reader, mapBase),
+            RoadPointCount = ReadArray<int>(reader, mapBase),
         };
 
         var stringCount = reader.ReadInt32();
@@ -330,43 +380,43 @@ public sealed class GraphBundle
         }
 
         bundle.Strings = strings;
-        bundle.Geometry = ReadArray<byte>(reader);
-        bundle.ArriveNode = ReadArray<int>(reader);
-        bundle.DepartOffsets = ReadArray<int>(reader);
-        bundle.DepartNodes = ReadArray<int>(reader);
-        bundle.LimitRoad = ReadArray<int>(reader);
-        bundle.LimitHeight = ReadArray<float>(reader);
-        bundle.LimitWidth = ReadArray<float>(reader);
-        bundle.LimitLength = ReadArray<float>(reader);
-        bundle.LimitWeight = ReadArray<float>(reader);
-        bundle.ArcA = ReadArray<int>(reader);
-        bundle.ArcB = ReadArray<int>(reader);
-        bundle.UpOffsets = ReadArray<int>(reader);
-        bundle.UpNode = ReadArray<int>(reader);
-        bundle.UpWeight = ReadArray<int>(reader);
-        bundle.UpArc = ReadArray<int>(reader);
-        bundle.DownOffsets = ReadArray<int>(reader);
-        bundle.DownNode = ReadArray<int>(reader);
-        bundle.DownWeight = ReadArray<int>(reader);
-        bundle.DownArc = ReadArray<int>(reader);
+        bundle.Geometry = ReadArray<byte>(reader, mapBase);
+        bundle.ArriveNode = ReadArray<int>(reader, mapBase);
+        bundle.DepartOffsets = ReadArray<int>(reader, mapBase);
+        bundle.DepartNodes = ReadArray<int>(reader, mapBase);
+        bundle.LimitRoad = ReadArray<int>(reader, mapBase);
+        bundle.LimitHeight = ReadArray<float>(reader, mapBase);
+        bundle.LimitWidth = ReadArray<float>(reader, mapBase);
+        bundle.LimitLength = ReadArray<float>(reader, mapBase);
+        bundle.LimitWeight = ReadArray<float>(reader, mapBase);
+        bundle.ArcA = ReadArray<int>(reader, mapBase);
+        bundle.ArcB = ReadArray<int>(reader, mapBase);
+        bundle.UpOffsets = ReadArray<int>(reader, mapBase);
+        bundle.UpNode = ReadArray<int>(reader, mapBase);
+        bundle.UpWeight = ReadArray<int>(reader, mapBase);
+        bundle.UpArc = ReadArray<int>(reader, mapBase);
+        bundle.DownOffsets = ReadArray<int>(reader, mapBase);
+        bundle.DownNode = ReadArray<int>(reader, mapBase);
+        bundle.DownWeight = ReadArray<int>(reader, mapBase);
+        bundle.DownArc = ReadArray<int>(reader, mapBase);
         bundle.GridMinLat = reader.ReadDouble();
         bundle.GridMinLon = reader.ReadDouble();
         bundle.GridCellDegrees = reader.ReadDouble();
         bundle.GridColumns = reader.ReadInt32();
         bundle.GridRows = reader.ReadInt32();
-        bundle.GridOffsets = ReadArray<int>(reader);
-        bundle.GridRoads = ReadArray<int>(reader);
+        bundle.GridOffsets = ReadArray<int>(reader, mapBase);
+        bundle.GridRoads = ReadArray<int>(reader, mapBase);
 
         // Optional guidance extension (packages built since 2026-11-29).
         var magic2 = new byte[4];
         if (ReadFully(reader.BaseStream, magic2) && magic2.AsSpan().SequenceEqual(GuidanceMagic))
         {
-            bundle.RoadFlags = ReadArray<byte>(reader);
-            bundle.RoadMaxSpeed = ReadArray<byte>(reader);
-            bundle.RoadLanesForward = ReadArray<int>(reader);
-            bundle.RoadLanesBackward = ReadArray<int>(reader);
-            bundle.RoadDestination = ReadArray<int>(reader);
-            bundle.RoadExitRef = ReadArray<int>(reader);
+            bundle.RoadFlags = ReadArray<byte>(reader, mapBase);
+            bundle.RoadMaxSpeed = ReadArray<byte>(reader, mapBase);
+            bundle.RoadLanesForward = ReadArray<int>(reader, mapBase);
+            bundle.RoadLanesBackward = ReadArray<int>(reader, mapBase);
+            bundle.RoadDestination = ReadArray<int>(reader, mapBase);
+            bundle.RoadExitRef = ReadArray<int>(reader, mapBase);
         }
 
         return bundle;
@@ -384,7 +434,7 @@ public sealed class GraphBundle
         target.Add((byte)zigzag);
     }
 
-    private static int ReadZigZag(byte[] buffer, ref int offset)
+    private static int ReadZigZag(ReadOnlySpan<byte> buffer, ref int offset)
     {
         uint result = 0;
         var shift = 0;
@@ -417,15 +467,23 @@ public sealed class GraphBundle
         return true;
     }
 
-    private static void WriteArray<T>(BinaryWriter writer, T[] values) where T : unmanaged
+    private static void WriteArray<T>(BinaryWriter writer, BundleArray<T> values) where T : unmanaged
     {
         writer.Write(values.Length);
         writer.Write(MemoryMarshal.AsBytes(values.AsSpan()));
     }
 
-    private static T[] ReadArray<T>(BinaryReader reader) where T : unmanaged
+    private static BundleArray<T> ReadArray<T>(BinaryReader reader, byte* mapBase) where T : unmanaged
     {
         var length = reader.ReadInt32();
+        if (mapBase != null)
+        {
+            // Mapped: the array is where it lies in the file; skip over it.
+            var at = reader.BaseStream.Position;
+            reader.BaseStream.Position = at + (long)length * sizeof(T);
+            return new BundleArray<T>((T*)(mapBase + at), length);
+        }
+
         var values = new T[length];
         var bytes = MemoryMarshal.AsBytes(values.AsSpan());
         var read = 0;

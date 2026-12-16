@@ -87,6 +87,9 @@ public sealed class NavigationMapState
                     })
                     .ToArray()
                 : null,
+            // Parts of the route to draw red, as shares of its length (only the native map uses them).
+            // Always: a ban begins and ends while the same route is driven.
+            alerts = viewModel.RouteAlertStretches.Select(a => new { from = a.From, to = a.To, hard = a.Hard, kind = a.Kind, text = a.Text, sign = a.Sign }).ToArray(),
             restrictionCount = viewModel.RouteViolations.Count,
             // NextManeuverIndex is 1-based; the web map marks the upcoming turn.
             nextManeuverIndex = Math.Max(0, viewModel.NextManeuverIndex - 1)

@@ -297,3 +297,13 @@ App_Data/
 /apm.yml
 /apm.lock.yaml
 /skills-lock.json
+
+# Local review artifacts
+/review/
+/reviews/
+
+# Scratch files of assistant sessions
+/session-state/
+
+# Claude Code working files (test runner, screenshots, logs)
+.superpowers/

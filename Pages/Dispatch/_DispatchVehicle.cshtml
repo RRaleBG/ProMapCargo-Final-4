@@ -26,18 +26,18 @@
 <div class="pm-dispatch-actions">
     @if (!string.IsNullOrWhiteSpace(v.DriverPhone))
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="tel:@v.DriverPhone">Pozovi</a>
+        <a class="pm-btn pm-btn-sm" href="tel:@v.DriverPhone">Pozovi</a>
     }
     @if (v.DriverId is { } driverId)
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="/messages?driver=@driverId">Poruka</a>
+        <a class="pm-btn pm-btn-sm" href="/messages?driver=@driverId">Poruka</a>
     }
     @if (v.Trip is { } trip)
     {
-        <a class="pm-dispatch-small-btn pm-btn" href="/trips/details/@trip.Id">Tura</a>
+        <a class="pm-btn pm-btn-sm" href="/trips/details/@trip.Id">Tura</a>
     }
-    <a class="pm-dispatch-small-btn pm-btn" href="/vehicles/details/@v.Id">Karton</a>
-    <button type="button" class="pm-dispatch-small-btn pm-btn" data-track>Trag 12 h</button>
+    <a class="pm-btn pm-btn-sm" href="/vehicles/details/@v.Id">Karton</a>
+    <button type="button" class="pm-btn pm-btn-sm" data-track>Trag 12 h</button>
 </div>
 
 @if (v.Trip is { } t)
@@ -45,12 +45,41 @@
     <section class="pm-dispatch-side-block">
         <div class="pm-dispatch-side-title">Tura @t.TripNumber · @DispatchView.TripState(t.State)</div>
         <div class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</div>
-        <div class="pm-dispatch-progress" role="progressbar" aria-valuenow="@((int)t.ProgressPercent)" aria-valuemin="0" aria-valuemax="100"><span style="width:@(Math.Clamp(t.ProgressPercent, 0, 100).ToString("0", invariant))%"></span></div>
+        <div class="pm-dispatch-progress" role="progressbar" aria-valuenow="@((int)t.ProgressPercent)" aria-valuemin="0" aria-valuemax="100"><span style="width:@DispatchView.Percent(t.ProgressPercent)"></span></div>
         <dl class="pm-dispatch-detail-grid">
             <dt>Napredak</dt><dd>@DisplayFormat.Number(t.ProgressPercent, 0, "%")@(t.RemainingMeters > 0 ? $" · preostalo {DisplayFormat.Distance(t.RemainingMeters)}" : "")</dd>
             <dt>Sledeća stanica</dt><dd>@(t.NextStop ?? "—")@(t.NextStopPlannedAt is null ? "" : $" · plan {DisplayFormat.Time(t.NextStopPlannedAt)}")</dd>
             <dt>Planirani dolazak</dt><dd>@DisplayFormat.DateTime(t.PlannedArrivalAt)</dd>
         </dl>
+    </section>
+}
+
+@if (ViewData["Driving"] is ProMapCargo.OfflineRouting.DrivingStatus d)
+{
+    string F(TimeSpan time) => ProMapCargo.OfflineRouting.DrivingRules.Format(time < TimeSpan.Zero ? TimeSpan.Zero : time);
+    @* EU 561/2006 from the vehicle's movement (DispatchQueries.DrivingAsync); the tachograph is what counts. *@
+    <section class="pm-dispatch-side-block pm-dispatch-driving">
+        <div class="pm-dispatch-side-title">Vreme vožnje · EU 561/2006</div>
+        @foreach (var w in d.Warnings)
+        {
+            <div class="pm-dispatch-driving-warning@(w.Exceeded ? " is-exceeded" : "")" role="@(w.Exceeded ? "alert" : "status")">@w.Text</div>
+        }
+        @foreach (var (name, used, limit, note) in DispatchView.Clocks(d))
+        {
+            var share = used / limit;
+            <div class="pm-dispatch-clock@(share >= 1 ? " is-over" : share >= 0.85 ? " is-near" : "")">
+                <span>@name</span><strong>@F(used) <small>od @F(limit)</small></strong>
+                <span class="pm-dispatch-progress"><span style="width:@DispatchView.Percent(share * 100)"></span></span>
+                @if (note.Length > 0)
+                {
+                    <small>@note</small>
+                }
+            </div>
+        }
+        <dl class="pm-dispatch-detail-grid">
+            <dt>Nedeljni odmor</dt><dd>@(d.WeeklyRestDueIn is { } due ? (due <= TimeSpan.Zero ? "kasni" : $"najkasnije za {F(due)}") : "—")</dd>
+        </dl>
+        <div class="pm-dispatch-detail-foot">Procena iz kretanja vozila (GPS), ne iz tahografa.</div>
     </section>
 }
 

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.TripDetailsPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:TripDetailsViewModel"
-    Title="Detalji ture"
+    Title="{loc:T Text='Detalji ture'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid RowDefinitions="*,Auto">
@@ -23,7 +24,7 @@
                         <ImageButton
                             BackgroundColor="{StaticResource SurfaceOverlay}"
                             Clicked="OnBackClicked"
-                            SemanticProperties.Description="Nazad"
+                            SemanticProperties.Description="{loc:T Text='Nazad'}"
                             Source="ic_back.svg"
                             Style="{StaticResource PmMapFloatingButton}" />
                         <VerticalStackLayout
@@ -40,14 +41,14 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                             <Label
                                 Style="{StaticResource PmSectionTitleLabel}"
-                                Text="Ture firme"
+                                Text="{loc:T Text='Ture firme'}"
                                 VerticalOptions="Center" />
                             <Button
                                 Grid.Column="1"
                                 Clicked="OnNewTripClicked"
                                 IsVisible="{Binding CanCreateTrips}"
                                 Style="{StaticResource PmCardActionButton}"
-                                Text="+ Nova tura" />
+                                Text="{loc:T Text='+ Nova tura'}" />
                         </Grid>
                         <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding Company.Status}" />
 
@@ -59,7 +60,7 @@
                                         Grid.Column="1"
                                         Command="{Binding Company.CloseDetailCommand}"
                                         Style="{StaticResource PmGhostButton}"
-                                        Text="Zatvori" />
+                                        Text="{loc:T Text='Zatvori'}" />
                                 </Grid>
                                 <Label Style="{StaticResource PmBodyLabel}" Text="{Binding Company.DetailText}" />
                             </VerticalStackLayout>
@@ -99,7 +100,7 @@
                                 <Image HeightRequest="20" Source="ic_tab_trip.svg" WidthRequest="20" />
                             </Border>
                             <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                                <Label Style="{StaticResource PmRowTitleLabel}" Text="Nema ture za prikaz" />
+                                <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Nema ture za prikaz'}" />
                                 <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StatusMessage}" />
                             </VerticalStackLayout>
                         </Grid>
@@ -107,7 +108,7 @@
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmHeroBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmHeroCaptionLabel}" Text="Ruta i status" />
+                            <Label Style="{StaticResource PmHeroCaptionLabel}" Text="{loc:T Text='Ruta i status'}" />
                             <Label Style="{StaticResource PmSectionTitleLabel}" Text="{Binding RouteText}" />
                             <Label Style="{StaticResource PmMutedLabel}" Text="{Binding SummaryText}" />
                             <ProgressBar Progress="{Binding ProgressValue}" HeightRequest="8" ProgressColor="{StaticResource Brand}" />
@@ -117,7 +118,7 @@
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Sledeća radnja" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Sledeća radnja'}" />
                             <Label Style="{StaticResource PmBodyLabel}" Text="{Binding NextStopTitle}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding NextStopDetail}" />
                             <HorizontalStackLayout Spacing="10">
@@ -125,26 +126,26 @@
                                     Clicked="OnOpenNavigationClicked"
                                     IsVisible="{Binding CanOpenNavigation}"
                                     Style="{StaticResource PmPrimaryButton}"
-                                    Text="Navigacija do stanice" />
+                                    Text="{loc:T Text='Navigacija do stanice'}" />
                                 <Button
                                     Clicked="OnCallDispatchClicked"
                                     IsVisible="{Binding HasDispatchPhone}"
                                     Style="{StaticResource PmSecondaryButton}"
-                                    Text="Pozovi dispečera" />
+                                    Text="{loc:T Text='Pozovi dispečera'}" />
                             </HorizontalStackLayout>
                         </VerticalStackLayout>
                     </Border>
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Napomene" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Napomene'}" />
                             <Label Style="{StaticResource PmBodyLabel}" Text="{Binding NotesText}" />
                         </VerticalStackLayout>
                     </Border>
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Finansije" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Finansije'}" />
                             <Label Style="{StaticResource PmBodyLabel}" Text="{Binding FinancialSummary}" />
                             <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding EarningsSummary}" />
                         </VerticalStackLayout>
@@ -152,10 +153,10 @@
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Stanice" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Stanice'}" />
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Stops}" Spacing="10">
                                 <BindableLayout.EmptyView>
-                                    <Label Style="{StaticResource PmBodyLabel}" Text="Stanice nisu dostupne." />
+                                    <Label Style="{StaticResource PmBodyLabel}" Text="{loc:T Text='Stanice nisu dostupne.'}" />
                                 </BindableLayout.EmptyView>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:TripStopDetailItem">
@@ -182,10 +183,10 @@
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Troškovi ture" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Troškovi ture'}" />
                             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Costs}" Spacing="10">
                                 <BindableLayout.EmptyView>
-                                    <Label Style="{StaticResource PmBodyLabel}" Text="Troškovi još nisu evidentirani." />
+                                    <Label Style="{StaticResource PmBodyLabel}" Text="{loc:T Text='Troškovi još nisu evidentirani.'}" />
                                 </BindableLayout.EmptyView>
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:TripCostDetailItem">
@@ -203,7 +204,7 @@
                                                         CommandParameter="{Binding ReceiptFileId}"
                                                         IsVisible="{Binding HasReceipt}"
                                                         Style="{StaticResource PmSecondaryButton}"
-                                                        Text="Račun" />
+                                                        Text="{loc:T Text='Račun'}" />
                                                 </VerticalStackLayout>
                                             </Grid>
                                         </Border>
@@ -215,14 +216,14 @@
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Istorija vozača" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Istorija vozača'}" />
                             <Label Style="{StaticResource PmBodyLabel}" Text="{Binding DriverHistorySummary}" />
                         </VerticalStackLayout>
                     </Border>
 
                     <Border IsVisible="{Binding HasTrip}" Style="{StaticResource PmCardBorder}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource PmSectionCaption}" Text="Istorija vozila" />
+                            <Label Style="{StaticResource PmSectionCaption}" Text="{loc:T Text='Istorija vozila'}" />
                             <Label Style="{StaticResource PmBodyLabel}" Text="{Binding VehicleHistorySummary}" />
                         </VerticalStackLayout>
                     </Border>

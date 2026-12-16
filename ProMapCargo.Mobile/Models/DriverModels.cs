@@ -37,7 +37,14 @@ public sealed record DriverPortalTrip(
     [property: JsonPropertyName("vehicle")] string? Vehicle,
     [property: JsonPropertyName("vehicleId")] Guid? VehicleId,
     [property: JsonPropertyName("truckProfile")] DriverTruckProfile? TruckProfile = null,
-    [property: JsonPropertyName("trailer")] string? Trailer = null);
+    [property: JsonPropertyName("trailer")] string? Trailer = null,
+    [property: JsonPropertyName("paymentCards")] IReadOnlyList<string>? PaymentCards = null,
+    [property: JsonPropertyName("rmpd")] DriverPortalRmpd? Rmpd = null);
+
+/// <summary>Polish RMPD notification of the trip's order; Number is null until it is registered.</summary>
+public sealed record DriverPortalRmpd(
+    [property: JsonPropertyName("number")] string? Number,
+    [property: JsonPropertyName("status")] string? Status);
 
 /// <summary>Dimensions of the trip's vehicle (fleet record).</summary>
 public sealed record DriverTruckProfile(
@@ -84,6 +91,12 @@ public sealed record DriverPortalFinancial(
     [property: JsonPropertyName("advanceAmount")] decimal? AdvanceAmount = null,
     [property: JsonPropertyName("advanceSpentAmount")] decimal AdvanceSpentAmount = 0,
     [property: JsonPropertyName("advanceBalance")] decimal? AdvanceBalance = null,
+    [property: JsonPropertyName("advanceAmountEur")] decimal? AdvanceAmountEur = null,
+    [property: JsonPropertyName("advanceSpentAmountEur")] decimal AdvanceSpentAmountEur = 0,
+    [property: JsonPropertyName("advanceBalanceEur")] decimal? AdvanceBalanceEur = null,
+    [property: JsonPropertyName("advanceAmountRsd")] decimal? AdvanceAmountRsd = null,
+    [property: JsonPropertyName("advanceSpentAmountRsd")] decimal AdvanceSpentAmountRsd = 0,
+    [property: JsonPropertyName("advanceBalanceRsd")] decimal? AdvanceBalanceRsd = null,
     [property: JsonPropertyName("driverEarningAmount")] decimal? DriverEarningAmount = null,
     [property: JsonPropertyName("transportPrice")] decimal? TransportPrice = null);
 

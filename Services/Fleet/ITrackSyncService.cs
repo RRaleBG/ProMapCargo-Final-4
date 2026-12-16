@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -22,12 +23,15 @@ namespace ProMapCargo.Api.Services.Fleet;
 ///   when missing and put on the vehicle;
 /// - the latest state goes to vehicle_telematics (address, coordinates, speed, time, odometer,
 ///   battery, fuel tanks), the odometer also to the vehicle, and every new point of the path to
-///   vehicle_position_events through IGpsTelemetryService (live on Dispatch and Praćenje).
+///   vehicle_position_events through IGpsTelemetryService (live on Dispatch and Praćenje);
+/// - the fuel level to vehicle_fuel_samples (FuelAnalysis), and fuel gone while the vehicle
+///   stands raises a "FuelDrop" alert.
 /// </summary>
 public sealed class ITrackSyncService(
     IServiceScopeFactory scopes,
     IHttpClientFactory httpClientFactory,
     IConfiguration configuration,
+    TelematicsTokenProtector tokens,
     ILogger<ITrackSyncService> logger) : BackgroundService
 {
     public const string HttpClientName = "itrack";
@@ -36,9 +40,20 @@ public sealed class ITrackSyncService(
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly Dictionary<string, string> sessions = new(StringComparer.Ordinal);
+    // Shared by the 15-s sync loop and "Proveri" on /vehicles/itrack (requests): thread-safe.
+    private readonly ConcurrentDictionary<string, string> sessions = new(StringComparer.Ordinal);
     private readonly Dictionary<long, long> lastFixMicros = [];
     private readonly Dictionary<long, (string Key, string? Address)> addresses = [];
+    private readonly Dictionary<Guid, (DateTimeOffset At, decimal Liters)> lastFuelSamples = [];
+    private readonly Dictionary<long, DateTimeOffset> lastDiagnostics = [];
+    private readonly Dictionary<long, (double Lat, double Lon, DateTimeOffset At)> lastStored = [];
+
+    private static double Meters(double lat1, double lon1, double lat2, double lon2)
+    {
+        static double Rad(double d) => d * Math.PI / 180;
+        var a = Math.Pow(Math.Sin(Rad(lat2 - lat1) / 2), 2) + Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Pow(Math.Sin(Rad(lon2 - lon1) / 2), 2);
+        return 6_371_000 * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+    }
     private readonly SemaphoreSlim gate = new(1, 1);
 
     public sealed record Measure(string Name, string Value, DateTimeOffset? At);
@@ -47,9 +62,9 @@ public sealed class ITrackSyncService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!configuration.GetValue("Telematics:ITrack:Enabled", true))
+        if (!Enabled)
         {
-            logger.LogInformation("iTrack sync off (Telematics:ITrack:Enabled=false).");
+            logger.LogInformation("iTrack sync off here (Telematics:ITrack:Enabled=false, or not running in the Docker container).");
             return;
         }
 
@@ -62,9 +77,22 @@ public sealed class ITrackSyncService(
         }
     }
 
-    /// <summary>Reads every active link once (also right after a link is added).</summary>
+    /// <summary>
+    /// One API reads the links: the one in Docker. A Visual Studio / dotnet run next to it would
+    /// read every link twice and encrypt the old plain tokens with its own keys, which the Docker
+    /// API cannot read. Telematics:ITrack:Enabled=true turns it on elsewhere.
+    /// </summary>
+    public bool Enabled => configuration.GetValue("Telematics:ITrack:Enabled",
+        string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Reads every active link once (also right after a link is added); nothing where the sync is off.</summary>
     public async Task SyncAllAsync(CancellationToken ct)
     {
+        if (!Enabled)
+        {
+            return;
+        }
+
         await gate.WaitAsync(ct);
         try
         {
@@ -77,11 +105,18 @@ public sealed class ITrackSyncService(
 
             foreach (var link in links)
             {
+                if (tokens.Reveal(link.Token) is not { } token)
+                {
+                    // Encrypted by another API's keys (a development run next to Docker): that one reads it.
+                    logger.LogWarning("iTrack link {LinkId}: the token was encrypted by another server's keys; skipped here.", link.Id);
+                    continue;
+                }
+
                 string? error = null;
                 var count = 0;
                 try
                 {
-                    count = await SyncLinkAsync(link, ct);
+                    count = await SyncLinkAsync(link, token, ct);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -95,6 +130,14 @@ public sealed class ITrackSyncService(
                 if (stored is null) continue;
                 stored.LastSyncAt = DateTimeOffset.UtcNow;
                 stored.LastError = error;
+                if (!TelematicsTokenProtector.IsProtected(stored.Token))
+                {
+                    // A link saved before 2026-12-06: encrypted now.
+                    stored.Token = tokens.Protect(token);
+                    stored.TokenHash = TelematicsTokenProtector.Hash(token);
+                    stored.TokenTail = TelematicsTokenProtector.Tail(token);
+                }
+
                 if (error is null) stored.VehicleCount = count;
                 await db.SaveChangesAsync(ct);
             }
@@ -141,10 +184,10 @@ public sealed class ITrackSyncService(
         return value is { Length: >= 20 and <= 512 } && value.All(char.IsLetterOrDigit) ? value : null;
     }
 
-    private async Task<int> SyncLinkAsync(TelematicsLink link, CancellationToken ct)
+    private async Task<int> SyncLinkAsync(TelematicsLink link, string token, CancellationToken ct)
     {
         // Ask for the path driven since the last stored fix, so no point between two polls is lost.
-        var positions = await SendAsync<List<ITrackPosition>>(link.Token, async (client, cookie) =>
+        var positions = await SendAsync<List<ITrackPosition>>(token, async (client, cookie) =>
         {
             using var targetsRequest = new HttpRequestMessage(HttpMethod.Get, "targets?offset=0&limit=500&order=asc");
             targetsRequest.Headers.Add("Cookie", cookie);
@@ -187,10 +230,16 @@ public sealed class ITrackSyncService(
                 await PutDriverOnVehicleAsync(db, link.CompanyId, vehicle, driverName, ct);
             }
 
-            var measures = (item.CurrentPosition?.Measures ?? [])
+            // The sensors of the current position and of every point of the path since the last
+            // poll: per sensor the newest reading (iTrack may send newer ones on path points).
+            var measures = (item.TrackedPath ?? []).Append(item.CurrentPosition).OfType<ITrackFix>()
+                .SelectMany(fix => fix.Measures ?? [])
                 .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+                .GroupBy(x => PlainText(x.Name)!)
+                .Select(g => g.OrderByDescending(x => x.TimestampMicros).First())
                 .Select(x => new Measure(PlainText(x.Name)!, PlainText(x.Value) ?? "", x.TimestampMicros > 0 ? FromMicros(x.TimestampMicros) : null))
                 .ToList();
+            LogDiagnostics(target, item);
             await SaveStateAsync(db, geocoder, link, vehicle, target, driverName, item.CurrentPosition, measures, ct);
             await StorePathAsync(db, telemetry, link.CompanyId, vehicle, target.Id, item, ct);
         }
@@ -325,7 +374,111 @@ public sealed class ITrackSyncService(
             vehicle.OdometerKm = (int)Math.Round(odometer);
         }
 
+        await StoreFuelAsync(db, link.CompanyId, vehicle, state, measures, ct);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// A fuel sample every 5 minutes, or sooner when the level changed by 3 L (a fill-up or a
+    /// drop is then seen in detail); while the vehicle stands, the last 2 hours are checked for
+    /// fuel gone (one alert per vehicle in 6 hours).
+    /// </summary>
+    private async Task StoreFuelAsync(ProMapCargoDbContext db, Guid companyId, Vehicle vehicle, VehicleTelematics state, List<Measure> measures, CancellationToken ct)
+    {
+        var liters = state.FuelTotalLiters ?? (state.Fuel1Liters is { } one ? one + (state.Fuel2Liters ?? 0) : null);
+        if (liters is not { } level || level <= 0)
+        {
+            return;
+        }
+
+        // The time of the tank reading itself: with the ignition off the device still sends its
+        // position but no sensors, and the last reading must not be stored again as a new one.
+        var now = measures.Where(x => x.At is not null && Regex.IsMatch(x.Name, "goriv|fuel|tank", RegexOptions.IgnoreCase))
+            .Select(x => x.At!.Value).DefaultIfEmpty(DateTimeOffset.UtcNow).Max();
+        if (!lastFuelSamples.TryGetValue(vehicle.Id, out var last))
+        {
+            var stored = await db.VehicleFuelSamples.Where(x => x.VehicleId == vehicle.Id).OrderByDescending(x => x.At)
+                .Select(x => new { x.At, x.FuelLiters }).FirstOrDefaultAsync(ct);
+            last = stored is { FuelLiters: { } l } ? (stored.At, l) : (DateTimeOffset.MinValue, 0m);
+        }
+
+        // No newer reading, or a small change soon after the last sample.
+        if (now <= last.At || now - last.At < TimeSpan.FromMinutes(5) && Math.Abs(level - last.Liters) < 3m)
+        {
+            return;
+        }
+
+        db.VehicleFuelSamples.Add(new VehicleFuelSample
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            VehicleId = vehicle.Id,
+            At = now,
+            FuelLiters = level,
+            OdometerKm = state.OdometerKm,
+            SpeedKmh = state.SpeedKmh,
+        });
+        lastFuelSamples[vehicle.Id] = (now, level);
+
+        if (state.SpeedKmh is not < 3)
+        {
+            return;
+        }
+
+        var since = now.AddHours(-2);
+        var recent = await db.VehicleFuelSamples.Where(x => x.VehicleId == vehicle.Id && x.At >= since)
+            .Select(x => new FuelPoint(x.At, x.FuelLiters, x.OdometerKm, x.SpeedKmh)).ToListAsync(ct);
+        recent.Add(new FuelPoint(now, level, state.OdometerKm, state.SpeedKmh));
+        if (FuelAnalysis.Analyze(recent).Drops.LastOrDefault() is not { } drop || drop.At < now.AddMinutes(-30))
+        {
+            return;
+        }
+
+        var quiet = now.AddHours(-6);
+        if (await db.OperationalAlerts.AnyAsync(x => x.VehicleId == vehicle.Id && x.Type == "FuelDrop" && x.CreatedAt >= quiet, ct))
+        {
+            return;
+        }
+
+        db.OperationalAlerts.Add(new OperationalAlert
+        {
+            Id = Guid.NewGuid(),
+            CompanyId = companyId,
+            Type = "FuelDrop",
+            Severity = "Critical",
+            Status = "Open",
+            VehicleId = vehicle.Id,
+            DriverId = vehicle.CurrentDriverId,
+            Message = $"{vehicle.Registration}: nivo goriva pao za {drop.Liters:0} L dok vozilo stoji ({state.Address ?? "nepoznata lokacija"}).",
+            CreatedAt = DateTimeOffset.UtcNow,
+            Source = "Telematics",
+            MetadataJson = JsonSerializer.Serialize(new { liters = drop.Liters, level, odometerKm = state.OdometerKm }),
+        });
+        logger.LogWarning("iTrack: fuel drop of {Liters} L on {Registration}.", drop.Liters, vehicle.Registration);
+    }
+
+    // Once an hour per vehicle: what iTrack sent (fixes, newest sensor time on the current
+    // position and on the path), to see in the log whether the device still reports its sensors.
+    private void LogDiagnostics(ITrackTarget target, ITrackPosition item)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (lastDiagnostics.TryGetValue(target.Id, out var at) && now - at < TimeSpan.FromHours(1)) return;
+        lastDiagnostics[target.Id] = now;
+
+        static string Newest(IEnumerable<ITrackMeasure>? measures)
+            => measures?.Where(x => x.TimestampMicros > 0).Select(x => x.TimestampMicros).DefaultIfEmpty().Max() is > 0 and var micros
+                ? FromMicros(micros).ToString("u")
+                : "-";
+        var path = item.TrackedPath ?? [];
+        logger.LogInformation(
+            "iTrack {Target}: fix {FixAt}, path points {Points} ({PathWithMeasures} with sensors), sensors on the current position {Current} (newest {CurrentAt}), newest on the path {PathAt}.",
+            target.Name,
+            item.CurrentPosition is { } fix ? FromMicros(fix.TimeMicros).ToString("u") : "-",
+            path.Count,
+            path.Count(x => x.Measures is { Count: > 0 }),
+            item.CurrentPosition?.Measures?.Count ?? 0,
+            Newest(item.CurrentPosition?.Measures),
+            Newest(path.SelectMany(x => x.Measures ?? [])));
     }
 
     private async Task StorePathAsync(ProMapCargoDbContext db, IGpsTelemetryService telemetry, Guid companyId, Vehicle vehicle, long targetId, ITrackPosition item, CancellationToken ct)
@@ -354,6 +507,17 @@ public sealed class ITrackSyncService(
             : (Guid?)null;
         foreach (var point in points)
         {
+            // A parked truck's device still reports every minute or so: while it stands on the
+            // same spot (under 3 km/h, within 30 m) one point in 10 minutes is enough.
+            var pointAt = FromMicros(point.TimeMicros);
+            if (lastStored.TryGetValue(targetId, out var previous) && point.Speed is null or < 3 &&
+                pointAt - previous.At < TimeSpan.FromMinutes(10) &&
+                Meters(previous.Lat, previous.Lon, point.Latitude!.Value, point.Longitude!.Value) < 30)
+            {
+                continue;
+            }
+
+            lastStored[targetId] = (point.Latitude!.Value, point.Longitude!.Value, pointAt);
             await telemetry.RecordTelematicsAsync(companyId, new GpsPositionRequest(
                 vehicle.Id, tripId, point.Latitude!.Value, point.Longitude!.Value, null, point.Speed, ParseBearing(point.Direction), FromMicros(point.TimeMicros)), ct);
         }
@@ -370,7 +534,18 @@ public sealed class ITrackSyncService(
         var key = string.Create(CultureInfo.InvariantCulture, $"{lat:F4},{lon:F4}");
         if (addresses.TryGetValue(targetId, out var cached) && cached.Key == key) return cached.Address;
 
-        var (indexStreet, place) = await geocoder.ReverseAsync(lat, lon, ct);
+        // The address is extra: when the place index cannot be loaded (e.g. out of memory)
+        // the positions are still stored and the link stays healthy, only without a settlement.
+        string? indexStreet = null, place = null;
+        try
+        {
+            (indexStreet, place) = await geocoder.ReverseAsync(lat, lon, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning("iTrack: address lookup unavailable ({Error}).", ex.Message);
+        }
+
         var street = await OsrmStreetAsync(lat, lon, ct) ?? indexStreet;
         var address = string.Join(", ", new[] { street, place }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
         addresses[targetId] = (key, address.Length > 0 ? address : null);
@@ -421,7 +596,7 @@ public sealed class ITrackSyncService(
                 throw new HttpRequestException($"iTrack odgovor {(int)status}.");
             }
 
-            sessions.Remove(token);
+            sessions.TryRemove(token, out _);
         }
 
         throw new HttpRequestException("iTrack link nije važeći ili je istekao.");

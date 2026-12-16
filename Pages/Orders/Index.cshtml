@@ -36,6 +36,11 @@
         </div>
         <div class="pm-header-actions">
 
+            <a class="pm-btn pm-btn-secondary" href="/orders/calculate">
+                <i data-lucide="calculator" aria-hidden="true"></i>
+                <small>Kalkulacija ture</small>
+            </a>
+
             <a class="pm-btn" href="/orders" id="ordersRefresh">
                 <span> <i data-lucide="refresh-cw" class="compliance-kpi-icon"></i> </span>
                 <small>Osveži</small>
@@ -62,16 +67,16 @@
         }
     </section>
 
-    <section class="pm-orders-filter-card pm-panel pm-card">
+    <section class="pm-orders-filter-card pm-card">
 
         <div class="pm-orders-filter-head pm-toolbar">
 
             <div>
-                <div class="pm-orders-filter-title pm-panel-title">
+                <div class="pm-orders-filter-title pm-card-title">
                     Pretraga i filteri
                 </div>
-                <div class="pm-orders-filter-subtitle pm-panel-subtitle">
-                    Filtriraj naloge prema kupcu, relaciji, statusu i datumu
+                <div class="pm-orders-filter-subtitle pm-card-subtitle">
+                    Filtriraj naloge prema klijentu, relaciji, statusu i datumu
                 </div>
             </div>
 
@@ -87,16 +92,16 @@
                 <label class="pm-orders-label pm-label" for="orderSearch">
                     Pretraga
                 </label>
-                <input id="orderSearch" data-live-search class="pm-orders-input pm-input" type="search"
-                       placeholder="ID naloga, kupac, referenca..." autocomplete="off" />
+                <input id="orderSearch" data-live-search class="pm-input" type="search"
+                       placeholder="ID naloga, klijent, referenca..." autocomplete="off" />
             </div>
 
             <div class="pm-orders-field">
                 <label class="pm-orders-label pm-label" for="orderCustomer">
-                    Kupac
+                    Klijent
                 </label>
-                <select id="orderCustomer" data-live-field="customer" class="pm-orders-select pm-select">
-                    <option value="">Svi kupci</option>
+                <select id="orderCustomer" data-live-field="customer" class="pm-select">
+                    <option value="">Svi klijenti</option>
                     @foreach (var customer in b.Customers)
                     {
                         <option value="@customer">@customer</option>
@@ -108,7 +113,7 @@
                 <label class="pm-orders-label pm-label" for="orderPickup">
                     Utovar
                 </label>
-                <select id="orderPickup" data-live-field="pickup" class="pm-orders-select pm-select">
+                <select id="orderPickup" data-live-field="pickup" class="pm-select">
                     <option value="">Sve lokacije</option>
                     @foreach (var pickup in b.Pickups)
                     {
@@ -121,7 +126,7 @@
                 <label class="pm-orders-label pm-label" for="orderStatus">
                     Status
                 </label>
-                <select id="orderStatus" data-live-field="group" class="pm-orders-select pm-select">
+                <select id="orderStatus" data-live-field="group" class="pm-select">
                     <option value="">Svi statusi</option>
                     @foreach (var group in groups.Append("cancelled"))
                     {
@@ -135,7 +140,7 @@
                     Datum
                 </label>
                 @* By the planned pickup; the server marks each row (data-when), in Europe/Belgrade. *@
-                <select id="orderDate" data-live-field="when" class="pm-orders-select pm-select">
+                <select id="orderDate" data-live-field="when" class="pm-select">
                     <option value="">Svi datumi</option>
                     <option value="today">Danas</option>
                     <option value="tomorrow">Sutra</option>
@@ -168,9 +173,9 @@
 
     <section class="pm-orders-main-grid">
 
-        <article class="pm-orders-table-card pm-panel">
+        <article class="pm-orders-table-card pm-card">
 
-            <div class="pm-orders-table-head pm-panel-heading">
+            <div class="pm-orders-table-head pm-card-header">
 
                 <div>
                     <div class="pm-orders-table-title">
@@ -189,14 +194,14 @@
 
             </div>
 
-            <div class="pm-orders-table-scroll pm-panel-body">
+            <div class="pm-orders-table-scroll pm-card-body">
 
-                <table class="pm-orders-table">
+                <table class="pm-table pm-orders-table">
 
                     <thead>
                         <tr>
                             <th class="pm-orders-col-order">Nalog</th>
-                            <th class="pm-orders-col-customer">Kupac</th>
+                            <th class="pm-orders-col-customer">Klijent</th>
                             <th class="pm-orders-col-route">Utovar / istovar</th>
                             <th class="pm-orders-col-cargo">Teret</th>
                             <th class="pm-orders-col-date">Termin</th>
@@ -218,7 +223,7 @@
                                     <div class="pm-orders-order-id">@o.Number</div>
                                     <div class="pm-orders-order-ref">@(o.TripNumber is null ? "bez ture" : $"tura {o.TripNumber}")</div>
                                 </td>
-                                <td data-label="Kupac">
+                                <td data-label="Klijent">
                                     <div class="pm-orders-customer">@o.Customer</div>
                                 </td>
                                 <td data-label="Relacija">
@@ -265,7 +270,7 @@
 
                 </table>
 
-                <div class="pm-orders-empty" id="ordersEmpty" data-live-empty style="@(total == 0 ? "display:block" : null)">
+                <div class="pm-empty pm-orders-empty" id="ordersEmpty" data-live-empty style="@(total == 0 ? "display:block" : null)">
                     @(total == 0 ? "Nema naloga. Prvi nalog se unosi dugmetom „Novi nalog“." : "Nema naloga koji odgovaraju izabranim filterima.")
                 </div>
 
@@ -278,14 +283,14 @@
 
         </article>
 
-        <aside class="pm-orders-detail-card pm-panel pm-card" id="orderDetails" aria-live="polite">
+        <aside class="pm-orders-detail-card pm-card" id="orderDetails" aria-live="polite">
             @if (Model.Selected is { } selected)
             {
                 <partial name="_OrderPanel" model="selected" />
             }
             else
             {
-                <div class="pm-orders-detail-head pm-panel-heading">
+                <div class="pm-orders-detail-head pm-card-header">
                     <div class="pm-orders-detail-kicker">Izabrani nalog</div>
                     <div class="pm-orders-detail-title">Nema naloga</div>
                     <div class="pm-orders-detail-customer">Prvi nalog se unosi dugmetom „Novi nalog“.</div>

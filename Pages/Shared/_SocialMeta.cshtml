@@ -1,0 +1,36 @@
+@*
+    Link previews (Open Graph, Twitter/X, WhatsApp, Viber, LinkedIn, Facebook): title, description and
+    the app's image when a ProMap Cargo link is shared. Absolute URLs: App:PublicOrigin when set (the
+    public HTTPS address on the VPS), else the request's own address. ViewData["Title"] and
+    ViewData["Description"] override the defaults.
+*@
+@inject IConfiguration Configuration
+@{
+    var origin = Configuration["App:PublicOrigin"] is { Length: > 0 } configured
+        ? configured.TrimEnd('/')
+        : $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var title = ViewData["Title"] is not string t || t.Length == 0 ? "ProMap Cargo · Platforma za kamionski transport"
+        : t.Contains("ProMap Cargo", StringComparison.Ordinal) ? t
+        : $"{t} · ProMap Cargo";
+    var description = ViewData["Description"] as string
+        ?? "Navigacija za kamione, praćenje flote, ture, nalozi i dokumenta na jednom mestu: web za dispečere i Android aplikacija za vozače, i bez interneta.";
+    var url = origin + Context.Request.Path;
+    var image = origin + Url.Content("~/img/og-promapcargo.png");
+}
+<meta name="description" content="@description" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="ProMap Cargo" />
+<meta property="og:locale" content="sr_RS" />
+<meta property="og:title" content="@title" />
+<meta property="og:description" content="@description" />
+<meta property="og:url" content="@url" />
+<meta property="og:image" content="@image" />
+<meta property="og:image:secure_url" content="@image" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="ProMap Cargo: navigacija i upravljanje flotom kamiona" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="@title" />
+<meta name="twitter:description" content="@description" />
+<meta name="twitter:image" content="@image" />

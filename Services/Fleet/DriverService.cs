@@ -283,7 +283,7 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
                    ?? throw new ArgumentException("Izabrani nalog ne postoji.");
             if (await db.Drivers.AnyAsync(x => x.UserId == user.Id, ct))
             {
-                throw new InvalidOperationException($"Nalog {user.Email} već ima profil vozača.");
+                throw new ConflictException("Conflict", $"Nalog {user.Email} već ima profil vozača.");
             }
         }
         else if (Clean(input.Email) is { } typedEmail)
@@ -292,7 +292,7 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
             user = await db.Users.SingleOrDefaultAsync(x => x.NormalizedEmail == normalized && (x.CompanyId == companyId || x.CompanyId == null), ct);
             if (user is not null && await db.Drivers.AnyAsync(x => x.UserId == user.Id, ct))
             {
-                throw new InvalidOperationException($"Nalog {user.Email} već ima profil vozača.");
+                throw new ConflictException("Conflict", $"Nalog {user.Email} već ima profil vozača.");
             }
         }
 
@@ -305,7 +305,17 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         var employeeNumber = Clean(input.EmployeeNumber);
         if (employeeNumber is not null && await db.Drivers.AnyAsync(x => x.CompanyId == companyId && x.EmployeeNumber == employeeNumber, ct))
         {
-            throw new InvalidOperationException($"Vozač sa brojem '{employeeNumber}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozač sa brojem '{employeeNumber}' već postoji.");
+        }
+
+        // The same driver must not get a second profile (DriverDuplicates): an existing one gets
+        // its account on "Izmena vozača" instead.
+        var companyDrivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToListAsync(ct);
+        if (DriverDuplicates.Find(companyDrivers, fullName, phone, input.LicenseNumber, email) is { } existing)
+        {
+            throw new ConflictException("Conflict", existing.UserId is null && user is not null
+                ? $"Vozač „{existing.FullName}“ ({existing.EmployeeNumber ?? "bez broja"}) već postoji bez naloga. Otvorite njegovu izmenu i tamo izaberite nalog."
+                : $"Vozač „{existing.FullName}“ ({existing.EmployeeNumber ?? "bez broja"}) već postoji (isto ime, telefon, e-mail ili broj dozvole). Otvorite njegov profil umesto novog.");
         }
 
         if (user is not null)
@@ -356,12 +366,29 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         Require("drivers.manage", "dispatch.manage");
         if (IsDriverOnly)
         {
-            throw new InvalidOperationException("Vozač ne može menjati profil vozača.");
+            throw new PermissionDeniedException("Vozač ne može menjati profil vozača.");
         }
 
         var driver = await db.Drivers.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == driverId, ct)
                      ?? throw new KeyNotFoundException("Vozač nije pronađen.");
         var dispatcherUserId = await ValidateDispatcherAsync(companyId, input.DispatcherUserId, ct);
+
+        // A profile without an account gets one here (before 2026-12-06 only "Novi vozač" could
+        // take an account, which made a second profile of the same driver).
+        if (driver.UserId is null && input.UserId is Guid accountId)
+        {
+            var account = await db.Users.SingleOrDefaultAsync(x => x.Id == accountId && (x.CompanyId == companyId || x.CompanyId == null), ct)
+                          ?? throw new ArgumentException("Izabrani nalog ne postoji.");
+            if (await db.Drivers.AnyAsync(x => x.UserId == account.Id && x.Id != driver.Id, ct))
+            {
+                throw new ConflictException("Conflict", $"Nalog {account.Email} već ima profil vozača.");
+            }
+
+            account.CompanyId ??= companyId;
+            driver.UserId = account.Id;
+            audit.Add("Driver.LinkAccount", nameof(Driver), driver.Id, new { driver.FullName, account.Email });
+        }
+
         var linked = driver.UserId is Guid userId ? await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, ct) : null;
 
         var fullName = linked?.DisplayName ?? input.FullName?.Trim();
@@ -369,11 +396,17 @@ public sealed class DriverService(ProMapCargoDbContext context, ICurrentUserCont
         var phone = Clean(input.Phone);
         ValidateDriver(fullName, email, phone, input);
 
+        var others = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId && x.Id != driver.Id).ToListAsync(ct);
+        if (DriverDuplicates.Find(others, null, phone, input.LicenseNumber, email, driver.Id) is { } same)
+        {
+            throw new ConflictException("Conflict", $"Isti telefon, e-mail ili broj dozvole ima vozač „{same.FullName}“ ({same.EmployeeNumber ?? "bez broja"}).");
+        }
+
         var employeeNumber = Clean(input.EmployeeNumber);
         if (employeeNumber is not null && employeeNumber != driver.EmployeeNumber &&
             await db.Drivers.AnyAsync(x => x.CompanyId == companyId && x.EmployeeNumber == employeeNumber && x.Id != driverId, ct))
         {
-            throw new InvalidOperationException($"Vozač sa brojem '{employeeNumber}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozač sa brojem '{employeeNumber}' već postoji.");
         }
 
         var old = new { driver.FullName, driver.EmployeeNumber, driver.Status };

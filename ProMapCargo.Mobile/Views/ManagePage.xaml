@@ -5,11 +5,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.ManagePage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:ManageViewModel"
-    Title="Upravljanje"
+    Title="{loc:T Text='Upravljanje'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <RefreshView
@@ -26,7 +27,7 @@
                     <ImageButton
                         BackgroundColor="{StaticResource SurfaceOverlay}"
                         Clicked="OnBackClicked"
-                        SemanticProperties.Description="Nazad"
+                        SemanticProperties.Description="{loc:T Text='Nazad'}"
                         Source="ic_back.svg"
                         Style="{StaticResource PmMapFloatingButton}" />
                     <VerticalStackLayout

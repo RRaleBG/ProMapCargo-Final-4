@@ -53,6 +53,7 @@ public sealed class DashboardViewModel : ViewModelBase
     private readonly ChatClient chat;
     private readonly DrivingTimeTracker drivingTime;
     private readonly StopActionQueue stopActions;
+    private readonly DeliveryProofQueue proofs;
     private string? announcedBundleVersion;
 
     private CancellationTokenSource? loadCancellationTokenSource;
@@ -81,8 +82,10 @@ public sealed class DashboardViewModel : ViewModelBase
         DocumentReminders documentReminders,
         ChatClient chat,
         DrivingTimeTracker drivingTime,
-        StopActionQueue stopActions)
+        StopActionQueue stopActions,
+        DeliveryProofQueue proofs)
     {
+        this.proofs = proofs;
         this.offlineBundles = offlineBundles;
         this.offlineWebCache = offlineWebCache;
         this.apiClient = apiClient;
@@ -233,6 +236,11 @@ public sealed class DashboardViewModel : ViewModelBase
         }
     }
 
+    /// <summary>The number the driver shows at a Polish roadside check, or that there is none yet.</summary>
+    public string TripRmpdText => Trip?.Rmpd is not { } rmpd ? string.Empty
+        : rmpd.Number is { Length: > 0 } number ? $"RMPD (Poljska): {number}"
+        : "RMPD (Poljska): prijava još nije registrovana";
+
     public string TripNotesText => string.IsNullOrWhiteSpace(portal?.Notes) ? "Nema posebnih napomena za vozača." : portal.Notes!;
 
     public string TripFinancialSummary
@@ -268,6 +276,13 @@ public sealed class DashboardViewModel : ViewModelBase
     // The advance against the business expenses the driver paid himself.
     private static string AdvanceText(DriverPortalFinancial financial)
     {
+        var advances = new[]
+        {
+            AdvanceCurrencyText(financial.AdvanceAmountEur, financial.AdvanceSpentAmountEur, financial.AdvanceBalanceEur, "EUR"),
+            AdvanceCurrencyText(financial.AdvanceAmountRsd, financial.AdvanceSpentAmountRsd, financial.AdvanceBalanceRsd, "RSD"),
+        }.Where(x => x is not null).ToList();
+        if (advances.Count > 0) return string.Join(Environment.NewLine, advances);
+
         if (financial.AdvanceAmount is not decimal advance)
         {
             return $"Bez akontacije · vaši poslovni troškovi {FormatMoney(financial.AdvanceSpentAmount, financial.Currency)}";
@@ -278,6 +293,16 @@ public sealed class DashboardViewModel : ViewModelBase
             ? $"vraćate {FormatMoney(balance, financial.Currency)}"
             : balance < 0 ? $"firma vam duguje {FormatMoney(-balance, financial.Currency)}" : "izmireno";
         return $"Akontacija {FormatMoney(advance, financial.Currency)} · opravdano {FormatMoney(financial.AdvanceSpentAmount, financial.Currency)} · {settlement}";
+    }
+
+    private static string? AdvanceCurrencyText(decimal? amount, decimal spent, decimal? balance, string currency)
+    {
+        if (amount is not decimal value) return null;
+        var remaining = balance ?? value - spent;
+        var settlement = remaining > 0
+            ? $"vraćate {FormatMoney(remaining, currency)}"
+            : remaining < 0 ? $"firma vam duguje {FormatMoney(-remaining, currency)}" : "izmireno";
+        return $"Akontacija {FormatMoney(value, currency)} · opravdano {FormatMoney(spent, currency)} · {settlement}";
     }
 
     public string EuStaySummary => portal?.EuStay?.StatusText ?? "EU 90/180 pregled nije dostupan.";
@@ -312,7 +337,7 @@ public sealed class DashboardViewModel : ViewModelBase
             ? $"Sačuvano {at.ToLocalTime():dd.MM. HH:mm} · bez veze"
             : $"Osveženo {at.ToLocalTime():HH:mm}";
 
-    private DriverPortalStop? NextStop => portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId);
+    public DriverPortalStop? NextStop => portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId);
 
     public bool HasNextStop => HasTrip && NextStop is not null;
 
@@ -497,6 +522,8 @@ public sealed class DashboardViewModel : ViewModelBase
 
     private async Task LoadPortalAsync(CancellationToken cancellationToken)
     {
+        // Proofs of delivery kept without signal go as soon as the server answers again.
+        _ = proofs.FlushAsync();
         try
         {
             var loaded = await apiClient.GetDriverPortalAsync(cancellationToken).ConfigureAwait(false);
@@ -553,8 +580,61 @@ public sealed class DashboardViewModel : ViewModelBase
         : sessionService.IsDispatch ? "Dispečer"
         : "Vozač";
 
+    private bool homeVisible = true;
+    private int mailUnread;
+
+    /// <summary>Unread mail for the "Mail" tile (accounts connected on the web).</summary>
+    public async Task RefreshMailAsync()
+    {
+        if (!sessionService.IsSignedIn || !sessionService.Can("mail.use"))
+        {
+            return;
+        }
+
+        try
+        {
+            var count = await apiClient.GetMailUnreadAsync(CancellationToken.None).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                if (count == mailUnread) return;
+                mailUnread = count;
+                BuildHomeActions();
+            });
+        }
+        catch (Exception)
+        {
+            // No signal: the tile keeps the last count.
+        }
+    }
+
+    private HomeAction MailAction() => new("mail", Localization.Loc.T("Mail"),
+        mailUnread > 0 ? $"{mailUnread} {Localization.Loc.T("nepročitano")}" : Localization.Loc.T("Pošta firme"), "ic_mail.svg", mailUnread > 0);
+    private bool homeActionsPending;
+
+    /// <summary>
+    /// The home page tells when it is on screen. Off screen (another page, app in the background)
+    /// Android may already have released the tiles' views; rebuilding them then crashed the app
+    /// (ObjectDisposedException in BorderHandler, once a minute from the driving-time update).
+    /// </summary>
+    public void SetHomeVisible(bool visible)
+    {
+        homeVisible = visible;
+        if (visible && homeActionsPending)
+        {
+            BuildHomeActions();
+        }
+    }
+
     private void BuildHomeActions()
     {
+        // The first fill always runs (an empty grid has no views to release).
+        if (HomeActions.Count > 0 && (!homeVisible || !AppLifecycle.InForeground))
+        {
+            homeActionsPending = true;
+            return;
+        }
+
+        homeActionsPending = false;
         var actions = new List<HomeAction>();
         var ees = portal?.EuStay;
         var eesDetail = ees is null ? "90/180 dana" : $"{ees.DaysUsed}/90 dana";
@@ -562,58 +642,62 @@ public sealed class DashboardViewModel : ViewModelBase
 
         if (!sessionService.IsSignedIn)
         {
-            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg", true));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("login", "Prijava", "Tura i dispečer", "ic_tab_profile.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg", true));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("bans", Localization.Loc.T("Zabrane"), TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("login", Localization.Loc.T("Prijava"), Localization.Loc.T("Tura i dispečer"), "ic_tab_profile.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
         else if (sessionService.IsDispatch && !sessionService.IsDriver)
         {
-            actions.Add(new("trip", "Ture firme", "Sve ture", "ic_tab_trip.svg", true));
+            actions.Add(new("trip", Localization.Loc.T("Ture firme"), Localization.Loc.T("Sve ture"), "ic_tab_trip.svg", true));
             if (sessionService.CanCreateTrips)
             {
-                actions.Add(new("new-trip", "Nova tura", "Dodeli vozaču", "ic_tab_trip.svg"));
+                actions.Add(new("new-trip", Localization.Loc.T("Nova tura"), Localization.Loc.T("Dodeli vozaču"), "ic_tab_trip.svg"));
             }
 
-            actions.Add(new("fleet-map", "Flota uživo", "Vozila na mapi", "ic_map.svg"));
-            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
-            actions.Add(new("ees", "EES vozača", "90/180 po vozaču", "ic_truck.svg"));
+            actions.Add(new("fleet-map", Localization.Loc.T("Flota uživo"), Localization.Loc.T("Vozila na mapi"), "ic_map.svg"));
+            actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            if (sessionService.Can("mail.use")) actions.Add(MailAction());
+            actions.Add(new("ees", Localization.Loc.T("EES vozača"), Localization.Loc.T("90/180 po vozaču"), "ic_truck.svg"));
             if (sessionService.CanManageFleet)
             {
-                actions.Add(new("manage:fleet", "Flota", "Vozila", "ic_truck.svg"));
-                actions.Add(new("manage:drivers", "Vozači", "Profili", "ic_tab_profile.svg"));
+                actions.Add(new("manage:fleet", Localization.Loc.T("Flota"), Localization.Loc.T("Vozila"), "ic_truck.svg"));
+                actions.Add(new("manage:drivers", Localization.Loc.T("Vozači"), Localization.Loc.T("Profili"), "ic_tab_profile.svg"));
             }
 
             if (sessionService.CanManageFinance)
             {
-                actions.Add(new("manage:finance", "Finansije", "Troškovi", "ic_receipt.svg"));
+                actions.Add(new("manage:finance", Localization.Loc.T("Finansije"), Localization.Loc.T("Troškovi"), "ic_receipt.svg"));
             }
 
             if (sessionService.CanManageUsers)
             {
-                actions.Add(new("manage:users", "Korisnici", "Uloge i prava", "ic_tab_profile.svg"));
+                actions.Add(new("manage:users", Localization.Loc.T("Korisnici"), Localization.Loc.T("Uloge i prava"), "ic_tab_profile.svg"));
             }
 
-            actions.Add(new("navigation", "Navigacija", "Ruta za kamion", "ic_tab_navigation.svg"));
-            actions.Add(new("bans", "Zabrane", TruckBansBadge, "ic_ban.svg"));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg"));
+            actions.Add(new("bans", Localization.Loc.T("Zabrane"), TruckBansBadge, "ic_ban.svg"));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
         else
         {
-            actions.Add(new("navigation", "Navigacija", HasNextStop ? "Do sledeće stanice" : "Ruta za kamion", "ic_tab_navigation.svg", true));
-            actions.Add(new("trip", "Moja tura", HasTrip ? TripStatusText : "Nema ture", "ic_tab_trip.svg"));
-            actions.Add(new("driving", "Vožnja", drivingTime.Summary, "ic_tab_navigation.svg"));
-            actions.Add(new("ees", "EES 90/180", eesDetail, "ic_truck.svg", eesAlert));
-            actions.Add(new("expenses", "Troškovi", "Slikaj račun", "ic_receipt.svg"));
-            actions.Add(new("messages", "Poruke", "Svi korisnici", "ic_tab_messages.svg"));
-            actions.Add(new("history", "Istorija", "Ture i zarada", "ic_tab_trip.svg"));
-            actions.Add(new("maps", "Mape", "Offline, bez signala", "ic_map.svg"));
-            actions.Add(new("call", "Pozovi", "Dispečera", "ic_phone.svg"));
-            actions.Add(new("settings", "Podešavanja", "Server, glas", "ic_settings.svg"));
+            actions.Add(new("navigation", Localization.Loc.T("Navigacija"), HasNextStop ? Localization.Loc.T("Do sledeće stanice") : Localization.Loc.T("Ruta za kamion"), "ic_tab_navigation.svg", true));
+            actions.Add(new("trip", Localization.Loc.T("Moja tura"), HasTrip ? TripStatusText : Localization.Loc.T("Nema ture"), "ic_tab_trip.svg"));
+            actions.Add(new("driving", Localization.Loc.T("Vožnja"), drivingTime.Summary, "ic_tab_navigation.svg"));
+            actions.Add(new("ees", Localization.Loc.T("EES 90/180"), eesDetail, "ic_truck.svg", eesAlert));
+            actions.Add(new("expenses", Localization.Loc.T("Troškovi"), Localization.Loc.T("Slikaj račun"), "ic_receipt.svg"));
+            actions.Add(new("vehicle-check", Localization.Loc.T("Provera vozila"), Localization.Loc.T("Pre polaska"), "ic_truck.svg"));
+            actions.Add(new("messages", Localization.Loc.T("Poruke"), Localization.Loc.T("Svi korisnici"), "ic_tab_messages.svg"));
+            if (sessionService.Can("mail.use")) actions.Add(MailAction());
+            actions.Add(new("history", Localization.Loc.T("Istorija"), Localization.Loc.T("Ture i zarada"), "ic_tab_trip.svg"));
+            actions.Add(new("maps", Localization.Loc.T("Mape"), Localization.Loc.T("Offline, bez signala"), "ic_map.svg"));
+            actions.Add(new("call", Localization.Loc.T("Pozovi"), Localization.Loc.T("Dispečera"), "ic_phone.svg"));
+            actions.Add(new("settings", Localization.Loc.T("Podešavanja"), Localization.Loc.T("Server, glas"), "ic_settings.svg"));
         }
 
+        // Clear and refill: replacing one item inside the FlexLayout (build 37) left the grid empty.
         if (!actions.SequenceEqual(HomeActions))
         {
             ReplaceItems(HomeActions, actions);
@@ -698,7 +782,7 @@ public sealed class DashboardViewModel : ViewModelBase
                      nameof(HasTrip), nameof(ShowNoTrip), nameof(ShowNotDriver), nameof(TripTitle), nameof(TripRoute),
                      nameof(TripStatusText), nameof(IsTripActive), nameof(IsTripPaused), nameof(IsTripPlanned),
                      nameof(CanPause), nameof(PauseButtonText), nameof(TripProgress), nameof(TripProgressText),
-                     nameof(TripDetailText), nameof(TripNotesText), nameof(TripFinancialSummary), nameof(TripEarningsSummary), nameof(EuStaySummary), nameof(EuStayDetailText), nameof(CostLedgerSummary), nameof(HasDriverTrips), nameof(VehicleRepairsSummary), nameof(PortalUpdatedText), nameof(HasNextStop), nameof(NextStopTitle),
+                     nameof(TripDetailText), nameof(TripRmpdText), nameof(TripNotesText), nameof(TripFinancialSummary), nameof(TripEarningsSummary), nameof(EuStaySummary), nameof(EuStayDetailText), nameof(CostLedgerSummary), nameof(HasDriverTrips), nameof(VehicleRepairsSummary), nameof(PortalUpdatedText), nameof(HasNextStop), nameof(NextStopTitle),
                      nameof(NextStopDetail), nameof(NextStopActionText), nameof(CanNavigateToNextStop),
                      nameof(HasPendingRoute), nameof(PendingRouteText), nameof(HasDispatchPhone), nameof(GpsStatusText),
                      nameof(TruckProfileText), nameof(TruckProfileBadge),

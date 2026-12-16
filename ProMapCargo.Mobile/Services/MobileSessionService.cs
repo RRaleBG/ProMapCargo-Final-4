@@ -96,7 +96,7 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
         return IsSignedIn;
     }
 
-    public async Task<LoginResponse> LoginAsync(string email, string password, CancellationToken cancellationToken)
+    public async Task<LoginResponse> LoginAsync(string email, string password, CancellationToken cancellationToken, string? code = null)
     {
         if (string.IsNullOrWhiteSpace(email))
         {
@@ -108,7 +108,7 @@ public sealed class MobileSessionService(TokenStore tokenStore, AuthApiClient au
             throw new ArgumentException("Unesite lozinku.", nameof(password));
         }
 
-        var response = await authApiClient.LoginAsync(new LoginRequest(email.Trim(), password), cancellationToken).ConfigureAwait(false);
+        var response = await authApiClient.LoginAsync(new LoginRequest(email.Trim(), password, string.IsNullOrWhiteSpace(code) ? null : code.Trim()), cancellationToken).ConfigureAwait(false);
         await SetSessionAsync(response, cancellationToken).ConfigureAwait(false);
         LastStatus = $"Prijavljeni: {response.User.DisplayName}";
         SessionChanged?.Invoke(this, EventArgs.Empty);

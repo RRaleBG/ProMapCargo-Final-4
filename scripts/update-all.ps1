@@ -20,7 +20,9 @@ param(
     [switch]$Vacuum,
     [int]$MaxAgeDays = 1,
     [string]$ProtomapsBuild,
-    [string]$ApiUrl = "http://localhost:8080"
+    [string]$ApiUrl = "http://localhost:8080",
+    # Do not send the new data to the VPS afterwards (scripts/vps-sync-data.ps1).
+    [switch]$NoVps
 )
 
 $ErrorActionPreference = "Stop"
@@ -267,6 +269,15 @@ finally {
     if (Test-Path $staging) { Remove-Item -Recurse -Force $staging }
     Remove-Item $lock -ErrorAction SilentlyContinue
     Stop-Transcript | Out-Null
+}
+
+# ---- 7. The same data on the VPS (only what changed; nothing when this run failed before publishing) ----
+$vpsConfig = Join-Path $env:USERPROFILE ".promap\vps.json"
+if (-not $NoVps -and (Test-Path $vpsConfig) -and $published.Count -gt 0) {
+    Start-Transcript -Path "logs/update-all-$stamp-vps.log" | Out-Null
+    try { & "$repo/scripts/vps-sync-data.ps1" }
+    catch { $failures.Add("vps: $($_.Exception.Message)"); Write-Host "  FAILED: vps: $($_.Exception.Message)" -ForegroundColor Red }
+    finally { Stop-Transcript | Out-Null }
 }
 
 exit $(if ($failures.Count -gt 0) { 1 } else { 0 })

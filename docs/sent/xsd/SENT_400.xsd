@@ -1,0 +1,84 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ns1="http://www.mf.gov.pl/SENT/2017/12/08/SENT_400.xsd" xmlns:tp="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd" attributeFormDefault="unqualified" elementFormDefault="qualified" targetNamespace="http://www.mf.gov.pl/SENT/2017/12/08/SENT_400.xsd">
+  <xs:import namespace="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd" schemaLocation="Stypes.xsd"/>
+  <xs:annotation>
+    <xs:appinfo>
+      SENT
+    </xs:appinfo>
+    <xs:documentation source="doc" xml:lang="pl">
+      SENT400 - WERYFIKACJA KLUCZY I POBRANIE ZGŁOSZENIA PRZEWOZU TOWARU
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="pl">
+      Podstawa prawna: Ustawa z dnia 9 marca 2017r. o systemie monitorowania drogowego i kolejowego przewozu towarów (Dz. U. poz. 708, z późn. zm.)
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="en">
+      SENT400 - VERIFICATION OF KEYS AND DOWNLOADING THE NOTIFICATION OF THE CARRIAGE OF GOODS
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="en">
+      Legal basis: Act of 9 March 2017 on the road and rail transport monitoring system (Journal of Laws, item 708, with subsequest amendments)
+    </xs:documentation>
+  </xs:annotation>
+  <xs:element name="SENT_400">
+    <xs:annotation>
+      <xs:documentation source="doc" xml:lang="pl">
+        Element główny komunikatu
+      </xs:documentation>
+      <xs:documentation source="doc" xml:lang="en">
+        Main element of the message
+      </xs:documentation>
+    </xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="SentNumber" type="tp:SentNumber" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Numer referencyjny zgłoszenia
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Carriage notification number
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="KeyNumber" type="tp:GenericKey" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Klucz autoryzacyjny przypisany do zgłoszenia przewozu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Authorisation key assigned to the notification of the carriage
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="DocumentId" type="tp:DocumentSelfNumber" minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Numer własny dokumentu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Own document number
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="ResponseAddress" type="tp:ResponseAddress"  minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Kanały komunikacji zwrotnej
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Feedback communication channel
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="Statements" type="tp:Statements" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Oświadczenie o posiadaniu upoważnienia do działania w imieniu podmiotu zobowiązanego do wypełnienia i przesłania zgłoszenia
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Declaration on holding the authorisation to act on behalf of the entity obliged to fill in and send the notification
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

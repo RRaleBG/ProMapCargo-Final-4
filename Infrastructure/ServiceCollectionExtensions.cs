@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using ProMapCargo.Api.Routing;
@@ -20,14 +21,39 @@ public static class ServiceCollectionExtensions
             options.Filters.Add<ServiceExceptionFilter>();
             options.Filters.Add<ApiAntiforgeryFilter>();
         });
-        services.AddAntiforgery(options => options.HeaderName = ApiAntiforgeryFilter.HeaderName);
-        services.AddRazorPages(options => options.Conventions.AddPageRoute("/Account/Register", "/register"));
+        services.AddAntiforgery(options =>
+        {
+            options.HeaderName = ApiAntiforgeryFilter.HeaderName;
+            // Secure over HTTPS (live, behind nginx with X-Forwarded-Proto), still usable on HTTP in dev.
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+        // A year of HSTS (the default is 30 days); applies only outside Development.
+        services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
+        services.AddRazorPages(options =>
+        {
+            options.Conventions.AddPageRoute("/Account/Register", "/register");
+            options.Conventions.AddPageRoute("/Customers/Index", "/clients");
+            options.Conventions.AddPageRoute("/Customers/Edit", "/clients/edit");
+            options.Conventions.AddPageRoute("/Customers/Details", "/clients/details/{id:guid}");
+        });
         // Pages by role (RolePageFilter): a driver typing a fleet address goes to his portal.
         services.Configure<MvcOptions>(options => options.Filters.Add<RolePageFilter>());
+        // Serbian validation messages for every page and controller.
+        services.Configure<MvcOptions>(ProMapCargo.Api.Infrastructure.Web.ValidationMessages.Configure);
+        services.Configure<ProMapCargo.Api.Services.Mail.MailOptions>(configuration.GetSection("Mail"));
         services.AddProblemDetails();
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
         services.AddSignalR();
+
+        // Data Protection (sign-in cookies, iTrack tokens) derives its keys per application name,
+        // which ASP.NET takes from the app folder by default: the same key ring in another folder
+        // (the VPS publish folder vs /app/ in Docker) cannot read what the other one protected.
+        // DataProtection:ApplicationName pins it; the payloads made so far use "/app/".
+        if (configuration["DataProtection:ApplicationName"] is { Length: > 0 } applicationName)
+        {
+            services.AddDataProtection().SetApplicationName(applicationName);
+        }
 
         // X-Forwarded-* only from a reverse proxy on the local/Docker network (or the ones in
         // ForwardedHeaders:KnownProxies); anyone else could fake the client IP the rate limits use.
@@ -85,6 +111,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVehicleService, VehicleService>();
         services.AddScoped<IDriverService, DriverService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ProMapCargo.Api.Services.Transport.StopOrderService>();
+        services.AddScoped<ProMapCargo.Api.Services.Customers.CustomerService>();
+        services.AddScoped<ProMapCargo.Api.Services.Invoicing.InvoiceService>();
+        services.AddScoped<TripCalculationService>();
+        services.AddScoped<OrderTrackingService>();
+        services.AddScoped<ProMapCargo.Api.Services.DriverApp.VehicleCheckService>();
         services.AddScoped<ITripService, TripService>();
         services.AddScoped<IFleetDashboardService, FleetDashboardService>();
         // Read side of the web pages: used by the API controllers and by the Razor pages,
@@ -93,6 +125,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<FinanceQueries>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<ModerationQueries>();
+        services.AddScoped<DriverReportQueries>();
         services.AddScoped<ComplianceQueries>();
         services.AddScoped<IComplianceService, ComplianceService>();
         services.AddScoped<ReportQueries>();
@@ -127,6 +160,9 @@ public static class ServiceCollectionExtensions
 
         // Fixed phone errors (older build, not seen in the new one) and errors older than 30 days go by themselves.
         services.AddHostedService<MobileErrorCleanupService>();
+        services.AddHostedService<DataRetentionService>();
+        services.AddHostedService<MaintenanceReminderService>();
+        services.AddHostedService<GeofenceService>();
 
         return services;
     }
@@ -140,10 +176,42 @@ public static class ServiceCollectionExtensions
         // Truck driving bans: daily read of the truckban.eu calendar, used only after review (/truck-bans).
         services.AddSingleton<TruckBanRepository>();
         services.AddSingleton<TruckBanSchedule>();
+        services.AddSingleton<RouteBanCheck>();
         services.AddSingleton<CountryLocator>();
         services.AddSingleton<TruckBanSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<TruckBanSyncService>());
         // Live vehicle positions from the company's iTrack share link (off without a token).
+        services.AddSingleton<TelematicsTokenProtector>();
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailPasswordProtector>();
+        services.AddHttpClient<ProMapCargo.Api.Services.Mail.MailcowClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailboxProvisioner>();
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.IMailConnector, ProMapCargo.Api.Services.Mail.MailKitConnector>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailAccountService>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailSyncer>();
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSyncService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.MailSyncService>());
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.IMailSyncTrigger>(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.MailSyncService>());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ProMapCargo.Api.Services.Mail.MailSendLimiter>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailReadService>();
+        services.AddScoped<ProMapCargo.Api.Services.Mail.MailSendService>();
+        // Polish SENT: carrier supplements sent to PUESC from the order's trip (/sent).
+        services.AddSingleton<ProMapCargo.Api.Services.Sent.SentSecretProtector>();
+        // Public API and webhooks for customers' systems (/settings/integrations).
+        services.AddScoped<ProMapCargo.Api.Services.Integrations.PublicApiService>();
+        services.AddHttpClient(ProMapCargo.Api.Services.Integrations.WebhookService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("ProMapCargo-Webhooks/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(ProMapCargo.Api.Services.Integrations.WebhookService.Handler);
+        services.AddSingleton<ProMapCargo.Api.Services.Integrations.WebhookService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Integrations.WebhookService>());
+        services.AddHttpClient<ProMapCargo.Api.Services.Sent.PuescClient>(client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddSingleton<ProMapCargo.Api.Services.Sent.SentAutomationService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Sent.SentAutomationService>());
+        // RMPD: the carrier's own notification of a carriage through Poland (/sent).
+        services.AddSingleton<ProMapCargo.Api.Services.Rmpd.RmpdAutomationService>();
+        services.AddHostedService(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Rmpd.RmpdAutomationService>());
         services.AddSingleton<ITrackSyncService>();
         services.AddHostedService(sp => sp.GetRequiredService<ITrackSyncService>());
         services.AddHttpClient(ITrackSyncService.HttpClientName, client =>

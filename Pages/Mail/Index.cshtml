@@ -1,0 +1,108 @@
+@page "/mail"
+@model ProMapCargo.Api.Pages.Mail.IndexModel
+@{
+    ViewData["Title"] = "Mail";
+    ViewData["Section"] = "Kontrola · Mail";
+}
+
+<div class="pm-page pm-page--mail" data-module="mail">
+    <header class="pm-header pm-page-header pm-mailbox-heading">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Primljena i poslata pošta sa vaših mail naloga.</p>
+        </div>
+    </header>
+
+    @if (Model.Accounts.Count == 0)
+    {
+        <section class="pm-empty pm-card pm-mailbox-empty">
+            <i data-lucide="mail-plus" aria-hidden="true"></i>
+            <h2>Povežite mail nalog</h2>
+            <p>U Moj nalog povežite ProMap mail, Gmail, Yahoo, Outlook.com ili bilo koji IMAP nalog. Mail se zatim čita i šalje ovde.</p>
+            <a class="pm-btn pm-btn-primary" href="/Account/Manage#mail"><i data-lucide="settings" aria-hidden="true"></i> Moj nalog · Mail nalozi</a>
+        </section>
+    }
+    else
+    {
+        <div class="pm-mailbox" data-mailbox>
+            <aside class="pm-card pm-mailbox-nav" aria-label="Folderi">
+                <button type="button" class="pm-btn pm-btn-primary pm-mailbox-compose" data-mail-compose>
+                    <i data-lucide="square-pen" aria-hidden="true"></i> Novi mail
+                </button>
+                <nav class="pm-mailbox-folders" data-mail-folders></nav>
+            </aside>
+
+            <section class="pm-card pm-mailbox-list" aria-label="Mailovi">
+                <header class="pm-mailbox-list-head">
+                    <div class="pm-search-wrap pm-mailbox-search">
+                        <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
+                        <input class="pm-search-input" type="search" placeholder="Pretraži naslov, pošiljaoca, tekst…" autocomplete="off" aria-label="Pretraga mailova" data-mail-search />
+                    </div>
+                    <button type="button" class="pm-icon-action" title="Samo nepročitani" aria-label="Samo nepročitani" aria-pressed="false" data-mail-unread><i data-lucide="mail-warning" aria-hidden="true"></i></button>
+                    <button type="button" class="pm-icon-action" title="Osveži" aria-label="Osveži" data-mail-refresh><i data-lucide="refresh-cw" aria-hidden="true"></i></button>
+                </header>
+                <p class="pm-mailbox-list-title" data-mail-list-title></p>
+                <div class="pm-mailbox-items" role="list" data-mail-items aria-live="polite"></div>
+                <button type="button" class="pm-btn pm-btn-ghost pm-mailbox-more" data-mail-more hidden>Učitaj još</button>
+            </section>
+
+            <section class="pm-card pm-mailbox-reader" aria-label="Mail" data-mail-reader>
+                <div class="pm-mailbox-reader-empty">
+                    <i data-lucide="mail-open" aria-hidden="true"></i>
+                    <p>Izaberite mail sa liste.</p>
+                </div>
+            </section>
+        </div>
+
+        <datalist id="mailContacts"></datalist>
+
+        <dialog class="pm-dialog pm-mailbox-compose-dialog" id="mailCompose" aria-labelledby="mailComposeTitle">
+            <form class="pm-mailbox-compose-form" data-compose-form>
+                <header class="pm-mailbox-compose-head">
+                    <h2 id="mailComposeTitle" data-compose-title>Novi mail</h2>
+                    <button type="button" class="pm-btn pm-btn-ghost pm-btn-sm" data-compose-close aria-label="Zatvori"><i data-lucide="x" aria-hidden="true"></i></button>
+                </header>
+                <input type="hidden" name="inReplyToId" />
+                <label class="pm-mailbox-row"><span>Od</span>
+                    <select name="accountId" class="pm-select" required>
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <option value="@account.Id" selected="@account.IsDefault" data-template="@(account.UseTemplate ? "true" : "false")" data-signature="@(account.HasSignature ? "true" : "false")">@account.DisplayName &lt;@account.Address&gt;</option>
+                        }
+                    </select>
+                </label>
+                <label class="pm-mailbox-row"><span>Za</span>
+                    <input name="to" class="pm-input" list="mailContacts" autocomplete="off" required placeholder="adresa@primer.rs, druga@primer.rs" />
+                    <button type="button" class="pm-btn pm-btn-ghost pm-btn-sm" data-compose-cc>Cc/Bcc</button>
+                </label>
+                <label class="pm-mailbox-row" data-compose-copy hidden><span>Cc</span><input name="cc" class="pm-input" list="mailContacts" autocomplete="off" /></label>
+                <label class="pm-mailbox-row" data-compose-copy hidden><span>Bcc</span><input name="bcc" class="pm-input" list="mailContacts" autocomplete="off" /></label>
+                <label class="pm-mailbox-row"><span>Naslov</span><input name="subject" class="pm-input" maxlength="900" /></label>
+
+                <div class="pm-mailbox-editor-tools" role="toolbar" aria-label="Oblikovanje">
+                    <button type="button" class="pm-icon-action" data-cmd="bold" title="Podebljano" aria-label="Podebljano"><i data-lucide="bold" aria-hidden="true"></i></button>
+                    <button type="button" class="pm-icon-action" data-cmd="italic" title="Kurziv" aria-label="Kurziv"><i data-lucide="italic" aria-hidden="true"></i></button>
+                    <button type="button" class="pm-icon-action" data-cmd="insertUnorderedList" title="Lista" aria-label="Lista"><i data-lucide="list" aria-hidden="true"></i></button>
+                    <button type="button" class="pm-icon-action" data-cmd="createLink" title="Link" aria-label="Link"><i data-lucide="link" aria-hidden="true"></i></button>
+                </div>
+                <div class="pm-mailbox-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Tekst maila" data-compose-body></div>
+
+                <div class="pm-mailbox-compose-files">
+                    <label class="pm-btn pm-btn-ghost pm-btn-sm pm-mailbox-attach">
+                        <i data-lucide="paperclip" aria-hidden="true"></i> Prilozi
+                        <input type="file" multiple data-compose-files />
+                    </label>
+                    <ul class="pm-mailbox-file-list" data-compose-file-list></ul>
+                </div>
+
+                <footer class="pm-mailbox-compose-foot">
+                    <label class="pm-mailbox-check"><input type="checkbox" name="useTemplate" value="true" /> <span>ProMap šablon</span></label>
+                    <small class="pm-text-muted" data-compose-signature hidden>Potpis se dodaje automatski.</small>
+                    <span class="pm-mailbox-foot-space"></span>
+                    <button type="button" class="pm-btn pm-btn-ghost" data-compose-close>Otkaži</button>
+                    <button type="submit" class="pm-btn pm-btn-primary" data-compose-send><i data-lucide="send" aria-hidden="true"></i> Pošalji</button>
+                </footer>
+            </form>
+        </dialog>
+    }
+</div>

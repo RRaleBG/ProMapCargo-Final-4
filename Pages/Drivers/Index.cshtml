@@ -49,17 +49,17 @@
 
         <section class="pm-toolbar" aria-label="Filteri vozača">
             <div class="pm-search-wrap pm-driver-search">
-                <input id="driverSearch" data-live-search class="pm-search-input pm-driver-input" type="search" autocomplete="off"
+                <input id="driverSearch" data-live-search class="pm-search-input" type="search" autocomplete="off"
                        placeholder="Pretraži ime, telefon, licencu, vozilo..." />
             </div>
-            <select id="driverStatusFilter" data-live-field="status" class="pm-select pm-driver-select" aria-label="Radni status">
+            <select id="driverStatusFilter" data-live-field="status" class="pm-select" aria-label="Radni status">
                 <option value="">Svi radni statusi</option>
                 <option value="Active">Aktivan</option>
                 <option value="Inactive">Neaktivan</option>
                 <option value="OnLeave">Na odmoru</option>
                 <option value="Suspended">Suspendovan</option>
             </select>
-            <select id="driverGpsFilter" data-live-field="gps" class="pm-select pm-driver-select" aria-label="Telefon">
+            <select id="driverGpsFilter" data-live-field="gps" class="pm-select" aria-label="Telefon">
                 <option value="">Telefon: svi</option>
                 <option value="online">Telefon online</option>
                 <option value="stale">Javio se do 15 min</option>
@@ -71,7 +71,7 @@
         <section class="pm-drivers-workspace">
             <div class="pm-drivers-card pm-card">
                 <div class="pm-drivers-table-wrap">
-                    <table class="pm-drivers-table">
+                    <table class="pm-table pm-drivers-table">
                         <thead>
                             <tr>
                                 <th>Vozač</th>
@@ -85,7 +85,7 @@
                         <tbody id="driversTableBody">
                             @if (Model.Board.Rows.Count == 0)
                             {
-                                <tr><td colspan="6"><div class="pm-driver-empty"><div class="pm-driver-empty-title">Nema vozača</div><div class="pm-driver-empty-text"><a href="/drivers/new">Dodajte prvog vozača</a>.</div></div></td></tr>
+                                <tr><td colspan="6"><div class="pm-empty pm-driver-empty"><div class="pm-driver-empty-title">Nema vozača</div><div class="pm-driver-empty-text"><a href="/drivers/new">Dodajte prvog vozača</a>.</div></div></td></tr>
                             }
                             @foreach (var d in Model.Board.Rows)
                             {

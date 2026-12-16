@@ -51,7 +51,7 @@
             if (!response.ok) throw new Error(`Detalji vozila nisu učitani (${response.status}).`);
             panel.innerHTML = await response.text();
             remember();
-            if (window.matchMedia("(max-width: 1100px)").matches) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            if (window.matchMedia("(max-width: 1100px)").matches) panel.scrollIntoView({ block: "start" });
         } catch (error) {
             if (error.name !== "AbortError") toast?.show({ title: "Usklađenost", text: error.message }, "warning");
         } finally {
@@ -169,6 +169,7 @@
             window.location.assign(address());
         } catch (error) {
             message.className = "compliance-save-status compliance-save-status-error";
+            window.ProMapCargo.validation?.showErrors(error?.payload?.errors, form);
             message.textContent = error?.message || "Čuvanje nije uspelo. Pokušajte ponovo.";
             toast?.show({ title: "Čuvanje nije uspelo", text: message.textContent }, "danger");
             button.disabled = false;

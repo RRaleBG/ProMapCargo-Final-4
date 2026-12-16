@@ -24,7 +24,7 @@
         </div>
     </header>
 
-    <form id="orderForm" novalidate>
+    <form id="orderForm" novalidate data-validate="own">
         <section class="pm-card">
 
             <header class="pm-card-header">
@@ -97,8 +97,14 @@
 
                         <div class="pm-field">
                             <label class="pm-label" for="customerName">Firma *</label>
-                            <input id="customerName" class="pm-input"
-                                   maxlength="200" autocomplete="organization" required />
+                            <input id="customerName" class="pm-input" list="customerList"
+                                   maxlength="200" autocomplete="off" required />
+                            <datalist id="customerList">
+                                @foreach (var customer in Model.Customers)
+                                {
+                                    <option value="@customer.Name" data-currency="@customer.Currency"></option>
+                                }
+                            </datalist>
                             <div id="customerName-error" class="pm-error" hidden></div>
                         </div>
 
@@ -149,10 +155,16 @@
                         </div>
 
                         <div class="pm-field">
-                            <label class="pm-label" for="advanceAmount">Akontacija vozaču</label>
-                            <input id="advanceAmount" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
-                            <div id="advanceAmount-error" class="pm-error" hidden></div>
-                            <div class="pm-help">Za putne troškove; vozač je opravdava poslovnim troškovima u aplikaciji.</div>
+                            <label class="pm-label" for="advanceAmountEur">Devizna akontacija (EUR)</label>
+                            <input id="advanceAmountEur" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
+                            <div id="advanceAmountEur-error" class="pm-error" hidden></div>
+                            <div class="pm-help">Evri predviđeni za ovu turu; akontacija se vodi u evrima, nezavisno od valute naloga.</div>
+                        </div>
+                        <div class="pm-field">
+                            <label class="pm-label" for="advanceAmountRsd">Dinarska akontacija (RSD)</label>
+                            <input id="advanceAmountRsd" class="pm-input" type="number" min="0" step="0.01" inputmode="decimal" />
+                            <div id="advanceAmountRsd-error" class="pm-error" hidden></div>
+                            <div class="pm-help">Dinari predviđeni za ovu turu; akontacija se vodi u dinarima, nezavisno od valute naloga.</div>
                         </div>
                     </div>
                 </div>
@@ -248,14 +260,14 @@
                 </div>
 
                 <!-- Route in three parts: the driver's route starts at the loading address. -->
-                <nav class="pm-stop-tabs" role="tablist" aria-label="Delovi rute">
-                    <button type="button" class="pm-stop-tab is-active" role="tab" aria-selected="true" data-stop-tab="loading">
+                <nav class="pm-tabs pm-stop-tabs" role="tablist" aria-label="Delovi rute">
+                    <button type="button" class="pm-tab pm-stop-tab is-active" role="tab" aria-selected="true" data-stop-tab="loading">
                         <i data-lucide="package" aria-hidden="true"></i> Utovar <span class="pm-stop-tab-count" data-stop-count="loading">0</span>
                     </button>
-                    <button type="button" class="pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="middle">
+                    <button type="button" class="pm-tab pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="middle">
                         <i data-lucide="plus" aria-hidden="true"></i> Dodaj tačku <span class="pm-stop-tab-count" data-stop-count="middle">0</span>
                     </button>
-                    <button type="button" class="pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="unloading">
+                    <button type="button" class="pm-tab pm-stop-tab" role="tab" aria-selected="false" data-stop-tab="unloading">
                         <i data-lucide="package-check" aria-hidden="true"></i> Istovar <span class="pm-stop-tab-count" data-stop-count="unloading">0</span>
                     </button>
                 </nav>
@@ -267,6 +279,10 @@
                     <button id="addStop" type="button" class="pm-btn pm-btn-secondary">
                         <i data-lucide="plus" aria-hidden="true"></i>
                         <span id="addStopLabel">Dodaj utovar</span>
+                    </button>
+                    <button id="optimizeStops" type="button" class="pm-btn pm-btn-secondary" title="Najkraći redosled po vremenu vožnje; utovar ostaje pre istovara">
+                        <i data-lucide="shuffle" aria-hidden="true"></i>
+                        <span>Optimizuj redosled</span>
                     </button>
                 </div>
 
@@ -306,7 +322,7 @@
                         </div>
 
                         <div class="pm-field">
-                            <label class="pm-label" for="reviewCustomerName">Kupac</label>
+                            <label class="pm-label" for="reviewCustomerName">Klijent</label>
                             <input id="reviewCustomerName" class="pm-input" readonly />
                         </div>
 
@@ -346,8 +362,12 @@
                         </div>
 
                         <div class="pm-field">
-                            <label class="pm-label" for="reviewAdvance">Akontacija</label>
-                            <input id="reviewAdvance" class="pm-input" readonly />
+                            <label class="pm-label" for="reviewAdvanceEur">Akontacija EUR</label>
+                            <input id="reviewAdvanceEur" class="pm-input" readonly />
+                        </div>
+                        <div class="pm-field">
+                            <label class="pm-label" for="reviewAdvanceRsd">Akontacija RSD</label>
+                            <input id="reviewAdvanceRsd" class="pm-input" readonly />
                         </div>
                     </div>
 

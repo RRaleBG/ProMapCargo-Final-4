@@ -18,13 +18,14 @@ public static class SafeUi
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"{caller} failed: {ex}");
+            var reason = ex is OperationCanceledException ? "Isteklo je vreme čekanja. Pokušajte ponovo." : ex.Message;
             ErrorReporter.Current?.Report(ex, caller);
             try
             {
                 if (Shell.Current is { } shell)
                 {
                     await MainThread.InvokeOnMainThreadAsync(() =>
-                        shell.DisplayAlertAsync("Greška", $"Radnja nije uspela: {ex.Message}", "U redu"));
+                        shell.DisplayAlertAsync("Greška", $"Radnja nije uspela: {reason}", "U redu"));
                 }
             }
             catch (Exception)

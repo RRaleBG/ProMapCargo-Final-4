@@ -18,7 +18,9 @@ public partial class DashboardPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        viewModel.SetHomeVisible(true);
         viewModel.ReloadRecents();
+        SafeUi.Run(() => viewModel.RefreshMailAsync());
 
         if (!viewModel.IsBusy)
         {
@@ -34,6 +36,7 @@ public partial class DashboardPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        viewModel.SetHomeVisible(false);
         if (isLifecycleHooked)
         {
             AppLifecycle.Resumed -= OnAppResumed;
@@ -46,6 +49,7 @@ public partial class DashboardPage : ContentPage
     // Back in the app: the trip may have changed meanwhile (new route, stop, message).
     private void OnAppResumed(object? sender, EventArgs e)
     {
+        viewModel.SetHomeVisible(true); // tiles that changed while in the background
         if (!viewModel.IsBusy)
         {
             SafeUi.Run(() => viewModel.LoadAsync());
@@ -110,7 +114,9 @@ public partial class DashboardPage : ContentPage
             "fleet-map" => AppNavigation.FleetMap,
             "new-trip" => AppNavigation.NewTrip,
             "history" => AppNavigation.History,
+            "mail" => AppNavigation.Mail,
             "expenses" => AppNavigation.Expenses,
+            "vehicle-check" => AppNavigation.VehicleCheck,
             "maps" => AppNavigation.InstallMaps,
             "settings" => AppNavigation.Settings,
             _ => null,
@@ -129,14 +135,41 @@ public partial class DashboardPage : ContentPage
 
     private void OnNextStopActionClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
     {
+        var stop = viewModel.NextStop;
+        var completing = stop?.Status is "Arrived" or "InService";
         if (await DisplayAlertAsync("Stanica", viewModel.NextStopConfirmText, viewModel.NextStopActionText, "Otkaži"))
         {
             await viewModel.NextStopActionAsync();
+
+            // Unloading done: the proof of delivery while the recipient is still there.
+            if (completing && stop is { Type: "Unloading" or "LoadingAndUnloading" } &&
+                await DisplayAlertAsync("Dokaz isporuke", "Slikajte CMR / otpremnicu i uzmite potpis primaoca?", "Dodaj dokaz", "Kasnije"))
+            {
+                var title = string.IsNullOrWhiteSpace(stop.City) ? stop.Name : $"{stop.Name}, {stop.City}";
+                await AppNavigation.GoToAsync($"{AppNavigation.DeliveryProof}?stopId={stop.Id:D}&title={Uri.EscapeDataString(title)}");
+            }
         }
     });
 
     private void OnStartTripClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
     {
+        // Once a day the vehicle is checked before leaving (M2); the driver may skip it.
+        var checks = IPlatformApplication.Current?.Services.GetService<VehicleCheckQueue>();
+        if (checks is { CheckedToday: false })
+        {
+            var choice = await DisplayActionSheetAsync("Pre polaska proverite vozilo", "Otkaži", null, "Proveri vozilo", "Započni bez provere");
+            if (choice == "Proveri vozilo")
+            {
+                await AppNavigation.GoToAsync(AppNavigation.VehicleCheck);
+                return;
+            }
+
+            if (choice != "Započni bez provere")
+            {
+                return;
+            }
+        }
+
         if (await DisplayAlertAsync("Započni turu", $"{viewModel.TripTitle}: {viewModel.TripRoute}", "Započni", "Otkaži"))
         {
             await viewModel.StartTripAsync();

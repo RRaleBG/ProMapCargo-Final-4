@@ -24,7 +24,9 @@ param(
     [string]$MapSource = "wwwroot/maps/europe.pmtiles",
     # Navigation runs at zoom 16-17: z12 tiles overzoomed that far draw generalized rivers
     # (merged, far too wide) and roads shifted off the route line. z14 keeps them in place.
-    [int]$MaxZoom = 14
+    [int]$MaxZoom = 14,
+    # U-turns at junctions are left out of the packages (bigger package, ~1.7x); this keeps them.
+    [switch]$AllowUturns
 )
 
 $ErrorActionPreference = "Stop"
@@ -70,6 +72,7 @@ try {
         $builderArgs = @("Tools/OfflineBundleBuilder/bin/Release/net10.0/ProMapCargo.OfflineBundleBuilder.dll",
             $BundleDir, "--name", $id, "--title", $r.title) + $pbfArgs
         if ($r.slim) { $builderArgs += "--slim" }
+        if (-not $AllowUturns) { $builderArgs += "--no-uturns" }
         if ($Force) { $builderArgs += "--force" }
         dotnet @builderArgs
         if ($LASTEXITCODE -ne 0) { throw "Package build failed for $id." }

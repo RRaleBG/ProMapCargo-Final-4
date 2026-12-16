@@ -30,13 +30,18 @@ public sealed record ChatUnread(
     [property: JsonPropertyName("count")] int Count,
     [property: JsonPropertyName("dispatch")] bool Dispatch);
 
-/// <summary>A photo or document of a private message (server DirectAttachmentDto).</summary>
+/// <summary>A photo, video or document of a private message (server DirectAttachmentDto).</summary>
+/// <param name="Kind">"image", "video", "pdf" or "file"; null from an older server (then from the content type).</param>
 public sealed record DirectAttachment(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("contentType")] string ContentType,
     [property: JsonPropertyName("sizeBytes")] long SizeBytes,
     [property: JsonPropertyName("isImage")] bool IsImage,
-    [property: JsonPropertyName("url")] string Url);
+    [property: JsonPropertyName("url")] string Url,
+    [property: JsonPropertyName("kind")] string? Kind = null)
+{
+    public string KindOrType => Kind is { Length: > 0 } kind ? kind : ProMapCargo.OfflineRouting.MessageContent.Kind(ContentType);
+}
 
 /// <summary>A private message between two accounts (server DirectMessageDto); Text is empty for a file alone.</summary>
 public sealed record DirectMessage(
@@ -52,7 +57,13 @@ public sealed record DirectMessage(
     /// <summary>One line for a notification or the list: the text, else what was sent.</summary>
     public string Preview => !string.IsNullOrWhiteSpace(Text)
         ? Text
-        : Attachment is null ? string.Empty : Attachment.IsImage ? "Fotografija" : $"Fajl: {Attachment.Name}";
+        : Attachment is null ? string.Empty : Attachment.KindOrType switch
+        {
+            "image" => "Fotografija",
+            "video" => "Video",
+            "pdf" => $"PDF: {Attachment.Name}",
+            _ => $"Fajl: {Attachment.Name}",
+        };
 }
 
 /// <summary>The other side read my messages (server DirectMessagesReadDto).</summary>
@@ -93,7 +104,8 @@ public sealed class ChatClient
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private HubConnection? connection;
-    private int retryPending;
+    private readonly object retrySync = new();
+    private CancellationTokenSource? retryCancellation;
     private Guid? driverId;
     // Administrator / dispatcher: the company group (messages of every driver).
     private bool dispatchMode;
@@ -213,23 +225,55 @@ public sealed class ChatClient
         connection = hub;
     }
 
-    // One pending retry at a time: failed starts and Closed events must not each start
-    // their own endless 30-s chain (radio and battery on the road).
+    // One retry per active connection. A replaced/stopped connection cancels its own
+    // timer so it cannot suppress retries for the next signed-in account or driver.
     private void ScheduleRetry(HubConnection forConnection, TimeSpan delay)
     {
-        if (Interlocked.Exchange(ref retryPending, 1) == 1)
+        CancellationTokenSource retry;
+        lock (retrySync)
+        {
+            if (!ReferenceEquals(forConnection, connection) || retryCancellation is not null)
+            {
+                return;
+            }
+
+            retry = new CancellationTokenSource();
+            retryCancellation = retry;
+        }
+
+        _ = RetryAfterDelayAsync(forConnection, delay, retry);
+    }
+
+    private async Task RetryAfterDelayAsync(
+        HubConnection forConnection,
+        TimeSpan delay,
+        CancellationTokenSource retry)
+    {
+        try
+        {
+            await Task.Delay(delay, retry.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
         {
             return;
         }
-
-        _ = Task.Delay(delay).ContinueWith(async _ =>
+        finally
         {
-            Interlocked.Exchange(ref retryPending, 0);
-            if (ReferenceEquals(forConnection, connection))
+            lock (retrySync)
             {
-                await TryConnectAsync().ConfigureAwait(false);
+                if (ReferenceEquals(retryCancellation, retry))
+                {
+                    retryCancellation = null;
+                }
             }
-        }, TaskScheduler.Default);
+
+            retry.Dispose();
+        }
+
+        if (ReferenceEquals(forConnection, connection))
+        {
+            await TryConnectAsync().ConfigureAwait(false);
+        }
     }
 
     public async Task StopAsync()
@@ -413,6 +457,12 @@ public sealed class ChatClient
 
     private async Task StopCoreAsync()
     {
+        lock (retrySync)
+        {
+            retryCancellation?.Cancel();
+            retryCancellation = null;
+        }
+
         if (connection is not null)
         {
             var old = connection;

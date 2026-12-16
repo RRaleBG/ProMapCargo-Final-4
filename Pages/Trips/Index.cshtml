@@ -45,7 +45,7 @@
     </section>
 
     <div class="pm-trip-layout">
-        <aside aria-label="Filteri tura" class="pm-card pm-trip-filters pm-panel">
+        <aside aria-label="Filteri tura" class="pm-card pm-trip-filters">
             <h2 class="pm-trip-filter-title">Status ture</h2>
             <nav class="pm-trip-filter-nav pm-filter-group" aria-label="Filtriraj po statusu">
                 @foreach (var (key, label) in filters)
@@ -57,20 +57,20 @@
             </nav>
         </aside>
 
-        <section aria-label="Lista svih tura" class="pm-card pm-trip-list pm-panel">
-            <header class="pm-trip-list-header pm-toolbar pm-panel-heading">
+        <section aria-label="Lista svih tura" class="pm-card pm-trip-list">
+            <header class="pm-trip-list-header pm-toolbar pm-card-header">
                 <div>
                     <h2 class="pm-trip-list-title">Evidencija tura</h2>
                     <p class="pm-trip-list-subtitle"><span id="tripsResultCount">@Model.Board.Rows.Count tura</span></p>
                 </div>
                 <label class="pm-search-wrap pm-trip-search">
                     <span class="pm-sr-only">Pretraži ture</span>
-                    <input id="tripsSearch" data-live-search class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, kupac, vozač ili vozilo…" />
+                    <input id="tripsSearch" data-live-search class="pm-search-input" type="search" autocomplete="off" placeholder="Tura, nalog, klijent, vozač ili vozilo…" />
                 </label>
             </header>
 
             <div class="pm-trip-table-wrap">
-                <table class="pm-trip-table">
+                <table class="pm-table pm-trip-table">
                     <thead class="pm-trip-table-head">
                         <tr>
                             <th scope="col">Tura / nalog</th>
@@ -133,13 +133,13 @@
     </div>
 
     <section id="tripDetailsModal" class="compliance-modal pm-trip-detail-modal" hidden aria-hidden="true" aria-label="Detalji ture">
-        <div class="compliance-modal-backdrop" data-modal-close></div>
-        <div class="compliance-modal-dialog pm-trip-detail-dialog" role="dialog" aria-modal="true">
+        <div class="pm-dialog-backdrop compliance-modal-backdrop" data-modal-close></div>
+        <div class="pm-dialog compliance-modal-dialog pm-trip-detail-dialog" role="dialog" aria-modal="true">
             <header class="compliance-modal-header pm-trip-detail-header">
                 <div class="modal-kicker">Detalji ture</div>
                 <div class="compliance-modal-actions">
-                    <a id="tripDetailOpenPage" class="compliance-btn compliance-btn-secondary" href="/trips">Otvori kao stranu</a>
-                    <button type="button" class="compliance-btn compliance-btn-secondary" data-modal-close>Zatvori</button>
+                    <a id="tripDetailOpenPage" class="pm-btn" href="/trips">Otvori kao stranu</a>
+                    <button type="button" class="pm-btn" data-modal-close>Zatvori</button>
                 </div>
             </header>
             <div id="tripDetailsBody" class="pm-trip-detail-body" aria-live="polite"></div>

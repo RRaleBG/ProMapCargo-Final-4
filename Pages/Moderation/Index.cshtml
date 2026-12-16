@@ -1,35 +1,39 @@
 @page "/moderation"
 @model ProMapCargo.Api.Pages.Moderation.IndexModel
+
 @using ProMapCargo.Api.Infrastructure.Web
-@using ProMapCargo.Api.Pages.Moderation
+
 
 @{
-    ViewData["Title"] = "Moderacija";
-    ViewData["Section"] = "Kontrola · Moderacija";
+    ViewData["Title"] = "Zahtevi za proveru";
+    ViewData["Section"] = "Kontrola · Zahtevi za proveru";
     var kpi = Model.Board.Kpi;
 }
 
-<div class="pm-page pm-page--moderation" data-module="moderation" data-selected="@Model.Selected?.Id"
+<div class="pm-page pm-page--moderation" data-module="moderation" data-selected="@Model.SelectedId"
      data-live-list data-live-rows=".moderation-request[data-id]" data-live-active-class="active"
-     data-live-count="#queueCount" data-live-count-text="{shown} zahteva">
+     data-live-count="#queueCount" data-live-count-text="Prikazano: {shown}">
 
     <!-- HEADER -->
     <header class="moderation-header pm-page-header pm-header">
-        <div class="moderation-heading pm-page-heading"><partial name="_PageHeading" /></div>
+        <div class="moderation-heading pm-page-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">Pregled predloga i prijava vezanih za rute, bezbednost, dispečing ili ETA, i troškova vozača koji čekaju odobrenje. Odluka se evidentira u istoriji; odobrenje samo po sebi ne menja rutu ni routing graf.</p>
+        </div>
 
         <div class="moderation-header-actions pm-page-actions">
-            <a class="moderation-btn pm-btn pm-btn-secondary" id="refreshModeration" href="/moderation@(Model.Selected is null ? "" : $"?request={Model.Selected.Id}")">
+            <a class="pm-btn pm-btn-secondary" id="refreshModeration" href="/moderation@(Model.Selected is not null ? $"?request={Model.Selected.Id}" : Model.SelectedCost is not null ? $"?cost={Model.SelectedCost.Id}" : "")">
                 <span>↻</span>
                 Osveži
             </a>
 
-            <a class="moderation-btn pm-btn" href="/audit">
+            <a class="pm-btn" href="/audit">
                 Otvori Audit
             </a>
         </div>
     </header>
 
-    
+   
     <!-- CRITICAL BANNER -->
     <section class="moderation-critical-banner pm-card">
         <div class="moderation-banner-icon">
@@ -38,12 +42,11 @@
  
         <div class="moderation-banner-copy">
             <strong id="moderationBannerTitle">
-                @(kpi.Pending == 0 ? "Nema zahteva na čekanju" : $"{kpi.Pending} zahteva čekaju odluku")
+                @Model.PendingTitle
             </strong>
 
             <span>
-                Promene koje utiču na rutu, ograničenja ili ETA
-                ne treba primeniti bez evidentirane odluke.
+                Ovde se pregledaju predlozi i troškovi vozača: odobravaju, odbijaju ili vraćaju na dopunu. Odluka se beleži, a predlog se ne primenjuje automatski na rutu ili mapu.
             </span>
         </div>
 
@@ -53,16 +56,15 @@
 
     </section>
 
-
     <!-- KPI -->
-    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Moderation pregled">
+    <section class="moderation-kpi-grid pm-kpi-grid" aria-label="Pregled zahteva za proveru">
         <article class="compliance-kpi compliance-kpi-warning pm-kpi">
             <div class="compliance-kpi-top">
                 <span class="compliance-kpi-label">Čeka odluku</span>
                 <i data-lucide="clock-3" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="kpiPending">@kpi.Pending</strong>
-            <span class="compliance-kpi-meta">aktivna moderation queue</span>
+            <strong class="compliance-kpi-value" id="kpiPending">@Model.PendingCount</strong>
+            <span class="compliance-kpi-meta">zahtevi i troškovi</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-danger pm-kpi">
@@ -70,8 +72,8 @@
                 <span class="compliance-kpi-label">Visok rizik</span>
                 <i data-lucide="triangle-alert" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="kpiHighRisk">@kpi.HighRisk</strong>
-            <span class="compliance-kpi-meta">zahteva zahtevaju pažnju</span>
+            <strong class="compliance-kpi-value" id="kpiHighRisk">@Model.HighRiskCount</strong>
+            <span class="compliance-kpi-meta">na čekanju, traži pažnju</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-good pm-kpi">
@@ -80,7 +82,7 @@
                 <i data-lucide="circle-check" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value" id="kpiApproved">@kpi.ApprovedMonth</strong>
-            <span class="compliance-kpi-meta">ovog meseca</span>
+            <span class="compliance-kpi-meta">zahteva ovog meseca</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-danger pm-kpi">
@@ -89,7 +91,7 @@
                 <i data-lucide="circle-x" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value" id="kpiRejected">@kpi.RejectedMonth</strong>
-            <span class="compliance-kpi-meta">ovog meseca</span>
+            <span class="compliance-kpi-meta">zahteva ovog meseca</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-info pm-kpi">
@@ -97,8 +99,8 @@
                 <span class="compliance-kpi-label">Danas</span>
                 <i data-lucide="calendar-days" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
-            <strong class="compliance-kpi-value" id="kpiToday">@kpi.Today</strong>
-            <span class="compliance-kpi-meta">novih zahteva</span>
+            <strong class="compliance-kpi-value" id="kpiToday">@Model.TodayCount</strong>
+            <span class="compliance-kpi-meta">primljeno danas</span>
         </article>
 
         <article class="compliance-kpi compliance-kpi-neutral pm-kpi">
@@ -107,7 +109,7 @@
                 <i data-lucide="timer" class="compliance-kpi-icon" aria-hidden="true"></i>
             </div>
             <strong class="compliance-kpi-value" id="kpiAverage">@(IndexModel.Average(kpi.AverageMinutes))</strong>
-            <span class="compliance-kpi-meta">od prijema do odluke</span>
+            <span class="compliance-kpi-meta">od prijema do odluke o zahtevu</span>
         </article>
     </section>
 
@@ -118,43 +120,44 @@
         <div class="pm-search-wrap moderation-search">
             <i data-lucide="search" class="pm-search-icon pm-icon" aria-hidden="true"></i>
 
-            <input id="moderationSearch" data-live-search class="pm-search-input" type="search" placeholder="Pretraži ID, vozilo, turu, operatora..."
+            <input id="moderationSearch" data-live-search class="pm-search-input" type="search" placeholder="Pretraži ID, vozilo, turu, vozača, trošak..."
                     autocomplete="off" />
         </div>
 
         <div class="pm-filter-group moderation-filter-group">
 
             <button class="pm-filter-btn moderation-filter active pm-btn" data-status="all" data-live-chip="status" data-value="" type="button">
-                Svi <b data-count="all">@Model.Board.CountOf("all")</b>
+                Svi <b data-count="all">@Model.CountOf("all")</b>
             </button>
 
             <button class="pm-filter-btn moderation-filter pm-btn" data-status="pending" data-live-chip="status" data-value="pending" type="button">
-                Na čekanju <b data-count="pending">@Model.Board.CountOf("pending")</b>
+                Na čekanju <b data-count="pending">@Model.CountOf("pending")</b>
             </button>
 
             <button class="pm-filter-btn moderation-filter pm-btn" data-status="approved" data-live-chip="status" data-value="approved" type="button">
-                Odobreno <b data-count="approved">@Model.Board.CountOf("approved")</b>
+                Odobreno <b data-count="approved">@Model.CountOf("approved")</b>
             </button>
 
             <button class="pm-filter-btn moderation-filter pm-btn" data-status="rejected" data-live-chip="status" data-value="rejected" type="button">
-                Odbijeno <b data-count="rejected">@Model.Board.CountOf("rejected")</b>
+                Odbijeno <b data-count="rejected">@Model.CountOf("rejected")</b>
             </button>
 
         </div>
 
-        <select id="riskFilter" data-live-field="risk" class="pm-select moderation-select" aria-label="Rizik">
+        <select id="riskFilter" data-live-field="risk" class="pm-select" aria-label="Rizik">
             <option value="">Svi rizici</option>
             <option value="high">Visok rizik</option>
             <option value="medium">Srednji rizik</option>
             <option value="low">Nizak rizik</option>
         </select>
 
-        <select id="domainFilter" data-live-field="domain" class="pm-select moderation-select" aria-label="Domen">
+        <select id="domainFilter" data-live-field="domain" class="pm-select" aria-label="Domen">
             <option value="">Svi domeni</option>
             <option value="routing">Routing</option>
-            <option value="safety">Safety</option>
-            <option value="dispatch">Dispatch</option>
+            <option value="safety">Bezbednost</option>
+            <option value="dispatch">Dispečing</option>
             <option value="eta">ETA</option>
+            <option value="finance">Troškovi vozača</option>
         </select>
 
     </section>
@@ -164,13 +167,13 @@
     <section class="moderation-workspace pm-workspace-split">
 
         <!-- QUEUE -->
-        <div class="moderation-queue-panel pm-card pm-panel">
+        <div class="moderation-queue-panel pm-card">
 
-            <div class="panel-heading pm-panel-heading">
+            <div class="panel-heading pm-card-header">
 
                 <div>
                     <span class="panel-kicker">
-                        REVIEW QUEUE
+                        PREGLED ZAHTEVA
                     </span>
 
                     <h2>
@@ -178,21 +181,19 @@
                     </h2>
                 </div>
 
-                <span class="queue-count" id="queueCount">@Model.Board.Requests.Count zahteva</span>
-
+                <span class="queue-count" id="queueCount">Prikazano: @Model.Items.Count</span>
             </div>
 
-
-            <div class="moderation-queue" id="moderationQueue">
-                @foreach (var item in Model.Board.Requests)
+            <div id="moderationQueue">
+                @foreach (var item in Model.Items)
                 {
                     var (decisionCss, decisionLabel) = IndexModel.Decision(item.Status);
-                    <article class="moderation-request pm-card @(item.Id == Model.Selected?.Id ? "selected" : "")" tabindex="0"
-                             data-id="@item.Id" data-status="@item.Status" data-risk="@item.Risk" data-domain="@item.Domain" data-search="@item.Search">
+                    <article class="moderation-request pm-card @(item.Id == Model.SelectedId ? "selected" : "")" tabindex="0" id="@item.Kind-@item.Id"
+                             data-id="@item.Id" data-kind="@item.Kind" data-status="@item.Status" data-risk="@item.Risk" data-domain="@item.Domain" data-search="@item.Search">
                         <div class="request-top">
                             <div>
                                 <strong>@item.Number</strong>
-                                <span>@DisplayFormat.Ago(item.CreatedAt) · @(item.RequestedByName ?? "—")</span>
+                                <span>@DisplayFormat.Ago(item.At) · @(item.Who ?? "—")</span>
                             </div>
                             @if (item.IsPending)
                             {
@@ -212,12 +213,13 @@
                         </div>
                     </article>
                 }
-                <article class="moderation-request pm-card" data-live-empty @(Model.Board.Requests.Count == 0 ? "" : "hidden")>
-                    <h3>Nema zahteva</h3>
-                    <p>@(Model.Board.Requests.Count == 0 ? "Još nema zahteva za odluku." : "Promenite filter ili pretragu.")</p>
+
+                @* Shown by js/core/live-search.js when nothing matches the filters. *@
+                <article class="moderation-request pm-card" data-live-empty style="@(Model.Items.Count == 0 ? "" : "display:none")">
+                    <h3>Nema stavki</h3>
+                    <p>@(Model.Items.Count == 0 ? "Nema zahteva ni troškova za odluku." : "Ništa ne odgovara filteru ili pretrazi.")</p>
                 </article>
             </div>
-
         </div>
 
 
@@ -241,27 +243,24 @@
             <div>
 
                 <span class="panel-kicker">
-                    APPROVAL POLICY
+                    PRAVILO ODLUČIVANJA
                 </span>
 
                 <h2>
-                    Promene visokog uticaja moraju imati
-                    proverljivu odluku.
+                    Svaka odluka ostavlja proverljiv trag.
                 </h2>
 
                 <p>
-                    Manual routing overrides, restriction exceptions
-                    i high-risk operativne promene zahtevaju identitet
-                    moderatora, timestamp, obrazloženje i audit zapis.
-                    Moderacija ne menja routing graph direktno bez
-                    evidentirane odluke.
+                    Zahtev se odobrava, odbija ili vraća na dopunu; odluka, odgovorno lice i vreme čuvaju se u auditu.
+                    Odbijanje i vraćanje na dopunu zahtevaju obrazloženje, a odobrenje zahteva visokog rizika takođe.
+                    Ovaj ekran ne menja routing graf niti automatski primenjuje predlog.
                 </p>
 
             </div>
 
         </div>
 
-        <a href="/compliance" class="moderation-btn moderation-btn-secondary pm-btn">
+        <a href="/compliance" class="pm-btn">
             Compliance centar →
         </a>
 

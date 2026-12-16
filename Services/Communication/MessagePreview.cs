@@ -1,3 +1,5 @@
+using ProMapCargo.OfflineRouting;
+
 namespace ProMapCargo.Api.Services.Communication;
 
 /// <summary>
@@ -21,6 +23,12 @@ public static class MessagePreview
             return string.Empty;
         }
 
-        return IsImage(attachmentContentType) ? "Fotografija" : $"Fajl: {attachmentName ?? "dokument"}";
+        return MessageContent.Kind(attachmentContentType) switch
+        {
+            "image" => "Fotografija",
+            "video" => "Video",
+            "pdf" => $"PDF: {attachmentName ?? "dokument"}",
+            _ => $"Fajl: {attachmentName ?? "dokument"}",
+        };
     }
 }

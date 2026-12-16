@@ -40,9 +40,9 @@
             <div class="vehicle-new-main">
 
                 <!-- LIČNI PODACI -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">IDENTITET VOZAČA</div>
                             <h2>Lični podaci</h2>
@@ -58,9 +58,9 @@
 
                         <div class="vehicle-field vehicle-field-wide">
                             <label for="userAccount">Nalog vozača (prijava na telefonu)</label>
-                            @if (Model.IsEdit)
+                            @if (Model.IsEdit && Model.IsLinked)
                             {
-                                @* The account link is not changed here (a linked profile keeps the account's name and e-mail). *@
+                                @* A linked account stays (the profile keeps the account's name and e-mail). *@
                                 <input type="hidden" name="Form.UserAccount" value="@Model.Form.UserAccount" />
                                 <select id="userAccount" disabled>
                                     <option>@(Model.IsLinked ? "Povezan sa nalogom" : "Bez naloga")</option>
@@ -69,7 +69,7 @@
                             else
                             {
                                 <select id="userAccount" name="Form.UserAccount">
-                                    <option value="">Bez naloga</option>
+                                    <option value="">@(Model.IsEdit ? "Bez naloga (izaberite da povežete)" : "Bez naloga")</option>
                                     @foreach (var account in Model.Accounts)
                                     {
                                         <option value="@account.Id" selected="@(Model.Form.UserAccount == account.Id.ToString())"
@@ -134,9 +134,9 @@
 
 
                 <!-- DOZVOLE -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">DOZVOLE I SERTIFIKATI</div>
                             <h2>Vozačka dozvola i kartice</h2>
@@ -201,9 +201,9 @@
 
 
                 <!-- OPERATIVNO -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">OPERATIVNO</div>
                             <h2>Status</h2>
@@ -242,7 +242,7 @@
 
 
                 <!-- AKCIJE -->
-                <section class="vehicle-actions-card pm-panel pm-panel-body">
+                <section class="vehicle-actions-card pm-card pm-card-body">
 
                     <div>
                         <strong>Spremno za kreiranje?</strong>
@@ -250,11 +250,11 @@
                     </div>
 
                     <div class="vehicle-actions">
-                        <a href="/drivers" class="vehicle-new-btn vehicle-new-btn-secondary pm-btn pm-btn-secondary">
+                        <a href="/drivers" class="pm-btn pm-btn-secondary">
                             Otkaži
                         </a>
 
-                        <button type="submit" class="vehicle-new-btn vehicle-new-btn-primary pm-btn pm-btn-primary" id="saveDriver">
+                        <button type="submit" class="pm-btn pm-btn-primary" id="saveDriver">
                             <span>✓</span>
                             Kreiraj vozača
                         </button>
@@ -267,7 +267,7 @@
             <!-- DESNI PANEL -->
             <aside class="vehicle-new-sidebar">
 
-                <section class="vehicle-side-card vehicle-preview-card pm-panel pm-panel-body">
+                <section class="vehicle-side-card vehicle-preview-card pm-card pm-card-body">
 
                     <div class="vehicle-side-label">Pregled</div>
 
@@ -306,7 +306,7 @@
                 </section>
 
 
-                <section class="vehicle-side-card pm-panel pm-panel-body">
+                <section class="vehicle-side-card pm-card pm-card-body">
 
                     <div class="vehicle-side-header">
                         <div>
@@ -362,7 +362,6 @@
                 return;
             }
 
-            const required = ["fullName", "phone", "licenseNumber", "licenseExpiry"].map(function (id) { return document.getElementById(id); });
             const saveButtons = [document.getElementById("saveDriver"), document.getElementById("saveDriverTop")];
             const accountSelect = document.getElementById("userAccount");
 
@@ -395,30 +394,6 @@
             }
 
 
-            function validate() {
-                let valid = true;
-
-                required.forEach(function (input) {
-                    const ok = input.value.trim().length > 0;
-                    input.classList.toggle("invalid", !ok);
-                    if (!ok) valid = false;
-                });
-
-                const email = document.getElementById("email");
-                if (email.value.trim() && !email.checkValidity()) {
-                    email.classList.add("invalid");
-                    valid = false;
-                }
-
-                return valid;
-            }
-
-
-            function showMessage(text, isError) {
-                window.ProMapCargo?.toast?.show(text, isError ? "danger" : "success");
-            }
-
-
             // A profile made from an account takes the account's name and e-mail (locked here).
             function applyAccount() {
                 const option = accountSelect.options[accountSelect.selectedIndex];
@@ -439,13 +414,8 @@
 
             if (!accountSelect.disabled) accountSelect.addEventListener("change", applyAccount);
 
-            // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
-            form.addEventListener("submit", function (event) {
-                if (!validate()) {
-                    event.preventDefault();
-                    showMessage("Popunite obavezna polja: ime i prezime, telefon, broj i datum važenja vozačke dozvole.", true);
-                    return;
-                }
+            // Checked by js/core/validation.js first, saved by the page (NewModel.OnPostAsync).
+            form.addEventListener("submit", function () {
                 saveButtons.forEach(function (button) { if (button) button.disabled = true; });
             });
             form.addEventListener("input", updatePreview);

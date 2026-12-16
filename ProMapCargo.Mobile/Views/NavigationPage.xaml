@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.MobileNavigationPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:maps="clr-namespace:ProMapCargo.Mobile.Maps"
     xmlns:models="clr-namespace:ProMapCargo.Mobile.Models"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
-    Title="Navigacija"
+    Title="{loc:T Text='Navigacija'}"
     x:DataType="vm:NavigationViewModel"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <Grid BackgroundColor="{StaticResource SurfaceBase}">
-        <WebView
-            x:Name="NavigationWebView"
+        <maps:NavigationMapView
+            x:Name="NavigationMap"
             BackgroundColor="{StaticResource SurfaceBase}"
             HorizontalOptions="Fill"
             VerticalOptions="Fill" />
@@ -38,11 +40,11 @@
                 <Label
                     HorizontalTextAlignment="Center"
                     Style="{StaticResource PmSectionTitleLabel}"
-                    Text="ProMap Cargo" />
+                    Text="{loc:T Text='ProMap Cargo'}" />
                 <Label
                     HorizontalTextAlignment="Center"
                     Style="{StaticResource PmMutedLabel}"
-                    Text="Pokretanje navigacije…" />
+                    Text="{loc:T Text='Pokretanje navigacije…'}" />
             </VerticalStackLayout>
 
             <!--  Map could not load (server unreachable): explain and offer a way out instead of a screen that ignores every tap  -->
@@ -52,7 +54,7 @@
                 IsVisible="False"
                 VerticalOptions="Center">
                 <VerticalStackLayout Spacing="12">
-                    <Label Style="{StaticResource PmSectionTitleLabel}" Text="Mapa nije učitana" />
+                    <Label Style="{StaticResource PmSectionTitleLabel}" Text="{loc:T Text='Mapa nije učitana'}" />
                     <Label
                         x:Name="LoadErrorText"
                         LineBreakMode="WordWrap"
@@ -60,11 +62,11 @@
                     <Button
                         Clicked="OnRetryMapClicked"
                         Style="{StaticResource PmPrimaryButton}"
-                        Text="Pokušaj ponovo" />
+                        Text="{loc:T Text='Pokušaj ponovo'}" />
                     <Button
                         Clicked="OnOpenServerSettingsClicked"
                         Style="{StaticResource PmSecondaryButton}"
-                        Text="Podešavanja (adresa servera)" />
+                        Text="{loc:T Text='Podešavanja (adresa servera)'}" />
                 </VerticalStackLayout>
             </Border>
         </Grid>
@@ -148,7 +150,7 @@
                         <Label
                             HorizontalTextAlignment="Center"
                             Style="{StaticResource PmCaptionLabel}"
-                            Text="zatim" />
+                            Text="{loc:T Text='zatim'}" />
                         <Border
                             BackgroundColor="{StaticResource SurfaceInset}"
                             HeightRequest="40"
@@ -250,7 +252,7 @@
                             Clicked="OnResetRouteClicked"
                             HorizontalOptions="Center"
                             IsVisible="{Binding HasRoute}"
-                            SemanticProperties.Description="Poništi rutu"
+                            SemanticProperties.Description="{loc:T Text='Poništi rutu'}"
                             Source="nav_reset.svg"
                             Style="{StaticResource PmMapFloatingButton}" />
                         <!--  The truck's maximum speed (vehicle profile) as a speed-limit sign  -->
@@ -316,7 +318,7 @@
                                 <Label
                                     FontSize="10"
                                     HorizontalTextAlignment="Center"
-                                    Text="km/h"
+                                    Text="{loc:T Text='km/h'}"
                                     TextColor="{StaticResource TextSecondary}" />
                             </VerticalStackLayout>
                         </Border>
@@ -333,7 +335,7 @@
                         <ImageButton
                             x:Name="RecenterButton"
                             Clicked="OnRecenterClicked"
-                            SemanticProperties.Description="Centriraj na vozilo"
+                            SemanticProperties.Description="{loc:T Text='Centriraj na vozilo'}"
                             Source="nav_recenter.svg"
                             Style="{StaticResource PmMapRailButton}" />
                         <ImageButton
@@ -351,7 +353,7 @@
                         <ImageButton
                             Clicked="OnAlongRouteClicked"
                             IsVisible="{Binding HasRoute}"
-                            SemanticProperties.Description="Pumpe i parkinzi duž rute"
+                            SemanticProperties.Description="{loc:T Text='Pumpe i parkinzi duž rute'}"
                             Source="nav_along.svg"
                             Style="{StaticResource PmMapRailButton}" />
                         <!--  Test drive along the route without moving (no real GPS needed)  -->
@@ -396,12 +398,21 @@
                     StrokeShape="RoundRectangle 18,18,0,0"
                     StrokeThickness="0"
                     Style="{StaticResource PmMapGlassCard}">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto">
                         <Label
                             FontFamily="OpenSansSemibold"
                             FontSize="22"
                             Text="{Binding RouteSummary}"
                             TextColor="{StaticResource TextPrimary}" />
+                        <!--  A truck ban the route runs into (saved ban calendar)  -->
+                        <Label
+                            Grid.Row="3"
+                            Grid.ColumnSpan="2"
+                            Margin="0,6,0,0"
+                            FontSize="13"
+                            IsVisible="{Binding HasRouteBanWarning}"
+                            Text="{Binding RouteBanWarning}"
+                            TextColor="{StaticResource StatusWarning}" />
                         <Label
                             Grid.Row="1"
                             Style="{StaticResource PmMutedLabel}"
@@ -415,7 +426,7 @@
                             Grid.Column="1"
                             Clicked="OnStartGuidanceClicked"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Kreni"
+                            Text="{loc:T Text='Kreni'}"
                             VerticalOptions="Center" />
                     </Grid>
                 </Border>
@@ -433,7 +444,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto">
                         <Label
                             Style="{StaticResource PmCaptionLabel}"
-                            Text="STIGLI STE NA ODREDIŠTE" />
+                            Text="{loc:T Text='STIGLI STE NA ODREDIŠTE'}" />
                         <Label
                             Grid.Row="1"
                             FontFamily="OpenSansSemibold"
@@ -447,7 +458,7 @@
                             Grid.Column="1"
                             Clicked="OnFinishRouteClicked"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Završi"
+                            Text="{loc:T Text='Završi'}"
                             VerticalOptions="Center" />
                     </Grid>
                 </Border>
@@ -465,7 +476,7 @@
                     <!--  Trip bar: arrival time · time left · distance left  -->
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                         <VerticalStackLayout>
-                            <Label Style="{StaticResource PmRouteDataCaption}" Text="DOLAZAK" />
+                            <Label Style="{StaticResource PmRouteDataCaption}" Text="{loc:T Text='DOLAZAK'}" />
                             <Label
                                 FontFamily="OpenSansSemibold"
                                 FontSize="20"
@@ -476,7 +487,7 @@
                             <Label
                                 HorizontalTextAlignment="Center"
                                 Style="{StaticResource PmRouteDataCaption}"
-                                Text="PREOSTALO" />
+                                Text="{loc:T Text='PREOSTALO'}" />
                             <Label
                                 FontFamily="OpenSansSemibold"
                                 FontSize="20"
@@ -488,7 +499,7 @@
                             <Label
                                 HorizontalTextAlignment="End"
                                 Style="{StaticResource PmRouteDataCaption}"
-                                Text="DO CILJA" />
+                                Text="{loc:T Text='DO CILJA'}" />
                             <Label
                                 FontFamily="OpenSansSemibold"
                                 FontSize="20"
@@ -499,6 +510,56 @@
                     </Grid>
                 </Border>
             </VerticalStackLayout>
+
+            <!--  A tapped place or sign of the map; under the banner, so the speed stays in sight; closes by itself  -->
+            <Border
+                x:Name="PlaceCard"
+                Grid.Row="1"
+                Margin="0,12,0,0"
+                Padding="12"
+                BackgroundColor="{StaticResource SurfaceElevated}"
+                InputTransparent="False"
+                IsVisible="False"
+                Style="{StaticResource PmMapGlassCard}"
+                VerticalOptions="Start"
+                ZIndex="25">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Image
+                        x:Name="PlaceIcon"
+                        HeightRequest="44"
+                        VerticalOptions="Center"
+                        WidthRequest="44" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                        <Label
+                            x:Name="PlaceName"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="17"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="2"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Label
+                            x:Name="PlaceDetail"
+                            FontSize="14"
+                            TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                    <Button
+                        x:Name="PlaceDriveButton"
+                        Grid.Column="2"
+                        Clicked="OnPlaceDriveClicked"
+                        Style="{StaticResource PmPrimaryButton}"
+                        Text="{loc:T Text='Vozi'}"
+                        VerticalOptions="Center" />
+                    <Button
+                        Grid.Column="3"
+                        Padding="0"
+                        Clicked="OnPlaceCloseClicked"
+                        SemanticProperties.Description="{loc:T Text='Zatvori'}"
+                        Style="{StaticResource PmMapMiniButton}"
+                        Text="✕"
+                        VerticalOptions="Center"
+                        WidthRequest="44" />
+                </Grid>
+            </Border>
 
             <!--  Route planning bottom sheet  -->
             <Border
@@ -519,13 +580,13 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label
                             Style="{StaticResource PmSectionTitleLabel}"
-                            Text="Planiranje rute"
+                            Text="{loc:T Text='Planiranje rute'}"
                             VerticalTextAlignment="Center" />
                         <Button
                             Grid.Column="1"
                             Command="{Binding ToggleRouteInputCommand}"
                             Style="{StaticResource PmMapMiniButton}"
-                            Text="Zatvori" />
+                            Text="{loc:T Text='Zatvori'}" />
                     </Grid>
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -535,7 +596,7 @@
                                 ClearButtonVisibility="WhileEditing"
                                 IsSpellCheckEnabled="False"
                                 IsTextPredictionEnabled="False"
-                                Placeholder="Polazak (adresa ili mesto)"
+                                Placeholder="{loc:T Text='Polazak (adresa ili mesto)'}"
                                 ReturnType="Next"
                                 Style="{StaticResource PmEntry}"
                                 Text="{Binding StartQuery}" />
@@ -544,7 +605,7 @@
                             Grid.Column="1"
                             Command="{Binding UseMyLocationCommand}"
                             Style="{StaticResource PmMapMiniButton}"
-                            Text="Moja lokacija" />
+                            Text="{loc:T Text='Moja lokacija'}" />
                     </Grid>
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -554,7 +615,7 @@
                                 ClearButtonVisibility="WhileEditing"
                                 IsSpellCheckEnabled="False"
                                 IsTextPredictionEnabled="False"
-                                Placeholder="Odredište, pumpa, parking, firma…"
+                                Placeholder="{loc:T Text='Odredište, pumpa, parking, firma…'}"
                                 ReturnCommand="{Binding CalculateRouteCommand}"
                                 ReturnType="Go"
                                 Style="{StaticResource PmEntry}"
@@ -624,7 +685,7 @@
                         <Label
                             Grid.Column="1"
                             Style="{StaticResource PmRouteDataLabel}"
-                            Text="Izbegavaj ograničene puteve"
+                            Text="{loc:T Text='Izbegavaj ograničene puteve'}"
                             VerticalTextAlignment="Center" />
                     </Grid>
 
@@ -637,7 +698,7 @@
                     <Button
                         Command="{Binding CalculateRouteCommand}"
                         Style="{StaticResource PmPrimaryButton}"
-                        Text="Izračunaj rutu" />
+                        Text="{loc:T Text='Izračunaj rutu'}" />
                 </VerticalStackLayout>
             </Border>
         </Grid>

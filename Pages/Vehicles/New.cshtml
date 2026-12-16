@@ -41,9 +41,9 @@
            <div class="vehicle-new-main">
 
                 <!-- OSNOVNI PODACI -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">IDENTITET VOZILA</div>
                             <h2>Osnovni podaci</h2>
@@ -96,7 +96,7 @@
                                 <span>*</span>
                             </label>
 
-                            <input id="vin" name="Form.Vin" value="@Model.Form.Vin" type="text" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
+                            <input id="vin" name="Form.Vin" value="@Model.Form.Vin" type="text" minlength="17" maxlength="17" placeholder="WDBxxxxxxxxxxxxxx"
                                    autocomplete="off" required />
 
                             <small>17 karaktera za standardni VIN.</small>
@@ -150,9 +150,9 @@
 
 
                 <!-- REGISTRACIJA -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">REGISTRACIJA</div>
                             <h2>Registracioni podaci</h2>
@@ -206,9 +206,9 @@
 
 
                 <!-- TEHNICKI PODACI -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">TEHNIKA</div>
                             <h2>Tehničke karakteristike</h2>
@@ -368,9 +368,9 @@
 
 
                 <!-- OPERATIVNI PODACI -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">OPERACIJE</div>
                             <h2>Operativni podaci</h2>
@@ -401,12 +401,13 @@
                             <input id="department" name="Form.Department" value="@Model.Form.Department" type="text" placeholder="Transport" />
                         </div>
 
-                        <div class="vehicle-field">
-                            <label for="fuelCard">
-                                Primarna fuel kartica
+                        <div class="vehicle-field vehicle-field-wide">
+                            <label for="paymentCards">
+                                Platne kartice vozila
                             </label>
 
-                            <input id="fuelCard" name="Form.FuelCard" value="@Model.Form.FuelCard" type="text" placeholder="FC-0001" />
+                            <textarea id="paymentCards" name="Form.PaymentCards" rows="3" placeholder="Jedan naziv kartice po redu">@Model.Form.PaymentCards</textarea>
+                            <small>Unesite naziv ili oznaku kartice, bez punog broja kartice. Prvi unos je primarna kartica.</small>
                         </div>
 
                         <div class="vehicle-field vehicle-field-wide">
@@ -424,9 +425,9 @@
 
 
                 <!-- DODELA: vozač i prikolica se vezuju na strani Vozila -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">VOZAČ I PRIKOLICA</div>
                             <h2>Dodela posle čuvanja</h2>
@@ -444,9 +445,9 @@
                 </section>
 
                 <!-- DOKUMENTACIJA -->
-                <section class="vehicle-card pm-panel">
+                <section class="pm-card">
 
-                    <div class="vehicle-card-header pm-panel-heading">
+                    <div class="pm-card-header">
                         <div>
                             <div class="vehicle-card-eyebrow">COMPLIANCE</div>
                             <h2>Dokumentacija</h2>
@@ -495,6 +496,22 @@
                             <input id="tachographCalibration" name="Form.TachographCalibration" value="@Model.Form.TachographCalibration" type="date" />
                         </div>
 
+                        <div class="vehicle-field">
+                            <label for="serviceIntervalKm">
+                                Redovni servis na svakih (km)
+                            </label>
+
+                            <input id="serviceIntervalKm" name="Form.ServiceIntervalKm" value="@Model.Form.ServiceIntervalKm" type="number" min="1000" max="500000" step="1000" placeholder="npr. 60000" />
+                        </div>
+
+                        <div class="vehicle-field">
+                            <label for="serviceIntervalMonths">
+                                Redovni servis na svakih (meseci)
+                            </label>
+
+                            <input id="serviceIntervalMonths" name="Form.ServiceIntervalMonths" value="@Model.Form.ServiceIntervalMonths" type="number" min="1" max="60" placeholder="npr. 12" />
+                        </div>
+
                     </div>
 
                     <div class="vehicle-info-panel">
@@ -516,7 +533,7 @@
 
 
                 <!-- AKCIJE -->
-                <section class="vehicle-actions-card pm-panel pm-panel-body">
+                <section class="vehicle-actions-card pm-card pm-card-body">
 
                     <div>
                         <strong>Spremno za kreiranje?</strong>
@@ -528,11 +545,11 @@
 
                     <div class="vehicle-actions">
 
-                        <a href="/vehicles" class="vehicle-new-btn vehicle-new-btn-secondary pm-btn pm-btn-secondary">
+                        <a href="/vehicles" class="pm-btn pm-btn-secondary">
                             Otkaži
                         </a>
 
-                        <button type="submit" class="vehicle-new-btn vehicle-new-btn-primary pm-btn pm-btn-primary" id="saveVehicle">
+                        <button type="submit" class="pm-btn pm-btn-primary" id="saveVehicle">
                             <span>✓</span>
                             Kreiraj vozilo
                         </button>
@@ -547,7 +564,7 @@
             <!-- DESNI PANEL -->
             <aside class="vehicle-new-sidebar">
 
-                <section class="vehicle-side-card vehicle-preview-card pm-panel pm-panel-body">
+                <section class="vehicle-side-card vehicle-preview-card pm-card pm-card-body">
 
                     <div class="vehicle-side-label">Pregled</div>
 
@@ -591,7 +608,7 @@
                 </section>
 
 
-                <section class="vehicle-side-card pm-panel pm-panel-body">
+                <section class="vehicle-side-card pm-card pm-card-body">
 
                     <div class="vehicle-side-header">
                         <div>
@@ -639,7 +656,7 @@
                 </section>
 
 
-                <section class="vehicle-side-card pm-panel pm-panel-body">
+                <section class="vehicle-side-card pm-card pm-card-body">
 
                     <div class="vehicle-side-label">
                         FLEET FLOW
@@ -812,65 +829,8 @@
         }
 
 
-        function validateField(input) {
-
-            if (!input) {
-                return true;
-            }
-
-            const value = normalize(input.value);
-
-            let valid = true;
-
-            if (input.hasAttribute("required") && !value) {
-                valid = false;
-            }
-
-            if (input === vinInput && value && value.length !== 17) {
-                valid = false;
-            }
-
-            input.classList.toggle("invalid", !valid);
-
-            return valid;
-        }
-
-
-        function validateForm() {
-
-            const fields = [
-                nameInput,
-                registrationInput,
-                vinInput,
-                typeInput,
-                registrationExpiryInput
-            ];
-
-            let valid = true;
-
-            fields.forEach(function (field) {
-
-                if (!validateField(field)) {
-                    valid = false;
-                }
-
-            });
-
-            return valid;
-        }
-
-
-        function showMessage(text, isError) {
-            window.ProMapCargo?.toast?.show(text, isError ? "danger" : "success");
-        }
-
-        // Checked here first (quick answer), saved by the page (NewModel.OnPostAsync).
-        form.addEventListener("submit", function (event) {
-            if (!validateForm()) {
-                event.preventDefault();
-                showMessage("Popunite sva obavezna polja. VIN mora sadržati tačno 17 karaktera.", true);
-                return;
-            }
+        // Checked by js/core/validation.js first, saved by the page (NewModel.OnPostAsync).
+        form.addEventListener("submit", function () {
             [saveButton, saveTopButton].forEach(function (button) { if (button) button.disabled = true; });
         });
 
@@ -927,23 +887,6 @@
 
             updatePreview();
             updateChecklist();
-
-        });
-
-
-        [
-            nameInput,
-            registrationInput,
-            vinInput,
-            typeInput,
-            registrationExpiryInput
-        ].forEach(function (input) {
-
-            input.addEventListener("blur", function () {
-
-                validateField(input);
-
-            });
 
         });
 

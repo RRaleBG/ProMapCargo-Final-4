@@ -31,7 +31,7 @@ dotnet build ProMapCargo.Api.csproj
 dotnet test Tests/ProMapCargo.Tests
 dotnet run --project ProMapCargo.Api.csproj
 dotnet build ProMapCargo.Mobile -f net10.0-android
-pwsh Tools/release/build-release.ps1 -Install    # signed release APK via adb; add -Publish so phones get the update
+pwsh Tools/release/build-release.ps1 -Build <n>   # signed release, goes live on the VPS by default; -NoDeploy -Install = only this PC + adb
 ```
 
 Dev logins (seeded only in Development): `master@master.com`, `admin@admin.com` / `Admin123!`,

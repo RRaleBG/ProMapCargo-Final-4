@@ -97,13 +97,20 @@ public sealed class Vehicle
     public decimal? EmptyWeightTons { get; set; }
     public string? Department { get; set; }
     public string? FuelCard { get; set; }
+    public List<string> PaymentCards { get; set; } = [];
     public string? Notes { get; set; }
-    public Guid? TrailerId { get; set; }
+    public Guid? TrailerId { get; set;}
+    // Polish SENT: number of the GPS locator registered in SENT-GEO (e.g. Z01-AB12CD-3) and a spare one.
+    public string? SentGeoLocatorNumber { get; set; }
+    public string? SentFailoverLocatorNumber { get; set; }
     public DateOnly? TechnicalInspectionExpiry { get; set; }
     public DateOnly? TirExpiry { get; set; }
     public DateOnly? EuroConfirmationExpiry { get; set; }
     public DateOnly? TachographCalibrationExpiry { get; set; }
     public int? OdometerKm { get; set; }
+    // Regular service: every so many km and/or months after the last service entry (MaintenancePlan).
+    public int? ServiceIntervalKm { get; set; }
+    public int? ServiceIntervalMonths { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

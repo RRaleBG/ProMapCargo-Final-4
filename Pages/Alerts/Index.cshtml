@@ -1,5 +1,6 @@
 @page "/alerts"
 @model ProMapCargo.Api.Pages.Alerts.IndexModel
+@using ProMapCargo.Api.Services.Dispatch
 @{
     ViewData["Title"] = "Upozorenja";
     ViewData["Section"] = "Kontrola · Upozorenja";
@@ -20,13 +21,13 @@
 @* Rendered by the server (AlertQueries.BoardAsync); alerts-index.js only filters the rows,
    loads another alert's panel (?handler=Panel) and sends the status buttons to /api/alerts. *@
 <div class="pm-page pm-page--alerts" data-module="alerts"
-     data-live-list data-live-rows=".pm-alert-row[data-alert-id]" data-live-count="#alertsResultCount" data-live-count-text="{shown} od {total}">
+     data-live-list data-live-rows=".pm-alert-row[data-search]" data-live-count="#alertsResultCount" data-live-count-text="{shown} od {total}">
 
     <header class="pm-header pm-page-header">
         <div class="pm-heading">
             <partial name="_PageHeading" />
             <p class="pm-subtitle">
-                Pregled upozorenja i njihovog statusa, sa vozilom, vozačem i turom na koje se odnose.
+                Operativni događaji koji traže proveru (npr. kašnjenje ili gubitak GPS-a). Otvorite detalje, pratite preporučenu akciju i promenite status; rešeni zapisi ostaju sačuvani u istoriji.
             </p>
         </div>
 
@@ -39,8 +40,8 @@
             <a class="pm-btn" href="/alerts" id="alertsRefresh">
                 Osveži
             </a>
-            <button type="button" class="pm-btn" id="alertsClearResolved">
-                Očisti rešene
+            <button type="button" class="pm-btn" id="alertsClearResolved" title="Sakriva rešena upozorenja iz trenutne liste; zapisi ostaju u istoriji.">
+                Sakrij rešena
             </button>
         </div>
     </header>
@@ -61,6 +62,8 @@
 
     <section class="pm-alerts-workspace">
         <div class="pm-alerts-main">
+
+
             <section class="pm-alerts-card pm-card">
                 <div class="pm-alerts-card-header">
                     <div>
@@ -80,7 +83,7 @@
                                aria-label="Pretraga upozorenja" placeholder="Pretraži upozorenje, vozilo, vozača, turu..." />
                     </div>
 
-                    <select id="alertsSeverity" data-live-field="severity" class="pm-select pm-alerts-select" aria-label="Prioritet">
+                    <select id="alertsSeverity" data-live-field="severity" class="pm-select" aria-label="Prioritet">
                         <option value="">Svi prioriteti</option>
                         @foreach (var choice in board.Severities)
                         {
@@ -88,7 +91,7 @@
                         }
                     </select>
 
-                    <select id="alertsCategory" data-live-field="category" class="pm-select pm-alerts-select" aria-label="Kategorija">
+                    <select id="alertsCategory" data-live-field="category" class="pm-select" aria-label="Kategorija">
                         <option value="">Sve kategorije</option>
                         @foreach (var choice in board.Categories)
                         {
@@ -96,7 +99,7 @@
                         }
                     </select>
 
-                    <select id="alertsStatus" data-live-field="status" class="pm-alerts-select" aria-label="Status">
+                    <select id="alertsStatus" data-live-field="status" class="pm-select" aria-label="Status">
                         <option value="">Svi statusi</option>
                         @foreach (var choice in board.Statuses)
                         {
@@ -108,34 +111,34 @@
                 <div class="pm-alerts-list" id="alertsList">
                     @foreach (var row in board.Rows)
                     {
-                        <div class="pm-alert-row @row.Severity @(row.Id == selected ? "selected" : "")" role="button" tabindex="0" aria-pressed="@(row.Id == selected ? "true" : "false")"
-                             data-alert-id="@row.Id" data-severity="@row.Severity" data-category="@row.Category" data-status="@row.Status" data-search="@row.Search" hidden="@(!Model.Shows(row))">
-                            <div class="pm-alert-severity-line"></div>
-                            <div class="pm-alert-row-icon"><i data-lucide="@row.Icon" aria-hidden="true"></i></div>
-                            <div class="pm-alert-row-content">
-                                <div class="pm-alert-row-title">@row.Title</div>
-                                <div class="pm-alert-row-message">@row.Message</div>
-                                <div class="pm-alert-row-meta">@row.CategoryLabel · @row.Created · @DisplayFormat.Ago(row.CreatedAt)</div>
-                            </div>
-                            <div class="pm-alert-row-context">
-                                <div class="pm-alert-context-main">@row.ContextMain</div>
-                                <div class="pm-alert-context-sub">@row.ContextSub</div>
-                            </div>
-                            <div class="pm-alert-row-status">
-                                <div>
-                                    <span class="pm-alert-severity-badge @row.Severity">@row.SeverityLabel</span>
-                                    <br />
-                                    <span class="pm-alert-status @row.Status">@row.StatusLabel</span>
+                            <div class="pm-alert-row @row.Severity @(row.Id == selected ? "selected" : "")" role="button" tabindex="0" aria-pressed="@(row.Id == selected ? "true" : "false")"
+                                 data-alert-id="@row.Id" data-severity="@row.Severity" data-category="@row.Category" data-status="@row.Status" data-search="@row.Search" hidden="@(!Model.Shows(row))">
+                                <div class="pm-alert-severity-line"></div>
+                                <div class="pm-alert-row-icon"><i data-lucide="@row.Icon" aria-hidden="true"></i></div>
+                                <div class="pm-alert-row-content">
+                                    <div class="pm-alert-row-title">@row.Title</div>
+                                    <div class="pm-alert-row-message">@row.Message</div>
+                                    <div class="pm-alert-row-meta">@row.CategoryLabel · @row.Created · @DisplayFormat.Ago(row.CreatedAt)</div>
                                 </div>
+                                <div class="pm-alert-row-context">
+                                    <div class="pm-alert-context-main">@row.ContextMain</div>
+                                    <div class="pm-alert-context-sub">@row.ContextSub</div>
+                                </div>
+                                <div class="pm-alert-row-status">
+                                    <div>
+                                        <span class="pm-alert-severity-badge @row.Severity">@row.SeverityLabel</span>
+                                        <br />
+                                        <span class="pm-alert-status @row.Status">@row.StatusLabel</span>
+                                    </div>
+                                </div>
+                                <div class="pm-alert-row-action" aria-hidden="true">›</div>
                             </div>
-                            <div class="pm-alert-row-action" aria-hidden="true">›</div>
-                        </div>
                     }
                 </div>
 
                 @if (board.Rows.Count == 0)
                 {
-                    <div class="pm-alerts-empty">
+                    <div class="pm-empty pm-alerts-empty">
                         <div class="pm-alerts-empty-icon">✓</div>
                         <strong>Nema upozorenja</strong>
                         <span>Kada sistem ili vozač prijavi problem, pojaviće se ovde.</span>
@@ -143,7 +146,7 @@
                 }
                 else
                 {
-                    <div class="pm-alerts-empty" id="alertsEmpty" data-live-empty hidden="@(shown > 0)">
+                    <div class="pm-empty pm-alerts-empty" id="alertsEmpty" data-live-empty hidden="@(shown > 0)">
                         <div class="pm-alerts-empty-icon">✓</div>
                         <strong>Nema upozorenja za izabrane filtere</strong>
                         <span>Promenite pretragu, prioritet, kategoriju ili status.</span>
@@ -169,7 +172,7 @@
                     }
                     else
                     {
-                        <div class="pm-alert-detail-empty">
+                        <div class="pm-empty pm-alert-detail-empty">
                             <div>!</div>
                             <strong>Izaberite upozorenje</strong>
                             <span>Kliknite na upozorenje iz liste da vidite sve podatke i akcije.</span>

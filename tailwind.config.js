@@ -8,12 +8,12 @@ module.exports = {
     extend: {
       colors: {
         pm: {
-          bg: "#031d18",
-          surface: "#0b2d26",
-          surfaceStrong: "#10382f",
-          border: "#1c5448",
-          text: "#f0fdf8",
-          muted: "#8eb8aa",
+          bg: "#080f12",
+          surface: "#102126",
+          surfaceStrong: "#172b31",
+          border: "#30474d",
+          text: "#eaf3f1",
+          muted: "#9baead",
           accent: "#2dd4bf",
           emerald: "#10b981",
           warning: "#fbbf24",
@@ -25,7 +25,7 @@ module.exports = {
       },
       boxShadow: {
         'pm-soft': "0 16px 45px rgba(0,0,0,0.22)",
-        'pm-glow': "0 0 35px rgba(16,185,129,0.09)"
+        'pm-glow': "0 0 30px rgba(0,0,0,0.12)"
       },
       borderRadius: {
         'pm': "12px",

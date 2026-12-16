@@ -49,8 +49,8 @@ parallel design-system folders).
 
 ```powershell
 dotnet build ProMapCargo.Mobile -f net10.0-android                 # compile check
-pwsh Tools/release/build-release.ps1 -Install                      # signed release, installs via adb
-pwsh Tools/release/build-release.ps1 -Publish                      # also offered to phones as an update
+pwsh Tools/release/build-release.ps1 -Build <n>                    # signed release, live on the VPS (server + APK for the phones)
+pwsh Tools/release/build-release.ps1 -NoDeploy -Install            # signed release on this PC only, installs via adb
 ```
 
 Release key in `%USERPROFILE%\.promap\` (DPAPI password); never in the repo. A Visual Studio Debug

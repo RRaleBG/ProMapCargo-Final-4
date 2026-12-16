@@ -83,6 +83,10 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
                 x.Status == "Open")
             .CountAsync(ct);
 
+        if (FinanceAccess.IsStaff(current))
+            count += await FinanceAccess.Costs(db, current)
+                .CountAsync(x => x.Status == Models.TransportCostStatus.Pending, ct);
+
         return new { count };
     }
 
@@ -96,34 +100,17 @@ public sealed class AlertService(ProMapCargoDbContext db, ICurrentUserContext cu
             .AsNoTracking()
             .Where(x => x.CompanyId == companyId);
 
-        if (summary)
+        var result = await query.OrderByDescending(x => x.CreatedAt).Take(summary ? 100 : 500).ToListAsync(ct);
+        if (FinanceAccess.IsStaff(current))
         {
-            var alerts = await query
-                .OrderByDescending(x => x.CreatedAt)
-                .Take(100)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.Type,
-                    x.Severity,
-                    x.Status,
-                    x.TripId,
-                    x.VehicleId,
-                    x.DriverId,
-                    x.Message,
-                    x.CreatedAt,
-                    x.ResolvedAt,
-                    x.Source
-                })
-                .ToListAsync(ct);
-
-            return alerts;
+            var pending = await FinanceAccess.Costs(db, current).AsNoTracking()
+                .Where(x => x.Status == Models.TransportCostStatus.Pending).ToListAsync(ct);
+            result = result.Concat(pending.Select(PendingExpenseAlerts.FromCost))
+                .OrderByDescending(x => x.CreatedAt).ToList();
         }
-
-        var result = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .Take(500)
-            .ToListAsync(ct);
+        if (summary)
+            return result.Select(x => new { x.Id, x.Type, x.Severity, x.Status, x.TripId, x.VehicleId,
+                x.DriverId, x.Message, x.CreatedAt, x.ResolvedAt, x.Source }).ToList();
 
         return result;
     }

@@ -4,6 +4,7 @@ using System.Net;
 using System.Windows.Input;
 using ProMapCargo.Mobile.Models;
 using ProMapCargo.Mobile.Services;
+using ProMapCargo.OfflineRouting;
 
 namespace ProMapCargo.Mobile.ViewModels;
 
@@ -22,7 +23,55 @@ public sealed record MessageItem(
     string Icon,
     bool IsCritical,
     bool IsWarning,
-    bool IsOpen);
+    bool IsOpen)
+{
+    /// <summary>"image", "video", "pdf" or "file" when the message has a file.</summary>
+    public string? AttachmentKind { get; init; }
+
+    public string? AttachmentName { get; init; }
+
+    /// <summary>"Video · 12,4 MB".</summary>
+    public string? AttachmentInfo { get; init; }
+
+    /// <summary>The photo on the phone (MessageAttachmentCache), null until downloaded.</summary>
+    public string? ImagePath { get; init; }
+
+    /// <summary>A Google Maps link of the text: the place, and its coordinates or "Google Maps link".</summary>
+    public string? MapTitle { get; init; }
+
+    public string? MapDetail { get; init; }
+
+    /// <summary>Another link of the text, shortened ("example.com/a").</summary>
+    public string? LinkText { get; init; }
+
+    public ICommand? OpenAttachmentCommand { get; init; }
+
+    public ICommand? OpenMapCommand { get; init; }
+
+    public ICommand? OpenLinkCommand { get; init; }
+
+    public bool HasText => !string.IsNullOrWhiteSpace(Text);
+
+    public bool HasImage => AttachmentKind == "image";
+
+    public bool ShowImage => HasImage && ImagePath is not null;
+
+    public bool ShowImageLoading => HasImage && ImagePath is null;
+
+    public bool HasFileCard => AttachmentKind is "video" or "pdf" or "file";
+
+    /// <summary>The mark on the file card.</summary>
+    public string FileBadge => AttachmentKind switch
+    {
+        "video" => "▶",
+        "pdf" => "PDF",
+        _ => "FAJL",
+    };
+
+    public bool HasMap => MapTitle is not null;
+
+    public bool HasLink => LinkText is not null;
+}
 
 /// <summary>Someone in the list of "Poruke": everyone in the company with a role.</summary>
 /// <param name="PhotoUrl">The profile photo on the server (needs the token).</param>
@@ -82,6 +131,8 @@ public sealed class MessagesViewModel : ViewModelBase
     private readonly ChatClient chat;
     private readonly IMobileNotifier notifier;
     private readonly ProfilePhotoCache photos;
+    private readonly MessageAttachmentCache attachments;
+    private readonly GpsTracker gps;
     private List<ContactItem> allContacts = [];
     private List<DirectMessage> conversation = [];
     private List<DriverMessage> alerts = [];
@@ -95,11 +146,14 @@ public sealed class MessagesViewModel : ViewModelBase
     private string historyNote = string.Empty;
     private bool isBusy;
     private bool isSending;
+    private bool isSendingFile;
     private bool isPullRefreshing;
     private bool showSignIn;
 
-    public MessagesViewModel(ApiClient apiClient, MobileSessionService session, DriverDataCache cache, ChatClient chat, IMobileNotifier notifier, ProfilePhotoCache photos)
+    public MessagesViewModel(ApiClient apiClient, MobileSessionService session, DriverDataCache cache, ChatClient chat, IMobileNotifier notifier, ProfilePhotoCache photos, MessageAttachmentCache attachments, GpsTracker gps)
     {
+        this.attachments = attachments;
+        this.gps = gps;
         this.apiClient = apiClient;
         this.session = session;
         this.cache = cache;
@@ -133,6 +187,16 @@ public sealed class MessagesViewModel : ViewModelBase
     public ICommand SignInCommand { get; }
 
     public ICommand SendCommand { get; }
+
+    /// <summary>True while a file is being sent (the attach button waits).</summary>
+    public bool IsSendingFile
+    {
+        get => isSendingFile;
+        private set => SetProperty(ref isSendingFile, value);
+    }
+
+    /// <summary>The open page shows the photo over the conversation (MessagesPage).</summary>
+    public event EventHandler<(string Path, string Title)>? ImagePreviewRequested;
 
     public ICommand OpenContactCommand { get; }
 
@@ -512,7 +576,184 @@ public sealed class MessagesViewModel : ViewModelBase
 
         RaisePropertyChanged(nameof(IsEmpty));
         Updated?.Invoke(this, EventArgs.Empty);
+        _ = LoadImagesAsync();
     }
+
+    // Photos of the conversation, downloaded once and kept on the phone; a placeholder until then.
+    private async Task LoadImagesAsync()
+    {
+        foreach (var item in Messages.Where(x => x.ShowImageLoading).ToList())
+        {
+            if (conversation.FirstOrDefault(m => m.Id == item.Id)?.Attachment is not { } attachment
+                || await attachments.GetAsync(item.Id, attachment, CancellationToken.None).ConfigureAwait(false) is not { } path)
+            {
+                continue;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                var index = Messages.ToList().FindIndex(x => x.Id == item.Id);
+                if (index >= 0)
+                {
+                    Messages[index] = Messages[index] with { ImagePath = path };
+                }
+
+                if (index == Messages.Count - 1)
+                {
+                    Updated?.Invoke(this, EventArgs.Empty);
+                }
+            });
+        }
+    }
+
+    // A photo opens over the conversation; a video or PDF in the phone's player or reader.
+    private async Task OpenAttachmentAsync(DirectMessage message)
+    {
+        if (message.Attachment is not { } attachment)
+        {
+            return;
+        }
+
+        var cached = MessageAttachmentCache.Cached(message.Id, attachment);
+        if (cached is null)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = attachment.KindOrType == "video" ? "Preuzimam video…" : "Preuzimam fajl…");
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var path = cached ?? await attachments.GetAsync(message.Id, attachment, timeout.Token).ConfigureAwait(false);
+        await MainThread.InvokeOnMainThreadAsync(() => StatusText = string.Empty);
+        if (path is null)
+        {
+            await notifier.ShowErrorAsync($"{attachment.Name} nije preuzet. Proverite vezu.").ConfigureAwait(false);
+            return;
+        }
+
+        if (attachment.KindOrType == "image")
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => ImagePreviewRequested?.Invoke(this, (path, attachment.Name)));
+            return;
+        }
+
+        await MainThread.InvokeOnMainThreadAsync(() =>
+            Launcher.Default.OpenAsync(new OpenFileRequest(attachment.Name, new ReadOnlyFile(path, attachment.ContentType))));
+    }
+
+    private const long MaxFileBytes = 10 * 1024 * 1024;
+    private const long MaxVideoBytes = 50 * 1024 * 1024;
+
+    /// <summary>
+    /// Sends a photo, video or PDF to the open conversation, with the typed text as its caption.
+    /// Checked here as on the server (type and size), so a refusal says why at once.
+    /// </summary>
+    public async Task SendFileAsync(FileResult? file)
+    {
+        if (file is null || openContact is not { } contact || IsSendingFile)
+        {
+            return; // cancelled, or already sending
+        }
+
+        var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? GuessType(file.FileName) : file.ContentType;
+        var kind = MessageContent.Kind(contentType);
+        if (kind == "file")
+        {
+            await notifier.ShowWarningAsync("Možete poslati fotografiju, video ili PDF.").ConfigureAwait(false);
+            return;
+        }
+
+        long size;
+        await using (var probe = await file.OpenReadAsync().ConfigureAwait(false))
+        {
+            size = probe.CanSeek ? probe.Length : 0;
+        }
+
+        if (size > (kind == "video" ? MaxVideoBytes : MaxFileBytes))
+        {
+            await notifier.ShowWarningAsync(kind == "video" ? "Video može imati najviše 50 MB." : "Fajl može imati najviše 10 MB.").ConfigureAwait(false);
+            return;
+        }
+
+        var name = Path.HasExtension(file.FileName) ? file.FileName : file.FileName + Extension(contentType);
+        var caption = Draft.Trim();
+        await MainThread.InvokeOnMainThreadAsync(() =>
+        {
+            IsSendingFile = true;
+            StatusText = kind == "video" ? "Šaljem video…" : "Šaljem…";
+        });
+        try
+        {
+            using var timeout = new CancellationTokenSource(ApiClient.UploadTimeout);
+            var sent = await apiClient.SendDirectFileAsync(contact.UserId, () => file.OpenReadAsync(), name, contentType, caption, timeout.Token).ConfigureAwait(false);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                Draft = string.Empty;
+                StatusText = string.Empty;
+                if (sent is not null)
+                {
+                    OnDirectMessage(sent);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => StatusText = string.Empty);
+            await notifier.ShowErrorAsync($"Fajl nije poslat: {ApiClient.DescribeError(ex)}").ConfigureAwait(false);
+        }
+        finally
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => IsSendingFile = false);
+        }
+    }
+
+    /// <summary>Where the phone is now, as a Google Maps link the other side can open.</summary>
+    public async Task SendLocationAsync()
+    {
+        if (openContact is null)
+        {
+            return;
+        }
+
+        // The shared listener's last fix if it is fresh; else ask Android once.
+        var fix = gps.LastLocation is { } last && DateTimeOffset.UtcNow - last.Timestamp < TimeSpan.FromMinutes(2)
+            ? last
+            : await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(15))).ConfigureAwait(false);
+        if (fix is null)
+        {
+            await notifier.ShowWarningAsync("Lokacija trenutno nije dostupna. Uključite lokaciju na telefonu.").ConfigureAwait(false);
+            return;
+        }
+
+        var point = string.Create(CultureInfo.InvariantCulture, $"{fix.Latitude:0.000000},{fix.Longitude:0.000000}");
+        var caption = Draft.Trim();
+        await MainThread.InvokeOnMainThreadAsync(() =>
+            Draft = (caption.Length > 0 ? caption + "\n" : "Moja lokacija: ") + $"https://www.google.com/maps/search/?api=1&query={point}");
+        await SendAsync().ConfigureAwait(false);
+    }
+
+    private static string GuessType(string fileName) => Path.GetExtension(fileName).ToLowerInvariant() switch
+    {
+        ".jpg" or ".jpeg" => "image/jpeg",
+        ".png" => "image/png",
+        ".webp" => "image/webp",
+        ".mp4" => "video/mp4",
+        ".mov" => "video/quicktime",
+        ".3gp" => "video/3gpp",
+        ".webm" => "video/webm",
+        ".pdf" => "application/pdf",
+        _ => "application/octet-stream",
+    };
+
+    private static string Extension(string contentType) => contentType switch
+    {
+        "image/png" => ".png",
+        "image/webp" => ".webp",
+        "video/mp4" => ".mp4",
+        "video/quicktime" => ".mov",
+        "video/3gpp" => ".3gp",
+        "application/pdf" => ".pdf",
+        _ when contentType.StartsWith("video/", StringComparison.Ordinal) => ".mp4",
+        _ => ".jpg",
+    };
 
     private async Task SendAsync()
     {
@@ -574,7 +815,7 @@ public sealed class MessagesViewModel : ViewModelBase
 
         ChangeContact(other, c => c with
         {
-            LastText = fromMe ? $"Vi: {message.Text}" : message.Text,
+            LastText = fromMe ? $"Vi: {message.Preview}" : message.Preview,
             Meta = Short(message.CreatedAt),
             LastAt = message.CreatedAt,
             Unread = !fromMe && !(isOpen && SeenNow) ? c.Unread + 1 : c.Unread,
@@ -878,9 +1119,14 @@ public sealed class MessagesViewModel : ViewModelBase
             contact.LastAt,
             contact.PhotoUrl);
 
-    private static MessageItem ToItem(DirectMessage message, Guid? me, string? otherName)
+    private MessageItem ToItem(DirectMessage message, Guid? me, string? otherName)
     {
         var fromMe = message.SenderUserId == me;
+        var segments = MessageContent.Segments(message.Text);
+        var map = segments.FirstOrDefault(x => x.Map is not null)?.Map;
+        var link = segments.FirstOrDefault(x => x.Url is not null && x.Map is null);
+        var attachment = message.Attachment;
+        var kind = attachment?.KindOrType;
         return new MessageItem(
             message.Id,
             message.CreatedAt,
@@ -892,8 +1138,24 @@ public sealed class MessagesViewModel : ViewModelBase
             Icon: string.Empty,
             IsCritical: false,
             IsWarning: false,
-            IsOpen: false);
+            IsOpen: false)
+        {
+            AttachmentKind = kind,
+            AttachmentName = attachment?.Name,
+            AttachmentInfo = attachment is null ? null : $"{(kind switch { "video" => "Video", "pdf" => "PDF", "image" => "Fotografija", _ => "Fajl" })} · {Size(attachment.SizeBytes)} · dodirnite za pregled",
+            ImagePath = attachment is not null && kind == "image" ? MessageAttachmentCache.Cached(message.Id, attachment) : null,
+            OpenAttachmentCommand = attachment is null ? null : new Command(() => SafeUi.Run(() => OpenAttachmentAsync(message))),
+            MapTitle = map is null ? null : map.Place ?? "Lokacija",
+            MapDetail = map is null ? null : map.PointText ?? "Google Maps · dodirnite za otvaranje",
+            OpenMapCommand = map is null ? null : new Command(() => SafeUi.Run(() => Launcher.Default.OpenAsync(new Uri(map.Url)))),
+            LinkText = link?.Label,
+            OpenLinkCommand = link?.Url is { } url ? new Command(() => SafeUi.Run(() => Launcher.Default.OpenAsync(new Uri(url)))) : null,
+        };
     }
+
+    private static string Size(long bytes) => bytes >= 1024 * 1024
+        ? (bytes / 1048576d).ToString("0.0", CultureInfo.GetCultureInfo("sr-Latn-RS")) + " MB"
+        : Math.Max(1, bytes / 1024).ToString(CultureInfo.InvariantCulture) + " KB";
 
     private static ChatThreadItem ToThreadItem(ChatThread thread)
         => new(

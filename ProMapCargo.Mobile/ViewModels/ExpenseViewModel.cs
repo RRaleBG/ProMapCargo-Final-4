@@ -1,8 +1,8 @@
+using ProMapCargo.Mobile.Models;
+using ProMapCargo.Mobile.Services;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
-using ProMapCargo.Mobile.Models;
-using ProMapCargo.Mobile.Services;
 
 namespace ProMapCargo.Mobile.ViewModels;
 
@@ -38,9 +38,23 @@ public sealed class ExpenseViewModel : ViewModelBase
 
     private static readonly Dictionary<string, string> CountryCurrency = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["RS"] = "RSD", ["HU"] = "HUF", ["RO"] = "RON", ["BG"] = "BGN", ["MK"] = "MKD", ["BA"] = "BAM",
-        ["AL"] = "ALL", ["CZ"] = "CZK", ["PL"] = "PLN", ["CH"] = "CHF", ["GB"] = "GBP", ["SE"] = "SEK",
-        ["DK"] = "DKK", ["NO"] = "NOK", ["TR"] = "TRY", ["UA"] = "UAH", ["MD"] = "MDL",
+        ["RS"] = "RSD",
+        ["HU"] = "HUF",
+        ["RO"] = "RON",
+        ["BG"] = "BGN",
+        ["MK"] = "MKD",
+        ["BA"] = "BAM",
+        ["AL"] = "ALL",
+        ["CZ"] = "CZK",
+        ["PL"] = "PLN",
+        ["CH"] = "CHF",
+        ["GB"] = "GBP",
+        ["SE"] = "SEK",
+        ["DK"] = "DKK",
+        ["NO"] = "NOK",
+        ["TR"] = "TRY",
+        ["UA"] = "UAH",
+        ["MD"] = "MDL",
     };
 
     private readonly ExpenseQueue queue;
@@ -48,6 +62,10 @@ public sealed class ExpenseViewModel : ViewModelBase
     private readonly MobileSessionService session;
     private readonly GpsTracker gpsTracker;
     private readonly IMobileNotifier notifier;
+    private readonly ApiClient apiClient;
+    /// <summary>Set when an existing cost is corrected instead of a new one recorded.</summary>
+    private Guid? editingCostId;
+    private DateTimeOffset incurredAt = DateTimeOffset.Now;
     private DriverPortal? portal;
     private string amountText = string.Empty;
     private string litresText = string.Empty;
@@ -64,13 +82,14 @@ public sealed class ExpenseViewModel : ViewModelBase
     private string? receiptContentType;
     private ImageSource? receiptPreview;
 
-    public ExpenseViewModel(ExpenseQueue queue, DriverPortalStore portalStore, MobileSessionService session, GpsTracker gpsTracker, IMobileNotifier notifier)
+    public ExpenseViewModel(ExpenseQueue queue, DriverPortalStore portalStore, MobileSessionService session, GpsTracker gpsTracker, IMobileNotifier notifier, ApiClient apiClient)
     {
         this.queue = queue;
         this.portalStore = portalStore;
         this.session = session;
         this.gpsTracker = gpsTracker;
         this.notifier = notifier;
+        this.apiClient = apiClient;
 
         Categories =
         [
@@ -218,7 +237,9 @@ public sealed class ExpenseViewModel : ViewModelBase
         }
     }
 
-    public string SubmitText => IsBusy ? "Slanje…" : "Pošalji trošak";
+    public string SubmitText => IsBusy ? "Slanje…" : editingCostId is not null ? "Sačuvaj izmenu" : "Pošalji trošak";
+
+    public string PageTitle => editingCostId is not null ? "Izmena troška" : "Novi trošak";
 
     public bool HasReceipt => receiptBytes is { Length: > 0 };
 
@@ -241,16 +262,53 @@ public sealed class ExpenseViewModel : ViewModelBase
     /// <summary>The page opens: the trip from the phone, currency of the next stop's country.</summary>
     public void Prepare()
     {
+        editingCostId = null;
+        incurredAt = DateTimeOffset.Now;
         portal = session.CurrentSession?.User.Id is { } userId ? portalStore.Load(userId)?.Portal : null;
         var country = portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId)?.CountryCode
                       ?? portal?.Stops?.LastOrDefault()?.CountryCode;
         Currency = country is not null && CountryCurrency.TryGetValue(country, out var local)
             ? local
             : Preferences.Default.Get(LastCurrencyKey, "EUR");
+        if (string.IsNullOrWhiteSpace(CardLabel) && portal?.Trip?.PaymentCards?.FirstOrDefault() is { } card)
+        {
+            CardLabel = card;
+        }
         RaisePropertyChanged(nameof(TripText));
         RaisePropertyChanged(nameof(PendingCount));
         RaisePropertyChanged(nameof(HasPending));
         RaisePropertyChanged(nameof(PendingText));
+        RaisePropertyChanged(nameof(PageTitle));
+        RaisePropertyChanged(nameof(SubmitText));
+    }
+
+    /// <summary>Opens an existing cost of this driver for correction (pending or rejected).</summary>
+    public void BeginEdit(Guid costId)
+    {
+        var cost = portal?.Trips?.SelectMany(trip => trip.Costs ?? []).FirstOrDefault(item => item.Id == costId);
+        if (cost is null)
+        {
+            ErrorMessage = "Trošak nije pronađen na telefonu; osvežite listu troškova.";
+            return;
+        }
+
+        editingCostId = cost.Id;
+        incurredAt = cost.At;
+        SelectCategory(Categories.FirstOrDefault(item => string.Equals(item.Code, cost.Category, StringComparison.OrdinalIgnoreCase)));
+        AmountText = cost.Amount.ToString(CultureInfo.InvariantCulture);
+        Currency = cost.Currency;
+        PaymentMethod = cost.PaymentMethod switch
+        {
+            "cash" => "Gotovina",
+            "driver-card" => "Lična kartica vozača",
+            "fuel-card" => "Fuel kartica",
+            _ => "Službena kartica",
+        };
+        if (!string.IsNullOrWhiteSpace(cost.CardLabel)) CardLabel = cost.CardLabel;
+        Location = cost.Location ?? string.Empty;
+        Notes = cost.Notes ?? string.Empty;
+        RaisePropertyChanged(nameof(PageTitle));
+        RaisePropertyChanged(nameof(SubmitText));
     }
 
     private void SelectCategory(ExpenseCategoryOption? option)
@@ -344,7 +402,7 @@ public sealed class ExpenseViewModel : ViewModelBase
             SelectedCategory.Code,
             trip?.Id,
             amount,
-            DateTimeOffset.Now,
+            incurredAt,
             Clean(Location),
             portal?.Stops?.FirstOrDefault(stop => stop.Id == portal.NextStopId)?.CountryCode,
             PaymentMethod switch
@@ -370,10 +428,21 @@ public sealed class ExpenseViewModel : ViewModelBase
             IsBusy = true;
             Preferences.Default.Set(LastCurrencyKey, Currency);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+
+            // An existing cost is corrected on the server and goes back to review; a new one
+            // goes through the queue so it is never lost without signal.
+            if (editingCostId is Guid editId)
+            {
+                await apiClient.UpdateTripCostAsync(editId, draft, timeout.Token).ConfigureAwait(false);
+                await notifier.ShowSuccessAsync("Trošak je izmenjen i vraćen na proveru.").ConfigureAwait(false);
+                await MainThread.InvokeOnMainThreadAsync(() => Saved?.Invoke(this, EventArgs.Empty));
+                return;
+            }
+
             var sent = await queue.SubmitAsync(draft, timeout.Token).ConfigureAwait(false);
             await (sent
                 ? notifier.ShowSuccessAsync("Trošak je poslat dispečeru na proveru.")
-                : notifier.ShowInfoAsync("Nema veze: trošak je sačuvan i biće poslat kad se veza vrati.")).ConfigureAwait(false);
+                : notifier.ShowInfoAsync(queue.LastFailureMessage ?? "Trošak je sačuvan na telefonu i čeka potvrdu servera.")).ConfigureAwait(false);
             await MainThread.InvokeOnMainThreadAsync(() => Saved?.Invoke(this, EventArgs.Empty));
         }
         catch (Exception ex)

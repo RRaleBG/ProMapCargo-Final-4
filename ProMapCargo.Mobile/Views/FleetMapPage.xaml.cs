@@ -20,7 +20,6 @@ public partial class FleetMapPage : ContentPage
     private readonly ObservableCollection<FleetVehicleItem> shown = new();
     private IReadOnlyList<FleetVehicleItem> all = [];
     private CancellationTokenSource? refreshCts;
-    private bool pageLoaded;
     private string filter = "all";
     private Guid? expandedId;
 
@@ -30,17 +29,13 @@ public partial class FleetMapPage : ContentPage
         this.apiClient = apiClient;
         this.endpoints = endpoints;
         VehicleList.ItemsSource = shown;
-        FleetWebView.Navigated += (_, e) => pageLoaded = e.Result == WebNavigationResult.Success;
         ApplyFilter();
     }
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        if (FleetWebView.Source is null)
-        {
-            FleetWebView.Source = endpoints.NavigationUrl;
-        }
+        FleetMap.EnsureLoaded(endpoints.NavigationUrl);
 
         refreshCts?.Cancel();
         refreshCts = new CancellationTokenSource();
@@ -91,19 +86,15 @@ public partial class FleetMapPage : ContentPage
         all = vehicles.Select(v => new FleetVehicleItem(v, expanded: false)).Where(item => item.Id != Guid.Empty).ToList();
         ApplyFilter();
 
-        // The map may still be loading: try again shortly (ProMapFleet.set answers -1 then).
-        var json = JsonSerializer.Serialize(vehicles);
+        // The map may still be loading: try again shortly (it answers -1 then).
         var moving = all.Count(item => item.IsMoving);
         for (var attempt = 0; attempt < 20 && !cancellationToken.IsCancellationRequested; attempt++)
         {
-            if (pageLoaded)
+            var onMap = await FleetMap.SetVehiclesAsync(vehicles);
+            if (onMap >= 0)
             {
-                var result = await FleetWebView.EvaluateJavaScriptAsync($"window.ProMapFleet ? window.ProMapFleet.set({json}) : -1");
-                if (int.TryParse(result, out var onMap) && onMap >= 0)
-                {
-                    StatusLabel.Text = $"{onMap} na mapi · {moving} u vožnji · osveženo {DateTime.Now:HH:mm}";
-                    return;
-                }
+                StatusLabel.Text = $"{onMap} na mapi · {moving} u vožnji · osveženo {DateTime.Now:HH:mm}";
+                return;
             }
 
             try
@@ -191,15 +182,7 @@ public partial class FleetMapPage : ContentPage
         }
     }
 
-    private void FocusOnMap(FleetVehicleItem item)
-    {
-        if (!pageLoaded)
-        {
-            return;
-        }
-
-        SafeUi.Run(() => FleetWebView.EvaluateJavaScriptAsync($"window.ProMapFleet && window.ProMapFleet.focus('{item.Id:D}')"));
-    }
+    private void FocusOnMap(FleetVehicleItem item) => SafeUi.Run(() => FleetMap.FocusVehicleAsync(item.Id));
 
     private void OnCallClicked(object? sender, EventArgs e)
     {

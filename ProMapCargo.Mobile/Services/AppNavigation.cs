@@ -26,11 +26,63 @@ public static class AppNavigation
     public const string NewTrip = "new-trip";
     // Driver: finished trips with places and earning.
     public const string History = "history";
+    public const string Mail = "mail";
+    public const string MailRead = "mail-read";
+    public const string MailCompose = "mail-compose";
+    // Driver: photos, signature and recipient of an unloading stop (?stopId=&title=).
+    public const string DeliveryProof = "delivery-proof";
+    public const string VehicleCheck = "vehicle-check";
 
     public static string GetManageRoute(string mode) => $"{Manage}?mode={mode}";
 
     public static string GetTripDetailsRoute(Guid tripId)
         => $"{TripDetails}?tripId={tripId:D}";
+
+    // Podešavanja and Offline mape are screens of their own (not pushed pages), so "..", the
+    // shell's back stack, does not lead anywhere from them. The screen they were opened from is
+    // remembered here, and their arrow and Android "Nazad" return to it (Profil, Navigacija,
+    // Podešavanja, sign-in), not always to the home screen.
+    private static readonly Stack<string> returnRoutes = new();
+
+    /// <summary>True on a screen whose back goes through <see cref="BackAsync"/>.</summary>
+    public static bool IsReturnScreen(string? location)
+        => location is not null &&
+           (location.StartsWith(Settings, StringComparison.OrdinalIgnoreCase) ||
+            location.StartsWith(InstallMaps, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Back from Podešavanja / Offline mape: to the screen they were opened from.</summary>
+    public static async Task<bool> BackAsync()
+    {
+        while (returnRoutes.TryPop(out var route))
+        {
+            if (await TryGoToAsync(route))
+            {
+                return true;
+            }
+        }
+
+        return await GoToAsync(Dashboard);
+    }
+
+    // Going back: no bookkeeping, and a screen that no longer opens is skipped without a message.
+    private static async Task<bool> TryGoToAsync(string route)
+    {
+        try
+        {
+            if (Shell.Current is not { } shell)
+            {
+                return false;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() => shell.GoToAsync(route));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Back to '{route}' failed: {ex}");
+            return false;
+        }
+    }
 
     public static async Task<bool> GoToAsync(string route)
     {
@@ -40,6 +92,21 @@ public static class AppNavigation
             if (shell is null)
             {
                 return false;
+            }
+
+            if (IsReturnScreen(route))
+            {
+                var from = shell.CurrentState?.Location.OriginalString;
+                if (!string.IsNullOrEmpty(from) && from.StartsWith("//", StringComparison.Ordinal) &&
+                    !from.StartsWith(route, StringComparison.OrdinalIgnoreCase))
+                {
+                    returnRoutes.Push(from);
+                }
+            }
+            else if (route.StartsWith("//", StringComparison.Ordinal))
+            {
+                // Any other screen by its full address: the way back starts over.
+                returnRoutes.Clear();
             }
 
             await MainThread.InvokeOnMainThreadAsync(() => shell.GoToAsync(route));

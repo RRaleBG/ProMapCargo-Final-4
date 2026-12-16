@@ -7,8 +7,9 @@ services:
       POSTGRES_DB: promapcargo
       POSTGRES_USER: promap
       POSTGRES_PASSWORD: promap_dev_change_me
+    # Only this computer (Visual Studio run, tools): the database is not reachable from the LAN.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     # Planner/memory tuning for the routing graph (road_edges is large).
@@ -34,12 +35,12 @@ services:
       - promap-network
 
   osrm:
-    image: osrm/osrm-backend:latest
+    image: osrm/osrm-backend@sha256:af5d4a83fb90086a43b1ae2ca22872e6768766ad5fcbb07a29ff90ec644ee409
     container_name: promap-osrm
     restart: unless-stopped
     command: ["osrm-routed", "--algorithm", "mld", "/data/srbija-zapadni-balkan.osrm"]
     ports:
-      - "5001:5000"
+      - "127.0.0.1:5001:5000"
     volumes:
       - ./osm:/data:ro
     mem_limit: "4g"
@@ -67,6 +68,8 @@ services:
       MobileAuth__Audience: ProMapCargo.Mobile
       MobileAuth__SigningKey: promapcargo-mobile-change-this-signing-key-2026
       Seed__Enabled: "true"
+      # Links sent outside (client tracking): the public address, from .env (PUBLIC_ORIGIN).
+      App__PublicOrigin: ${PUBLIC_ORIGIN:-}
       DOTNET_gcServer: "1"
       DOTNET_GCHeapHardLimitPercent: "75"
       DOTNET_ThreadPool_MinThreads: "8"
@@ -74,8 +77,18 @@ services:
       # Serbia is 1,804 tiles, loaded at start (RoutingGraphCache__WarmUpBox, default Serbia);
       # the rest serves routes into the Western Balkans without reloading tiles.
       RoutingGraphCache__MaxTiles: "3000"
+      # Mail: the same keys as api.env on the VPS (docs/vps.md). Values only in .env, never in git;
+      # empty = no system mail and no ProMap mailboxes (password-connected accounts still work).
+      Mail__System__Host: ${MAIL_SYSTEM_HOST:-}
+      Mail__System__UserName: ${MAIL_SYSTEM_USERNAME:-}
+      Mail__System__Password: ${MAIL_SYSTEM_PASSWORD:-}
+      Mail__Mailcow__BaseUrl: ${MAIL_MAILCOW_BASEURL:-}
+      Mail__Mailcow__ApiKey: ${MAIL_MAILCOW_APIKEY:-}
+      # Same value as on the VPS: dev and live derive the same ProMap mailbox passwords.
+      Mail__BoxSecret: ${MAIL_BOX_SECRET:-}
+    # The phones on the LAN reach it on every address; on the VPS API_BIND=127.0.0.1 (behind Caddy).
     ports:
-      - "8080:8080"
+      - "${API_BIND:-0.0.0.0}:8080:8080"
     volumes:
       - ./wwwroot/styles:/app/wwwroot/styles:ro
       - ./wwwroot/maps:/app/wwwroot/maps:ro

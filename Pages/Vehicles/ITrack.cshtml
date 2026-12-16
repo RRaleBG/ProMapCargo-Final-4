@@ -1,5 +1,6 @@
 @page "/vehicles/itrack"
 @model ProMapCargo.Api.Pages.Vehicles.ITrackModel
+@using ProMapCargo.Api.Infrastructure.Web
 @{
     ViewData["Title"] = "iTrack linkovi";
     ViewData["Section"] = "Fleet · Vozila";
@@ -23,16 +24,20 @@
     <section class="pm-card pm-itrack-card">
         <h2>Dodaj link</h2>
         <p class="pm-itrack-hint">U iTrack-u otvorite vozilo → Podeli → kopirajte link (share.m.itrack.hu/tracking?t=…) i nalepite ga ovde. Jedan link može deliti više vozila.</p>
+        @if (!Model.SyncEnabled)
+        {
+            <p class="pm-itrack-hint pm-text-warning" role="status">Na ovom serveru iTrack čitanje nije uključeno (radi samo u Docker-u). Linkove dodajte na glavnom serveru.</p>
+        }
         <form method="post" asp-page-handler="Add" class="pm-itrack-form" novalidate>
             <div asp-validation-summary="ModelOnly" class="pm-validation-summary" role="alert"></div>
             <div class="pm-itrack-field pm-itrack-field-wide">
                 <label asp-for="Input.Link">iTrack link</label>
-                <input asp-for="Input.Link" type="url" autocomplete="off" spellcheck="false" placeholder="https://share.m.itrack.hu/tracking?t=…" />
+                <input asp-for="Input.Link" class="pm-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://share.m.itrack.hu/tracking?t=…" />
                 <span asp-validation-for="Input.Link" class="field-validation-error"></span>
             </div>
             <div class="pm-itrack-field">
                 <label asp-for="Input.Label">Naziv (nije obavezno)</label>
-                <input asp-for="Input.Label" autocomplete="off" placeholder="npr. Kamion 1" />
+                <input asp-for="Input.Label" class="pm-input" autocomplete="off" placeholder="npr. Kamion 1" />
             </div>
             <button type="submit" class="pm-btn pm-btn-primary">Proveri i dodaj</button>
         </form>
@@ -52,8 +57,14 @@
                     <article class="pm-itrack-row">
                         <div class="pm-itrack-main">
                             <strong>@(link.Label ?? "iTrack link")</strong>
-                            <span class="pm-itrack-token">token @link.TokenTail · dodat @link.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy. HH:mm")</span>
+                            <span class="pm-itrack-token">token @link.TokenTail · dodat @DisplayFormat.Local(link.CreatedAt).ToString("dd.MM.yyyy. HH:mm")</span>
                             <span class="pm-itrack-vehicles">@(link.Vehicles.Count > 0 ? string.Join(" | ", link.Vehicles) : "Vozila se učitavaju…")</span>
+                            @foreach (var feed in link.Feeds)
+                            {
+                                <span class="pm-itrack-token @(feed.SensorsStale ? "pm-text-danger" : "")">
+                                    @feed.Name: pozicija @(feed.PositionAt is { } p ? DisplayFormat.DateTime(p) : "—") · senzori (gorivo, FMS km) @(feed.SensorsAt is { } s ? DisplayFormat.DateTime(s) : "nikad")@(feed.SensorsStale ? " — senzori ne stižu; proverite u iTrack-u da li link deli merenja i da li je FMS povezan" : "")
+                                </span>
+                            }
                         </div>
                         <div class="pm-itrack-state">
                             @if (!link.IsActive)
@@ -73,7 +84,7 @@
                             {
                                 <span class="pm-itrack-badge live">LIVE</span>
                             }
-                            <small>@(link.LastSyncAt is { } sync ? $"Očitano {sync.ToLocalTime():HH:mm:ss}" : "Još nije očitano")</small>
+                            <small>@(link.LastSyncAt is { } sync ? $"Očitano {DisplayFormat.Local(sync):HH:mm:ss}" : "Još nije očitano")</small>
                         </div>
                         <div class="pm-itrack-actions">
                             <form method="post" asp-page-handler="Toggle" asp-route-id="@link.Id">

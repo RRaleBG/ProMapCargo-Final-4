@@ -73,7 +73,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutCts.CancelAfter(timeout);
             using var response = await httpClient.GetAsync(serverEndpointService.CreateUri("api/map-packages"), HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token).ConfigureAwait(false);
-            return true;
+            return response.IsSuccessStatusCode;
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -221,32 +221,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
 
         await ExecuteWithRetryAsync(async token =>
         {
-            using var content = new MultipartFormDataContent();
-            content.Add(new StringContent(draft.Category), "Category");
-            if (draft.TripId is { } tripId) content.Add(new StringContent(tripId.ToString()), "TripId");
-            content.Add(new StringContent(draft.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Amount");
-            content.Add(new StringContent(draft.IncurredAt.ToString("O")), "IncurredAt");
-            if (!string.IsNullOrWhiteSpace(draft.Location)) content.Add(new StringContent(draft.Location), "Location");
-            if (!string.IsNullOrWhiteSpace(draft.CountryCode)) content.Add(new StringContent(draft.CountryCode), "CountryCode");
-            if (!string.IsNullOrWhiteSpace(draft.PaymentMethod)) content.Add(new StringContent(draft.PaymentMethod), "PaymentMethod");
-            if (!string.IsNullOrWhiteSpace(draft.CardLabel)) content.Add(new StringContent(draft.CardLabel), "CardLabel");
-            if (draft.Quantity is { } quantity) content.Add(new StringContent(quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Quantity");
-            if (draft.UnitPrice is { } unitPrice) content.Add(new StringContent(unitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)), "UnitPrice");
-            if (draft.OdometerKm is { } odometerKm) content.Add(new StringContent(odometerKm.ToString(System.Globalization.CultureInfo.InvariantCulture)), "OdometerKm");
-            if (draft.VehicleId is { } vehicleId) content.Add(new StringContent(vehicleId.ToString()), "VehicleId");
-            if (!string.IsNullOrWhiteSpace(draft.Notes)) content.Add(new StringContent(draft.Notes), "Notes");
-            content.Add(new StringContent(draft.Currency), "Currency");
-            if (draft.ClientId is { } clientId) content.Add(new StringContent(clientId.ToString()), "ClientId");
-            if (draft.ReceiptBytes is { Length: > 0 } receiptBytes)
-            {
-                var receiptContent = new ByteArrayContent(receiptBytes);
-                if (!string.IsNullOrWhiteSpace(draft.ReceiptContentType))
-                {
-                    receiptContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(draft.ReceiptContentType);
-                }
-                content.Add(receiptContent, "Receipt", draft.ReceiptFileName ?? "receipt.bin");
-            }
-
+            using var content = BuildCostContent(draft);
             using var response = await httpClient.PostAsync(serverEndpointService.CreateUri("api/finance/costs"), content, token).ConfigureAwait(false);
             var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
@@ -256,6 +231,56 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
 
             return true;
         }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+    }
+
+    /// <summary>Corrects a cost already on the server (own pending/rejected); it goes back to review.</summary>
+    public async Task UpdateTripCostAsync(Guid id, DriverExpenseDraft draft, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        await ExecuteWithRetryAsync(async token =>
+        {
+            using var content = BuildCostContent(draft);
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/finance/costs/{id}"), content, token).ConfigureAwait(false);
+            var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, payload);
+            }
+
+            return true;
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+    }
+
+    private static MultipartFormDataContent BuildCostContent(DriverExpenseDraft draft)
+    {
+        var content = new MultipartFormDataContent();
+        content.Add(new StringContent(draft.Category), "Category");
+        if (draft.TripId is { } tripId) content.Add(new StringContent(tripId.ToString()), "TripId");
+        content.Add(new StringContent(draft.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Amount");
+        content.Add(new StringContent(draft.IncurredAt.ToString("O")), "IncurredAt");
+        if (!string.IsNullOrWhiteSpace(draft.Location)) content.Add(new StringContent(draft.Location), "Location");
+        if (!string.IsNullOrWhiteSpace(draft.CountryCode)) content.Add(new StringContent(draft.CountryCode), "CountryCode");
+        if (!string.IsNullOrWhiteSpace(draft.PaymentMethod)) content.Add(new StringContent(draft.PaymentMethod), "PaymentMethod");
+        if (!string.IsNullOrWhiteSpace(draft.CardLabel)) content.Add(new StringContent(draft.CardLabel), "CardLabel");
+        if (draft.Quantity is { } quantity) content.Add(new StringContent(quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)), "Quantity");
+        if (draft.UnitPrice is { } unitPrice) content.Add(new StringContent(unitPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)), "UnitPrice");
+        if (draft.OdometerKm is { } odometerKm) content.Add(new StringContent(odometerKm.ToString(System.Globalization.CultureInfo.InvariantCulture)), "OdometerKm");
+        if (draft.VehicleId is { } vehicleId) content.Add(new StringContent(vehicleId.ToString()), "VehicleId");
+        if (!string.IsNullOrWhiteSpace(draft.Notes)) content.Add(new StringContent(draft.Notes), "Notes");
+        content.Add(new StringContent(draft.Currency), "Currency");
+        if (draft.ClientId is { } clientId) content.Add(new StringContent(clientId.ToString()), "ClientId");
+        if (draft.ReceiptBytes is { Length: > 0 } receiptBytes)
+        {
+            var receiptContent = new ByteArrayContent(receiptBytes);
+            if (!string.IsNullOrWhiteSpace(draft.ReceiptContentType))
+            {
+                receiptContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(draft.ReceiptContentType);
+            }
+            content.Add(receiptContent, "Receipt", draft.ReceiptFileName ?? "receipt.bin");
+        }
+
+        return content;
     }
 
     // ---- Chat with dispatch (ChatController) ----
@@ -298,11 +323,134 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
     public async Task<DirectMessage?> SendDirectAsync(Guid userId, string text, CancellationToken cancellationToken)
         => await PostAsync<object, DirectMessage>($"api/messages/{userId:D}", new { text }, cancellationToken, requireBody: false, maxAttempts: 1).ConfigureAwait(false);
 
+    /// <summary>
+    /// A photo, video or PDF with an optional text (multipart "file" and "text"). The file is
+    /// streamed from the phone, so a 50 MB video is not read into memory first.
+    /// </summary>
+    public async Task<DirectMessage?> SendDirectFileAsync(Guid userId, Func<Task<Stream>> openFile, string fileName, string contentType, string? text, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            await using var stream = await openFile().ConfigureAwait(false);
+            using var content = new MultipartFormDataContent();
+            var file = new StreamContent(stream, 81920);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            content.Add(file, "file", fileName);
+            if (!string.IsNullOrWhiteSpace(text)) content.Add(new StringContent(text.Trim()), "text");
+
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/messages/{userId:D}/file"), content, token).ConfigureAwait(false);
+            var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, payload);
+            }
+
+            return JsonSerializer.Deserialize<DirectMessage>(payload, SerializerOptions);
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+
+    /// <summary>A file the server gives as a path (message attachment), written to <paramref name="targetPath"/> as it arrives.</summary>
+    public async Task DownloadPathToFileAsync(string path, string targetPath, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.GetAsync(serverEndpointService.CreateUri(path.TrimStart('/')), HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw CreateHttpRequestException(response.StatusCode, string.Empty);
+        }
+
+        var temp = targetPath + ".part";
+        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+        await using (var target = File.Create(temp))
+        {
+            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(false);
+        }
+
+        File.Move(temp, targetPath, overwrite: true);
+    }
+
     public Task MarkDirectReadAsync(Guid userId, CancellationToken cancellationToken)
         => SendDriverActionAsync($"api/messages/{userId:D}/read", null, cancellationToken);
 
     public async Task<int> GetUnreadDirectCountAsync(CancellationToken cancellationToken)
         => (await GetAsync<ChatUnread>("api/messages/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
+
+    // ---- Mail (MailController, same as the web /mail page) ----
+
+    public async Task<IReadOnlyList<MailAccountInfo>> GetMailAccountsAsync(CancellationToken cancellationToken)
+        => await GetAsync<List<MailAccountInfo>>("api/mail/accounts", cancellationToken).ConfigureAwait(false) ?? [];
+
+    public async Task<int> GetMailUnreadAsync(CancellationToken cancellationToken)
+        => (await GetAsync<ChatUnread>("api/mail/unread", cancellationToken).ConfigureAwait(false))?.Count ?? 0;
+
+    public async Task<MailListPage?> GetMailListAsync(Guid? accountId, string folder, string? search, int page, CancellationToken cancellationToken)
+    {
+        var query = $"api/mail/messages?folder={Uri.EscapeDataString(folder)}&page={page}";
+        if (accountId is Guid account) query += $"&account={account:D}";
+        if (!string.IsNullOrWhiteSpace(search)) query += "&q=" + Uri.EscapeDataString(search.Trim());
+        return await GetAsync<MailListPage>(query, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Opening a mail marks it read on the server.</summary>
+    public async Task<MailMessageDetail?> GetMailMessageAsync(Guid id, CancellationToken cancellationToken)
+        => await GetAsync<MailMessageDetail>($"api/mail/messages/{id:D}", cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The sanitized HTML document of a mail (no scripts; sender's images only when asked).</summary>
+    public async Task<string> GetMailBodyAsync(Guid id, bool showImages, CancellationToken cancellationToken)
+        => System.Text.Encoding.UTF8.GetString(await DownloadPathAsync(
+            $"api/mail/messages/{id:D}/body{(showImages ? "?images=true" : string.Empty)}", cancellationToken).ConfigureAwait(false));
+
+    public Task SetMailFlagsAsync(Guid id, bool? seen, bool? flagged, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/mail/messages/{id:D}/flags", new { seen, flagged }, cancellationToken);
+
+    /// <summary>target: "trash" or "archive".</summary>
+    public Task MoveMailAsync(Guid id, string target, CancellationToken cancellationToken)
+        => SendDriverActionAsync($"api/mail/messages/{id:D}/move", new { target }, cancellationToken);
+
+    public Task DownloadMailAttachmentAsync(Guid id, int index, string targetPath, CancellationToken cancellationToken)
+        => DownloadPathToFileAsync($"api/mail/messages/{id:D}/attachments/{index}?download=true", targetPath, cancellationToken);
+
+    /// <summary>Sends a mail (multipart like the web); returns the server's message.</summary>
+    public async Task<string> SendMailAsync(
+        Guid accountId, string to, string? cc, string subject, string html, bool useTemplate, Guid? inReplyToId,
+        IReadOnlyList<MailOutgoingFile> files, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            var streams = new List<Stream>();
+            try
+            {
+                using var content = new MultipartFormDataContent
+                {
+                    { new StringContent(accountId.ToString("D")), "accountId" },
+                    { new StringContent(to), "to" },
+                    { new StringContent(subject), "subject" },
+                    { new StringContent(html), "html" },
+                    { new StringContent(useTemplate ? "true" : "false"), "useTemplate" },
+                };
+                if (!string.IsNullOrWhiteSpace(cc)) content.Add(new StringContent(cc), "cc");
+                if (inReplyToId is Guid reply) content.Add(new StringContent(reply.ToString("D")), "inReplyToId");
+                foreach (var file in files)
+                {
+                    var stream = await file.Open().ConfigureAwait(false);
+                    streams.Add(stream);
+                    var part = new StreamContent(stream, 81920);
+                    part.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(
+                        string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType);
+                    content.Add(part, "attachments", file.FileName);
+                }
+
+                using var response = await httpClient.PostAsync(serverEndpointService.CreateUri("api/mail/send"), content, token).ConfigureAwait(false);
+                var payload = await response.Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw CreateHttpRequestException(response.StatusCode, payload);
+                }
+
+                using var document = JsonDocument.Parse(string.IsNullOrWhiteSpace(payload) ? "{}" : payload);
+                return document.RootElement.TryGetProperty("message", out var message) ? message.GetString() ?? "Mail je poslat." : "Mail je poslat.";
+            }
+            finally
+            {
+                foreach (var stream in streams) await stream.DisposeAsync().ConfigureAwait(false);
+            }
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
 
     // ---- EES / Schengen 90-180 ----
 
@@ -368,7 +516,7 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
         => SendDriverActionAsync($"api/driver/stops/{stopId}/complete", at is null ? null : new { at }, cancellationToken);
 
     /// <summary>Proof of delivery of a stop: photos of the documents, signature (PNG) and the recipient's name.</summary>
-    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, byte[]? signaturePng, string? recipientName, DateTimeOffset at, CancellationToken cancellationToken)
+    public async Task SendDeliveryProofAsync(Guid stopId, IReadOnlyList<byte[]> photos, byte[]? signaturePng, string? recipientName, DateTimeOffset at, CancellationToken cancellationToken, string? notes = null)
         => await ExecuteWithRetryAsync(async token =>
         {
             using var content = new MultipartFormDataContent();
@@ -387,9 +535,35 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
             }
 
             if (!string.IsNullOrWhiteSpace(recipientName)) content.Add(new StringContent(recipientName.Trim()), "RecipientName");
+            if (!string.IsNullOrWhiteSpace(notes)) content.Add(new StringContent(notes.Trim()), "Notes");
             content.Add(new StringContent(at.ToString("O")), "At");
 
             using var response = await httpClient.PostAsync(serverEndpointService.CreateUri($"api/driver/stops/{stopId:D}/proof"), content, token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw CreateHttpRequestException(response.StatusCode, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+            }
+
+            return true;
+        }, cancellationToken, UploadTimeout, maxAttempts: 1).ConfigureAwait(false);
+
+    /// <summary>Pre-trip check of the driver's vehicle: items (JSON), note, odometer, damage photos, the phone's time.</summary>
+    public async Task SendVehicleCheckAsync(string itemsJson, string? notes, int? odometerKm, IReadOnlyList<byte[]> photos, DateTimeOffset at, CancellationToken cancellationToken)
+        => await ExecuteWithRetryAsync(async token =>
+        {
+            using var content = new MultipartFormDataContent();
+            content.Add(new StringContent(itemsJson), "ItemsJson");
+            if (!string.IsNullOrWhiteSpace(notes)) content.Add(new StringContent(notes.Trim()), "Notes");
+            if (odometerKm is > 0) content.Add(new StringContent(odometerKm.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)), "OdometerKm");
+            content.Add(new StringContent(at.ToString("O")), "At");
+            for (var i = 0; i < photos.Count; i++)
+            {
+                var photo = new ByteArrayContent(photos[i]);
+                photo.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/jpeg");
+                content.Add(photo, "Photos", $"vozilo-{i + 1}.jpg");
+            }
+
+            using var response = await httpClient.PostAsync(serverEndpointService.CreateUri("api/driver/vehicle-check"), content, token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
                 throw CreateHttpRequestException(response.StatusCode, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
@@ -437,6 +611,12 @@ public sealed class ApiClient(HttpClient httpClient, MobileServerEndpointService
                     if (document.RootElement.TryGetProperty("message", out var message) && message.GetString() is { Length: > 0 } text)
                     {
                         return text;
+                    }
+
+                    // ProblemDetails (e.g. api/mail/send): the reason is in "detail".
+                    if (document.RootElement.TryGetProperty("detail", out var detail) && detail.GetString() is { Length: > 0 } reason)
+                    {
+                        return reason;
                     }
                 }
                 catch (JsonException)

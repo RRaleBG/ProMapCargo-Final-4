@@ -1,0 +1,1716 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema targetNamespace="http://www.mf.gov.pl/RMPD/2024/03/18/PTypes.xsd"
+           xmlns:tp="http://www.mf.gov.pl/RMPD/2024/03/18/PTypes.xsd"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           elementFormDefault="qualified" attributeFormDefault="unqualified">
+
+    <xs:complexType name="Address">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Adres pocztowy</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Postal address</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="Street" type="tp:Street" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="HouseNumber" type="tp:HouseNumber" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="FlatNumber" type="tp:FlatNumber" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="City" type="tp:City" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Country" type="tp:Country" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="PostalCode" type="tp:PostalCode" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="AuthenticationKey">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Odcisk palca certyfikatu użytkownika</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Fingerprint of user’s certificate</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="400"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="BorderCross">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Elementy określające miejsce wjazdu do Polski
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Elements determining the place of entry to Poland
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="RoutePlace" type="tp:RoutePlace" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie OtherPlace i braku odpowiedniej wartości w słowniku PDR 1306
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional if place of border crossing is
+                        specified in the element OtherPlace and the corresponding value is missing in PDR glossary
+                        1306
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="RouteNumber" type="tp:RouteNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie OtherPlace i braku odpowiedniej wartości w słowniku PDR 1306
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional only if place of border crossing
+                        is specified in the element OtherPlace and the corresponding value is missing in PDR glossary
+                        1306
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="OtherPlace" type="tp:OtherPlace" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie RoutePlace
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional if place of border crossing is
+                        specified in the element RoutePlace
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="Province" type="tp:Province" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie RoutePlace
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional if place of border crossing is
+                        specified in the element RoutePlace
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="Latitude" type="tp:Latitude" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie RoutePlace
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional if place of border crossing is
+                        specified in the element RoutePlace
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="Longitude" type="tp:Longitude" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole nieobowiązkowe tylko w przypadku określenia
+                        miejsca w elemencie RoutePlace
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Element is optional if place of border crossing is
+                        specified in the element RoutePlace
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="PermissionHeader">
+        <xs:sequence>
+            <xs:element name="PermissionCountry" type="tp:Country" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="ValidFrom" type="tp:Date" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="ValidTo" type="tp:Date" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="PermissionNumber" type="tp:PermissionNumber" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="CancelOfTransport">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacja o anulowaniu zgłoszenia przewozu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information on cancelling the notification of the carriage
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence minOccurs="1" maxOccurs="1">
+            <xs:element name="CancelComments" type="tp:Comments" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="CarrierKey">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Klucz autoryzacyjny przewoźnika</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Authorisation key of the carrier</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="[K][D][-][123456789]{2}[XLANTCYDRUEFZPHMJSKW]{2}"/>
+            <xs:length value="7"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="ChecksumOfDocument">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Suma kontrolna dokumentu podana w formacie SHA-1
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Checksum of the document provided in the SHA-1 format
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:token">
+            <xs:whiteSpace value="collapse"/>
+            <xs:minLength value="2"/>
+            <xs:maxLength value="120"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="City">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Nazwa miejscowości</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">A message of verification of keys and downloading the
+                notification of the carriage
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Locality name</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Legal basis: Act on monitoring road and rail carriage of
+                goods
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="60"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CityPL">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Nazwa miejscowości wg podziału terytorialnego SIMC -
+                słownik PDR 502A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Element Krajowego rejestru urzędowego podziału
+                terytorialnego kraju (SIMC)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Polish village name of territorial division (SIMC)- PDR
+                glossary 502A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Element of the National Register of Official Territorial
+                Division of the Country (SIMC)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="60"/>
+            <xs:minLength value="1"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CodeOfMessage">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kod komunikatu / błędu - słownik PDR 1302
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Message / error code - PDR glossary 1302</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:integer">
+            <xs:whiteSpace value="collapse"/>
+            <xs:minExclusive value="0"/>
+            <xs:maxExclusive value="999"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CodeSIMC">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Identyfikatory miejscowości podziału terytorialnego SIMC -
+                słownik PDR 502A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Element Krajowego rejestru urzędowego podziału
+                terytorialnego kraju (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Polish identifiers village territorial division (SIMC)- PDR
+                glossary 502A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Element of the National Official Register of Territorial
+                Division of the Country (TERYT)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="\d{7}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CodeTERC">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Identyfikatory jednostek podziału terytorialnego TERC -
+                słownik PDR 501A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Element Krajowego rejestru urzędowego podziału
+                terytorialnego kraju (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Wymagane jest podanie co najmniej kodu województwa
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Pole wymagane zgodnie z przepisami ustawy o monitorowaniu
+                drogowego i kolejowego przewozu towarów
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Polish identifiers of territorial division (TERC)- PDR
+                glossary 501A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Element of the National Official Register of Territorial
+                Division of the Country (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">At least the provincial code is required</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Field is required in accordance with the Act on monitoring
+                road and rail carriage
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="(\d{2})|(\d{4})|(\d{6}[1,2,3,4,5,8,9])?"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CodeULIC">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Centralny katalog ulic przypisanych do miejscowości w
+                ramach jednostek polskiego podziału terytorialnego - słownik PDR 503A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Element Krajowego rejestru urzędowego podziału
+                terytorialnego kraju (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Central catalog of streets assigned to the locality within
+                the units of the Polish territorial division (ULIC)- PDR glossary 503A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Element of the National Official Register of Territorial
+                Division of the Country (TERYT)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="\d{5}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Comments">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Uwagi albo informacje uzupełniające</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Comments or additional information</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="0"/>
+            <xs:maxLength value="5000"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Country">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kod kraju - słownik PDR 007A</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Country code - PDR glossary 007A</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:length value="2"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="CountryPL">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kod kraju - wyłącznie PL</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Country code - only PL</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:length value="2"/>
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="PL"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="RmpdHistory">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Historia zgłoszenia RMPD</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">History of the RMPD notification</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="DataRow" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                    <xs:sequence>
+                        <xs:element name="RmpdId" type="xs:int" minOccurs="1" maxOccurs="1"/>
+                        <xs:element name="RmpdStatus" type="xs:string" minOccurs="1" maxOccurs="1"/>
+                        <xs:element name="ModificationDate" type="tp:DateTime" minOccurs="1" maxOccurs="1"/>
+                        <xs:element name="Modifier" type="tp:UserName" minOccurs="1" maxOccurs="1"/>
+                    </xs:sequence>
+                </xs:complexType>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="RmpdNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer zgłoszenia</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Notification number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="[R][M][P][D][1234567890]{8}[1234567890]{6}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="RmpdStatus">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Status zgłoszenia RMPD (0-zarejestrowane, 2-kompletne,
+                3-zamknięte, 4-anulowane, 5-zamknięte automatycznie)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Status of RMPD notification (0-registered, 2-complete,
+                3-closed, 4-canceled, 5-closed automatically)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Date">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Data dzienna</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Daily date</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:date">
+            <xs:minInclusive value="2023-01-01"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="DateTime">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Data i czas</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Date and time</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:dateTime">
+            <xs:minInclusive value="2023-01-01T00:00:00"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="DeclaredStatements">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Oświadczenia podmiotu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Additional declarations</xs:documentation>
+        </xs:annotation>
+        <xs:sequence minOccurs="0" maxOccurs="1">
+            <xs:element name="Statement1" type="tp:Statement1" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="DocumentSelfNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer własny dokumentu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Own document number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="70"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Email">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Adres email</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Email address</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="5"/>
+            <xs:maxLength value="255"/>
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="[A-Za-z0-9]+((\.|-|_)[A-Za-z0-9]+)*(@[A-Za-z0-9]+((\.|-|_)[A-Za-z0-9]+)*){1}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="EmailChannel">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kanał komunikacyjny email</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">E-mail communication channel</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="EmailAddress1" type="tp:Email" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="EmailAddress2" type="tp:Email" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="EmailAddress3" type="tp:Email" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="FirstName">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Imię</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">First name</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="80"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="FlatNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer lokalu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Premises number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="10"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="GenericKey">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Klucz autoryzacyjny generyczny bez względu na rodzaj
+                podmiotu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Generic authorisation key irrespective of the type of
+                entity
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="[K][RSD]{1}[-][123456789]{2}[XLANTCYDRUEFZPHMJSKW]{2}"/>
+            <xs:length value="7"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="GeoAddressPL">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Adres pocztowy polski</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Polish postal address</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="Street" type="tp:Street" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="HouseNumber" type="tp:HouseNumber" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="FlatNumber" type="tp:FlatNumber" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="City" type="tp:CityPL" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Country" type="tp:CountryPL" minOccurs="1" maxOccurs="1" fixed="PL"/>
+            <xs:element name="PostalCode" type="tp:PostalCode" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="CodeTERC" type="tp:CodeTERC" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="CodeSIMC" type="tp:CodeSIMC" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="CodeULIC" type="tp:CodeULIC" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Latitude" type="tp:Latitude" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Longitude" type="tp:Longitude" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="GPSPosition">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Lokalizacja urządzenia GPS zgłoszonego w przewozie
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Location of the GPS device reported in the transport
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="Latitude" type="tp:Latitude" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Longitude" type="tp:Longitude" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Date" type="tp:DateTime" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Status" type="xs:string" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Error" type="xs:string" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="HouseNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer budynku</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Building number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="10"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="IdSisc">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer identyfikacyjny podmiotu lub osoby w Systemie
+                Informacyjnym Skarbowo-Celnym
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Identification number of an entity or a person in the Tax
+                and Customs Information System
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:length value="17"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="InfoContent">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacja</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="InfoTitle">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Temat informacji</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information subject</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="300"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="InfoType">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Typ informacji - słownik PDR 1321</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Type of information - PDR 1321 glossary</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="300"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="InfoReceiver">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Adresat informacji - słownik PDR 1322</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information recipient - PDR 1322 glossary
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:maxLength value="300"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Loaded">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Wybierz "true" gdy przejazd ładowny, "false" gdy pusty
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Select "true" when the passage is loaded, "false" when empty
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:boolean">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="true|false"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+
+    <xs:simpleType name="JourneyDirection">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kierunek przejazdu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Journey direction</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:int">
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Pierwszy przejazd zgodnie ze wzorem zezwolenia (Wjazd)
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">First journey in accordance with the permit template (Entrance)
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+            <xs:enumeration value="2">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Przejazd powrotny zgodnie ze wzorem zezwolenia (Wyjazd)
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Return journey in accordance with the permit template (Exit)
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="LastName">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Nazwisko</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Surname</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="80"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Latitude">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Szerokość geograficzna wyrażona w stopniach dziesiętnych.
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Wartość zawiera się w zakresie od 49.00 do 54.84
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Pole wymagane zgodnie z przepisami ustawy o monitorowaniu
+                drogowego i kolejowego przewozu towarów
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Latitude expressed in decimal degrees.</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">The value ranges from 49.00 to 54.84</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Field is required in accordance with the Act on monitoring
+                road and rail carriage
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:decimal">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="\d{2}\.\d{4,10}"/>
+            <xs:maxInclusive value="54.84"/>
+            <xs:minInclusive value="49.00"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="ListOfMessages">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Lista z informacjami o operacji lub o błędach w walidacji
+                zgłoszenia
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">List of information on the operation or errors in
+                notification validation
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="TypeOfOperation" type="tp:TypeOfOperation" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="CodeOfMessage" type="tp:CodeOfMessage" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Message" type="tp:Message" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="LocatorNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer urządzenia/lokalizatora GPS</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">GPS locator number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern
+                value="[Z,U,M][0-9]{2}-[A,B,C,E,F,G,H,K,M,N,P,R,S,T,W,X,Y,Z]{2}[0-9]{2}[A,B,C,E,F,G,H,K,M,N,P,R,S,T,W,X,Y,Z]{2}-[0-9]{1}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Longitude">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Długość geograficzna wyrażona w stopniach dziesiętnych.
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Wartość zawiera się w zakresie od 14.12 do 24.16
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Pole wymagane zgodnie z przepisami ustawy o monitorowaniu
+                drogowego i kolejowego przewozu towarów
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Longitude expressed in decimal degrees.</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Wartość zawiera się w zakresie od 14.12 do 24.16
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Field is required in accordance with the Act on monitoring
+                road and rail carriage
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:decimal">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="\d{2}\.\d{4,10}"/>
+            <xs:minInclusive value="14.12"/>
+            <xs:maxInclusive value="24.16"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="MeansOfTransport">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dane identyfikacyjne środka transportu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Identification data of the means of transport
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="TruckCountry" type="tp:Country" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Kraj rejestracji pojazdu samochodowego
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Country of the vehicle for road transport
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TruckNumber" type="tp:PlateNumber" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Numer pojazdu samochodowego</xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">The number of the vehicle for road transport
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TrailerCountry" type="tp:Country" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Kraj rejestracji przyczepy/naczepy
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Country of the trailer/semi-trailer for road transport.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TrailerNumber" type="tp:PlateNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Numer przyczepy lub naczepy.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">The number of the trailer or semi-trailer.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="GeoLocatorNumber" type="tp:LocatorNumber" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Numer lokalizatora lub urządzenia GPS.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole wymagane zgodnie z przepisami ustawy o
+                        monitorowaniu drogowego i kolejowego przewozu towarów.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">The number of the GPS device or locator GPS.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Field is required in accordance with the Act on
+                        monitoring road and rail carriage of goods.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="FailoverGeoLocatorNumber" type="tp:MobileLocatorNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Zapasowy numer lokalizatora GPS.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Backup GPS locator number.
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="FailoverCarrierEmail" type="tp:Email" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Adres email przewoźnika</xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">The carrier's email address</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotificationSMSPhone" type="tp:MobilePhoneNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Numer telefonu przewoźnika do powiadomień SMS - obecnie niewykorzystywane
+                    </xs:documentation>
+                    <xs:documentation source="doc"
+                                      xml:lang="en">SMS notification phone number - currently not used</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="Message">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Treść komunikatu / błędu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Message / error text</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:token">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="2000"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="MobileLocatorNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer lokalizatora GPS</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Number of GPS locator</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern
+                value="[Z,M,U][0-9]{2}-[A,B,C,E,F,G,H,K,M,N,P,R,S,T,W,X,Y,Z]{2}[0-9]{2}[A,B,C,E,F,G,H,K,M,N,P,R,S,T,W,X,Y,Z]{2}-[0-9]{1}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="MobilePhoneNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer telefonu komórkowego</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Mobile phone number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="9"/>
+            <xs:maxLength value="9"/>
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="[0-9]{9}"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="NotObligedLegalBaseDict">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Podstawa zwolnienia z obowiązku posiadania zezwolenia -
+                słownik PDR2147, Pole przechowuje id zwolnienia ze słownika PDR2147
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Basis for exemption from the obligation to have a permit -
+                glossary PDR2147, the field stores the id of the exemption from the PDR2147 dictionary.
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="200"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="PermissionNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer zezwolenia drogowego</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Number of road permit</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="32"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="NumberOfTransportDocument">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer dokumentu przewozowego towarzyszącego przesyłce
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Number of transport document accompanying the consignment
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="32"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="OfficialInformation">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dodatkowe informacje lub komunikaty urzędowe
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Additional information or official messages
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="InfoType" type="tp:InfoType" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="InfoOperator" type="tp:InfoReceiver" minOccurs="1" maxOccurs="unbounded"/>
+            <xs:element name="InfoName" type="tp:InfoTitle" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="InfoValue" type="tp:InfoContent" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="InfoDescription" type="tp:InfoContent" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="OtherPlace">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Miejsce przekroczenia granicy (np. wskazanie adresu
+                oddziału celnego, terminalu promowego)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Place of border crossing (e.g. address of customs branch
+                office, ferry terminal)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="300"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="PermissionInfo">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacje o transporcie wypełniane przez
+                przewoźnika
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information on the transport filled in by carrier
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="StartTransportDate" type="tp:Date" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Planowana data rozpoczęcia przewozu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Start date of the carriage
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="EndTransportDate" type="tp:Date" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Planowana data zakończenia przewozu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Planned end date of the carriage
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="CountryLoadCode" type="tp:Country" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacje o państwie załadunku towaru
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information on the load country
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="CountryUnloadCode" type="tp:Country" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacje o państwie rozładunku
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information on the unload country
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="Loaded" type="tp:Loaded" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacja o ładunku. W przypadku przejazdu bez
+                        ładunku wybrać "false"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="pl">Jeżeli wartość "true" obiekty GoodsSender i GoodsRecipient są wymagane
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information about transported goods. In case of journey
+                        without goods while choose "false"
+                    </xs:documentation>
+                      <xs:documentation source="doc" xml:lang="en">If "true" GoodsSender and GoodsRecipient objects are required
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TransportDocuments" type="tp:TransportDocuments" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Dokumenty przewozowe towarzyszące przesyłce
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="pl">Pole wymagane, gdy Loaded="true"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Transport documents accompanying the consignment
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Field required when Loaded="true"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TypeOfRoadTransport" type="tp:TypeOfRoadTransport">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Typ realizowanego przejazdu</xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Type of transport performed</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TypeOfPermission" type="tp:TypeOfPermission" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Wybór typu zezwolenia lub zwolnienia z obowiązku
+                        posiadania zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Selecting the type of permit or exemption from the
+                        obligation to have a permit
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="PermissionHeader" type="tp:PermissionHeader" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Dane zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Perrmision info
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotObligedLegalBase" type="tp:NotObligedLegalBaseDict" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Podstawa zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Basis for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="PreviousRmpdNumber" type="tp:RmpdNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Obowiązkowe dla zgłoszenia zezwolenia, które było
+                        już wykorzystane w RMPD (JourneyDirection="2")
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Field is required for reporting a permit that has
+                        already been used in RMPD (JourneyDirection="2")
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="JourneyDirection" type="tp:JourneyDirection" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Kierunek przejazdu zgodny z drukiem zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Journey direction</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="StartEndPlaceJourney" type="tp:StartEndPlaceJourney" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce rozpoczęcia i zakończenia przejazdu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of start and end of the journey
+                    </xs:documentation>
+                    <xs:documentation source="validation" xml:lang="pl">Dla każdego JourneyDirection należy wybrać 2
+                        miejsca
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">For each JourneyDirection you must select 2 places
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="PermissionInfoResponse">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacje o transporcie wypełniane przez
+                przewoźnika
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information on the transport filled in by carrier
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="StartTransportDate" type="tp:Date" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Planowana data rozpoczęcia przewozu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Start date of the carriage
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="EndTransportDate" type="tp:Date" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Planowana data zakończenia przewozu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Planned end date of the carriage
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="CountryLoadCode" type="tp:Country" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacje o państwie załadunku towaru
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information on the load country
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="CountryUnloadCode" type="tp:Country" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacje o państwie rozładunku
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information on the unload country
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="Loaded" type="tp:Loaded" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Informacja o ładunku. W przypadku przejazdu bez
+                        ładunku wybrać "false"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Information about transported goods. In case of journey
+                        without goods while choose "false"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TransportDocuments" type="tp:TransportDocuments" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Dokumenty przewozowe towarzyszące przesyłce
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Transport documents accompanying the consignment
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TypeOfRoadTransport" type="tp:TypeOfRoadTransport" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Typ realizowanego przejazdu</xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Type of transport performed</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="TypeOfPermission" type="tp:TypeOfPermission" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Wybór typu zezwolenia lub zwolnienia z obowiązku
+                        posiadania zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Selecting the type of permit or exemption from the
+                        obligation to have a permit
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="PermissionHeader" type="tp:PermissionHeader" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Dane zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Permission info
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+           <xs:element name="NotObligedLegalBase" type="xs:string" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Podstawa zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Basis for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotObligedLegalBasePl" type="xs:string" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Podstawa prawna zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Legal basis for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotObligedLegalBaseDescriptionPl" type="xs:string" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Uzasadnienie zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Justification for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotObligedLegalBaseEn" type="xs:string" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Podstawa prawna zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Legal basis for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="NotObligedLegalBaseDescriptionEn" type="xs:string" minOccurs="0"
+                        maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Uzasadnienie zwolnienia z obowiązku posiadania
+                        zezwolenia - wymagane wypełnienie podstawy prawnej, gdy TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Justification for exemption from the obligation to have
+                        a permit - Field is required when TypeOfPermission="NOT_OBLIGED"
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="PreviousRmpdNumber" type="tp:RmpdNumber" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Obowiązkowe dla zgłoszenia zezwolenia, które było
+                        już wykorzystane w RMPD (JourneyDirection="2")
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Field is required for reporting a permit that has
+                        already been used in RMPD (JourneyDirection="2")
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="JourneyDirection" type="tp:JourneyDirection" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Kierunek przejazdu zgodny z drukiem zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Journey direction</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="StartEndPlaceJourney" type="tp:StartEndPlaceJourney" minOccurs="1" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce rozpoczęcia i zakończenia przejazdu
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of start and end of the journey
+                    </xs:documentation>
+                    <xs:documentation source="validation" xml:lang="pl">Dla każdego JourneyDirection należy wybrać 2
+                        miejsca
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">For each JourneyDirection you must select 2 places
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="StartEndPlaceJourney">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Miejsce rozpoczęcia i zakończenia przejazdu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Place of start and end of the journey
+            </xs:documentation>
+            <xs:documentation source="validation" xml:lang="pl">Dla każdego JourneyDirection należy wybrać 2
+                miejsca
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="EntranceToPoland" type="tp:BorderCross" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce wjazdu na terytorium Polski
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of entry to Poland</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="ExitFromPoland" type="tp:BorderCross" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce wyjazdu poza terytorium Polski. Miejsce
+                        zakończenia przejazdu ze wskazanym zezwoleniem.
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of exit from Poland</xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="StartInsidePL" type="tp:GeoAddressPL" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce rozpoczęcia przejazdu na terytorium RP ze
+                        wskazanym zezwoleniem
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of start of the journey within the territory of
+                        the Republic of Poland with a permit
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+            <xs:element name="EndInsidePL" type="tp:GeoAddressPL" minOccurs="0" maxOccurs="1">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Miejsce zakończenia przejazdu na terytorium RP ze
+                        wskazanym zezwoleniem
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Place of end of the journey within the territory of the
+                        Republic of Poland with a permit
+                    </xs:documentation>
+                </xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="PlateNumber">
+        <xs:restriction base="xs:string">
+            <xs:minLength value="4"/>
+            <xs:maxLength value="89"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="PostalCode">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kod pocztowy</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Zip code</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:minLength value="1"/>
+            <xs:maxLength value="9"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Province">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Identyfikatory województwa z kodów podziału terytorialnego
+                TERC
+                - słownik PDR 501A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Element Krajowego rejestru urzędowego podziału
+                terytorialnego
+                kraju (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Wymagane jest podanie kodu województwa</xs:documentation>
+            <xs:documentation source="doc" xml:lang="pl">Pole wymagane zgodnie z przepisami ustawy o monitorowaniu
+                drogowego i kolejowego przewozu towarów
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Polish provintial identifiers of territorial division
+                (TERC)-
+                PDR glossary 501A
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Element of the National Official Register of Territorial
+                Division of the Country (TERYT)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">The provincial code is required</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Field is required in accordance with the Act on monitoring
+                road and rail carriage of goods
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <!--<xs:pattern value="\d{2}"></xs:pattern>-->
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="RegisteredInfo">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dane informacyjne o zgłoszeniu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information data on the notification</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="CreationDate" type="tp:DateTime" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Creator" type="tp:UserName" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="ModificationDate" type="tp:DateTime" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="Modifier" type="tp:UserName" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="SourceDocumentId" type="tp:DocumentSelfNumber" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="ChecksumOfSourceDocument" type="tp:ChecksumOfDocument" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="RmpdId" type="xs:int" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="RmpdStatus" type="tp:RmpdStatus" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="HistoryId" type="xs:int" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="ResponseAddress">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kanały komunikacji zwrotnej</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Feedback communication channel</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="EmailChannel" type="tp:EmailChannel" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="WebServiceChannel" type="tp:WebServiceChannel" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="RouteNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer drogi - słownik PDR 1306</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Road number - PDR glossary 1306</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="32"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="RoutePlace">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Miejsce przekroczenia granicy (np. nazwa miejscowości,
+                przejście graniczne) - słownik PDR 1306
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Place of border crossing (e.g. name of location, border
+                crossing point) - PDR glossary 1306
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="255"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="SourceDocumentInfo">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacja o komunikacie źródłowym</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information on the source message</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="CreationDate" type="tp:DateTime" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Creator" type="tp:UserName" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="RmpdId" type="xs:int" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="SourceDocumentId" type="tp:DocumentSelfNumber" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="ChecksumOfDocument" type="tp:ChecksumOfDocument" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="IncomingNumber" type="xs:string" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="GpsData">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dane lokalizacyjne urządzenia GPS</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">GPS data of GPS device</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="LocatorNumber" type="tp:LocatorNumber"/>
+            <xs:element name="Latitude" type="tp:Latitude"/>
+            <xs:element name="Longitude" type="tp:Longitude"/>
+            <xs:element name="Date" type="tp:DateTime"/>
+            <xs:element name="Event" type="xs:string"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="Statements">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Oświadczenia podmiotu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Entity declarations</xs:documentation>
+        </xs:annotation>
+        <xs:sequence minOccurs="1" maxOccurs="1">
+            <xs:element name="Statement1" type="tp:Statement1" minOccurs="1" maxOccurs="1" fixed="true"/>
+            <xs:element name="FirstName" type="tp:FirstName" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="LastName" type="tp:LastName" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="Statement1">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Oświadczenia o posiadaniu upoważnień do działania w imieniu
+                i na rzecz danego podmiotu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Declarations on holding authorisations to act for and on
+                behalf of a given entity
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:boolean">
+            <xs:whiteSpace value="collapse"/>
+            <xs:pattern value="true|false"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Street">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Nazwa ulicy</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Street name</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="80"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="SystemInfo">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Informacja o systemie i podmiocie tworzącym komunikat
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Information on the system and the entity creating the message
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="OrganisationName" type="xs:string" minOccurs="1" maxOccurs="1"
+                        fixed="Ministerstwo Finansów"/>
+            <xs:element name="SystemName" type="xs:string" minOccurs="1" maxOccurs="1" fixed="RMPD"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="TraderOrPersonIDNull">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Podmiot z siedzibą na terytorium Polski lub poza terytorium
+                Polski
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Entity established on the territory of Poland or outside
+                the
+                territory of Poland
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="TraderInfo" type="tp:TraderInfoIDNull" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderAddress" type="tp:Address" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="TraderIdentityNumber">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Numer identyfikacji podatkowej</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Tax Identification Number</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="4"/>
+            <xs:maxLength value="32"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TraderIdentityType">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Typ identyfikatora podmiotu - słownik PDR 1324
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Entity identification type - PDR glossary 1324
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="10"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TraderIdentityTypeIDNull">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Rodzaj identyfikacji podatkowej</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Tax identification type</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="10"/>
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="BRAK"/>
+            <xs:enumeration value="NIP"/>
+            <xs:enumeration value="PESEL"/>
+            <xs:enumeration value="VAT UE"/>
+            <xs:enumeration value="INNY"/>
+            <xs:enumeration value="DO"/>
+            <xs:enumeration value="KS"/>
+            <xs:enumeration value="PJ"/>
+            <xs:enumeration value="PS"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="TraderInfo">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dane identyfikacyjne podmiotu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Entity identification data</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="IdSisc" type="tp:IdSisc" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="TraderName" type="tp:TraderName" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderIdentityType" type="tp:TraderIdentityType" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderIdentityNumber" type="tp:TraderIdentityNumber" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="TraderInfoIDNull">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dane identyfikacyjne podmiotu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Identification data of entity
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="IdSisc" type="tp:IdSisc" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="TraderName" type="tp:TraderName" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderIdentityType" type="tp:TraderIdentityTypeIDNull" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderIdentityNumber" type="tp:TraderIdentityNumber" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="TraderName">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Imię i nazwisko albo Nazwa podmiotu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Name of entity</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:minLength value="2"/>
+            <xs:maxLength value="300"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="TransportDocuments">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Dokumenty przewozowe towarzyszące przesyłce
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Transport documents accompanying the consignment
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="TypeOfTransportDocument" type="tp:TypeOfTransportDocument" minOccurs="1"
+                        maxOccurs="1"/>
+            <xs:element name="NumberOfTransportDocument" type="tp:NumberOfTransportDocument" minOccurs="1"
+                        maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="TypeOfNotification">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Typ komunikatu (0 - informacja o błędzie, 1 - informacja o
+                poprawnym wykonaniu operacji)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Type of notification (0 - information with errors, 1 -
+                information about valid operation)
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="0"/>
+            <xs:enumeration value="1"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TypeOfOperation">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Typ operacji na komunikacie</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Operation type in the message</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="rejestracja"/>
+            <xs:enumeration value="aktualizacja"/>
+            <xs:enumeration value="anulowanie"/>
+            <xs:enumeration value="zamkniecie"/>
+            <xs:enumeration value="odrzucenie"/>
+            <xs:enumeration value="odczyt"/>
+            <xs:enumeration value="inna"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TypeOfPermission">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Wybór typu zezwolenia lub zwolnienia z obowiązku jego posiadania
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Selection of permit or exemption type</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="ROAD_PERMISSION">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Blankiet jednorazowy
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Disposable permit</xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+            <xs:enumeration value="EKMT_PERMISSION">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Zezwolenie EKMT
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">EKMT permit</xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+            <xs:enumeration value="CABOTAGE">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Zezwolenie kabotażowe
+                    </xs:documentation>
+                    <xs:documentation source="doc" xml:lang="en">Cabotage permit</xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+            <xs:enumeration value="NOT_OBLIGED">
+                <xs:annotation>
+                    <xs:documentation source="doc" xml:lang="pl">Zwolnienie z obowiązku posiadania zezwolenia
+                    </xs:documentation>
+                    <xs:documentation source="doc"
+                                      xml:lang="en">Exemption from the obligation to have a permit</xs:documentation>
+                </xs:annotation>
+            </xs:enumeration>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="Trader">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Podmiot lub osoba fizyczna z siedzibą na terytorium Polski
+                lub poza terytorium Polski
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Trader or person established on the territory of Poland or
+                outside the territory of Poland
+            </xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="TraderInfo" type="tp:TraderInfo" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="TraderAddress" type="tp:Address" minOccurs="1" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="TypeOfRoadTransport">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Typ realizowanego przejazdu</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Type of transport</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:whiteSpace value="collapse"/>
+            <xs:enumeration value="BILATERAL_TRANSPORT"/>
+            <xs:enumeration value="TRANSIT_TRANSPORT"/>
+            <xs:enumeration value="THIRD_COUNTRY_TRANSPORT"/>
+            <xs:enumeration value="CABOTAGE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="TypeOfTransportDocument">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Rodzaj dokumentu przewozowego - słownik PDR 1304
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Type of transport document - PDR glossary 1304
+            </xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="32"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="Url">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Adres url webservice</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Url webservice address</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:anyURI">
+            <xs:minLength value="1"/>
+            <xs:maxLength value="255"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="UserName">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Nazwa użytkownika</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">User name</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="255"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="UserPassword">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Hasło użytkownika</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">User password</xs:documentation>
+        </xs:annotation>
+        <xs:restriction base="xs:string">
+            <xs:minLength value="2"/>
+            <xs:maxLength value="255"/>
+            <xs:whiteSpace value="collapse"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="WebServiceChannel">
+        <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">Kanał komunikacyjny Web Service</xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">Web Service communication channel</xs:documentation>
+        </xs:annotation>
+        <xs:sequence>
+            <xs:element name="WsFromSISC" type="xs:boolean" minOccurs="1" maxOccurs="1"/>
+            <xs:element name="UrlAddress" type="tp:Url" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="Username" type="tp:UserName" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="UserPassword" type="tp:UserPassword" minOccurs="0" maxOccurs="1"/>
+            <xs:element name="AuthenticationKey" type="tp:AuthenticationKey" minOccurs="0" maxOccurs="1"/>
+        </xs:sequence>
+    </xs:complexType>
+</xs:schema>

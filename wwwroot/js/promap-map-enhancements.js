@@ -558,37 +558,39 @@
                         ["linear"],
                         ["zoom"],
                         8, 4,
-                        12, 6,
-                        16, 8,
+                        10, 6,
+                        16, 10.5,
                     ],
 
-                    "circle-color": [
+                    "circle-color": "#041b15",
+
+                    "circle-stroke-color": [
                         "match",
                         ["get", "type"],
 
                         "fuel",
-                        "#f59e0b",
+                        "#10b981",
 
                         "parking",
-                        "#3b82f6",
+                        "#38bdf8",
 
                         "truck_parking",
-                        "#3b82f6",
+                        "#38bdf8",
 
                         "service",
-                        "#8b5cf6",
+                        "#fb7185",
 
                         "weigh_station",
                         "#ef4444",
 
                         "customs",
-                        "#06b6d4",
+                        "#facc15",
 
                         "depot",
                         "#10b981",
 
                         "warehouse",
-                        "#14b8a6",
+                        "#c084fc",
 
                         "rest_area",
                         "#22c55e",
@@ -596,12 +598,10 @@
                         "charging",
                         "#a855f7",
 
-                        "#2dd4bf",
+                        "#34d399",
                     ],
 
-                    "circle-stroke-color": "#061b17",
-
-                    "circle-stroke-width": 2,
+                    "circle-stroke-width": 2.6,
                 },
             });
         }

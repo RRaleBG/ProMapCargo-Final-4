@@ -10,7 +10,14 @@ public sealed class TelematicsLink
     public Guid Id { get; set; }
     public Guid CompanyId { get; set; }
     public string Provider { get; set; } = "iTrack";
+    /// <summary>The share token, encrypted (TelematicsTokenProtector); plain in rows from before 2026-12-06.</summary>
     public string Token { get; set; } = "";
+
+    /// <summary>SHA-256 of the token: the same link is found again without decrypting.</summary>
+    public string TokenHash { get; set; } = "";
+
+    /// <summary>The token's last 6 characters, shown on /vehicles/itrack.</summary>
+    public string TokenTail { get; set; } = "";
     public string? Label { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -50,4 +57,19 @@ public sealed class VehicleTelematics
     /// <summary>Every sensor of the link as [{ name, value, at }], also the ones without a column.</summary>
     public string? MeasuresJson { get; set; }
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+/// <summary>
+/// Fuel level and FMS odometer of a vehicle over time (iTrack, every 5 minutes or on a change of
+/// 3 L): consumption, refuels and fuel lost while standing are read from these (FuelAnalysis).
+/// </summary>
+public sealed class VehicleFuelSample
+{
+    public Guid Id { get; set; }
+    public Guid CompanyId { get; set; }
+    public Guid VehicleId { get; set; }
+    public DateTimeOffset At { get; set; }
+    public decimal? FuelLiters { get; set; }
+    public decimal? OdometerKm { get; set; }
+    public double? SpeedKmh { get; set; }
 }

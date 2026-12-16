@@ -27,6 +27,11 @@ public sealed class ReportsController(ReportQueries queries) : ControllerBase
             return File(ReportQueries.Csv(report), "text/csv", $"izvestaj-{type}-{DateTime.UtcNow:yyyyMMdd}.csv");
         }
 
+        if (string.Equals(format, "xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            return File(ReportQueries.Xlsx(report), ReportQueries.XlsxContentType, $"izvestaj-{type}-{DateTime.UtcNow:yyyyMMdd}.xlsx");
+        }
+
         return Ok(new { report.Title, report.From, report.To, report.Columns, report.Rows });
     }
 }

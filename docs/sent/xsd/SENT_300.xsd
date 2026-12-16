@@ -1,0 +1,164 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:ns1="http://www.mf.gov.pl/SENT/2017/12/08/SENT_300.xsd" xmlns:tp="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd" attributeFormDefault="unqualified" elementFormDefault="qualified" targetNamespace="http://www.mf.gov.pl/SENT/2017/12/08/SENT_300.xsd">
+  <xs:import namespace="http://www.mf.gov.pl/SENT/2017/12/08/STypes.xsd" schemaLocation="STypes.xsd"/>
+  <xs:annotation>
+    <xs:appinfo>
+      SENT
+    </xs:appinfo>
+    <xs:documentation source="doc" xml:lang="pl">
+      SENT300 - REJESTRACJA ZGŁOSZENIA PRZEWOZU TOWARU ROZPOCZYNAJĄCEGO I KOŃCZĄCEGO SIĘ POZA TERYTORIUM POLSKI - PRZEWOŹNIK (TRANSPORT DROGOWY I KOLEJOWY)
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="pl">
+      Podstawa prawna: Art.7 ust.1 i 2 ustawy z dnia 9 marca 2017r. o systemie monitorowania drogowego przewozu towarów.
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="en">
+      SENT300 - REGISTRATION OF THE NOTIFICATION OF THE CARRIAGE OF GOODS STARTING AND ENDING OUTSIDE THE TERRITORY OF POLAND - THE CARRIER (ROAD AND RAILWAY TRANSPORT)
+    </xs:documentation>
+    <xs:documentation source="doc" xml:lang="en">
+      Legal basis: Article 7(1,2) of the Act of 9 march 2017 on the monitoring system of road transport of goods
+    </xs:documentation>
+  </xs:annotation>
+  <xs:element name="SENT_300">
+    <xs:annotation>
+      <xs:documentation source="doc" xml:lang="pl">
+        Element główny komunikatu
+      </xs:documentation>
+      <xs:documentation source="doc" xml:lang="en">
+        Main element of the message
+      </xs:documentation>
+    </xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="TypeOfTransport" type="tp:TypeOfTransport" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Rodzaj transportu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Type of transports
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="TypeOfDeclaration" type="tp:TypeOfDeclaration" minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Rodzaj zgłoszenia przewozu (np. przewóz oleju opałowego, przewóz gazu LPG)
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Type of the carriage of goods
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="Carrier" type="tp:Trader" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje o przewoźniku towaru
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Information on the carrier of goods
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="GoodsSender" type="tp:TraderIDNull" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje o nadawcy towaru
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Information on the consignor
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="GoodsRecipient" type="tp:TraderIDNull" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje o odbiorcy towaru
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Information on the recipient
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="MeansOfTransport" type="tp:MeansOfTransport" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje o środku transportu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Information on the means of transport
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="GoodsInformation" type="tp:GoodsInformation" minOccurs="1" maxOccurs="10">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Dane identyfikacyjne przewożonego towaru
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Identification data of carried goods
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="GoodsTransportDocuments" type="tp:GoodsTransportDocuments" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Dokumenty przewozowe towarzyszące przesyłce
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Transport documents accompanying the consignment
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="Transport" type="tp:TransportCarrier" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje dotyczące przewozu towaru
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Information on the carriage of goods
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="Comments" type="tp:Comments" minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Informacje dodatkowe
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Additional information
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="DocumentId" type="tp:DocumentSelfNumber" minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Numer własny dokumentu
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Own document number
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="ResponseAddress" type="tp:ResponseAddress" minOccurs="0" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Kanały komunikacji zwrotnej
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              Feedback communication channel
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+        <xs:element name="Statements" type="tp:Statements" minOccurs="1" maxOccurs="1">
+          <xs:annotation>
+            <xs:documentation source="doc" xml:lang="pl">
+              Oświadczam, że posiadam upoważnienie do złożenia niniejszego zgłoszenia w imieniu i na rzecz podmiotu zobowiązanego
+            </xs:documentation>
+            <xs:documentation source="doc" xml:lang="en">
+              I declare that I am authorized to submit this notification for and on behalf of the obligated entity
+            </xs:documentation>
+          </xs:annotation>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

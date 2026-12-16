@@ -10,7 +10,7 @@ namespace ProMapCargo.Api.Pages.Orders;
 /// with place search) and saving stay in orders-new.js, which sends the same JSON the phone
 /// sends to api/business/orders, so the order rules live in one place (IOrderService).
 /// </summary>
-public sealed class NewModel(IDriverService drivers, IVehicleService vehicles, IOrderService orders) : PageModel
+public sealed class NewModel(IDriverService drivers, IVehicleService vehicles, IOrderService orders, ProMapCargo.Api.Services.Customers.CustomerService customers) : PageModel
 {
     [BindProperty(SupportsGet = true)]
     public Guid? Id { get; set; }
@@ -23,6 +23,9 @@ public sealed class NewModel(IDriverService drivers, IVehicleService vehicles, I
     public string? SelectedDriverId { get; private set; }
 
     public IReadOnlyList<DriverOption> Drivers { get; private set; } = [];
+
+    /// <summary>The active customers for the "Firma" field (name and currency).</summary>
+    public IReadOnlyList<(string Name, string Currency)> Customers { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync(CancellationToken ct)
     {
@@ -40,6 +43,7 @@ public sealed class NewModel(IDriverService drivers, IVehicleService vehicles, I
         }
 
         Drivers = await DriverOptionsAsync(ct);
+        Customers = (await customers.ListAsync(null, false, ct)).Select(x => (x.Customer.Name, x.Customer.Currency)).ToList();
         return Page();
     }
 

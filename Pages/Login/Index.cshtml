@@ -1,5 +1,6 @@
 @page "/login"
 @model ProMapCargo.Api.Pages.Login.IndexModel
+@inject IConfiguration Configuration
 @{
     Layout = null;
     ViewData["Title"] = "Prijava · ProMap Cargo";
@@ -11,8 +12,9 @@
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#031c18" />
+    <meta name="theme-color" content="#080f12" />
     <title>@ViewData["Title"]</title>
+    <partial name="_SocialMeta" />
 
     <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
@@ -83,10 +85,18 @@
             <footer class="pm-card-footer">
                 <div class="pm-signup-row">
                     <span>Nemate nalog?</span>
-                    <a href="/Account/Register">Kreirajte nalog</a>
+                    @if (ProMapCargo.Api.Pages.Account.RegisterModel.IsEnabled(Configuration))
+                    {
+                        <a href="/Account/Register">Kreirajte nalog</a>
+                    }
+                    else
+                    {
+                        <span>Javite se administratoru firme.</span>
+                    }
                 </div>
             </footer>
         </section>
+        <partial name="_LicenseLine" />
     </main>
 
 <partial name="_Toasts" />
@@ -94,6 +104,8 @@
 <script src="~/lib/lucide-icons.js" asp-append-version="true" defer></script>
 <script src="~/js/core/icons.js" asp-append-version="true" defer></script>
 <script src="~/js/core/toast.js" asp-append-version="true" defer></script>
+<script src="~/js/core/validation.js" asp-append-version="true" defer></script>
+<script src="~/js/core/app-install.js" asp-append-version="true" defer></script>
 
 <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -127,52 +139,6 @@
             });
 
         }
-
-        const form = document.querySelector(".pm-form-stack");
-        if (!form) {
-            return;
-        }
-
-        const inputs = Array.from(form.querySelectorAll("input[type='email'], input[type='password']"));
-
-        const applyValidationState = function (input) {
-            const hasValue = (input.value || "").trim().length > 0;
-            const isValid = input.checkValidity();
-
-            input.classList.remove(
-                "pm-field-valid",
-                "pm-field-ring",
-                "pm-field-valid-ring",
-                "pm-field-invalid",
-                "pm-field-invalid-ring");
-
-            if (!hasValue) {
-                return;
-            }
-
-            if (isValid) {
-                input.classList.add("pm-field-valid", "pm-field-ring", "pm-field-valid-ring");
-                input.setAttribute("aria-invalid", "false");
-                return;
-            }
-
-            input.classList.add("pm-field-invalid", "pm-field-ring", "pm-field-invalid-ring");
-            input.setAttribute("aria-invalid", "true");
-        };
-
-        inputs.forEach(function (input) {
-            input.addEventListener("input", function () {
-                applyValidationState(input);
-            });
-            input.addEventListener("blur", function () {
-                applyValidationState(input);
-            });
-            applyValidationState(input);
-        });
-
-        form.addEventListener("submit", function () {
-            inputs.forEach(applyValidationState);
-        });
 
     });
 </script>

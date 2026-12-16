@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
@@ -5,7 +6,7 @@ using ProMapCargo.Api.Models;
 namespace ProMapCargo.Api.Services.Dispatch;
 
 /// <summary>Data of the dispatch page (fleet live map, vehicles, trips, alerts) and the phone's fleet map.</summary>
-public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext current, UserPresenceTracker presence)
+public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext current, UserPresenceTracker presence, IMemoryCache cache)
 {
     /// <summary>
     /// The dispatch page: counters, every company vehicle with its newest position, tracking
@@ -169,6 +170,33 @@ public sealed class DispatchQueries(ProMapCargoDbContext db, ICurrentUserContext
     /// <summary>The fleet list for the phone's fleet map (api/dispatch/vehicles): the board's vehicles.</summary>
     public async Task<IReadOnlyList<DispatchVehicle>?> VehiclesAsync(CancellationToken ct)
         => (await BoardAsync(ct).ConfigureAwait(false))?.Vehicles;
+    /// <summary>
+    /// Driving and rest time of a vehicle by EU 561/2006 (<see cref="ProMapCargo.OfflineRouting.DrivingRules"/>),
+    /// from its stored positions of the last 15 days: the tracking when it reported, else the phone.
+    /// An estimate from movement, not the tachograph. Kept for a minute (the page asks every 15 s).
+    /// </summary>
+    public async Task<ProMapCargo.OfflineRouting.DrivingStatus?> DrivingAsync(Guid vehicleId, CancellationToken ct)
+    {
+        if (current.CompanyId is not Guid c) return null;
+        return await cache.GetOrCreateAsync($"dispatch:driving:{c}:{vehicleId}", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            var since = DateTimeOffset.UtcNow.AddDays(-15);
+            var telematics = await db.VehiclePositionEvents.AsNoTracking()
+                .AnyAsync(x => x.CompanyId == c && x.VehicleId == vehicleId && x.Timestamp >= since && x.Source == PositionSource.Telematics, ct).ConfigureAwait(false);
+            var fixes = await db.VehiclePositionEvents.AsNoTracking()
+                .Where(x => x.CompanyId == c && x.VehicleId == vehicleId && x.Timestamp >= since)
+                .Where(x => telematics ? x.Source == PositionSource.Telematics : x.Source != PositionSource.Telematics)
+                .OrderBy(x => x.Timestamp)
+                .Select(x => new { x.Timestamp, x.SpeedKmh })
+                .ToListAsync(ct).ConfigureAwait(false);
+            if (fixes.Count == 0) return null;
+            // Tracking reports every ~20 s while driving, the phone every 10 s: 5 min without a fix is a gap.
+            var periods = ProMapCargo.OfflineRouting.DrivingRules.PeriodsFromFixes(fixes.Select(x => (x.Timestamp, x.SpeedKmh)), TimeSpan.FromMinutes(5));
+            return ProMapCargo.OfflineRouting.DrivingRules.Evaluate(periods, DateTimeOffset.UtcNow, ProMapCargo.Api.Infrastructure.Web.DisplayFormat.TimeZone);
+        }).ConfigureAwait(false);
+    }
+
     /// <summary>The vehicle's path from the stored positions (phone or iTrack), oldest first.</summary>
     public async Task<object?> TrackAsync(Guid vehicleId, int hours, CancellationToken ct)
     {

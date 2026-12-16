@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
 using ProMapCargo.Api.Services;
+using ProMapCargo.Api.Services.Mail;
+using ProMapCargo.Api.Models.Mail;
 
 namespace ProMapCargo.Api.Pages.Account.Manage;
 
@@ -22,7 +24,9 @@ public sealed class IndexModel(
     SignInManager<ApplicationUser> signInManager,
     IAccountAdminService accounts,
     ProMapCargoDbContext db,
-    FileStorageService fileStorageService) : PageModel
+    FileStorageService fileStorageService,
+    MailAccountService mailAccounts,
+    MailSyncService mailSync) : PageModel
 {
     // The page's script sends a small JPEG; this is for a picture sent as it is (the storage's own limit).
     private const long MaxImageBytes = FileStorageService.MaxBytes;
@@ -48,6 +52,13 @@ public sealed class IndexModel(
 
     [BindProperty]
     public ProfileInput Input { get; set; } = new();
+
+    /// <summary>The user's own mail accounts (Mail nalozi); empty without the mail.use permission.</summary>
+    public IReadOnlyList<MailAccountView> MailAccounts { get; private set; } = [];
+    public bool CanUseMail => User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.Master) || User.HasClaim("permission", "mail.use");
+
+    [BindProperty]
+    public MailAccountForm Mail { get; set; } = new();
 
     [BindProperty]
     public IFormFile? ProfileImage { get; set; }
@@ -199,6 +210,53 @@ public sealed class IndexModel(
         return RedirectToPage();
     }
 
+    /// <summary>Adds or edits a mail account; the connection is tested before anything is saved.</summary>
+    public async Task<IActionResult> OnPostMailSaveAsync()
+    {
+        if (!CanUseMail)
+        {
+            return Forbid();
+        }
+
+        var result = await mailAccounts.SaveAsync(new MailAccountInput(
+            Mail.Id, Mail.Provider ?? "other", Mail.DisplayName ?? "", Mail.Address ?? "",
+            Mail.ImapHost, Mail.ImapPort, Mail.ImapSecurity, Mail.SmtpHost, Mail.SmtpPort, Mail.SmtpSecurity,
+            Mail.UserName, Mail.Password, Mail.Signature, Mail.UseTemplate), HttpContext.RequestAborted);
+        TempData[result.Success ? "Toast.Success" : "Toast.Error"] = result.Message;
+        if (result.Account is { } saved)
+        {
+            mailSync.RequestSync(saved.Id);
+        }
+
+        return RedirectToPage(null, null, "mail");
+    }
+
+    public async Task<IActionResult> OnPostMailDeleteAsync(Guid id)
+    {
+        if (!CanUseMail)
+        {
+            return Forbid();
+        }
+
+        var removed = await mailAccounts.DeleteAsync(id, HttpContext.RequestAborted);
+        TempData[removed ? "Toast.Success" : "Toast.Error"] = removed
+            ? "Mail nalog je uklonjen iz ProMap-a (mailovi na serveru ostaju)."
+            : "Ovaj nalog ne može da se ukloni.";
+        return RedirectToPage(null, null, "mail");
+    }
+
+    public async Task<IActionResult> OnPostMailDefaultAsync(Guid id)
+    {
+        if (!CanUseMail)
+        {
+            return Forbid();
+        }
+
+        var done = await mailAccounts.SetDefaultAsync(id, HttpContext.RequestAborted);
+        TempData[done ? "Toast.Success" : "Toast.Error"] = done ? "Podrazumevani nalog za slanje je promenjen." : "Mail nalog nije pronađen.";
+        return RedirectToPage(null, null, "mail");
+    }
+
     /// <summary>Ends this account's web sessions in other browsers; this one stays signed in.</summary>
     public async Task<IActionResult> OnPostSignOutOtherSessionsAsync()
     {
@@ -230,6 +288,11 @@ public sealed class IndexModel(
             .ToList();
         TopRole = Roles.FirstOrDefault() ?? "";
         Permissions = User.FindAll("permission").Select(x => x.Value).Distinct().Order(StringComparer.Ordinal).ToList();
+
+        if (CanUseMail)
+        {
+            MailAccounts = await mailAccounts.ListAsync(ct);
+        }
 
         var now = DateTimeOffset.UtcNow;
         PhoneSessions = await db.MobileRefreshTokens.AsNoTracking()
@@ -314,4 +377,23 @@ public sealed class IndexModel(
         [Display(Name = "Telefon")]
         public string? PhoneNumber { get; set; }
     }
+}
+
+/// <summary>The "Mail nalog" dialog; empty password on edit keeps the saved one.</summary>
+public sealed class MailAccountForm
+{
+    public Guid? Id { get; set; }
+    public string? Provider { get; set; }
+    public string? DisplayName { get; set; }
+    public string? Address { get; set; }
+    public string? UserName { get; set; }
+    public string? Password { get; set; }
+    public string? ImapHost { get; set; }
+    public int? ImapPort { get; set; }
+    public MailSecurity? ImapSecurity { get; set; }
+    public string? SmtpHost { get; set; }
+    public int? SmtpPort { get; set; }
+    public MailSecurity? SmtpSecurity { get; set; }
+    public string? Signature { get; set; }
+    public bool UseTemplate { get; set; }
 }

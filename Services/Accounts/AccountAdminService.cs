@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ProMapCargo.Api.Data;
 using ProMapCargo.Api.Models;
+using ProMapCargo.Api.Services.Mail;
 
 namespace ProMapCargo.Api.Services.Accounts;
 
@@ -18,6 +19,11 @@ public interface IAccountAdminService
     /// <summary>Gives one user a permission of the catalog directly (beside what his roles give), or takes it back.</summary>
     Task<AccountAdminOperationResult> ToggleUserPermissionAsync(Guid userId, string permission, bool grant, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> CreateUserAsync(AccountAdminCreateUserInput input, CancellationToken cancellationToken);
+    Task<AccountAdminOperationResult> CreateMailboxAsync(Guid targetUserId, CancellationToken cancellationToken);
+    /// <summary>False while the mailcow API is not configured.</summary>
+    bool MailboxesAvailable { get; }
+    /// <summary>Users of the company that already have a ProMap mailbox.</summary>
+    Task<IReadOnlySet<Guid>> UsersWithMailboxAsync(CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken);
     Task<AccountAdminOperationResult> UpdateOwnProfileAsync(ApplicationUser user, string displayName, string email, string? phoneNumber, CancellationToken cancellationToken);
 }
@@ -29,7 +35,11 @@ public sealed class AccountAdminService(
     ICurrentUserContext currentUser,
     UserPresenceTracker presenceTracker,
     IIPAddressLocationService ipAddressLocationService,
+    IHttpContextAccessor httpContextAccessor,
     FileStorageService files,
+    MailboxProvisioner mailboxes,
+    ISystemMailSender systemMail,
+    MailSyncService mailSync,
     ILogger<AccountAdminService> logger) : IAccountAdminService
 {
     public static readonly IReadOnlyList<string> PermissionCatalog =
@@ -48,7 +58,8 @@ public sealed class AccountAdminService(
         "compliance.manage",
         "finance.manage",
         "audit.read",
-        "settings.manage"
+        "settings.manage",
+        "mail.use"
     ];
 
     /// <summary>Claim type of a permission, from a role (RolePermission) or given to the user directly.</summary>
@@ -169,6 +180,7 @@ public sealed class AccountAdminService(
                 IsActive = user.IsActive,
                 IsLocked = isLocked,
                 IsOnline = presenceTracker.IsOnline(user.Id),
+                TwoFactorEnabled = user.TwoFactorEnabled,
                 LastSeenAt = presence?.LastSeenAt,
                 LastConnectedAt = presence?.LastConnectedAt,
                 LastDisconnectedAt = presence?.LastDisconnectedAt,
@@ -215,9 +227,10 @@ public sealed class AccountAdminService(
             .Take(normalizedQuery.PageSize)
             .ToList();
 
-        // Audit of accounts, roles and permissions: all of it, or what one user did and what was done to him.
+        // Audit of accounts, roles and permissions is limited to this company.
         var auditQuery = db.AuditLogs
             .AsNoTracking()
+            .Where(x => x.CompanyId == currentUser.CompanyId)
             .Where(x => x.Action.StartsWith("User.") || x.Action.StartsWith("Role."));
         if (normalizedQuery.AuditUserId is Guid auditUser && userRows.Any(x => x.Id == auditUser))
         {
@@ -230,6 +243,34 @@ public sealed class AccountAdminService(
             .Take(normalizedQuery.AuditUserId is null ? 30 : 100)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        var auditCities = new Dictionary<Guid, string>();
+        if (normalizedQuery.IncludeAuditLocations)
+        {
+            var auditCityByIp = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var auditIps = auditLogs
+                .Select(x => x.IpAddress)
+                .Where(ip => !string.IsNullOrWhiteSpace(ip))
+                .Select(ip => ip!)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var ipBatch in auditIps.Chunk(4))
+            {
+                var locations = await Task.WhenAll(ipBatch.Select(async ip =>
+                    (Ip: ip, Location: await ipAddressLocationService.ResolveAsync(ip, cancellationToken).ConfigureAwait(false))))
+                    .ConfigureAwait(false);
+                foreach (var (ip, location) in locations)
+                {
+                    if (!string.IsNullOrWhiteSpace(location?.City))
+                    {
+                        auditCityByIp[ip] = location.City.Trim();
+                    }
+                }
+            }
+
+            auditCities = auditLogs
+                .Where(log => !string.IsNullOrWhiteSpace(log.IpAddress) && auditCityByIp.ContainsKey(log.IpAddress))
+                .ToDictionary(log => log.Id, log => auditCityByIp[log.IpAddress!]);
+        }
 
         // Permissions each user has: through his roles, and given to him directly.
         var userIds = userRows.Select(x => x.Id).ToList();
@@ -286,6 +327,7 @@ public sealed class AccountAdminService(
                 })
                 .ToList(),
             RecentAuditLogs = auditLogs,
+            AuditCities = auditCities,
             UserPermissions = userPermissions,
             UserNames = userRows.ToDictionary(x => x.Id, x => x.DisplayName),
             Pager = new AccountAdminPager
@@ -329,7 +371,11 @@ public sealed class AccountAdminService(
         }
 
         await WriteAuditAsync("User.ToggleActive", "ApplicationUser", user.Id.ToString(), new { user.IsActive }, cancellationToken).ConfigureAwait(false);
-        return AccountAdminOperationResult.Ok(user.IsActive ? "Korisnik je aktiviran." : "Korisnik je deaktiviran.");
+        var notSwitched = await mailboxes.SetUserActiveAsync(user.Id, user.IsActive, cancellationToken).ConfigureAwait(false);
+        var done = user.IsActive ? "Korisnik je aktiviran." : "Korisnik je deaktiviran.";
+        return AccountAdminOperationResult.Ok(notSwitched.Count == 0
+            ? done
+            : $"{done} ProMap mail server nije dostupan, sanduče {string.Join(", ", notSwitched)} nije {(user.IsActive ? "uključeno" : "isključeno")} na serveru; ponovite kasnije.");
     }
 
     public async Task<AccountAdminOperationResult> ToggleLockAsync(Guid targetUserId, CancellationToken cancellationToken)
@@ -439,11 +485,14 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail("Kompnija nije određena za trenutnog administratora.");
         }
 
-        var email = input.Email?.Trim();
+        var ownEmail = string.IsNullOrWhiteSpace(input.Email) ? null : input.Email.Trim();
         var displayName = input.DisplayName?.Trim();
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(input.Password))
+        var createMailbox = input.CreateMailbox && mailboxes.IsAvailable;
+        if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(input.Password) || (ownEmail is null && !createMailbox))
         {
-            return AccountAdminOperationResult.Fail("Ime, email i lozinka su obavezni.");
+            return AccountAdminOperationResult.Fail(input.CreateMailbox && !mailboxes.IsAvailable && ownEmail is null
+                ? "ProMap mail nije podešen na serveru: unesite email korisnika."
+                : "Ime, email i lozinka su obavezni.");
         }
 
         var roleNames = NormalizeRoles(input.RoleNames);
@@ -462,10 +511,30 @@ public sealed class AccountAdminService(
             return AccountAdminOperationResult.Fail("Izabrani dispečer nije aktivan korisnik vaše kompanije sa ulogom Dispečer.");
         }
 
-        if (await userManager.FindByEmailAsync(email).ConfigureAwait(false) is not null)
+        if (ownEmail is not null && await userManager.FindByEmailAsync(ownEmail).ConfigureAwait(false) is not null)
         {
             return AccountAdminOperationResult.Fail("Korisnik sa tim email-om već postoji.");
         }
+
+        // The ProMap address is chosen first: without an own address it becomes the login.
+        string? mailboxAddress = null;
+        if (createMailbox)
+        {
+            try
+            {
+                mailboxAddress = await mailboxes.FreeAddressAsync(displayName, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is MailcowException or HttpRequestException)
+            {
+                logger.LogWarning(ex, "mailcow not reachable while creating a user.");
+                if (ownEmail is null)
+                {
+                    return AccountAdminOperationResult.Fail("ProMap mail server trenutno nije dostupan: unesite email korisnika ili pokušajte ponovo.");
+                }
+            }
+        }
+
+        var email = ownEmail ?? mailboxAddress!;
 
         var user = new ApplicationUser
         {
@@ -508,7 +577,21 @@ public sealed class AccountAdminService(
             }
         }
 
-        if (isDriver)
+        // The driver may already have a profile without an account (made on "Novi vozač"): that
+        // one gets the account, a second profile of the same driver is not made (DriverDuplicates).
+        var existingProfile = isDriver
+            ? ProMapCargo.Api.Services.Fleet.DriverDuplicates.Find(
+                await db.Drivers.Where(x => x.CompanyId == companyId && x.UserId == null).ToListAsync(cancellationToken).ConfigureAwait(false),
+                displayName, input.PhoneNumber, null, email)
+            : null;
+        if (existingProfile is not null)
+        {
+            var tracked = await db.Drivers.SingleAsync(x => x.Id == existingProfile.Id, cancellationToken).ConfigureAwait(false);
+            tracked.UserId = user.Id;
+            tracked.Email ??= email.ToLowerInvariant();
+            tracked.DispatcherUserId ??= input.DispatcherUserId;
+        }
+        else if (isDriver)
         {
             db.Drivers.Add(new Driver
             {
@@ -526,7 +609,142 @@ public sealed class AccountAdminService(
 
         await WriteAuditAsync("User.Create", nameof(ApplicationUser), user.Id.ToString(), new { user.Email, user.DisplayName, isDriver, input.DispatcherUserId }, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return AccountAdminOperationResult.Ok(isDriver ? "Korisnik i profil vozača su kreirani." : "Korisnik je kreiran.");
+        var message = existingProfile is not null
+            ? $"Korisnik je kreiran i povezan sa postojećim profilom vozača „{existingProfile.FullName}“."
+            : isDriver ? "Korisnik i profil vozača su kreirani." : "Korisnik je kreiran.";
+
+        // After the commit: mailcow is outside the database transaction; a failure leaves the
+        // user without a mailbox, and "Napravi ProMap mail" on the user retries it.
+        if (mailboxAddress is not null)
+        {
+            var mailboxProblem = await ProvisionAsync(user, mailboxAddress, cancellationToken).ConfigureAwait(false);
+            message += mailboxProblem is null ? $" ProMap mail: {mailboxAddress}." : " " + mailboxProblem;
+        }
+
+        if (ownEmail is not null)
+        {
+            message += await SendWelcomeAsync(user, mailboxAddress, cancellationToken).ConfigureAwait(false)
+                ? " Mail dobrodošlice je poslat na " + ownEmail + "."
+                : "";
+            return AccountAdminOperationResult.Ok(message);
+        }
+
+        // No own address: the administrator hands over the sign-in data once.
+        return AccountAdminOperationResult.Ok(message) with { SignIn = new AccountAdminSignInCard(user.DisplayName ?? displayName, email, mailboxAddress) };
+    }
+
+    public bool MailboxesAvailable => mailboxes.IsAvailable;
+
+    public async Task<IReadOnlySet<Guid>> UsersWithMailboxAsync(CancellationToken cancellationToken)
+    {
+        if (currentUser.CompanyId is not Guid companyId)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var ids = await db.MailAccounts.Where(x => x.CompanyId == companyId && x.IsProMapBox).Select(x => x.UserId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return ids.ToHashSet();
+    }
+
+    public async Task<AccountAdminOperationResult> CreateMailboxAsync(Guid targetUserId, CancellationToken cancellationToken)
+    {
+        if (!mailboxes.IsAvailable)
+        {
+            return AccountAdminOperationResult.Fail("ProMap mail nije podešen na serveru.");
+        }
+
+        var user = await CompanyUsers().SingleOrDefaultAsync(x => x.Id == targetUserId, cancellationToken).ConfigureAwait(false);
+        if (user is null)
+        {
+            return AccountAdminOperationResult.Fail("Korisnik nije pronađen.");
+        }
+
+        string address;
+        string? existing;
+        try
+        {
+            // The mailbox may already exist (made from the other environment, dev or live): connect it.
+            existing = await mailboxes.ExistingBoxForUserAsync(user, cancellationToken).ConfigureAwait(false);
+            address = existing ?? await mailboxes.AddressForUserAsync(user, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is MailcowException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "mailcow not reachable.");
+            return AccountAdminOperationResult.Fail("ProMap mail server trenutno nije dostupan.");
+        }
+
+        if (existing is not null)
+        {
+            try
+            {
+                var linked = await mailboxes.LinkExistingAsync(user, existing, cancellationToken).ConfigureAwait(false);
+                mailSync.RequestSync(linked.Id);
+                await WriteAuditAsync("Mail.MailboxLinked", nameof(ApplicationUser), user.Id.ToString(), new { address = existing }, cancellationToken).ConfigureAwait(false);
+                return AccountAdminOperationResult.Ok($"ProMap mail je povezan: {existing} (sanduče već postoji).");
+            }
+            catch (Exception ex) when (ex is MailcowException or HttpRequestException)
+            {
+                logger.LogWarning(ex, "Existing ProMap mailbox of user {UserId} not connected.", user.Id);
+                return AccountAdminOperationResult.Fail("ProMap mail nije povezan (" + ex.Message + ").");
+            }
+        }
+
+        if (await ProvisionAsync(user, address, cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            return AccountAdminOperationResult.Fail(problem);
+        }
+
+        if (!string.IsNullOrWhiteSpace(user.Email) && !user.Email.Equals(address, StringComparison.OrdinalIgnoreCase))
+        {
+            await SendWelcomeAsync(user, address, cancellationToken).ConfigureAwait(false);
+        }
+
+        return AccountAdminOperationResult.Ok($"ProMap mail je napravljen: {address}.");
+    }
+
+    /// <summary>Null when the mailbox was made, else the message for the administrator.</summary>
+    private async Task<string?> ProvisionAsync(ApplicationUser user, string address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var account = await mailboxes.CreateForUserAsync(user, address, cancellationToken).ConfigureAwait(false);
+            mailSync.RequestSync(account.Id);
+            await WriteAuditAsync("Mail.MailboxCreated", nameof(ApplicationUser), user.Id.ToString(), new { address }, cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex) when (ex is MailcowException or HttpRequestException)
+        {
+            logger.LogWarning(ex, "ProMap mailbox for user {UserId} not created.", user.Id);
+            return "ProMap mail nije napravljen (" + ex.Message + "); pokušajte ponovo sa „Napravi ProMap mail“.";
+        }
+    }
+
+    /// <summary>"Dobrodošli" mail to the user's own address with a link to set their own password.</summary>
+    private async Task<bool> SendWelcomeAsync(ApplicationUser user, string? mailboxAddress, CancellationToken cancellationToken)
+    {
+        if (!systemMail.CanSend || string.IsNullOrWhiteSpace(user.Email) || httpContextAccessor.HttpContext?.Request is not { } request)
+        {
+            return false;
+        }
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user).ConfigureAwait(false);
+        var encoded = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(token));
+        var link = $"{request.Scheme}://{request.Host}/Account/ResetPassword?email={Uri.EscapeDataString(user.Email)}&token={encoded}";
+        var intro = "<p>Za vas je napravljen nalog u ProMap Cargo. Prijava: <strong>" + System.Net.WebUtility.HtmlEncode(user.Email) + "</strong>.</p>"
+            + (mailboxAddress is null ? "" : "<p>Vaša ProMap mail adresa je <strong>" + System.Net.WebUtility.HtmlEncode(mailboxAddress) + "</strong>. Mail čitate i šaljete u aplikaciji (Mail), bez posebne lozinke.</p>")
+            + "<p>Kliknite na dugme da postavite svoju lozinku.</p>";
+        try
+        {
+            await systemMail.SendAsync(user.Email, user.DisplayName, "Dobrodošli u ProMap Cargo", new MailTemplateContent(
+                "Dobrodošli u ProMap Cargo", intro, "Postavi lozinku", link,
+                "Ako ne očekujete ovaj nalog, zanemarite mail."), cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Welcome mail for user {UserId} not sent.", user.Id);
+            return false;
+        }
     }
 
     public async Task<AccountAdminOperationResult> UpdateUserAsync(AccountAdminUpdateUserInput input, CancellationToken cancellationToken)
@@ -915,7 +1133,7 @@ public sealed class AccountAdminService(
             EntityType = entityType,
             EntityId = entityId,
             NewValueJson = JsonSerializer.Serialize(payload),
-            IpAddress = null,
+            IpAddress = httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString(),
             Source = "Web"
         });
 
@@ -931,7 +1149,7 @@ public sealed class AccountAdminService(
     }
 }
 
-public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize, Guid? AuditUserId = null);
+public sealed record AccountAdminQuery(string? Search, string Status, string Role, int Page, int PageSize, Guid? AuditUserId = null, bool IncludeAuditLocations = false);
 
 public sealed class AccountAdminUserPermissions
 {
@@ -961,6 +1179,7 @@ public sealed class AccountAdminDashboard
     public IReadOnlyList<AccountAdminRoleRow> AvailableRoles { get; set; } = [];
     public IReadOnlyList<AccountAdminRolePermissionRow> RolePermissions { get; set; } = [];
     public IReadOnlyList<AuditLog> RecentAuditLogs { get; set; } = [];
+    public IReadOnlyDictionary<Guid, string> AuditCities { get; set; } = new Dictionary<Guid, string>();
 
     /// <summary>Every listed user with the permissions his roles give and those given to him directly.</summary>
     public IReadOnlyList<AccountAdminUserPermissions> UserPermissions { get; set; } = [];
@@ -993,6 +1212,8 @@ public sealed class AccountAdminUserRow
     public bool IsActive { get; set; }
     public bool IsLocked { get; set; }
     public bool IsOnline { get; set; }
+    /// <summary>Two-step sign-in (authenticator app) is on.</summary>
+    public bool TwoFactorEnabled { get; set; }
     public DateTimeOffset? LastSeenAt { get; set; }
     public DateTimeOffset? LastConnectedAt { get; set; }
     public DateTimeOffset? LastDisconnectedAt { get; set; }
@@ -1012,7 +1233,8 @@ public sealed record AccountAdminCreateUserInput(
     string? PhoneNumber,
     IReadOnlyList<string>? RoleNames,
     IFormFile? ProfileImage,
-    Guid? DispatcherUserId);
+    Guid? DispatcherUserId,
+    bool CreateMailbox = false);
 
 public sealed record AccountAdminUpdateUserInput(
     Guid UserId,
@@ -1043,8 +1265,13 @@ public sealed class AccountAdminPager
     public int TotalPages { get; set; }
 }
 
+/// <summary>Sign-in data shown once to the administrator when the user has no own address.</summary>
+public sealed record AccountAdminSignInCard(string DisplayName, string Login, string? MailboxAddress);
+
 public sealed record AccountAdminOperationResult(bool Success, string Message)
 {
+    public AccountAdminSignInCard? SignIn { get; init; }
+
     public static AccountAdminOperationResult Ok(string message) => new(true, message);
     public static AccountAdminOperationResult Fail(string message) => new(false, message);
 }

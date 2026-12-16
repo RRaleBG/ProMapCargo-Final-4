@@ -5,11 +5,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.HistoryPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:HistoryViewModel"
-    Title="Istorija"
+    Title="{loc:T Text='Istorija'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False">
@@ -22,14 +23,14 @@
                 <ImageButton
                     BackgroundColor="{StaticResource SurfaceOverlay}"
                     Clicked="OnBackClicked"
-                    SemanticProperties.Description="Nazad"
+                    SemanticProperties.Description="{loc:T Text='Nazad'}"
                     Source="ic_back.svg"
                     Style="{StaticResource PmMapFloatingButton}" />
                 <VerticalStackLayout
                     Grid.Column="1"
                     Spacing="0"
                     VerticalOptions="Center">
-                    <Label Style="{StaticResource PmPageTitleLabel}" Text="Istorija" />
+                    <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='Istorija'}" />
                     <Label Style="{StaticResource PmRowDetailLabel}" Text="{Binding StatusText}" />
                 </VerticalStackLayout>
             </Grid>
@@ -37,7 +38,7 @@
             <!--  Ukratko  -->
             <Border IsVisible="{Binding SummaryText, Converter={StaticResource StringNotEmptyConverter}}" Style="{StaticResource PmHeroBorder}">
                 <VerticalStackLayout Spacing="4">
-                    <Label Style="{StaticResource PmCaptionLabel}" Text="Ukratko" />
+                    <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Ukratko'}" />
                     <Label
                         FontFamily="OpenSansSemibold"
                         FontSize="15"
@@ -104,7 +105,7 @@
                                         Padding="0,5"
                                         ColumnDefinitions="Auto,*"
                                         ColumnSpacing="14">
-                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Država" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Država'}" />
                                         <Label
                                             Grid.Column="1"
                                             FontFamily="OpenSansSemibold"
@@ -117,7 +118,7 @@
                                         Padding="0,5"
                                         ColumnDefinitions="Auto,*"
                                         ColumnSpacing="14">
-                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Utovar – istovar" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Utovar – istovar'}" />
                                         <Label
                                             Grid.Column="1"
                                             FontFamily="OpenSansSemibold"
@@ -130,7 +131,7 @@
                                         Padding="0,5"
                                         ColumnDefinitions="Auto,*"
                                         ColumnSpacing="14">
-                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Zarada" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Zarada'}" />
                                         <Label
                                             Grid.Column="1"
                                             FontFamily="OpenSansSemibold"
@@ -143,7 +144,7 @@
                                         Padding="0,5"
                                         ColumnDefinitions="Auto,*"
                                         ColumnSpacing="14">
-                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Prosek zarade" />
+                                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Prosek zarade'}" />
                                         <Label
                                             Grid.Column="1"
                                             FontFamily="OpenSansSemibold"

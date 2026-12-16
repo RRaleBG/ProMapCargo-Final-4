@@ -38,6 +38,23 @@ public class OrderBoardTests
         new OrderBoardData(orders, stops, trips, costs, new() { [driver.Id] = driver.FullName }, new() { [truck.Id] = truck.Registration }), Now);
 
     [Fact]
+    public void A_pending_cost_belongs_only_to_its_explicit_trip_and_review()
+    {
+        var first = Order("1", TransportOrderStatus.Assigned, 100m, "EUR", Now, Now);
+        var second = Order("2", TransportOrderStatus.Assigned, 100m, "EUR", Now, Now);
+        var cost = new TransportCost { Id = Guid.NewGuid(), TripId = trips[0].Id, TransportOrderId = second.Id,
+            Category = TransportCostCategory.Fuel, Amount = 25, Currency = "EUR", Status = TransportCostStatus.Pending };
+        costs.Add(cost);
+        var rows = Build().Rows;
+        Assert.Equal(25m, rows.Single(x => x.Id == first.Id).PendingCosts!.In("EUR"));
+        Assert.Equal(cost.Id, rows.Single(x => x.Id == first.Id).PendingCostId);
+        Assert.Null(rows.Single(x => x.Id == second.Id).Costs);
+        cost.Status = TransportCostStatus.Approved;
+        Assert.Equal(0, Build().Rows.Single(x => x.Id == first.Id).PendingCostCount);
+        Assert.Equal(25m, Build().Rows.Single(x => x.Id == first.Id).Costs!.In("EUR"));
+    }
+
+    [Fact]
     public void A_running_trip_decides_the_group_of_an_order_still_marked_assigned()
     {
         var driving = Order("1", TransportOrderStatus.Assigned, 100m, "EUR", Now.AddDays(1), Now.AddDays(2));
@@ -65,7 +82,8 @@ public class OrderBoardTests
     {
         var first = Order("1", TransportOrderStatus.Assigned, 6600m, "EUR", Now.AddDays(2), Now.AddDays(5));
         first.DriverEarningPercent = 16m;
-        first.AdvanceAmount = 250m;
+        first.AdvanceAmountEur = 250m;
+        first.AdvanceAmountRsd = 15000m;
         Order("2", TransportOrderStatus.InTransit, 120000m, "rsd", Now.AddDays(2), Now.AddDays(3));
         Order("3", TransportOrderStatus.Planned, 400m, "EUR", Now.AddDays(2), Now.AddDays(3));
         Order("4", TransportOrderStatus.Cancelled, 9999m, "EUR", Now.AddDays(2), Now.AddDays(3));
@@ -84,6 +102,8 @@ public class OrderBoardTests
         var row = board.Rows[0];
         Assert.Equal("6.600,00 EUR", row.Price!.Text);
         Assert.Equal("250,00 EUR", row.Advance!.Text);
+        Assert.Equal("250,00 EUR", row.AdvanceEur!.Text);
+        Assert.Equal("15.000,00 RSD", row.AdvanceRsd!.Text);
         Assert.Equal("16 %", row.DriverShare);
         Assert.Equal("1.056,00 EUR", row.DriverEarning!.Text);
         // Rejected costs and allowances are not costs of the order.
@@ -91,6 +111,23 @@ public class OrderBoardTests
         Assert.Equal("120.000,00 RSD", board.Rows[1].Price!.Text);
         Assert.Null(board.Rows[1].Costs);
         Assert.Null(board.Rows[4].Price);
+    }
+
+    [Fact]
+    public void Advance_of_an_order_in_another_currency_is_not_relabelled()
+    {
+        // The advance is EUR or RSD money even when the order is in BAM: the legacy "advance in
+        // the order's currency" is empty, and the two real amounts keep their own currency.
+        var order = Order("9", TransportOrderStatus.Assigned, 5000m, "BAM", Now.AddDays(2), Now.AddDays(3));
+        order.AdvanceAmountEur = 250m;
+        order.AdvanceAmountRsd = 15000m;
+
+        var row = Build().Rows.Single();
+
+        Assert.Equal("5.000,00 BAM", row.Price!.Text);
+        Assert.Null(row.Advance);
+        Assert.Equal("250,00 EUR", row.AdvanceEur!.Text);
+        Assert.Equal("15.000,00 RSD", row.AdvanceRsd!.Text);
     }
 
     [Fact]
@@ -130,6 +167,19 @@ public class OrderBoardTests
 
         Assert.Equal(["tomorrow week", "today week", "week", "", ""], board.Rows.Select(x => x.When));
         Assert.Equal((1, 1), (board.Kpi.DeliveriesToday, board.Kpi.DeliveredToday));
+    }
+
+    [Fact]
+    public void An_order_row_exposes_its_existing_invoice()
+    {
+        var order = Order("N-9", TransportOrderStatus.Delivered, 8600m, "EUR", Now.AddDays(-2), Now.AddDays(-1));
+        var invoice = new OrderInvoiceLink(Guid.NewGuid(), "2026-001", InvoiceStatus.Issued);
+        var data = new OrderBoardData(orders, stops, trips, costs, new() { [driver.Id] = driver.FullName },
+            new() { [truck.Id] = truck.Registration }, new() { [order.Id] = invoice });
+
+        var row = OrderBoardBuilder.Build(data, Now).Rows.Single();
+
+        Assert.Equal(invoice, row.Invoice);
     }
 
     [Fact]

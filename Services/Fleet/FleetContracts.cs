@@ -39,12 +39,15 @@ public sealed record VehicleInput
     public VehicleStatus? Status { get; init; }
     public string? Department { get; init; }
     public string? FuelCard { get; init; }
+    public IReadOnlyList<string>? PaymentCards { get; init; }
     public string? Notes { get; init; }
-    public DateOnly? TechnicalInspectionExpiry { get; init; }
+    public DateOnly? TechnicalInspectionExpiry { get; init;}
     public DateOnly? TirExpiry { get; init; }
     public DateOnly? EuroConfirmationExpiry { get; init; }
     public DateOnly? TachographCalibrationExpiry { get; init; }
     public int? OdometerKm { get; init; }
+    public int? ServiceIntervalKm { get; init; }
+    public int? ServiceIntervalMonths { get; init; }
     public bool Hazmat { get; init; }
 }
 
@@ -92,3 +95,6 @@ public sealed record VehicleTripSummary(Guid Id, string? TripNumber, string Stat
 public sealed record VehicleComplianceDocumentSummary(Guid Id, string DocumentType, string? Number, DateOnly? IssueDate, DateOnly ExpiryDate, string? Issuer, string? Note, Guid? FileId);
 public sealed record VehicleLogSummary(Guid Id, string Kind, string Title, string? Description, DateTimeOffset OccurredAt, int? OdometerKm, decimal? Cost, string Currency, string Status, string Severity, string? Workshop, DateTimeOffset? ResolvedAt, string? CreatedByName);
 public sealed record VehicleTrailerAssignmentSummary(Guid Id, Guid? TrailerId, DateTimeOffset AssignedAt);
+
+/// <summary>Fuel of a vehicle from its iTrack samples (vehicle details, "Gorivo").</summary>
+public sealed record VehicleFuelOverview(decimal? CurrentLiters, DateTimeOffset LastAt, FuelSummary Week, FuelSummary Month);

@@ -1,0 +1,331 @@
+@page "/sent"
+@model ProMapCargo.Api.Pages.Dispatch.SentModel
+@using ProMapCargo.Api.Infrastructure.Web
+@using ProMapCargo.Api.Models
+@{
+    ViewData["Title"] = "SENT i RMPD za Srbiju";
+    ViewData["Section"] = "Operacije · SENT";
+}
+
+<div class="pm-page pm-page--sent">
+    <header class="pm-header pm-page-header">
+        <div class="pm-heading">
+            <partial name="_PageHeading" />
+            <p class="pm-page-subtitle">
+                <strong>RMPD</strong> prijavljujete vi kao prevoznik registrovan u Srbiji, za svaki prevoz u Poljsku, iz nje ili kroz nju. Broj i ključ vraća PUESC.
+                <strong>SENT</strong> se dopunjava samo za robu koju je prijavio poljski pošiljalac ili primalac.
+                Kamion, prikolicu i datume sistem uzima sa ture naloga i šalje izmenu kad se promene.
+            </p>
+        </div>
+        <div class="pm-header-actions">
+            <form method="post" asp-page-handler="SendNow">
+                <button type="submit" class="pm-btn pm-btn-primary">Proveri i pošalji sada</button>
+            </form>
+            <a class="pm-btn pm-btn-secondary" asp-page="/Dispatch/Index">Dispečing</a>
+        </div>
+    </header>
+
+    <section class="pm-card pm-sent-card" aria-labelledby="rmpdListTitle">
+        <h2 id="rmpdListTitle">RMPD prijave prevoza (@Model.RmpdRows.Count)</h2>
+        <p class="pm-sent-hint">Aplikacija je namenjena prevoznicima iz Srbije. Nalog koji ide u Poljsku, iz nje ili kroz nju dobija prijavu sam. Za tranzit koji se ne vidi iz stanica naloga, otvorite prijavu ovde.</p>
+        <form method="post" asp-page-handler="Rmpd" class="pm-sent-open">
+            <div class="vehicle-field">
+                <label for="rmpdOrder">Nalog</label>
+                <select name="orderId" id="rmpdOrder" required>
+                    <option value="">Izaberite nalog</option>
+                    @foreach (var o in Model.Orders)
+                    {
+                        <option value="@o.Id">@o.Label</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="pm-btn pm-btn-primary">Otvori RMPD prijavu</button>
+        </form>
+        @if (Model.RmpdRows.Count == 0)
+        {
+            <p class="pm-empty">Još nema RMPD prijava.</p>
+        }
+        else
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table pm-sent-table">
+                    <thead>
+                        <tr><th>RMPD broj</th><th>Nalog</th><th>Prevoz</th><th>Vozilo</th><th>Status</th><th><span class="pm-sr-only">Akcije</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.RmpdRows)
+                        {
+                            var d = row.Declaration;
+                            <tr>
+                                <td><strong>@(d.RmpdNumber ?? "—")</strong><small>@(d.DocumentNumber is null ? "" : $"{d.DocumentType} {d.DocumentNumber}")</small></td>
+                                <td>@row.OrderNumber<small>@row.Customer</small></td>
+                                <td>@(d.CountryLoad ?? "?") → @(d.CountryUnload ?? "?")<small>@ProMapCargo.Api.Pages.Dispatch.SentModel.TransportTypeLabel(d.TransportType)</small></td>
+                                <td>@(row.Truck ?? "—")<small>@(row.Trailer is null ? "" : "prikolica " + row.Trailer)</small></td>
+                                <td>
+                                    <span class="pm-sent-status @ProMapCargo.Api.Pages.Dispatch.SentModel.RmpdStatusClass(d.Status)">@ProMapCargo.Api.Pages.Dispatch.SentModel.RmpdStatusLabel(d.Status)</span>
+                                    <small>@d.StatusMessage</small>
+                                </td>
+                                <td><a class="pm-btn pm-btn-secondary pm-btn-sm" asp-page="/Dispatch/Rmpd" asp-route-id="@d.Id" aria-label="Otvori RMPD prijavu za nalog @row.OrderNumber">Otvori</a>
+                                    @if (d.RmpdNumber is not null)
+                                    {
+                                        <a class="pm-btn pm-btn-ghost pm-btn-sm" asp-page="/Dispatch/RmpdDocument" asp-route-id="@d.Id" target="_blank" rel="noopener" aria-label="PDF za @d.RmpdNumber">PDF</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="pm-card pm-sent-card" id="dozvole" aria-labelledby="permitTitle">
+        <h2 id="permitTitle">Dozvole za prevoz (@Model.Permits.Count)</h2>
+        <p class="pm-sent-hint">Dozvolu upisujete jednom, a na prijavi je birate.</p>
+        @if (Model.Permits.Count > 0)
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table pm-sent-table">
+                    <thead><tr><th>Broj</th><th>Vrsta</th><th>Država</th><th>Važi</th><th><span class="pm-sr-only">Akcije</span></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.Permits)
+                        {
+                            <tr>
+                                <td><strong>@p.Number</strong><small>@(p.SingleUse ? "jednokratna" : "")</small></td>
+                                <td>@ProMapCargo.Api.Pages.Dispatch.SentModel.PermitTypeLabel(p.Type)</td>
+                                <td>@p.Country</td>
+                                <td>@p.ValidFrom.ToString("dd.MM.yyyy.") – @(p.ValidTo?.ToString("dd.MM.yyyy.") ?? "bez kraja")</td>
+                                <td>
+                                    <form method="post" asp-page-handler="PermitOff" asp-route-id="@p.Id" data-confirm="Povući dozvolu @p.Number iz izbora? Na postojećim prijavama ostaje.">
+                                        <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Povuci</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        <form method="post" asp-page-handler="Permit" novalidate>
+            <div class="vehicle-form-grid pm-sent-grid">
+                <div class="vehicle-field">
+                    <label for="permitType">Vrsta</label>
+                    <select asp-for="Permit.Type" id="permitType">
+                        @foreach (var t in new[] { RmpdPermitType.RoadPermission, RmpdPermitType.EkmtPermission, RmpdPermitType.Cabotage })
+                        {
+                            <option value="@t">@ProMapCargo.Api.Pages.Dispatch.SentModel.PermitTypeLabel(t)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Permit.Type" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="permitNumber">Broj dozvole</label>
+                    <input asp-for="Permit.Number" id="permitNumber" autocomplete="off" />
+                    <span asp-validation-for="Permit.Number" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="permitCountry">Država (2 slova)</label>
+                    <input asp-for="Permit.Country" id="permitCountry" maxlength="2" />
+                    <span asp-validation-for="Permit.Country" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="permitFrom">Važi od</label>
+                    <input asp-for="Permit.ValidFrom" id="permitFrom" type="date" />
+                    <span asp-validation-for="Permit.ValidFrom" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="permitTo">Važi do</label>
+                    <input asp-for="Permit.ValidTo" id="permitTo" type="date" />
+                    <span asp-validation-for="Permit.ValidTo" class="field-validation-error"></span>
+                </div>
+            </div>
+            <div class="pm-sent-actions">
+                <label class="pm-check"><input asp-for="Permit.SingleUse" /><span class="pm-check-box"></span>Jednokratna dozvola</label>
+                <button type="submit" class="pm-btn pm-btn-primary">Dodaj dozvolu</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="pm-card pm-sent-card" aria-labelledby="sentListTitle">
+        <h2 id="sentListTitle">SENT prijave robe (@Model.Rows.Count)</h2>
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="pm-sent-hint">Još nema SENT prijava. Dodajte prvu ispod.</p>
+        }
+        else
+        {
+            <div class="pm-table-wrap">
+                <table class="pm-table pm-sent-table">
+                    <thead>
+                        <tr><th>SENT broj</th><th>Nalog</th><th>Smer</th><th>Vozilo</th><th>Status</th><th>Poslednje slanje</th><th><span class="pm-sr-only">Akcije</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.Rows)
+                        {
+                            var d = row.Declaration;
+                            <tr>
+                                <td><strong>@d.SentNumber</strong><small>@d.DocumentType @d.DocumentNumber</small></td>
+                                <td>@row.OrderNumber<small>@row.Customer</small></td>
+                                <td>@(d.Kind == SentKind.Import ? "Uvoz u PL (202)" : "Izvoz iz PL (102)")<small>@d.BorderPlace @d.BorderRoad</small></td>
+                                <td>@(row.Truck ?? "—")<small>@(row.Trailer is null ? "" : "prikolica " + row.Trailer)</small></td>
+                                <td>
+                                    <span class="pm-sent-status @ProMapCargo.Api.Pages.Dispatch.SentModel.StatusClass(d.Status)">@ProMapCargo.Api.Pages.Dispatch.SentModel.StatusLabel(d.Status)</span>
+                                    @if (!string.IsNullOrEmpty(d.StatusMessage))
+                                    {
+                                        <small>@d.StatusMessage</small>
+                                    }
+                                </td>
+                                <td>@(d.LastSentAt is { } at ? DisplayFormat.Local(at).ToString("dd.MM.yyyy. HH:mm") : "—")<small>@(d.Attempts > 0 ? $"slanja: {d.Attempts}" : "")</small></td>
+                                <td>
+                                    <form method="post" asp-page-handler="Delete" asp-route-id="@d.Id" data-confirm="Ukloniti SENT @d.SentNumber iz automatike? U PUESC-u ostaje kako je.">
+                                        <button type="submit" class="pm-btn pm-btn-ghost pm-btn-sm">Ukloni</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="pm-card pm-sent-card" aria-labelledby="sentAddTitle">
+        <h2 id="sentAddTitle">Nova SENT prijava</h2>
+        <p class="pm-sent-hint">SENT broj i ključ prevoznika (KD-…) šalje poljski primalac (uvoz) ili pošiljalac (izvoz). Ključ se čuva šifrovan.</p>
+        <form method="post" asp-page-handler="Add" novalidate>
+            <div asp-validation-summary="ModelOnly" class="pm-validation-summary" role="alert"></div>
+            <div class="vehicle-form-grid pm-sent-grid">
+                <div class="vehicle-field">
+                    <label for="sentOrder">Nalog</label>
+                    <select asp-for="Input.OrderId" id="sentOrder">
+                        <option value="">Izaberite nalog</option>
+                        @foreach (var o in Model.Orders)
+                        {
+                            <option value="@o.Id">@o.Label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Input.OrderId" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentKind">Smer</label>
+                    <select asp-for="Input.Kind" id="sentKind">
+                        <option value="@SentKind.Import">Uvoz u Poljsku (SENT_202)</option>
+                        <option value="@SentKind.Export">Izvoz iz Poljske (SENT_102)</option>
+                    </select>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentNumber">SENT broj</label>
+                    <input asp-for="Input.SentNumber" id="sentNumber" autocomplete="off" spellcheck="false" placeholder="SENT20261214000123" />
+                    <span asp-validation-for="Input.SentNumber" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentCarrierKey">Ključ prevoznika</label>
+                    <input asp-for="Input.CarrierKey" id="sentCarrierKey" autocomplete="off" spellcheck="false" placeholder="KD-12AX" />
+                    <span asp-validation-for="Input.CarrierKey" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentDocType">Vrsta dokumenta</label>
+                    <input asp-for="Input.DocumentType" id="sentDocType" autocomplete="off" />
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentDocNumber">Broj dokumenta (CMR)</label>
+                    <input asp-for="Input.DocumentNumber" id="sentDocNumber" autocomplete="off" />
+                    <span asp-validation-for="Input.DocumentNumber" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentBorder">Granični prelaz</label>
+                    <input asp-for="Input.BorderPlace" id="sentBorder" autocomplete="off" placeholder="npr. Kukuryki" />
+                    <span asp-validation-for="Input.BorderPlace" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentBorderRoad">Put na prelazu</label>
+                    <input asp-for="Input.BorderRoad" id="sentBorderRoad" autocomplete="off" placeholder="npr. A2" />
+                    <small>Nije obavezno.</small>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentStart">Početak</label>
+                    <input asp-for="Input.StartDate" id="sentStart" type="date" />
+                    <small>Prazno: datum sa ture.</small>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentEnd">Kraj</label>
+                    <input asp-for="Input.EndDate" id="sentEnd" type="date" />
+                    <small>Prazno: datum sa ture.</small>
+                    <span asp-validation-for="Input.EndDate" class="field-validation-error"></span>
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentDriverKey">Ključ vozača</label>
+                    <input asp-for="Input.DriverKey" id="sentDriverKey" autocomplete="off" />
+                    <small>Nije obavezno.</small>
+                </div>
+            </div>
+            <div class="pm-sent-actions"><button type="submit" class="pm-btn pm-btn-primary">Dodaj i pošalji</button></div>
+        </form>
+    </section>
+
+    <section class="pm-card pm-sent-card" id="lokatori" aria-labelledby="sentLocatorTitle">
+        <h2 id="sentLocatorTitle">SENT lokatori vozila</h2>
+        <p class="pm-sent-hint">Broj lokatora iz SENT-GEO (npr. Z01-AB12CE-3), jednom po vozilu. Rezervni lokator (A/M/U…) nije obavezan.</p>
+        <div class="pm-table-wrap">
+            <table class="pm-table pm-sent-table">
+                <thead><tr><th>Vozilo</th><th>Lokator</th><th>Rezervni lokator</th><th><span class="pm-sr-only">Sačuvaj</span></th></tr></thead>
+                <tbody>
+                    @foreach (var v in Model.Vehicles.Where(v => v.Type != VehicleType.Trailer))
+                    {
+                        var formId = "loc-" + v.Id.ToString("N");
+                        <tr>
+                            <td><strong>@v.Registration</strong><small>@v.Name</small></td>
+                            <td class="vehicle-field"><input form="@formId" name="geo" value="@v.SentGeoLocatorNumber" autocomplete="off" spellcheck="false" placeholder="Z01-AB12CE-3" aria-label="Lokator za @v.Registration" /></td>
+                            <td class="vehicle-field"><input form="@formId" name="failover" value="@v.SentFailoverLocatorNumber" autocomplete="off" spellcheck="false" aria-label="Rezervni lokator za @v.Registration" /></td>
+                            <td>
+                                <form id="@formId" method="post" asp-page-handler="Locator" asp-route-vehicleId="@v.Id">
+                                    <button type="submit" class="pm-btn pm-btn-secondary pm-btn-sm">Sačuvaj</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="pm-card pm-sent-card" aria-labelledby="sentSetupTitle">
+        <h2 id="sentSetupTitle">PUESC nalog i prevoznik</h2>
+        <p class="pm-sent-hint">
+            Sistemski nalog na PUESC-u (puesc.gov.pl) za web servis. Prvo radite na test okruženju; produkciju uključite kad test prođe.
+            Lozinka se čuva šifrovana.
+        </p>
+        <form method="post" asp-page-handler="Settings" novalidate>
+            <div class="pm-sent-switches">
+                <label class="pm-check"><input asp-for="Setup.Enabled" /><span class="pm-check-box"></span>Automatsko slanje uključeno (RMPD i SENT)</label>
+                <label class="pm-check"><input asp-for="Setup.UseTestEnvironment" /><span class="pm-check-box"></span>PUESC test okruženje</label>
+            </div>
+            <div class="vehicle-form-grid pm-sent-grid">
+                <div class="vehicle-field">
+                    <label for="sentUser">PUESC korisnik</label>
+                    <input asp-for="Setup.Username" id="sentUser" autocomplete="off" />
+                </div>
+                <div class="vehicle-field">
+                    <label for="sentPassword">PUESC lozinka</label>
+                    <input asp-for="Setup.Password" id="sentPassword" type="password" autocomplete="new-password" value="" />
+                    <small>@(Model.HasPassword ? "Lozinka je sačuvana. Upišite novu samo ako je menjate." : "Lozinka se čuva šifrovana.")</small>
+                </div>
+                <div class="vehicle-field vehicle-field-wide">
+                    <label for="sentTransporter">Prevoznik</label>
+                    <select asp-for="Setup.TransporterProfileId" id="sentTransporter" required>
+                        <option value="">Izaberite prevoznika</option>
+                        @foreach (var transporter in Model.Transporters)
+                        {
+                            <option value="@transporter.Id">@(transporter.LegalName ?? transporter.Name) · PIB @transporter.TaxNumber</option>
+                        }
+                    </select>
+                    <small>Sva ostala SENT/RMPD polja preuzimaju se iz izabranog profila. PUESC korisnik i lozinka ostaju zasebni.</small>
+                    <span asp-validation-for="Setup.TransporterProfileId" class="field-validation-error"></span>
+                </div>
+            </div>
+            <div class="pm-sent-actions">
+                <button type="submit" class="pm-btn pm-btn-primary">Sačuvaj</button>
+            </div>
+        </form>
+    </section>
+</div>

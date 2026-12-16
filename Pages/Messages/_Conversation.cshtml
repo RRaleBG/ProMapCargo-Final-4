@@ -1,11 +1,25 @@
 @model ProMapCargo.Api.Pages.Messages.IndexModel
 @using ProMapCargo.Api.Infrastructure.Web
-@* The open conversation: header, messages (mine on the right) and the form to answer. *@
+@using ProMapCargo.OfflineRouting
+@* The open conversation: header, messages by day (mine on the right) and the form to answer.
+   Pictures, videos and PDFs open in the preview window of the page (Index.cshtml, data-preview);
+   Google Maps links get a place card. *@
 @{
     var other = Model.Selected;
     var me = Model.MyUserId;
+    var today = DisplayFormat.Local(DateTimeOffset.UtcNow).Date;
+    DateTime? day = null;
+
+    string DayLabel(DateTime date) => date == today ? "Danas"
+        : date == today.AddDays(-1) ? "Juče"
+        : date.ToString("dddd, dd.MM.yyyy.", DisplayFormat.Culture);
+
+    string Size(long bytes) => bytes >= 1024 * 1024
+        ? (bytes / 1024d / 1024d).ToString("0.0", DisplayFormat.Culture) + " MB"
+        : Math.Max(1, bytes / 1024).ToString("0", DisplayFormat.Culture) + " KB";
 }
-<header class="pm-card-header pm-chat-conversation-header">
+<header class="pm-chat-conversation-header">
+    <a class="pm-chat-back pm-btn pm-btn-ghost" href="/messages" data-chat-back aria-label="Nazad na osobe"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
     @if (other is not null)
     {
         <span class="pm-chat-avatar pm-chat-avatar--large" aria-hidden="true">
@@ -20,50 +34,120 @@
         </span>
     }
     <div class="pm-chat-conversation-title">
-        <h2 class="pm-card-title" id="chatTitle">@(other?.Name ?? "Izaberite osobu")</h2>
-        <p class="pm-card-subtitle" id="chatSubtitle">@(other is null ? "Izaberite kontakt da biste otvorili razgovor." : other.Role)</p>
+        <h2 class="pm-chat-conversation-name" id="chatTitle">@(other?.Name ?? "Izaberite osobu")</h2>
+        <p class="pm-chat-conversation-role" id="chatSubtitle">@(other is null ? "Izaberite osobu sa leve strane da biste otvorili razgovor." : other.Role)</p>
     </div>
     @if (other is not null)
     {
-        <span class="pm-chat-secure-label"><i data-lucide="building-2" aria-hidden="true"></i> Interni razgovor</span>
+        <span class="pm-chat-secure-label" title="Poruke vide samo vas dvoje"><i data-lucide="lock" aria-hidden="true"></i> Privatno</span>
     }
 </header>
+
 <div class="pm-chat-messages" id="chatMessages" aria-live="polite" data-user="@other?.UserId">
-    @if (other is not null && Model.Conversation.Count == 0)
+    @if (other is null)
     {
-        <div class="pm-chat-first-message"><i data-lucide="messages-square" aria-hidden="true"></i><p>Još nema poruka.</p><span>Započnite razgovor sa @other.Name.</span></div>
+        <div class="pm-chat-first-message"><i data-lucide="messages-square" aria-hidden="true"></i><p>Nijedan razgovor nije otvoren.</p><span>Izaberite osobu iz liste.</span></div>
+    }
+    else if (Model.Conversation.Count == 0)
+    {
+        <div class="pm-chat-first-message"><i data-lucide="messages-square" aria-hidden="true"></i><p>Još nema poruka.</p><span>Započnite razgovor sa @other.Name. Možete poslati i fotografiju, video, PDF ili link iz Google Maps.</span></div>
     }
     @foreach (var message in Model.Conversation)
     {
         var mine = message.SenderUserId == me;
-        <div class="pm-chat-bubble @(mine ? "from-dispatch" : "from-driver")">
-            @if (!string.IsNullOrWhiteSpace(message.Text))
-            {
-                <div>@message.Text</div>
-            }
-            @if (message.Attachment is { } file)
-            {
-                <div>
-                    @if (file.IsImage)
+        var local = DisplayFormat.Local(message.CreatedAt);
+        if (day != local.Date)
+        {
+            day = local.Date;
+            <div class="pm-chat-day" role="separator"><span>@DayLabel(local.Date)</span></div>
+        }
+
+        var segments = MessageContent.Segments(message.Text);
+        var maps = segments.Where(x => x.Map is not null).Select(x => x.Map!).DistinctBy(x => x.Url).ToList();
+        var file = message.Attachment;
+        var kind = file is null ? null : MessageContent.Kind(file.ContentType);
+        <div class="pm-chat-row @(mine ? "mine" : "theirs")">
+            <div class="pm-chat-bubble @(mine ? "from-dispatch" : "from-driver") @(kind is "image" or "video" && segments.Count == 0 ? "media-only" : "")">
+                @if (file is not null)
+                {
+                    switch (kind)
                     {
-                        <a class="pm-chat-attachment-image" href="@file.Url" target="_blank" rel="noopener"><img src="@file.Url" alt="@file.Name" loading="lazy" /></a>
+                        case "image":
+                            <button type="button" class="pm-chat-media" data-preview="image" data-src="@file.Url" data-name="@file.Name" data-download="@file.Url?download=1" aria-label="Otvori fotografiju @file.Name">
+                                <img src="@file.Url" alt="@file.Name" loading="lazy" />
+                            </button>
+                            break;
+                        case "video":
+                            <button type="button" class="pm-chat-media pm-chat-media--video" data-preview="video" data-src="@file.Url" data-name="@file.Name" data-download="@file.Url?download=1" aria-label="Pusti video @file.Name">
+                                <video src="@(file.Url)#t=0.1" preload="metadata" muted playsinline></video>
+                                <span class="pm-chat-media-play" aria-hidden="true"><i data-lucide="play"></i></span>
+                                <span class="pm-chat-media-badge">Video · @Size(file.SizeBytes)</span>
+                            </button>
+                            break;
+                        default:
+                            <div class="pm-chat-file">
+                                <span class="pm-chat-file-icon @(kind == "pdf" ? "pdf" : "")" aria-hidden="true"><i data-lucide="@(kind == "pdf" ? "file-text" : "file")"></i></span>
+                                <span class="pm-chat-file-copy"><strong title="@file.Name">@file.Name</strong><small>@(kind == "pdf" ? "PDF" : "Fajl") · @Size(file.SizeBytes)</small></span>
+                                @if (kind == "pdf")
+                                {
+                                    <button type="button" class="pm-btn pm-btn-sm" data-preview="pdf" data-src="@file.Url" data-name="@file.Name" data-download="@file.Url?download=1">Pregled</button>
+                                }
+                                <a class="pm-btn pm-btn-sm pm-btn-ghost" href="@file.Url?download=1" aria-label="Preuzmi @file.Name"><i data-lucide="download" aria-hidden="true"></i></a>
+                            </div>
+                            break;
                     }
-                    else
+                }
+                @if (segments.Count > 0)
+                {
+                    <div class="pm-chat-text">@foreach (var part in segments)
+                        {
+                            if (part.Url is null)
+                            {
+                                @part.Text
+                            }
+                            else
+                            {
+                                <a href="@part.Url" target="_blank" rel="noopener noreferrer" title="@part.Url">@part.Label</a>
+                            }
+                        }</div>
+                }
+                @foreach (var map in maps)
+                {
+                    <a class="pm-chat-map" href="@map.Url" target="_blank" rel="noopener noreferrer">
+                        <span class="pm-chat-map-icon" aria-hidden="true"><i data-lucide="map-pin"></i></span>
+                        <span class="pm-chat-map-copy">
+                            <strong>@(map.Place ?? "Lokacija")</strong>
+                            <small>@(map.PointText ?? "Google Maps link")</small>
+                        </span>
+                        <span class="pm-chat-map-open">Otvori u Google Maps <i data-lucide="external-link" aria-hidden="true"></i></span>
+                    </a>
+                }
+                <div class="pm-chat-bubble-meta">
+                    <time datetime="@message.CreatedAt.ToString("O")" title="@DisplayFormat.DateTime(message.CreatedAt)">@local.ToString("HH:mm")</time>
+                    @if (mine)
                     {
-                        <a class="pm-chat-attachment-file" href="@file.Url?download=1"><i data-lucide="paperclip" aria-hidden="true"></i> @file.Name</a>
+                        <span class="pm-chat-read @(message.ReadAt is null ? "" : "seen")" title="@(message.ReadAt is null ? "Poslato" : "Pročitano " + DisplayFormat.DateTime(message.ReadAt))"><i data-lucide="@(message.ReadAt is null ? "check" : "check-check")" aria-hidden="true"></i><span class="pm-sr-only">@(message.ReadAt is null ? "poslato" : "pročitano")</span></span>
                     }
                 </div>
-            }
-            <div class="pm-chat-bubble-meta">
-                @(mine ? "Vi" : message.SenderName ?? other?.Name) · @DisplayFormat.DateTime(message.CreatedAt)@(mine && message.ReadAt is not null ? " · pročitano" : "")
             </div>
         </div>
     }
 </div>
+
 <form class="pm-chat-compose" id="chatForm" method="post" asp-page-handler="Send" asp-route-user="@other?.UserId" enctype="multipart/form-data" autocomplete="off">
-    <label class="pm-chat-attach pm-btn pm-btn-ghost" title="Fotografija ili PDF (do 10 MB)" aria-label="Dodaj fotografiju ili PDF">
-        <i data-lucide="paperclip" aria-hidden="true"></i><input type="file" name="file" accept="image/*,application/pdf" hidden disabled="@(other is null)" />
-    </label>
-    <input class="pm-input" id="chatText" name="text" type="text" maxlength="2000" placeholder="Napišite poruku…" aria-label="Tekst poruke" disabled="@(other is null)" />
-    <button class="pm-btn pm-btn-primary" type="submit" id="chatSend" aria-label="Pošalji poruku" disabled="@(other is null)"><span>Pošalji</span><i data-lucide="send" aria-hidden="true"></i></button>
+    <div class="pm-chat-pending" id="chatPending" hidden>
+        <span class="pm-chat-pending-thumb" id="chatPendingThumb" aria-hidden="true"></span>
+        <span class="pm-chat-pending-copy"><strong id="chatPendingName"></strong><small id="chatPendingInfo"></small></span>
+        <button type="button" class="pm-btn pm-btn-sm pm-btn-ghost" id="chatPendingRemove" aria-label="Ukloni prilog"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    <div class="pm-chat-progress" id="chatProgress" hidden><span></span></div>
+    <div class="pm-chat-compose-row">
+        <input type="file" name="file" id="chatFile" accept="image/*,video/*,application/pdf,.pdf" hidden disabled="@(other is null)" />
+        <button type="button" class="pm-chat-attach pm-btn pm-btn-ghost" id="chatAttach" title="Fotografija, video ili PDF" aria-label="Dodaj fotografiju, video ili PDF" disabled="@(other is null)">
+            <i data-lucide="paperclip" aria-hidden="true"></i>
+        </button>
+        <textarea class="pm-input pm-chat-input" id="chatText" name="text" rows="1" maxlength="2000" placeholder="@(other is null ? "Izaberite osobu…" : "Napišite poruku…")" aria-label="Tekst poruke" disabled="@(other is null)"></textarea>
+        <button class="pm-btn pm-btn-primary pm-chat-send" type="submit" id="chatSend" aria-label="Pošalji poruku" disabled="@(other is null)"><span>Pošalji</span><i data-lucide="send-horizontal" aria-hidden="true"></i></button>
+    </div>
+    <p class="pm-chat-hint">Enter šalje, Shift+Enter novi red · fotografija, PDF (do 10 MB) ili video (do 50 MB) · fajl možete i prevući ovde</p>
 </form>

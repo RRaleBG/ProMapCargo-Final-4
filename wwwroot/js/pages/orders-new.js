@@ -85,14 +85,15 @@
         }
 
         if (!validation()?.required(customerName?.value)) {
-            setFieldError(customerName, "Kupac je obavezan.");
+            setFieldError(customerName, "Klijent je obavezan.");
             valid = false;
         }
 
         [
             [$("transportPrice"), "Cena ne može biti negativna.", 0, Infinity],
             [$("driverEarningPercent"), "Zarada vozača mora biti između 0 i 100 %.", 0, 100],
-            [$("advanceAmount"), "Akontacija ne može biti negativna.", 0, Infinity]
+            [$("advanceAmountEur"), "Akontacija ne može biti negativna.", 0, Infinity],
+            [$("advanceAmountRsd"), "Akontacija ne može biti negativna.", 0, Infinity]
         ].forEach(([input, message, min, max]) => {
             if (!input?.value.trim()) {
                 return;
@@ -576,6 +577,48 @@
         }
     }
 
+    // Multi-stop orders: the server suggests the quickest order (road time from our OSRM), keeping
+    // loading before waypoints before unloading; the cards are rearranged and nothing is saved.
+    async function optimizeStops() {
+        const button = $("optimizeStops");
+        const cards = orderedStopCards();
+        if (cards.length < 3) {
+            toast("info", "Optimizacija ima smisla od tri tačke naviše.");
+            return;
+        }
+
+        const stops = cards.map(readStop);
+        if (stops.some(stop => !stop.latitude && !stop.longitude)) {
+            toast("warning", "Svaka tačka mora imati lokaciju iz pretrage.");
+            return;
+        }
+
+        button.disabled = true;
+        try {
+            const response = await fetch("/api/business/orders/stop-order", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                credentials: "same-origin",
+                body: JSON.stringify({ stops: stops.map(stop => ({ latitude: stop.latitude, longitude: stop.longitude, type: stop.type })) })
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok || !Array.isArray(data?.order)) {
+                throw new Error(data?.message || "Redosled nije moguće izračunati.");
+            }
+
+            const container = $("stops");
+            data.order.forEach(index => container.appendChild(cards[index]));
+            renumberStops();
+            renderStopTabs();
+            updateReview();
+            toast("success", data.message);
+        } catch (error) {
+            toast("error", error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     function renumberStops() {
         getStopCards().forEach((card, index) => {
             updateStopCardTitle(card, index);
@@ -602,8 +645,10 @@
         $("reviewPrice").value = price === null
             ? "—"
             : `${formatMoney(price, currency)}${earning === null ? "" : ` · vozač ${formatMoney(earning, currency)}`}`;
-        const advance = nullableNumber("advanceAmount");
-        $("reviewAdvance").value = advance === null ? "—" : formatMoney(advance, currency);
+        const advanceEur = nullableNumber("advanceAmountEur");
+        const advanceRsd = nullableNumber("advanceAmountRsd");
+        $("reviewAdvanceEur").value = advanceEur === null ? "—" : formatMoney(advanceEur, "EUR");
+        $("reviewAdvanceRsd").value = advanceRsd === null ? "—" : formatMoney(advanceRsd, "RSD");
 
         const reviewStops = $("reviewStops");
         if (!reviewStops) return;
@@ -658,7 +703,8 @@
             driverId: $("driverId")?.value || null,
             transportPrice: nullableNumber("transportPrice"),
             driverEarningPercent: nullableNumber("driverEarningPercent"),
-            advanceAmount: nullableNumber("advanceAmount"),
+            advanceAmountEur: nullableNumber("advanceAmountEur"),
+            advanceAmountRsd: nullableNumber("advanceAmountRsd"),
             currency: $("currency")?.value || "EUR",
             stops: collectStops()
         };
@@ -808,6 +854,7 @@
         });
 
         $("addStop")?.addEventListener("click", addStopInTab);
+        $("optimizeStops")?.addEventListener("click", optimizeStops);
 
         // "Dodaj tačku" adds a point right away when there is none yet.
         document.querySelectorAll("[data-stop-tab]").forEach(tab => {
@@ -834,7 +881,8 @@
             "transportPrice",
             "currency",
             "driverEarningPercent",
-            "advanceAmount"
+            "advanceAmountEur",
+            "advanceAmountRsd"
         ].forEach(id => {
             $(id)?.addEventListener("input", updateReview);
             $(id)?.addEventListener("change", updateReview);
@@ -845,6 +893,18 @@
             $(id)?.addEventListener("change", updateEarningHint);
         });
         $("driverId")?.addEventListener("change", updateDriverHint);
+
+        // A customer from the register brings its currency (the field stays free to change).
+        $("customerName")?.addEventListener("change", () => {
+            const name = $("customerName").value.trim().toLocaleLowerCase("sr");
+            const option = [...document.querySelectorAll("#customerList option")]
+                .find(o => o.value.trim().toLocaleLowerCase("sr") === name);
+            const currency = $("currency");
+            if (option?.dataset.currency && currency && [...currency.options].some(o => o.value === option.dataset.currency)) {
+                currency.value = option.dataset.currency;
+                updateEarningHint();
+            }
+        });
 
         form.addEventListener("input", event => {
             if (event.target.matches("input, select, textarea")) {
@@ -891,7 +951,8 @@
             $("hazmat").checked = order.hazmat === true;
             $("transportPrice").value = order.transportPrice ?? "";
             $("driverEarningPercent").value = order.driverEarningPercent ?? "";
-            $("advanceAmount").value = order.advanceAmount ?? "";
+            $("advanceAmountEur").value = order.advanceAmountEur ?? (order.currency === "RSD" ? "" : order.advanceAmount ?? "");
+            $("advanceAmountRsd").value = order.advanceAmountRsd ?? (order.currency === "RSD" ? order.advanceAmount ?? "" : "");
             $("currency").value = order.currency || "EUR";
             updateEarningHint();
 

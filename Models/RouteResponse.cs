@@ -22,7 +22,12 @@ public sealed class RouteResponse
 
     /// <summary>Posted truck speed limit from a distance along the route on (km/h, 0 = unknown). Added 2026-11-30.</summary>
     public IReadOnlyList<SpeedLimitSpanDto> SpeedLimits { get; init; } = [];
+
+    /// <summary>Truck bans the route runs into, leaving at the departure time (or now). Added 2026-12-07.</summary>
+    public IReadOnlyList<RouteBanDto> Bans { get; set; } = [];
 }
+
+public sealed record RouteBanDto(string CountryCode, string CountryName, DateTimeOffset BanStartUtc, DateTimeOffset BanEndUtc, DateTimeOffset EnterAt, DateTimeOffset LeaveAt, string Text);
 
 public sealed record SpeedLimitSpanDto(double FromMeters, int Kmh);
 

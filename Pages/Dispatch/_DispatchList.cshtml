@@ -2,7 +2,7 @@
 @using ProMapCargo.Api.Pages.Dispatch
 @if (Model.Board.Vehicles.Count == 0)
 {
-    <div class="pm-dispatch-empty">Nema vozila. Dodajte vozilo ručno ili preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
+    <div class="pm-empty pm-dispatch-empty">Nema vozila. Dodajte vozilo ručno ili preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
 }
 @* One row per vehicle; the chosen one is open and shows its details under the row. *@
 @foreach (var v in Model.Board.Vehicles)
@@ -17,8 +17,22 @@
                 <span class="pm-dispatch-trip-status @css">@label</span>
                 <i class="pm-dispatch-chevron" data-lucide="chevron-down" aria-hidden="true"></i>
             </span>
-            <span class="pm-dispatch-vehicle-meta">@(v.Driver ?? "Vozač nije dodeljen")@(v.Trip is { } t ? $" · tura {t.TripNumber}" : "")</span>
-            <span class="pm-dispatch-vehicle-meta">@DisplayFormat.Number(v.SpeedKmh, 0, "km/h") · @(v.Address ?? (v.Latitude is null ? "bez pozicije" : "pozicija poznata")) · @DisplayFormat.Ago(v.FixAt)</span>
+            <span class="pm-dispatch-vehicle-main">
+                <span class="pm-dispatch-vehicle-lines">
+                    <span class="pm-dispatch-vehicle-meta">@(v.Driver ?? "Vozač nije dodeljen")</span>
+                    <span class="pm-dispatch-vehicle-meta">@DispatchView.Place(v) · @DisplayFormat.Ago(v.FixAt)</span>
+                </span>
+                @if (v.Motion != "offline" && v.SpeedKmh is not null)
+                {
+                    <span class="pm-dispatch-speed"><b>@DisplayFormat.Number(v.SpeedKmh)</b> km/h</span>
+                }
+            </span>
+            @* The open vehicle shows its trip in the details below. *@
+            @if (!open && v.Trip is { } t)
+            {
+                <span class="pm-dispatch-progress"><span style="width:@DispatchView.Percent(t.ProgressPercent)"></span></span>
+                <span class="pm-dispatch-vehicle-meta">Tura @t.TripNumber · @DisplayFormat.Number(t.ProgressPercent, 0, "%")@(t.NextStop is null ? "" : $" · sledeća {t.NextStop}")@(t.NextStopPlannedAt is null ? "" : $" u {DisplayFormat.Time(t.NextStopPlannedAt)}")</span>
+            }
             @if (v.OpenAlerts > 0)
             {
                 <span class="pm-dispatch-vehicle-alert">@v.OpenAlerts @(v.OpenAlerts == 1 ? "upozorenje" : "upozorenja")</span>
@@ -27,7 +41,7 @@
         @if (open)
         {
             <div class="pm-dispatch-item-body">
-                <partial name="_DispatchVehicle" model="v" />
+                <partial name="_DispatchVehicle" model="v" view-data="@(new ViewDataDictionary(ViewData) { ["Driving"] = Model.Driving })" />
             </div>
         }
     </div>

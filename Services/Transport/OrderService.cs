@@ -10,6 +10,15 @@ namespace ProMapCargo.Api.Services.Transport;
 public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserContext currentUser, AuditWriter auditWriter)
     : CompanyScopedService(context, currentUser, auditWriter), IOrderService
 {
+    // The advance is money in EUR or RSD (never in the order's currency): the two columns are
+    // filled from the explicit fields, and the legacy single amount only on an EUR/RSD order.
+    private static (decimal? Eur, decimal? Rsd) AdvanceAmounts(CreateTransportOrderRequest request)
+        => OrderAdvances.Resolve(
+            request.Currency,
+            request.AdvanceAmount,
+            request.AdvanceAmountEur,
+            request.AdvanceAmountRsd);
+
     public Task<List<TransportOrder>> OrdersAsync(CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
@@ -45,6 +54,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         var now = DateTimeOffset.UtcNow;
         var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
+        var (advanceEur, advanceRsd) = AdvanceAmounts(request);
 
         await using var transaction =
             await db.Database.BeginTransactionAsync(ct);
@@ -56,6 +66,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
             OrderNumber = orderNumber,
             CustomerName = request.CustomerName.Trim(),
+            CustomerId = (await Customers.CustomerService.ForOrderAsync(db, companyId, request.CustomerName, request.Currency, ct)).Id,
 
             Status = driver is null ? TransportOrderStatus.Draft : TransportOrderStatus.Assigned,
             Priority = request.Priority,
@@ -70,7 +81,8 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             VehicleId = driver?.CurrentVehicleId,
             TransportPrice = request.TransportPrice,
             DriverEarningPercent = request.DriverEarningPercent,
-            AdvanceAmount = request.AdvanceAmount,
+            AdvanceAmountEur = advanceEur,
+            AdvanceAmountRsd = advanceRsd,
             Currency = NormalizeCurrency(request.Currency),
 
             CreatedAt = now,
@@ -201,12 +213,12 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         if (string.IsNullOrWhiteSpace(request.CustomerName))
         {
-            throw new ArgumentException("Kupac je obavezan.");
+            throw new ArgumentException("Klijent je obavezan.");
         }
 
         if (request.CustomerName.Trim().Length > 200)
-        {         
-            throw new ArgumentException("Naziv kupca može imati najviše 200 karaktera.");
+        {
+            throw new ArgumentException("Naziv klijenta može imati najviše 200 karaktera.");
         }
 
         if (request.CargoWeightTons is < 0)
@@ -234,9 +246,16 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             throw new ArgumentException("Zarada vozača mora biti između 0 i 100 %.");
         }
 
-        if (request.AdvanceAmount is < 0)
+        if (request.AdvanceAmount is < 0 || request.AdvanceAmountEur is < 0 || request.AdvanceAmountRsd is < 0)
         {
             throw new ArgumentException("Akontacija ne može biti negativna.");
+        }
+
+        // The old single amount meant "in the order's currency"; an advance is only EUR or RSD,
+        // so for any other order currency it is refused instead of being relabelled.
+        if (request.AdvanceAmount is not null && !OrderAdvances.InOrderCurrency(request.Currency))
+        {
+            throw new ArgumentException(OrderAdvances.CurrencyRule);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Currency) && request.Currency.Trim().Length != 3)
@@ -335,9 +354,9 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             .ToListAsync(ct);
         var costs = await db.TransportCosts.AsNoTracking()
             .Where(x => x.CompanyId == companyId && x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value) && x.Status != TransportCostStatus.Rejected)
-            .GroupBy(x => x.TransportOrderId!.Value)
-            .Select(g => new { g.Key, Amount = g.Sum(x => x.Amount) })
-            .ToDictionaryAsync(x => x.Key, x => x.Amount, ct);
+            .GroupBy(x => new { Order = x.TransportOrderId!.Value, x.Currency })
+            .Select(g => new { g.Key.Order, g.Key.Currency, Amount = g.Sum(x => x.Amount) })
+            .ToListAsync(ct);
 
         return orders.Select(order =>
         {
@@ -350,7 +369,12 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
                 trip?.Id,
                 trip?.TripNumber,
                 trip?.RouteProgressPercent,
-                costs.TryGetValue(order.Id, out var amount) ? amount : 0);
+                costs.Where(x => x.Order == order.Id && string.Equals(x.Currency, order.Currency, StringComparison.OrdinalIgnoreCase)).Sum(x => x.Amount),
+                costs.Where(x => x.Order == order.Id)
+                    .GroupBy(x => (x.Currency ?? "EUR").ToUpperInvariant())
+                    .OrderBy(g => g.Key == "EUR" ? 0 : 1).ThenBy(g => g.Key)
+                    .Select(g => new CurrencyTotal(g.Key, g.Sum(x => x.Amount)))
+                    .ToList());
         }).ToList();
     }
 
@@ -377,10 +401,24 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
             .Where(x => x.CompanyId == companyId &&
                         ((x.TransportOrderId != null && ids.Contains(x.TransportOrderId.Value)) || (x.TripId != null && tripIds.Contains(x.TripId.Value))))
             .ToListAsync(ct);
+        var invoices = await (from line in db.InvoiceLines.AsNoTracking()
+                              join invoice in db.Invoices.AsNoTracking() on line.InvoiceId equals invoice.Id
+                              where line.CompanyId == companyId && invoice.CompanyId == companyId
+                                    && line.TransportOrderId != null && ids.Contains(line.TransportOrderId.Value)
+                                    && invoice.Status != InvoiceStatus.Cancelled
+                              select new { OrderId = line.TransportOrderId!.Value, invoice.Id, invoice.Number, invoice.Status, invoice.CreatedAt })
+            .ToListAsync(ct);
+        var invoiceLinks = invoices.GroupBy(x => x.OrderId).ToDictionary(
+            group => group.Key,
+            group =>
+            {
+                var invoice = group.OrderByDescending(x => x.CreatedAt).First();
+                return new OrderInvoiceLink(invoice.Id, invoice.Number, invoice.Status);
+            });
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
 
-        return OrderBoardBuilder.Build(new OrderBoardData(orders, stops, trips, costs, drivers, vehicles), DateTimeOffset.UtcNow);
+        return OrderBoardBuilder.Build(new OrderBoardData(orders, stops, trips, costs, drivers, vehicles, invoiceLinks), DateTimeOffset.UtcNow);
     }
 
     public async Task<OrderDetails?> OrderDetailsAsync(Guid orderId, CancellationToken ct)
@@ -417,9 +455,31 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
 
         var driver = await FindOrderDriverAsync(companyId, request.DriverId, ct);
 
-        var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount };
+        var newCurrency = NormalizeCurrency(request.Currency);
+        if (!string.Equals(newCurrency, order.Currency, StringComparison.OrdinalIgnoreCase))
+        {
+            // There are no exchange rates: changing the currency of an order that already holds
+            // money would keep the numbers and change their meaning (1.000 EUR -> 1.000 RSD).
+            var currentTrip = await db.Trips
+                .Where(x => x.CompanyId == companyId && x.TransportOrderId == order.Id)
+                .OrderByDescending(x => x.CreatedAt)
+                .FirstOrDefaultAsync(ct);
+
+            var hasCosts = await db.TransportCosts
+                .AnyAsync(x => x.CompanyId == companyId && x.TransportOrderId == order.Id, ct);
+            var hasInvoice = await db.InvoiceLines
+                .AnyAsync(x => x.CompanyId == companyId && x.TransportOrderId == order.Id, ct);
+
+            if (!OrderCurrencyChange.CanChange(order, currentTrip, hasCosts, hasInvoice))
+            {
+                throw new ArgumentException(OrderCurrencyChange.Message);
+            }
+        }
+
+        var old = new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmountEur, order.AdvanceAmountRsd };
         order.OrderNumber = orderNumber;
         order.CustomerName = request.CustomerName.Trim();
+        order.CustomerId = (await Customers.CustomerService.ForOrderAsync(db, companyId, request.CustomerName, request.Currency, ct)).Id;
         order.Priority = request.Priority;
         order.CargoDescription = Clean(request.CargoDescription);
         order.CargoWeightTons = request.CargoWeightTons;
@@ -438,8 +498,10 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         }
         order.TransportPrice = request.TransportPrice;
         order.DriverEarningPercent = request.DriverEarningPercent;
-        order.AdvanceAmount = request.AdvanceAmount;
-        order.Currency = NormalizeCurrency(request.Currency);
+        var (advanceEur, advanceRsd) = AdvanceAmounts(request);
+        order.AdvanceAmountEur = advanceEur;
+        order.AdvanceAmountRsd = advanceRsd;
+        order.Currency = newCurrency;
         order.UpdatedAt = DateTimeOffset.UtcNow;
 
         // Stops are replaced by the edited list; progress already recorded on a stop that
@@ -489,7 +551,7 @@ public sealed class OrderService(ProMapCargoDbContext context, ICurrentUserConte
         }
         ApplyOrderToTrip(order, newStops, trip);
 
-        audit.Add("Order.Update", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmount }, old);
+        audit.Add("Order.Update", nameof(TransportOrder), order.Id, new { order.OrderNumber, order.CustomerName, order.Priority, order.CargoWeightTons, order.DriverId, order.TransportPrice, order.DriverEarningPercent, order.AdvanceAmountEur, order.AdvanceAmountRsd }, old);
         await db.SaveChangesAsync(ct);
         return order;
     }

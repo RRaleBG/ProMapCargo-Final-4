@@ -27,7 +27,10 @@ public sealed class UserPresenceTracker
 
         if (userConnections.IsEmpty)
         {
-            connectionsByUser.TryRemove(userId, out _);
+            // Remove only this exact inner dictionary. A concurrent SetOnline may already
+            // have installed a replacement for the same user.
+            ((ICollection<KeyValuePair<Guid, ConcurrentDictionary<string, byte>>>)connectionsByUser)
+                .Remove(new KeyValuePair<Guid, ConcurrentDictionary<string, byte>>(userId, userConnections));
         }
     }
 

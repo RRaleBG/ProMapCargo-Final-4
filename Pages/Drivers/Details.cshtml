@@ -135,7 +135,7 @@
                     }
                     else
                     {
-                        <p class="pm-dd-empty">EES podaci trenutno nisu dostupni.</p>
+                        <p class="pm-empty pm-dd-empty">EES podaci trenutno nisu dostupni.</p>
                     }
                 </div>
             </div>
@@ -160,9 +160,9 @@
                     }
                 </div>
                 <form class="pm-ees-form" id="eesStayForm">
-                    <label>Ulazak <input type="date" name="enteredOn" required /></label>
-                    <label>Izlazak <input type="date" name="exitedOn" /></label>
-                    <label class="pm-ees-form-note">Napomena <input type="text" name="note" maxlength="200" placeholder="npr. pečat u pasošu, bez telefona" /></label>
+                    <label>Ulazak <input class="pm-input" type="date" name="enteredOn" required /></label>
+                    <label>Izlazak <input class="pm-input" type="date" name="exitedOn" /></label>
+                    <label class="pm-ees-form-note">Napomena <input class="pm-input" type="text" name="note" maxlength="200" placeholder="npr. pečat u pasošu, bez telefona" /></label>
                     <button type="submit" class="pm-btn pm-btn-sm">Dodaj boravak</button>
                 </form>
             </div>
@@ -171,7 +171,7 @@
                 <h2 class="pm-dd-heading">Ture i troškovi</h2>
                 @if (Model.Trips.Count == 0)
                 {
-                    <p class="pm-dd-empty">Vozač nema evidentiranih tura.</p>
+                    <p class="pm-empty pm-dd-empty">Vozač nema evidentiranih tura.</p>
                 }
                 else
                 {
@@ -190,7 +190,7 @@
                                 </summary>
                                 @if (trip.Costs.Count == 0)
                                 {
-                                    <p class="pm-dd-empty">Nema unetih troškova za ovu turu.</p>
+                                    <p class="pm-empty pm-dd-empty">Nema unetih troškova za ovu turu.</p>
                                 }
                                 else
                                 {

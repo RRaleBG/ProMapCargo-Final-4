@@ -6,10 +6,11 @@
 @* Under the vehicle list: running trips and open alerts, each a section that opens downwards
    (the page script keeps them open or closed across the 15-second refresh). *@
 <details class="pm-dispatch-more" data-keep="trips" open>
-    <summary>Ture u toku (@Model.Board.Trips.Count)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
+    @* The list holds running and planned trips; the title counts only those on the road. *@
+    <summary>Ture u toku (@k.ActiveTrips)@(k.PlannedTrips > 0 ? $" · {k.PlannedTrips} planirano" : "")</summary>
     @if (Model.Board.Trips.Count == 0)
     {
-        <div class="pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
+        <div class="pm-empty pm-dispatch-empty">Nema tura u toku. <a href="/orders/new">Novi nalog</a></div>
     }
     @foreach (var t in Model.Board.Trips)
     {
@@ -20,7 +21,8 @@
                 <span class="pm-dispatch-trip-status @(t.Status == "Planned" ? "yellow" : "green")">@DispatchView.TripState(t.State)</span>
             </span>
             <span class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</span>
-            <span class="pm-dispatch-trip-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
+            <span class="pm-dispatch-progress"><span style="width:@DispatchView.Percent(t.ProgressPercent)"></span></span>
+            <span class="pm-dispatch-vehicle-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
         </a>
     }
 </details>
@@ -29,11 +31,11 @@
     <summary>Upozorenja (@k.OpenAlerts)@(k.Delays + k.Incidents > 0 ? $" · {k.Delays} kašnjenja · {k.Incidents} incidenata" : "")</summary>
     @if (Model.Board.Alerts.Count == 0)
     {
-        <div class="pm-dispatch-empty">Nema otvorenih upozorenja.</div>
+        <div class="pm-empty pm-dispatch-empty">Nema otvorenih upozorenja.</div>
     }
     @foreach (var a in Model.Board.Alerts)
     {
-        <a class="pm-dispatch-event" href="/alerts">
+        <a class="pm-dispatch-event" data-severity="@a.Severity.ToLowerInvariant()" href="/alerts">
             <span class="pm-dispatch-event-title">@a.Type · @(a.Vehicle ?? "flota")</span>
             <span class="pm-dispatch-event-text">@a.Message</span>
             <span class="pm-dispatch-event-time">@DisplayFormat.Ago(a.CreatedAt)</span>

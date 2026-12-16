@@ -25,7 +25,10 @@ public sealed record CreateTransportOrderRequest
     public Guid? DriverId { get; init; }
     public decimal? TransportPrice { get; init; }
     public decimal? DriverEarningPercent { get; init; }
+    /// <summary>Legacy amount in the order currency; retained for older phone clients.</summary>
     public decimal? AdvanceAmount { get; init; }
+    public decimal? AdvanceAmountEur { get; init; }
+    public decimal? AdvanceAmountRsd { get; init; }
     public string? Currency { get; init; }
     public List<CreateTransportStopRequest> Stops { get; init; } = [];
 }
@@ -52,7 +55,12 @@ public sealed record OrderOverview(
     Guid? TripId,
     string? TripNumber,
     double? TripProgressPercent,
-    decimal CostsAmount);
+    // In the order's currency only (until 2026-12-06 every currency was added together).
+    decimal CostsAmount,
+    // Every currency apart: "EUR 120, RSD 5000" (new field 2026-12-06).
+    IReadOnlyList<CurrencyTotal>? CostsByCurrency = null);
+
+public sealed record CurrencyTotal(string Currency, decimal Amount);
 
 public sealed record OrderDetails(TransportOrder Order, List<TransportStop> Stops);
 
@@ -121,7 +129,11 @@ public sealed record TripStopDetails(
     DateTimeOffset? CompletedAt,
     int WaitingMinutes,
     int ServiceMinutes,
-    string? Notes);
+    string? Notes,
+    TripStopProof? Proof = null);
+
+/// <summary>The proof of delivery of a stop (phone: photos, signature, recipient); new field 2026-12-06.</summary>
+public sealed record TripStopProof(string? RecipientName, DateTimeOffset ConfirmedAt, Guid? SignatureFileId, List<Guid> PhotoFileIds, string? Notes);
 
 public sealed record TripDriverDetails(
     Guid Id,
@@ -188,6 +200,12 @@ public sealed record TripFinancialDetails(
     decimal? AdvanceAmount,
     decimal AdvanceSpentAmount,
     decimal? AdvanceBalance,
+    decimal? AdvanceAmountEur,
+    decimal AdvanceSpentAmountEur,
+    decimal? AdvanceBalanceEur,
+    decimal? AdvanceAmountRsd,
+    decimal AdvanceSpentAmountRsd,
+    decimal? AdvanceBalanceRsd,
     // Costs in another currency than the trip's: listed, not added to the totals.
     IReadOnlyList<CurrencyAmount> OtherCurrencies);
 

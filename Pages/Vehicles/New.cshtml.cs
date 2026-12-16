@@ -90,12 +90,14 @@ public sealed class VehicleForm
     public string? MaxSpeed { get; set; }
     public string? VehicleStatus { get; set; }
     public string? Department { get; set; }
-    public string? FuelCard { get; set; }
-    public string? VehicleNotes { get; set; }
+    public string? PaymentCards { get; set; }
+    public string? VehicleNotes { get; set;}
     public string? TechnicalInspection { get; set; }
     public string? TirExpiry { get; set; }
     public string? EuroConfirmation { get; set; }
     public string? TachographCalibration { get; set; }
+    public string? ServiceIntervalKm { get; set; }
+    public string? ServiceIntervalMonths { get; set; }
 
     public VehicleInput ToInput() => new()
     {
@@ -125,12 +127,15 @@ public sealed class VehicleForm
         MaxSpeedKmh = Number(MaxSpeed, "najveća brzina"),
         Status = Enum<VehicleStatus>(VehicleStatus, "status"),
         Department = Text(Department),
-        FuelCard = Text(FuelCard),
+        PaymentCards = (PaymentCards ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         Notes = Text(VehicleNotes),
         TechnicalInspectionExpiry = Date(TechnicalInspection, "tehnički pregled"),
         TirExpiry = Date(TirExpiry, "TIR"),
         EuroConfirmationExpiry = Date(EuroConfirmation, "Euro potvrda"),
         TachographCalibrationExpiry = Date(TachographCalibration, "baždarenje tahografa"),
+        ServiceIntervalKm = Int(ServiceIntervalKm?.Replace(".", "").Replace(" ", ""), "servis na svakih (km)"),
+        ServiceIntervalMonths = Int(ServiceIntervalMonths, "servis na svakih (meseci)"),
     };
 
     public static VehicleForm From(Vehicle v) => new()
@@ -161,12 +166,14 @@ public sealed class VehicleForm
         MaxSpeed = Invariant(v.MaxSpeedKmh),
         VehicleStatus = v.Status.ToString(),
         Department = v.Department,
-        FuelCard = v.FuelCard,
+        PaymentCards = string.Join(Environment.NewLine, v.PaymentCards.Count > 0 ? v.PaymentCards : v.FuelCard is { Length: > 0 } legacy ? [legacy] : []),
         VehicleNotes = v.Notes,
         TechnicalInspection = Iso(v.TechnicalInspectionExpiry),
         TirExpiry = Iso(v.TirExpiry),
         EuroConfirmation = Iso(v.EuroConfirmationExpiry),
         TachographCalibration = Iso(v.TachographCalibrationExpiry),
+        ServiceIntervalKm = v.ServiceIntervalKm?.ToString(CultureInfo.InvariantCulture),
+        ServiceIntervalMonths = v.ServiceIntervalMonths?.ToString(CultureInfo.InvariantCulture),
     };
 
     // ---- Reading what was typed ----

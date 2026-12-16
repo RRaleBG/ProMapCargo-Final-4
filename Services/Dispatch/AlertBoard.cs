@@ -86,14 +86,22 @@ public static class AlertBoardBuilder
     // OperationalAlert.Type → category, title, what to do, the page to do it on.
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
-        ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite kupca o novom vremenu dolaska.", "/trips"),
+        [PendingExpenseAlerts.AlertType] = new("finance", "Trošak na čekanju", "Pregledajte račun i podatke ture, pa odobrite ili odbijte trošak u Zahtevima za proveru.", "/moderation"),
+        ["Delay"] = new("orders", "Kašnjenje ture", "Proverite turu i obavestite klijenta o novom vremenu dolaska.", "/trips"),
         ["OffRoute"] = new("navigation", "Vozilo je van planirane rute", "Otvorite dispečing i proverite poziciju vozila.", "/dispatch"),
         ["GpsLost"] = new("gps", "GPS signal izgubljen", "Proverite poziciju vozila u dispečingu.", "/dispatch"),
+        ["TripNotClosed"] = new("orders", "Tura nije završena posle istovara", "Pozovite vozača da završi stanicu i pošalje dokaz isporuke.", "/trips"),
+        ["VehicleDefect"] = new("maintenance", "Kvar pri proveri pre polaska", "Pogledajte prijavu vozača i odlučite da li vozilo sme na put.", "/compliance"),
+        ["ServiceDue"] = new("maintenance", "Redovni servis", "Zakažite servis; kada je urađen, unesite ga u Usklađenost (Servis i popravke).", "/compliance"),
         ["Maintenance"] = new("maintenance", "Vozilo na servisu", "Proverite servis i raspoloživost vozila.", "/compliance"),
         ["Compliance"] = new("compliance", "Problem sa dokumentacijom", "Otvorite Usklađenost i unesite važeći dokument.", "/compliance"),
         ["Incident"] = new("driver", "Incident prijavljen od vozača", "Kontaktirajte vozača i evidentirajte rešenje.", "/dispatch"),
         ["Border"] = new("border", "Granični prelaz", "Pratite čekanje na granici u dispečerskom centru.", "/dispatch"),
+        [Sent.SentAutomationService.AlertType] = new("border", "SENT je odbio prijavu", "Otvorite SENT, ispravite podatke iz poruke (vozilo, lokator, CMR, prelaz), sistem šalje prijavu ponovo.", "/sent"),
+        [Rmpd.RmpdAutomationService.RejectedAlert] = new("border", "RMPD je odbio prijavu prevoza", "Otvorite RMPD prijavu na strani SENT, ispravite podatke iz poruke; sistem šalje prijavu ponovo.", "/sent"),
+        [Rmpd.RmpdAutomationService.MissingAlert] = new("border", "Vozilo ide u Poljsku bez RMPD broja", "Prijava prevoza mora biti registrovana pre ulaska u Poljsku. Otvorite RMPD prijavu i dopunite podatke ili je pošaljite.", "/sent"),
         ["Fuel"] = new("fuel", "Gorivo / kartica", "Proverite transakcije u finansijama.", "/finance"),
+        ["FuelDrop"] = new("fuel", "Gorivo nestalo dok vozilo stoji", "Pozovite vozača i proverite vozilo (istakanje ili curenje goriva).", "/vehicles"),
         ["Finance"] = new("finance", "Finansijsko upozorenje", "Proverite troškove u finansijama.", "/finance"),
     };
 
@@ -263,8 +271,8 @@ public static class AlertBoardBuilder
             ContextMain: context.FirstOrDefault() ?? position ?? "Sistem",
             ContextSub: string.Join(" · ", context.Skip(1)),
             kind.Advice,
-            kind.Url,
-            ActionsOf(status),
+            x.Type == PendingExpenseAlerts.AlertType ? $"/moderation?cost={x.Id}#cost-{x.Id}" : kind.Url,
+            x.Type == PendingExpenseAlerts.AlertType ? [] : ActionsOf(status),
             Search: string.Join(' ', new[] { kind.Title, x.Message, vehicle, driver, trip?.TripNumber, source, category.Label, severityLabel, statusLabel }
                 .Where(s => !string.IsNullOrWhiteSpace(s))).ToLower(DisplayFormat.Culture));
     }

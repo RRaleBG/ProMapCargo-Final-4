@@ -43,7 +43,11 @@ public sealed record OfflineRoute(
 public sealed record TruckDimensions(double HeightMeters, double WidthMeters, double LengthMeters, double WeightTons);
 
 /// <summary>A road on the route whose posted limit the truck exceeds.</summary>
-public sealed record OfflineLimitViolation(string Road, string Type, double Limit, double Latitude, double Longitude);
+public sealed record OfflineLimitViolation(string Road, string Type, double Limit, double Latitude, double Longitude)
+{
+    /// <summary>How far the route follows that road, from the point above.</summary>
+    public double LengthMeters { get; init; }
+}
 
 /// <summary>
 /// Truck routing on the phone over a <see cref="GraphBundle"/>: snaps start and
@@ -51,7 +55,7 @@ public sealed record OfflineLimitViolation(string Road, string Type, double Limi
 /// Hierarchies search and turns the result into geometry and Serbian maneuvers
 /// (same rules as the server's PostGIS router). One instance is not thread-safe.
 /// </summary>
-public sealed class OfflineRouter
+public sealed partial class OfflineRouter
 {
     private const double MaxSnapMeters = 3000;
 
@@ -65,6 +69,7 @@ public sealed class OfflineRouter
     private readonly List<int> touched = [];
     private readonly List<(int Lat, int Lon)> pointBuffer = [];
     private TruckDimensions? currentTruck;
+    private double? currentStartHeading;
     private Dictionary<int, int>? limitIndex;
 
     public OfflineRouter(GraphBundle graph)
@@ -83,9 +88,14 @@ public sealed class OfflineRouter
 
     public GraphBundle Graph => graph;
 
-    public OfflineRoute? Route(double startLat, double startLon, double destinationLat, double destinationLon, TruckDimensions? truck = null)
+    /// <param name="startHeading">
+    /// The truck's direction of travel at the start (degrees, 0 = north) when it is known: going
+    /// off the other way would mean a U-turn, which a truck cannot just make (UTurnPenaltyDeciseconds).
+    /// </param>
+    public OfflineRoute? Route(double startLat, double startLon, double destinationLat, double destinationLon, TruckDimensions? truck = null, double? startHeading = null)
     {
         currentTruck = truck;
+        currentStartHeading = startHeading is { } h && double.IsFinite(h) ? (h % 360 + 360) % 360 : null;
 
         // The nearest road may be a dead end in the driving direction (or a one-way the
         // wrong way); try the few nearest roads at each end before giving up.
@@ -138,12 +148,13 @@ public sealed class OfflineRouter
             Unpack(arc, traversals);
         }
 
-        return Build(start.Value, end.Value, (traversals, firstNode, lastNode), settled);
+        return Build(start.Value, end.Value, WithoutUTurns(start.Value, end.Value, (traversals, firstNode, lastNode)), settled);
     }
 
     // ---- Snapping ----
 
-    public readonly record struct SnapPoint(int Road, double Along, double Length, double Lat, double Lon, double DistanceMeters);
+    /// <param name="Bearing">Direction of the road at the snap point in its stored order (degrees, 0 = north).</param>
+    public readonly record struct SnapPoint(int Road, double Along, double Length, double Lat, double Lon, double DistanceMeters, double Bearing = 0);
 
     public SnapPoint? Snap(double lat, double lon) => SnapCandidates(lat, lon, 1).FirstOrDefault();
 
@@ -201,6 +212,7 @@ public sealed class OfflineRouter
         var cosLat = Math.Cos(lat * Math.PI / 180);
         var bestDistance = double.MaxValue;
         var bestAlong = 0.0;
+        var bestBearing = 0.0;
         double bestLat = lat, bestLon = lon;
         var along = 0.0;
 
@@ -228,12 +240,14 @@ public sealed class OfflineRouter
                 bestAlong = along + segmentLength * t;
                 bestLat = aLat + (bLat - aLat) * t;
                 bestLon = aLon + (bLon - aLon) * t;
+                // x east, y north: the segment's compass direction.
+                bestBearing = (Math.Atan2(dx, dy) * 180 / Math.PI + 360) % 360;
             }
 
             along += segmentLength;
         }
 
-        return new SnapPoint(road, bestAlong, Math.Max(along, 0.01), bestLat, bestLon, bestDistance);
+        return new SnapPoint(road, bestAlong, Math.Max(along, 0.01), bestLat, bestLon, bestDistance, bestBearing);
     }
 
     // ---- Search ----
@@ -247,15 +261,31 @@ public sealed class OfflineRouter
         var direction = graph.RoadDirection[snap.Road];
         if (direction >= 0)
         {
-            result.Add((graph.ArriveNode[snap.Road * 2], (int)Math.Round((snap.Length - snap.Along) / snap.Length * weight)));
+            result.Add((graph.ArriveNode[snap.Road * 2], (int)Math.Round((snap.Length - snap.Along) / snap.Length * weight) + StartTurnPenalty(snap.Bearing)));
         }
 
         if (direction <= 0)
         {
-            result.Add((graph.ArriveNode[snap.Road * 2 + 1], (int)Math.Round(snap.Along / snap.Length * weight)));
+            result.Add((graph.ArriveNode[snap.Road * 2 + 1], (int)Math.Round(snap.Along / snap.Length * weight) + StartTurnPenalty(snap.Bearing + 180)));
         }
 
         return result;
+    }
+
+    // A truck that drives east and is routed off to the west first has to turn around: the
+    // router (node-based, no turn costs) cannot see that, so leaving against the direction of
+    // travel costs 5 minutes. A dead end ahead still routes back, just not by choice.
+    private const int UTurnPenaltyDeciseconds = 3000;
+
+    private int StartTurnPenalty(double leaveBearing)
+    {
+        if (currentStartHeading is not { } heading)
+        {
+            return 0;
+        }
+
+        var difference = Math.Abs((leaveBearing - heading + 540) % 360 - 180);
+        return difference > 100 ? UTurnPenaltyDeciseconds : 0;
     }
 
     // Destination: any junction node the destination road may be entered from.
@@ -280,7 +310,7 @@ public sealed class OfflineRouter
     }
 
     private ReadOnlySpan<int> DepartNodes(int arcCode)
-        => graph.DepartNodes.AsSpan(graph.DepartOffsets[arcCode], graph.DepartOffsets[arcCode + 1] - graph.DepartOffsets[arcCode]);
+        => graph.DepartNodes.AsSpan().Slice(graph.DepartOffsets[arcCode], graph.DepartOffsets[arcCode + 1] - graph.DepartOffsets[arcCode]);
 
     private int? DirectCost(SnapPoint start, SnapPoint end)
     {
@@ -549,6 +579,7 @@ public sealed class OfflineRouter
             }
 
             (double Lat, double Lon) point = legPoints[leg].Count > 0 ? legPoints[leg][0] : (0d, 0d);
+            var length = legPoints[leg].Zip(legPoints[leg].Skip(1), RouteBans.Meters).Sum();
             var name = graph.StringAt(graph.RoadName[road]) ?? graph.StringAt(graph.RoadRef[road]) ?? "put bez naziva";
             Add(graph.LimitHeight[i], truck.HeightMeters, "visina");
             Add(graph.LimitWidth[i], truck.WidthMeters, "širina");
@@ -559,7 +590,7 @@ public sealed class OfflineRouter
             {
                 if (limit > 0 && value > limit)
                 {
-                    violations.Add(new OfflineLimitViolation(name, type, limit, point.Lat, point.Lon));
+                    violations.Add(new OfflineLimitViolation(name, type, limit, point.Lat, point.Lon) { LengthMeters = length });
                 }
             }
         }

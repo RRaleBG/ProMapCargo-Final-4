@@ -1,0 +1,25 @@
+<Project>
+  <!--
+    Shared by every project of the solution (E2). The projects keep their own settings; these are
+    the defaults and the build rules that hold for all of them.
+  -->
+  <PropertyGroup>
+    <!-- Keep device packaging separate from Visual Studio builds, including referenced projects. -->
+    <BaseIntermediateOutputPath Condition="'$(PromapDeviceRelease)' == 'true'">obj\device-release\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/obj/**;**/bin/**</DefaultItemExcludes>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <!-- Builds on GitHub Actions are reproducible (paths, source link). -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+    <!-- NuGet audit: known vulnerable packages show up as warnings in every build. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <!-- License (LICENSE, Infrastructure/Web/ProductLicense.cs): written into every assembly. -->
+    <Product>ProMap Cargo</Product>
+    <Authors>Radoš Rajčić</Authors>
+    <Company>Radoš Rajčić</Company>
+    <Copyright>© 2026 Radoš Rajčić. MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>

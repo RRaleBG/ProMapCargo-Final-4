@@ -44,6 +44,16 @@ public sealed class AppUpdateService(ApiClient apiClient, IMobileNotifier notifi
             return;
         }
 
+#if PLAY_STORE
+        // Google Play updates the app itself; "Proveri ažuriranje" opens the app's Play page.
+        if (userAsked)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => Launcher.Default.OpenAsync(
+                new Uri($"https://play.google.com/store/apps/details?id={AppInfo.Current.PackageName}"))).ConfigureAwait(false);
+        }
+
+#else
+        // Sideloaded builds: the app checks the server for a newer APK.
         if (!await gate.WaitAsync(0).ConfigureAwait(false))
         {
             return;
@@ -104,6 +114,7 @@ public sealed class AppUpdateService(ApiClient apiClient, IMobileNotifier notifi
         {
             gate.Release();
         }
+#endif
     }
 
     private static bool IsPostponed(int versionCode)

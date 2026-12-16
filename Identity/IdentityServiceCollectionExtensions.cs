@@ -37,7 +37,18 @@ public static class IdentityServiceCollectionExtensions
             .AddDefaultTokenProviders();
 
         services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, IdentityClaimsFactory>();
-        services.AddScoped<IIdentityEmailSender, LoggingIdentityEmailSender>();
+        // Real mail once an SMTP server is configured (Mail:System:Host, api.env on the VPS).
+        if (!string.IsNullOrWhiteSpace(configuration["Mail:System:Host"]))
+        {
+            services.AddScoped<ProMapCargo.Api.Services.Mail.SmtpSystemMailSender>();
+            services.AddScoped<ProMapCargo.Api.Services.Mail.ISystemMailSender>(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.SmtpSystemMailSender>());
+            services.AddScoped<IIdentityEmailSender>(sp => sp.GetRequiredService<ProMapCargo.Api.Services.Mail.SmtpSystemMailSender>());
+        }
+        else
+        {
+            services.AddScoped<ProMapCargo.Api.Services.Mail.ISystemMailSender, ProMapCargo.Api.Services.Mail.NullSystemMailSender>();
+            services.AddScoped<IIdentityEmailSender, LoggingIdentityEmailSender>();
+        }
 
         // A deactivated or locked account (new security stamp) loses its web session within a
         // minute instead of keeping the 8-hour sliding cookie.

@@ -21,7 +21,19 @@ services:
       PROMAP_POSTGRES: Host=postgres;Port=5432;Database=promapcargo;Username=promap;Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       MobileAuth__SigningKey: ${MOBILE_AUTH_SIGNING_KEY:?set MOBILE_AUTH_SIGNING_KEY}
       Cors__Origins__0: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
+      App__PublicOrigin: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
       Cors__Origins__1: ""
       Cors__Origins__2: ""
       Seed__Enabled: "false"
+      # Accounts are made by an administrator (Korisnici i pristup); /Account/Register is off.
+      Accounts__AllowSelfRegistration: "false"
+      # Administrators and Masters sign in with a code from an authenticator app too (/Account/TwoFactor).
+      Accounts__RequireTwoFactorForAdmins: "true"
       Seed__DemoData: "false"
+      # Structured logs (E4): one JSON object per line with the scope and the message's own
+      # fields (LinkId, Registration, ...), so a log collector can search by them; times in UTC.
+      Logging__Console__FormatterName: json
+      Logging__Console__FormatterOptions__IncludeScopes: "true"
+      Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
+      Logging__Console__FormatterOptions__TimestampFormat: "yyyy-MM-ddTHH:mm:ss.fffZ "
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning

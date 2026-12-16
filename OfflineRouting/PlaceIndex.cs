@@ -418,4 +418,109 @@ public sealed class PlaceIndex
 
         return new PlaceIndex(entries);
     }
+
+    /// <summary>
+    /// Only the places of the given kinds inside the box, read straight from the file. The whole
+    /// index of a large region is hundreds of MB in memory (Koridor Zapad: 219 MB in the file
+    /// already); the pumps along one route are a few hundred entries.
+    /// </summary>
+    public static List<PlaceEntry> ReadWithin(Stream stream, IReadOnlySet<PlaceKind> kinds,
+        double minLat, double minLon, double maxLat, double maxLon, CancellationToken cancellationToken = default)
+    {
+        var buffer = new byte[1 << 18];
+        int position = 0, filled = 0;
+
+        // At least 'size' bytes from 'position' on in the buffer.
+        void Need(int size)
+        {
+            if (filled - position >= size) return;
+            if (size > buffer.Length) throw new InvalidDataException("Neispravan indeks mesta.");
+            buffer.AsSpan(position, filled - position).CopyTo(buffer);
+            filled -= position;
+            position = 0;
+            while (filled < size)
+            {
+                var read = stream.Read(buffer, filled, buffer.Length - filled);
+                if (read == 0) throw new EndOfStreamException();
+                filled += read;
+            }
+        }
+
+        int Int()
+        {
+            Need(4);
+            var value = BitConverter.ToInt32(buffer, position);
+            position += 4;
+            return value;
+        }
+
+        // A string as BinaryWriter writes it: the length in bytes (7 bits per byte), then UTF-8.
+        // Moves past it and returns its length.
+        int SkipString()
+        {
+            int length = 0, shift = 0;
+            byte part;
+            do
+            {
+                Need(1);
+                part = buffer[position++];
+                length |= (part & 0x7F) << shift;
+                shift += 7;
+            }
+            while ((part & 0x80) != 0 && shift < 35);
+
+            Need(length);
+            position += length;
+            return length;
+        }
+
+        Need(12);
+        if (!buffer.AsSpan(0, 4).SequenceEqual(Magic))
+        {
+            throw new InvalidDataException("Nije ProMap indeks mesta.");
+        }
+
+        position = 4;
+        var version = Int();
+        if (version != FormatVersion)
+        {
+            throw new InvalidDataException($"Nepodržana verzija indeksa mesta: {version}.");
+        }
+
+        var count = Int();
+        var found = new List<PlaceEntry>();
+        for (var i = 0; i < count; i++)
+        {
+            if ((i & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+
+            Need(1);
+            var kind = (PlaceKind)buffer[position++];
+            if (!kinds.Contains(kind))
+            {
+                SkipString();
+                SkipString();
+                Need(12);
+                position += 12;
+                SkipString();
+                SkipString();
+                continue;
+            }
+
+            string Text()
+            {
+                var length = SkipString();
+                return Encoding.UTF8.GetString(buffer, position - length, length);
+            }
+
+            var (name, context) = (Text(), Text());
+            var (lat, lon, importance) = (Int() / 1e6, Int() / 1e6, Int());
+            var (key, contextKey) = (Text(), Text());
+            if (lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon)
+            {
+                found.Add(new PlaceEntry(kind, name, context, lat, lon, importance, key, contextKey));
+            }
+        }
+
+        return found;
+    }
 }

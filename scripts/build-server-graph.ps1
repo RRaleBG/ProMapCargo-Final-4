@@ -53,9 +53,9 @@ Write-Host "[2/4] Roads and turn restrictions -> $Name-roads.osm.pbf"
 Invoke-Docker run --rm -v $volume promap-osmium tags-filter "$Name.osm.pbf" w/highway r/type=restriction -o "$Name-roads.osm.pbf" --overwrite
 
 Write-Host "[3/4] OSRM (car.lua, MLD) -> $Name.osrm"
-Invoke-Docker run --rm -v $volume osrm/osrm-backend:latest osrm-extract -p /opt/car.lua "/data/$Name.osm.pbf"
-Invoke-Docker run --rm -v $volume osrm/osrm-backend:latest osrm-partition "/data/$Name.osrm"
-Invoke-Docker run --rm -v $volume osrm/osrm-backend:latest osrm-customize "/data/$Name.osrm"
+Invoke-Docker run --rm -v $volume osrm/osrm-backend@sha256:af5d4a83fb90086a43b1ae2ca22872e6768766ad5fcbb07a29ff90ec644ee409 osrm-extract -p /opt/car.lua "/data/$Name.osm.pbf"
+Invoke-Docker run --rm -v $volume osrm/osrm-backend@sha256:af5d4a83fb90086a43b1ae2ca22872e6768766ad5fcbb07a29ff90ec644ee409 osrm-partition "/data/$Name.osrm"
+Invoke-Docker run --rm -v $volume osrm/osrm-backend@sha256:af5d4a83fb90086a43b1ae2ca22872e6768766ad5fcbb07a29ff90ec644ee409 osrm-customize "/data/$Name.osrm"
 Write-Host "      Point the osrm command in docker-compose.yml at /data/$Name.osrm, then: docker compose up -d osrm"
 
 $importCommand = "dotnet run --project Importer -c Release -- osm/$Name-roads.osm.pbf"

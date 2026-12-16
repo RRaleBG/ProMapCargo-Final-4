@@ -151,7 +151,26 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261130-promap-dark-v20";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261216-promap-dark-v25";
+
+    // Day or night map (M7): ?theme=day|night|auto from the phone's setting, else the choice kept
+    // in this browser; "auto" is the day style from 7 to 19 h. Both style files are named here so
+    // the phone's offline copy of the page keeps both.
+    const LOCAL_DAY_MAP_STYLE = "/styles/promap-day.json?v=20261208-promap-day-v1";
+
+    function chosenMapStyle() {
+        let theme = "night";
+        try {
+            theme = new URLSearchParams(window.location.search).get("theme") || window.localStorage.getItem("promap.mapTheme") || "night";
+        } catch {
+            // no storage (private mode): night
+        }
+
+        const hour = new Date().getHours();
+        const day = theme === "day" || (theme === "auto" && hour >= 7 && hour < 19);
+        document.documentElement.dataset.mapTheme = day ? "day" : "night";
+        return day ? LOCAL_DAY_MAP_STYLE : LOCAL_MAP_STYLE;
+    }
 
     const LOCAL_MAPLIBRE_CSS_ID = "promap-local-maplibre-css";
 
@@ -1118,7 +1137,7 @@ window.ProMap = window.ProMap || {};
             const maplibregl = await loadMapLibre();
             await ensurePmtilesProtocol();
 
-            localMapStylePromise ??= fetch(LOCAL_MAP_STYLE, {
+            localMapStylePromise ??= fetch(chosenMapStyle(), {
                 headers: {
                     Accept: "application/json",
                 },
@@ -1460,7 +1479,7 @@ window.ProMap = window.ProMap || {};
                     mapElement,
                     {
                         styleUrl:
-                            LOCAL_MAP_STYLE,
+                            chosenMapStyle(),
 
                         pmtilesUrl:
                             PROMAP_PMTILES_ENDPOINT,
@@ -3236,7 +3255,13 @@ window.ProMap = window.ProMap || {};
             routeStatus.classList.toggle("pm-badge-danger", !safe);
         }
 
-        renderWarnings(violations);
+        // Truck bans the route runs into (server: RouteBanCheck), listed with the restrictions.
+        const bans = Array.isArray(state.routeResponse?.bans) ? state.routeResponse.bans : [];
+        renderWarnings(violations.concat(bans.map(ban => ({
+            type: "Zabrana vožnje",
+            name: ban.countryName || ban.countryCode,
+            reason: ban.text,
+        }))));
 
         updateDiagnostics(route);
 
@@ -4981,7 +5006,6 @@ window.ProMap = window.ProMap || {};
 
             if (warnings && !warnings.hidden) {
                 warnings.scrollIntoView({
-                    behavior: "smooth",
                     block: "nearest",
                 });
             } else {

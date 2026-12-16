@@ -5,11 +5,12 @@
 -->
 <ContentPage
     x:Class="ProMapCargo.Mobile.Views.EesPage"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ProMapCargo.Mobile.ViewModels"
     x:DataType="vm:EesViewModel"
-    Title="EES 90/180"
+    Title="{loc:T Text='EES 90/180'}"
     BackgroundColor="{StaticResource SurfaceBase}"
     Shell.NavBarIsVisible="False">
     <RefreshView
@@ -26,15 +27,15 @@
                     <ImageButton
                         BackgroundColor="{StaticResource SurfaceOverlay}"
                         Clicked="OnBackClicked"
-                        SemanticProperties.Description="Nazad"
+                        SemanticProperties.Description="{loc:T Text='Nazad'}"
                         Source="ic_back.svg"
                         Style="{StaticResource PmMapFloatingButton}" />
                     <VerticalStackLayout
                         Grid.Column="1"
                         Spacing="0"
                         VerticalOptions="Center">
-                        <Label Style="{StaticResource PmPageTitleLabel}" Text="EES · Šengen 90/180" />
-                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Najviše 90 dana u bilo kojih 180" />
+                        <Label Style="{StaticResource PmPageTitleLabel}" Text="{loc:T Text='EES · Šengen 90/180'}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Najviše 90 dana u bilo kojih 180'}" />
                     </VerticalStackLayout>
                 </Grid>
 
@@ -53,7 +54,7 @@
                                     FontSize="44"
                                     Text="{Binding UsedText}"
                                     TextColor="{Binding LevelColor}" />
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="od 90 dana" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='od 90 dana'}" />
                             </VerticalStackLayout>
                             <VerticalStackLayout
                                 Grid.Column="1"
@@ -81,12 +82,12 @@
 
                 <Border IsVisible="{Binding HasReport}" Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="8">
-                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Boravci u Šengenu" />
-                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Iz GPS-a telefona; dan ulaska i dan izlaska se računaju ceo." />
+                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Boravci u Šengenu'}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Iz GPS-a telefona; dan ulaska i dan izlaska se računaju ceo.'}" />
                         <Label
                             IsVisible="{Binding HasNoPeriods}"
                             Style="{StaticResource PmBodyLabel}"
-                            Text="Nema dana u Šengenu u poslednjih 180 dana." />
+                            Text="{loc:T Text='Nema dana u Šengenu u poslednjih 180 dana.'}" />
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Periods}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:EesListItem">
@@ -105,11 +106,11 @@
 
                 <Border IsVisible="{Binding IsDriverMode}" Style="{StaticResource PmCardBorder}">
                     <VerticalStackLayout Spacing="10">
-                        <Label Style="{StaticResource PmRowTitleLabel}" Text="Dodaj boravak bez telefona" />
-                        <Label Style="{StaticResource PmRowDetailLabel}" Text="Npr. pre korišćenja aplikacije, prema pečatima ili EES izvodu." />
+                        <Label Style="{StaticResource PmRowTitleLabel}" Text="{loc:T Text='Dodaj boravak bez telefona'}" />
+                        <Label Style="{StaticResource PmRowDetailLabel}" Text="{loc:T Text='Npr. pre korišćenja aplikacije, prema pečatima ili EES izvodu.'}" />
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                             <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="Ulazak" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Ulazak'}" />
                                 <DatePicker
                                     Date="{Binding NewEnteredOn}"
                                     Format="dd.MM.yyyy"
@@ -117,7 +118,7 @@
                                     MinimumDate="{Binding MinDate}" />
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                <Label Style="{StaticResource PmCaptionLabel}" Text="Izlazak" />
+                                <Label Style="{StaticResource PmCaptionLabel}" Text="{loc:T Text='Izlazak'}" />
                                 <DatePicker
                                     Date="{Binding NewExitedOn}"
                                     Format="dd.MM.yyyy"
@@ -129,18 +130,18 @@
                             <CheckBox IsChecked="{Binding NewStillInside}" />
                             <Label
                                 Style="{StaticResource PmBodyLabel}"
-                                Text="I dalje sam u Šengenu"
+                                Text="{loc:T Text='I dalje sam u Šengenu'}"
                                 VerticalOptions="Center" />
                         </HorizontalStackLayout>
                         <Entry
                             MaxLength="200"
-                            Placeholder="Napomena (nije obavezno)"
+                            Placeholder="{loc:T Text='Napomena (nije obavezno)'}"
                             Style="{StaticResource PmEntry}"
                             Text="{Binding NewNote}" />
                         <Button
                             Command="{Binding AddStayCommand}"
                             Style="{StaticResource PmPrimaryButton}"
-                            Text="Sačuvaj boravak" />
+                            Text="{loc:T Text='Sačuvaj boravak'}" />
                     </VerticalStackLayout>
                 </Border>
 

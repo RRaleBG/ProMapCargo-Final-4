@@ -102,6 +102,7 @@ public sealed class IpAddressLocationService(HttpClient httpClient, ILogger<IpAd
         return bytes[0] switch
         {
             10 => true,
+            100 when bytes[1] >= 64 && bytes[1] <= 127 => true,
             127 => true,
             172 when bytes[1] >= 16 && bytes[1] <= 31 => true,
             192 when bytes[1] == 168 => true,

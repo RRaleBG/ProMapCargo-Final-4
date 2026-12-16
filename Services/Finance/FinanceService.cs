@@ -9,6 +9,9 @@ public interface IFinanceService
 {
     Task<object> AddCostAsync(CostForm form, CancellationToken ct);
 
+    /// <summary>Corrects a recorded cost; every edit goes back to "on review".</summary>
+    Task<object> UpdateCostAsync(Guid id, CostForm form, CancellationToken ct);
+
     Task<object> SetStatusAsync(Guid id, CostStatusRequest request, CancellationToken ct);
 }
 
@@ -23,22 +26,25 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
         if (form.Amount is not > 0)
             throw new ValidationException("Iznos mora biti veći od nule.");
 
+        // A driver account records its own costs; dispatch records them for the trip's driver.
+        var ownDriverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
         var trip = form.TripId is { } tripId ? await db.Trips.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == tripId, ct) : null;
         if (form.TripId is not null && trip is null)
             throw new ValidationException("Izabrana tura ne postoji.");
         if (form.VehicleId is { } vehicleId && !await db.Vehicles.AnyAsync(x => x.CompanyId == c && x.Id == vehicleId, ct))
             throw new ValidationException("Izabrano vozilo ne postoji.");
 
-        // A driver account records its own costs; dispatch records them for the trip's driver.
-        var ownDriverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
-        var canManage = current.Can("finance.manage") || current.Can("dispatch.manage");
+        var canManage = FinanceAccess.IsStaff(current);
+        if (FinanceAccess.AssignedOnly(current) && (trip?.DriverId is not { } assigned
+            || !await db.Drivers.AnyAsync(x => x.CompanyId == c && x.Id == assigned && x.DispatcherUserId == current.UserId, ct)))
+            throw new PermissionDeniedException();
         if (!canManage && (ownDriverId is null || (trip is not null && trip.DriverId != ownDriverId)))
         {
             // A driver records costs only on his own trips.
             throw new PermissionDeniedException("Trošak možete uneti samo na svoju turu.");
         }
 
-        var driverId = ownDriverId ?? trip?.DriverId;
+        var driverId = trip?.DriverId ?? ownDriverId;
 
         // Sent again by the phone (the first answer was lost): the stored expense, no copy.
         if (form.ClientId is { } clientId &&
@@ -78,13 +84,15 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
             CreatedAt = DateTimeOffset.UtcNow,
             Notes = Clean(form.Notes),
             Status = TransportCostStatus.Pending,
-            IncurredAt = form.IncurredAt ?? DateTimeOffset.UtcNow,
+            IncurredAt = (form.IncurredAt ?? DateTimeOffset.UtcNow).ToUniversalTime(),
             Location = Clean(form.Location),
             CountryCode = Clean(form.CountryCode)?.ToUpperInvariant(),
             PaymentMethod = Clean(form.PaymentMethod),
             CardLabel = form.PaymentMethod is "cash" ? null : Clean(form.CardLabel),
             OdometerKm = form.OdometerKm,
-            VehicleId = form.VehicleId ?? trip?.VehicleId,
+            VehicleId = form.VehicleId ?? trip?.VehicleId ?? (ownDriverId is { } currentDriverId
+                ? await db.Drivers.Where(x => x.CompanyId == c && x.Id == currentDriverId).Select(x => x.CurrentVehicleId).FirstOrDefaultAsync(ct)
+                : null),
             DriverId = driverId,
             ReceiptFileId = receipt?.Id,
             CreatedByUserId = current.UserId,
@@ -103,28 +111,77 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
         return new { cost.Id };
     }
 
+    public async Task<object> UpdateCostAsync(Guid id, CostForm form, CancellationToken ct)
+    {
+        var c = current.CompanyId ?? throw new UnauthorizedAccessException();
+
+        if (!Enum.TryParse<TransportCostCategory>(form.Category, true, out var category))
+            throw new ValidationException("Kategorija troška nije ispravna.");
+        if (form.Amount is not > 0)
+            throw new ValidationException("Iznos mora biti veći od nule.");
+
+        var cost = await FinanceAccess.Costs(db, current).SingleOrDefaultAsync(x => x.Id == id, ct)
+                   ?? throw new NotFoundException("NotFound", "Trošak nije pronađen.");
+
+        var ownDriverId = await db.Drivers.Where(x => x.CompanyId == c && x.UserId == current.UserId).Select(x => (Guid?)x.Id).FirstOrDefaultAsync(ct);
+        var staff = FinanceAccess.IsStaff(current);
+        var owner = ownDriverId is not null && cost.DriverId == ownDriverId;
+        if (!staff && !owner)
+        {
+            throw new PermissionDeniedException("Trošak možete izmeniti samo svoj.");
+        }
+
+        // A driver corrects only what dispatch has not approved yet; an approved cost is a
+        // matter for dispatch. Every change goes back to the review queue.
+        if (!staff && cost.Status is not (TransportCostStatus.Pending or TransportCostStatus.Rejected))
+        {
+            throw new ValidationException("Odobren trošak ne možete menjati; javite dispečingu.");
+        }
+
+        var old = new { Category = cost.Category.ToString(), cost.Amount, cost.Currency, cost.PaymentMethod, Status = cost.Status.ToString() };
+        cost.Category = category;
+        cost.Amount = form.Amount.Value;
+        cost.Currency = NormalizeCurrency(form.Currency);
+        cost.PaymentMethod = Clean(form.PaymentMethod);
+        cost.CardLabel = cost.PaymentMethod is "cash" ? null : Clean(form.CardLabel);
+        cost.Notes = Clean(form.Notes);
+        cost.Location = Clean(form.Location);
+        if (form.IncurredAt is { } at) cost.IncurredAt = at.ToUniversalTime();
+        if (form.Quantity is > 0) cost.Quantity = form.Quantity.Value;
+        if (form.UnitPrice is > 0) cost.UnitPrice = form.UnitPrice.Value;
+        if (form.OdometerKm is { } km) cost.OdometerKm = km;
+        if (form.Receipt is not null)
+        {
+            try
+            {
+                if (await files.SaveAsync(form.Receipt, c, ct) is { } receipt)
+                {
+                    cost.ReceiptFileId = receipt.Id;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ValidationException(ex.Message);
+            }
+        }
+
+        cost.Status = TransportCostStatus.Pending;
+        audit.Add("Cost.Update", nameof(TransportCost), cost.Id,
+            new { Category = cost.Category.ToString(), cost.Amount, cost.Currency, cost.PaymentMethod, cost.Notes, Status = cost.Status.ToString() },
+            old);
+        await db.SaveChangesAsync(ct);
+        return new { cost.Id, Status = cost.Status.ToString() };
+    }
+
     public async Task<object> SetStatusAsync(Guid id, CostStatusRequest request, CancellationToken ct)
     {
+        if (!FinanceAccess.CanReview(current)) throw new PermissionDeniedException();
         var c = current.CompanyId ?? throw new UnauthorizedAccessException();
         if (!Enum.TryParse<TransportCostStatus>(request.Status, true, out var status))
             throw new ValidationException("Status nije ispravan.");
 
-        var cost = await db.TransportCosts.SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == id, ct);
+        var cost = await FinanceAccess.Costs(db, current).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (cost is null) throw new NotFoundException("NotFound", "Nije pronađeno.");
-        if (!current.IsAdministrator && current.IsInRole("Dispatcher"))
-        {
-            var driverId = cost.DriverId ?? (cost.TripId is Guid tripId
-                ? await db.Trips.AsNoTracking().Where(x => x.CompanyId == c && x.Id == tripId).Select(x => x.DriverId).FirstOrDefaultAsync(ct).ConfigureAwait(false)
-                : null);
-            var isScoped = driverId is Guid assignedDriverId && await db.Drivers.AsNoTracking()
-                .AnyAsync(x => x.CompanyId == c && x.Id == assignedDriverId && x.DispatcherUserId == current.UserId, ct)
-                .ConfigureAwait(false);
-            if (!isScoped)
-            {
-                throw new PermissionDeniedException();
-            }
-        }
-
         var old = cost.Status.ToString();
         cost.Status = status;
         audit.Add("Cost.Status", nameof(TransportCost), cost.Id, new { Status = status.ToString() }, new { Status = old });
@@ -143,6 +200,8 @@ public sealed class FinanceService(ProMapCargoDbContext db, ICurrentUserContext 
 
 public sealed class CostForm
 {
+    /// <summary>Set when an existing cost is corrected instead of a new one recorded.</summary>
+    public Guid? Id { get; set; }
     public string? Category { get; set; }
     public Guid? TripId { get; set; }
     public decimal? Amount { get; set; }

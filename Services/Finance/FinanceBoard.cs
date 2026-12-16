@@ -24,10 +24,15 @@ public sealed record FinanceBoard(
     IReadOnlyList<FinanceOption> VehicleOptions)
 {
     public FinanceCompanySummary? CompanySummary { get; init; }
+    public IReadOnlyList<FinanceOption> DriverOptions { get; init; } = [];
+    public IReadOnlyList<FinanceDriverSummary> DriverSummaries { get; init; } = [];
 
     /// <summary>The first costs waiting for a check, for the side list.</summary>
     public IEnumerable<FinanceRow> Pending => Rows.Where(x => x.Status == nameof(TransportCostStatus.Pending)).Take(6);
 }
+
+public sealed record FinanceDriverSummary(Guid? DriverId, string Driver, int Count, int PendingCount,
+    CurrencyTotals Approved, CurrencyTotals Pending);
 
 public sealed record FinanceCompanySummary(
     int Drivers,
@@ -124,7 +129,11 @@ public sealed record FinanceTripCard(
     CurrencyTotals Fuel,
     CurrencyTotals Toll,
     CurrencyTotals Parking,
-    CurrencyTotals Other);
+    CurrencyTotals Other)
+{
+    public CurrencyAmount? AdvanceEur { get; init; }
+    public CurrencyAmount? AdvanceRsd { get; init; }
+}
 
 /// <summary>The fuel card of the vehicle and the fuel bought on the active trip.</summary>
 public sealed record FinanceFuelCard(
@@ -183,7 +192,34 @@ public sealed record FinanceRow(
     string? Notes)
 {
     public string AmountText => (Positive ? "+" : "-") + Amount.Text;
+    public string? CountryCode { get; init; }
+    public decimal Quantity { get; init; }
+    public string? Unit { get; init; }
+    public decimal UnitPrice { get; init; }
+    public int? OdometerKm { get; init; }
+    public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>The fields the "Novi trošak" form needs to open this row for correction.</summary>
+    public FinanceRowEdit? Edit { get; init; }
 }
+
+/// <summary>One recorded cost as the edit form receives it (raw values, not labels).</summary>
+public sealed record FinanceRowEdit(
+    Guid Id,
+    string Category,
+    decimal Amount,
+    string Currency,
+    string? PaymentMethod,
+    string? CardLabel,
+    string? Notes,
+    string? Location,
+    DateTimeOffset IncurredAt,
+    Guid? TripId,
+    Guid? VehicleId,
+    decimal Quantity,
+    decimal UnitPrice,
+    int? OdometerKm,
+    string Status);
 
 /// <summary>A payment card written on a vehicle.</summary>
 public sealed record FinancePaymentCard(string Label, string Logo, string LogoCss, string Kind, string Vehicle, bool Active);
@@ -197,6 +233,7 @@ public sealed record FinanceData(
     List<Vehicle> Vehicles,
     // Newest first.
     List<Trip> Trips,
+    List<TransportOrder> Orders,
     // Newest first, at most 1000.
     List<TransportCost> Costs,
     List<TransportStop> Stops,
@@ -213,21 +250,26 @@ public static class FinanceBoardBuilder
 
     public static FinanceBoard Build(FinanceData data, DateTimeOffset now, FinanceCompanySummary? companySummary = null)
     {
-        var driver = data.Driver;
+        var driver = data.DispatchMode ? null : data.Driver;
         var drivers = data.Drivers.ToDictionary(x => x.Id);
         var vehicles = data.Vehicles.ToDictionary(x => x.Id);
         var trips = data.Trips.ToDictionary(x => x.Id);
+        var orders = data.Orders.ToDictionary(x => x.Id);
 
         var driverTrips = data.Trips.Where(t => driver is not null && t.DriverId == driver.Id).ToList();
         var activeTrip = driverTrips.FirstOrDefault(t => t.Status is TripStatus.Active or TripStatus.Paused)
                          ?? driverTrips.FirstOrDefault(t => t.Status == TripStatus.Planned);
         var previousTrip = driverTrips.Where(t => t.Status == TripStatus.Completed).OrderByDescending(t => t.CompletedAt).FirstOrDefault();
 
-        var scoped = data.DispatchMode ? data.Costs : data.Costs.Where(x => driver is not null && x.DriverId == driver.Id).ToList();
+        var allRows = data.Costs.Select(x => Row(x, drivers, vehicles, trips)).ToList();
+        var selectedIds = allRows.Where(x => driver is not null && x.DriverId == driver.Id).Select(x => x.Id).ToHashSet();
+        var scoped = data.DispatchMode ? data.Costs : data.Costs.Where(x => selectedIds.Contains(x.Id)).ToList();
         var counted = scoped.Where(x => x.Status != TransportCostStatus.Rejected).ToList();
         var settled = counted.Where(x => x.Status is TransportCostStatus.Approved or TransportCostStatus.Paid).ToList();
         var pending = scoped.Where(x => x.Status == TransportCostStatus.Pending).ToList();
-        var activeCosts = activeTrip is null ? [] : counted.Where(x => x.TripId == activeTrip.Id).ToList();
+        var activeCosts = activeTrip is null ? [] : data.Costs.Where(x =>
+            (x.TripId is not null ? x.TripId == activeTrip.Id : x.TransportOrderId == activeTrip.TransportOrderId)
+            && x.Status != TransportCostStatus.Rejected).ToList();
 
         var local = DisplayFormat.Local(now);
         var monthStart = new DateTimeOffset(local.Year, local.Month, 1, 0, 0, 0, local.Offset);
@@ -237,8 +279,8 @@ public static class FinanceBoardBuilder
         CurrencyTotals Balance(Func<TransportCost, bool> filter) => CurrencyTotals.Of(
             receivables.Where(filter).Select(Money).Concat(payments.Where(filter).Select(x => new CurrencyAmount(Code(x.Currency), -x.Amount))));
 
-        var active = activeTrip is null ? null : TripCard(activeTrip, data, drivers, vehicles);
-        var previous = previousTrip is null ? null : TripCard(previousTrip, data, drivers, vehicles);
+        var active = activeTrip is null ? null : TripCard(activeTrip, data, drivers, vehicles, orders);
+        var previous = previousTrip is null ? null : TripCard(previousTrip, data, drivers, vehicles, orders);
 
         var vehicle = (activeTrip?.VehicleId ?? driver?.CurrentVehicleId) is { } vehicleId ? vehicles.GetValueOrDefault(vehicleId) : null;
         var fuel = activeCosts.Where(x => x.Category == TransportCostCategory.Fuel).ToList();
@@ -263,21 +305,31 @@ public static class FinanceBoardBuilder
             previous,
             vehicle is null ? null : FuelCard(vehicle, driver, fuel),
             new FinanceBalance(CurrencyTotals.Of(receivables.Select(Money)), CurrencyTotals.Of(payments.Select(Money)), Balance(_ => true)),
-            scoped.Select(x => Row(x, drivers, vehicles, trips)).ToList(),
-            data.Vehicles.Where(v => !string.IsNullOrWhiteSpace(v.FuelCard)).OrderBy(v => v.FuelCard).Select(PaymentCard).ToList(),
-            TripOptions(data.Trips.Where(t => data.DispatchMode || driver is null || t.DriverId == driver.Id).ToList()),
+            allRows.Where(x => data.DispatchMode || selectedIds.Contains(x.Id)).ToList(),
+            data.Vehicles.SelectMany(v => (v.PaymentCards.Count > 0 ? v.PaymentCards : v.FuelCard is { Length: > 0 } legacy ? [legacy] : [])
+                .Select(label => PaymentCard(v, label))).OrderBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            TripOptions(data.Trips.Where(t => data.DispatchMode || driver is null || t.DriverId == driver.Id).ToList(), !data.DispatchMode),
             data.Vehicles.Where(v => v.Type != VehicleType.Trailer).OrderBy(v => v.Registration).Select(v => new FinanceOption(v.Id, v.Registration, false)).ToList())
         {
             CompanySummary = companySummary,
+            DriverOptions = data.Me is null ? data.Drivers.Select(x => new FinanceOption(x.Id, x.FullName, x.Id == driver?.Id)).ToList() : [],
+            DriverSummaries = data.Me is null ? allRows.GroupBy(x => x.DriverId).Select(group => new FinanceDriverSummary(
+                group.Key, group.First().Driver ?? "Bez vozača", group.Count(), group.Count(x => x.Status == "Pending"),
+                CurrencyTotals.Of(group.Where(x => x.Status is "Approved" or "Paid").Select(x => x.Amount)),
+                CurrencyTotals.Of(group.Where(x => x.Status == "Pending").Select(x => x.Amount))))
+                .OrderBy(x => x.Driver).ToList() : [],
         };
     }
 
-    private static FinanceTripCard TripCard(Trip trip, FinanceData data, Dictionary<Guid, Driver> drivers, Dictionary<Guid, Vehicle> vehicles)
+    private static FinanceTripCard TripCard(Trip trip, FinanceData data, Dictionary<Guid, Driver> drivers,
+        Dictionary<Guid, Vehicle> vehicles, Dictionary<Guid, TransportOrder> orders)
     {
         var currency = Code(trip.Currency);
+        var order = orders.GetValueOrDefault(trip.TransportOrderId);
         // Costs of the trip from every driver; allowances and payouts are not trip costs.
         var costs = data.Costs
-            .Where(x => x.TripId == trip.Id && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
+            .Where(x => (x.TripId is not null ? x.TripId == trip.Id : x.TransportOrderId == trip.TransportOrderId)
+                && x.Status != TransportCostStatus.Rejected && x.Category is not (TransportCostCategory.Allowance or TransportCostCategory.Payment))
             .ToList();
         var spent = CurrencyTotals.Of(costs.Select(Money), currency);
         var outside = costs.Where(x => Code(x.Currency) != currency).ToList();
@@ -304,12 +356,16 @@ public static class FinanceBoardBuilder
             Group("fuel"),
             Group("toll"),
             Group("parking"),
-            Group("other"));
+            Group("other"))
+        {
+            AdvanceEur = order?.AdvanceAmountEur is { } advanceEur ? new CurrencyAmount("EUR", advanceEur) : null,
+            AdvanceRsd = order?.AdvanceAmountRsd is { } advanceRsd ? new CurrencyAmount("RSD", advanceRsd) : null,
+        };
     }
 
     private static FinanceFuelCard FuelCard(Vehicle vehicle, Driver? driver, List<TransportCost> fuel)
     {
-        var label = Clean(vehicle.FuelCard) ?? "";
+        var label = Clean(vehicle.PaymentCards.FirstOrDefault() ?? vehicle.FuelCard) ?? "";
         var digits = label.Length >= 4 && label[^4..].All(char.IsAsciiDigit) ? label[^4..] : "••••";
         var average = fuel.Where(x => x.Quantity > 0).GroupBy(x => Code(x.Currency))
             .OrderBy(g => g.Key == "EUR" ? 0 : 1).ThenBy(g => g.Key, StringComparer.Ordinal)
@@ -335,6 +391,10 @@ public static class FinanceBoardBuilder
 
     private static FinanceRow Row(TransportCost x, Dictionary<Guid, Driver> drivers, Dictionary<Guid, Vehicle> vehicles, Dictionary<Guid, Trip> trips)
     {
+        var trip = x.TripId is { } explicitTrip ? trips.GetValueOrDefault(explicitTrip)
+            : trips.Values.FirstOrDefault(t => x.TransportOrderId is not null && t.TransportOrderId == x.TransportOrderId);
+        var driverId = x.DriverId ?? trip?.DriverId;
+        var vehicleId = x.VehicleId ?? trip?.VehicleId;
         var category = x.Category.ToString();
         var name = CostLabels.Category(category);
         var (iconCss, icon) = CostLabels.Icon(category);
@@ -359,19 +419,26 @@ public static class FinanceBoardBuilder
             x.IncurredAt ?? x.CreatedAt,
             Money(x),
             x.Category == TransportCostCategory.Allowance,
-            x.TripId,
-            x.TripId is { } tripId ? trips.GetValueOrDefault(tripId)?.TripNumber : null,
-            x.VehicleId,
-            x.VehicleId is { } vehicleId ? vehicles.GetValueOrDefault(vehicleId)?.Registration : null,
-            x.DriverId,
-            x.DriverId is { } driverId ? drivers.GetValueOrDefault(driverId)?.FullName : null,
+            x.TripId ?? trip?.Id,
+            trip?.TripNumber,
+            vehicleId,
+            vehicleId is { } v ? vehicles.GetValueOrDefault(v)?.Registration : null,
+            driverId,
+            driverId is { } d ? drivers.GetValueOrDefault(d)?.FullName : null,
             x.ReceiptFileId,
-            Clean(x.Notes));
+            Clean(x.Notes))
+        {
+            CountryCode = x.CountryCode, Quantity = x.Quantity, Unit = x.Unit,
+            UnitPrice = x.UnitPrice, OdometerKm = x.OdometerKm, CreatedAt = x.CreatedAt,
+            Edit = new FinanceRowEdit(x.Id, category, x.Amount, Code(x.Currency), Clean(x.PaymentMethod), card,
+                Clean(x.Notes), Clean(x.Location), x.IncurredAt ?? x.CreatedAt, x.TripId ?? trip?.Id, x.VehicleId ?? trip?.VehicleId,
+                x.Quantity, x.UnitPrice, x.OdometerKm, x.Status.ToString()),
+        };
     }
 
-    private static FinancePaymentCard PaymentCard(Vehicle vehicle)
+    private static FinancePaymentCard PaymentCard(Vehicle vehicle, string cardLabel)
     {
-        var label = vehicle.FuelCard!.Trim();
+        var label = cardLabel.Trim();
         var provider = label.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
         var company = provider.Equals("company", StringComparison.OrdinalIgnoreCase);
         return new FinancePaymentCard(
@@ -384,9 +451,9 @@ public static class FinanceBoardBuilder
     }
 
     // The active trip is offered first: most costs belong to it.
-    private static List<FinanceOption> TripOptions(List<Trip> trips)
+    private static List<FinanceOption> TripOptions(List<Trip> trips, bool selectActive)
     {
-        var active = trips.FirstOrDefault(t => t.Status is TripStatus.Active or TripStatus.Paused);
+        var active = selectActive ? trips.FirstOrDefault(t => t.Status is TripStatus.Active or TripStatus.Paused) : null;
         return trips.Select(t => new FinanceOption(t.Id, Clean(t.TripNumber) ?? t.Id.ToString()[..8], t.Id == active?.Id)).ToList();
     }
 

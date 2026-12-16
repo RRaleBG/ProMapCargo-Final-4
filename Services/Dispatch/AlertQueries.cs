@@ -52,6 +52,13 @@ public sealed class AlertQueries(ProMapCargoDbContext db, ICurrentUserContext cu
         var newest = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId).OrderByDescending(x => x.CreatedAt).Take(Limit).ToListAsync(ct);
         var unresolved = await db.OperationalAlerts.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status != "Resolved").ToListAsync(ct);
         var alerts = newest.Concat(unresolved).DistinctBy(x => x.Id).OrderByDescending(x => x.CreatedAt).ToList();
+        if (FinanceAccess.IsStaff(current))
+        {
+            var pending = await FinanceAccess.Costs(db, current).AsNoTracking()
+                .Where(x => x.Status == TransportCostStatus.Pending).ToListAsync(ct);
+            alerts = alerts.Concat(pending.Select(PendingExpenseAlerts.FromCost))
+                .OrderByDescending(x => x.CreatedAt).ToList();
+        }
         var vehicles = await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.Registration, ct);
         var drivers = await db.Drivers.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var trips = await db.Trips.AsNoTracking().Where(x => x.CompanyId == companyId).ToDictionaryAsync(x => x.Id, x => new AlertTrip(x.TripNumber, x.CurrentLatitude, x.CurrentLongitude), ct);

@@ -9,7 +9,7 @@ namespace ProMapCargo.Api.Controllers;
 [ApiController]
 [Authorize(Roles = "Administrator,Driver")]
 [Route("api/driver")]
-public sealed class DriverController(IDriverAppService driverApp, DriverPortalQueries portalQueries) : ControllerBase
+public sealed class DriverController(IDriverAppService driverApp, DriverPortalQueries portalQueries, Services.DriverApp.VehicleCheckService vehicleChecks) : ControllerBase
 {
     // ---- /driver portal: active trip, stops and the driver's actions ----
 
@@ -37,6 +37,16 @@ public sealed class DriverController(IDriverAppService driverApp, DriverPortalQu
     [RequestFormLimits(MultipartBodyLengthLimit = 9 * FileStorageService.MaxBytes + 1024 * 1024)]
     public async Task<IActionResult> Proof(Guid stopId, [FromForm] DeliveryProofForm form, CancellationToken ct) =>
         Ok(await driverApp.SaveDeliveryProofAsync(stopId, form, ct));
+
+    // Pre-trip check of the vehicle (M2): items as JSON, a note, the odometer, up to 8 photos.
+    [HttpPost("vehicle-check")]
+    [RequestSizeLimit(9 * FileStorageService.MaxBytes + 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 9 * FileStorageService.MaxBytes + 1024 * 1024)]
+    public async Task<IActionResult> VehicleCheck([FromForm] Services.DriverApp.VehicleCheckForm form, CancellationToken ct) =>
+        Ok(await vehicleChecks.SaveAsync(form, ct));
+
+    [HttpGet("vehicle-check/last")]
+    public async Task<IActionResult> LastVehicleCheck(CancellationToken ct) => Ok(await vehicleChecks.LastAsync(ct));
 
     [HttpPost("pause")]
     public async Task<IActionResult> Pause(CancellationToken ct) => Ok(await driverApp.TogglePauseAsync(ct));

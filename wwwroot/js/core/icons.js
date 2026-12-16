@@ -132,8 +132,36 @@
         });
     }
 
+    // lucide.createIcons() replaces EVERY element with data-lucide, also the <svg> it drew
+    // before (they keep the attribute). Each replacement woke the MutationObserver below,
+    // which drew them all again: the icons were swapped every frame, so a click that pressed
+    // on an icon and released on its replacement was lost (menu button, profile, buttons
+    // with icons only worked on their edges). Now only placeholders (<i>, <span>) are drawn,
+    // each in a detached box, and an icon on the page is never replaced.
+    function renderPending(original) {
+        const pending = document.querySelectorAll("[data-lucide]:not(svg)");
+        if (!pending.length) return;
+        const box = document.createElement("div");
+        pending.forEach((placeholder) => {
+            box.replaceChildren(placeholder.cloneNode(false));
+            original({ root: box });
+            const svg = box.firstElementChild;
+            if (svg && svg.tagName.toLowerCase() === "svg") placeholder.replaceWith(svg);
+        });
+    }
+
+    function installSafeCreateIcons() {
+        const lucide = window.lucide;
+        if (!lucide?.createIcons || lucide.createIcons.pmSafe) return;
+        const original = lucide.createIcons.bind(lucide);
+        const safe = (options = {}) => (options.root ? original(options) : renderPending(original));
+        safe.pmSafe = true;
+        lucide.createIcons = safe;
+    }
+
     let queued = false;
     function renderIcons(root = document) {
+        installSafeCreateIcons();
         if (!window.lucide?.createIcons || queued) return;
         queued = true;
         requestAnimationFrame(() => {
@@ -143,6 +171,8 @@
             window.lucide.createIcons();
         });
     }
+
+    installSafeCreateIcons();
 
     document.addEventListener("DOMContentLoaded", () => {
         renderIcons();

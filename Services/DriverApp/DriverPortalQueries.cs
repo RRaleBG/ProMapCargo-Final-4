@@ -22,7 +22,10 @@ public sealed record DriverPortalView(
     public DriverPortalStop? Next => Stops.FirstOrDefault(x => x.Id == NextStopId);
 }
 
-public sealed record DriverPortalTrip(string? Number, string Route, string? Vehicle, string Status, double ProgressPercent, DateTimeOffset? PlannedArrivalAt);
+public sealed record DriverPortalTrip(string? Number, string Route, string? Vehicle, string Status, double ProgressPercent, DateTimeOffset? PlannedArrivalAt, DriverPortalRmpd? Rmpd = null);
+
+/// <summary>The Polish RMPD notification of the trip's order; Number is null until it is registered.</summary>
+public sealed record DriverPortalRmpd(string? Number, string Status);
 
 public sealed record DriverPortalStop(Guid Id, int Sequence, string Type, string Status, string Name, string? City, DateTimeOffset? PlannedAt, string? Notes);
 
@@ -42,8 +45,9 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
             .OrderBy(x => x.Sequence)
             .ToListAsync(ct);
         var next = stops.FirstOrDefault(x => x.Status is TransportStopStatus.Planned or TransportStopStatus.Arrived or TransportStopStatus.InService);
-        var vehicle = trip?.VehicleId is { } vehicleId ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.Id == vehicleId, ct) : null;
-        var trailer = vehicle?.TrailerId is { } trailerId ? await db.Vehicles.AsNoTracking().Where(x => x.Id == trailerId).Select(x => x.Registration).FirstOrDefaultAsync(ct) : null;
+        var vehicle = trip?.VehicleId is { } vehicleId ? await db.Vehicles.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == vehicleId, ct) : null;
+        var paymentCards = vehicle is null ? new List<string>() : vehicle.PaymentCards.Count > 0 ? vehicle.PaymentCards : vehicle.FuelCard is { Length: > 0 } legacy ? [legacy] : [];
+        var trailer = vehicle?.TrailerId is { } trailerId ? await db.Vehicles.AsNoTracking().Where(x => x.CompanyId == c && x.Id == trailerId).Select(x => x.Registration).FirstOrDefaultAsync(ct) : null;
         var phone = await db.Companies.AsNoTracking().Where(x => x.Id == c).Select(x => x.DispatchPhone).FirstOrDefaultAsync(ct);
         var costs = trip is null
             ? []
@@ -91,6 +95,12 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
         var rolling = EuStay(await ees.ForDriverAsync(driver.Id, ct));
         var tripOrder = trip is null ? null : await db.TransportOrders.AsNoTracking().SingleOrDefaultAsync(x => x.CompanyId == c && x.Id == trip.TransportOrderId, ct);
         var money = TripFinance.Calculate(trip, tripOrder, costs);
+        // At a Polish roadside check the driver shows this number.
+        var rmpd = trip is null ? null : await db.RmpdDeclarations.AsNoTracking()
+            .Where(x => x.CompanyId == c && x.TransportOrderId == trip.TransportOrderId && x.Status != RmpdDeclarationStatus.Cancelled)
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new DriverPortalRmpd(x.RmpdNumber, x.Status.ToString()))
+            .FirstOrDefaultAsync(ct);
 
         var view = new DriverPortalView(
             driver.FullName,
@@ -101,7 +111,8 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                 vehicle?.Registration,
                 trip.Status.ToString(),
                 trip.RouteProgressPercent,
-                trip.PlannedArrivalAt),
+                trip.PlannedArrivalAt,
+                rmpd),
             stops.Select(x => new DriverPortalStop(x.Id, x.Sequence, x.Type.ToString(), x.Status.ToString(), x.Name, x.City, x.PlannedAt, x.Notes)).ToList(),
             next?.Id,
             phone);
@@ -134,6 +145,8 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                     // The speed shown on the navigation screen turns red above it.
                     vehicle.MaxSpeedKmh,
                 },
+                PaymentCards = paymentCards,
+                Rmpd = rmpd,
             },
             Stops = stops.Select(x => new
             {
@@ -160,6 +173,12 @@ public sealed class DriverPortalQueries(ProMapCargoDbContext db, ICurrentUserCon
                 money.AdvanceAmount,
                 money.AdvanceSpentAmount,
                 money.AdvanceBalance,
+                money.AdvanceAmountEur,
+                money.AdvanceSpentAmountEur,
+                money.AdvanceBalanceEur,
+                money.AdvanceAmountRsd,
+                money.AdvanceSpentAmountRsd,
+                money.AdvanceBalanceRsd,
                 money.DriverEarningAmount,
                 money.TransportPrice,
                 money.OtherCurrencies,

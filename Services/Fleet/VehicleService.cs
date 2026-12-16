@@ -150,6 +150,36 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         static string Describe(Vehicle v) => VehicleLabels.Describe(v.Registration, v.Make, v.Model, v.Name, v.Type);
     }
 
+    public async Task<ServiceDue?> VehicleServiceDueAsync(Guid vehicleId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage", "compliance.manage");
+        return (await MaintenanceQueries.DueAsync(db, companyId, vehicleId, ct)).GetValueOrDefault(vehicleId);
+    }
+
+    public async Task<VehicleFuelOverview?> VehicleFuelAsync(Guid vehicleId, CancellationToken ct)
+    {
+        var companyId = GetRequiredCompanyId();
+        Require("vehicles.manage", "dispatch.manage", "compliance.manage");
+        var since = DateTimeOffset.UtcNow.AddDays(-30);
+        var samples = await db.VehicleFuelSamples.AsNoTracking()
+            .Where(x => x.CompanyId == companyId && x.VehicleId == vehicleId && x.At >= since)
+            .OrderBy(x => x.At)
+            .Select(x => new FuelPoint(x.At, x.FuelLiters, x.OdometerKm, x.SpeedKmh))
+            .ToListAsync(ct);
+        if (samples.Count == 0)
+        {
+            return null;
+        }
+
+        var weekStart = DateTimeOffset.UtcNow.AddDays(-7);
+        return new VehicleFuelOverview(
+            samples[^1].FuelLiters,
+            samples[^1].At,
+            FuelAnalysis.Analyze(samples.Where(x => x.At >= weekStart).ToList()),
+            FuelAnalysis.Analyze(samples));
+    }
+
     public async Task<VehicleDetails?> VehicleDetailsAsync(Guid vehicleId, CancellationToken ct)
     {
         var companyId = GetRequiredCompanyId();
@@ -238,9 +268,10 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
 
         var (registration, vin) = ValidateVehicle(input);
+        var paymentCards = NormalizePaymentCards(input);
         if (await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration, ct))
         {
-            throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozilo sa registracijom '{registration}' već postoji.");
         }
 
         // Driver and trailer are assigned on /vehicles (AssignVehicleAsync), not here.
@@ -274,13 +305,16 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
             MaxSpeedKmh = input.MaxSpeedKmh ?? 90,
             Status = input.Status ?? VehicleStatus.Active,
             Department = Clean(input.Department),
-            FuelCard = Clean(input.FuelCard),
+            FuelCard = paymentCards.FirstOrDefault(),
+            PaymentCards = paymentCards,
             Notes = Clean(input.Notes),
             TechnicalInspectionExpiry = input.TechnicalInspectionExpiry,
             TirExpiry = input.TirExpiry,
             EuroConfirmationExpiry = input.EuroConfirmationExpiry,
             TachographCalibrationExpiry = input.TachographCalibrationExpiry,
             OdometerKm = input.OdometerKm,
+            ServiceIntervalKm = input.ServiceIntervalKm,
+            ServiceIntervalMonths = input.ServiceIntervalMonths,
             Commercial = true,
             Hazmat = input.Hazmat,
             CreatedAt = DateTimeOffset.UtcNow,
@@ -303,16 +337,17 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
         if (IsDriverOnly)
         {
-            throw new InvalidOperationException("Vozač ne može menjati podatke vozila.");
+            throw new PermissionDeniedException("Vozač ne može menjati podatke vozila.");
         }
 
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)
                       ?? throw new KeyNotFoundException("Vozilo nije pronađeno.");
         var (registration, vin) = ValidateVehicle(input);
+        var paymentCards = NormalizePaymentCards(input);
         if (registration != vehicle.Registration &&
             await db.Vehicles.AnyAsync(x => x.CompanyId == companyId && x.Registration == registration && x.Id != vehicleId, ct))
         {
-            throw new InvalidOperationException($"Vozilo sa registracijom '{registration}' već postoji.");
+            throw new ConflictException("Conflict", $"Vozilo sa registracijom '{registration}' već postoji.");
         }
 
         if (input.Type == VehicleType.Trailer && vehicle.Type != VehicleType.Trailer && vehicle.CurrentDriverId is not null)
@@ -347,7 +382,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         vehicle.MaxSpeedKmh = input.MaxSpeedKmh ?? vehicle.MaxSpeedKmh;
         vehicle.Status = input.Status ?? vehicle.Status;
         vehicle.Department = Clean(input.Department);
-        vehicle.FuelCard = Clean(input.FuelCard);
+        vehicle.FuelCard = paymentCards.FirstOrDefault();
+        vehicle.PaymentCards = paymentCards;
         vehicle.Notes = Clean(input.Notes);
         vehicle.TechnicalInspectionExpiry = input.TechnicalInspectionExpiry;
         vehicle.TirExpiry = input.TirExpiry;
@@ -356,6 +392,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         // The odometer only grows (telematics and fuel entries raise it too).
         if (input.OdometerKm is { } km && (vehicle.OdometerKm is null || km > vehicle.OdometerKm)) vehicle.OdometerKm = km;
         vehicle.Hazmat = input.Hazmat;
+        vehicle.ServiceIntervalKm = input.ServiceIntervalKm;
+        vehicle.ServiceIntervalMonths = input.ServiceIntervalMonths;
 
         audit.Add("Vehicle.Update", nameof(Vehicle), vehicle.Id, new { vehicle.Registration, vehicle.Name, vehicle.Type, vehicle.Status }, old);
         await db.SaveChangesAsync(ct);
@@ -390,6 +428,8 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         if (input.Axles is < 1 or > 12) throw new ArgumentException("Broj osovina mora biti između 1 i 12.");
         if (input.EnginePowerKw is < 1 or > 2000) throw new ArgumentException("Snaga motora mora biti između 1 i 2000 kW.");
         if (input.OdometerKm is < 0) throw new ArgumentException("Kilometraža ne može biti negativna.");
+        if (input.ServiceIntervalKm is < 1000 or > 500_000) throw new ArgumentException("Servisni interval mora biti između 1.000 i 500.000 km.");
+        if (input.ServiceIntervalMonths is < 1 or > 60) throw new ArgumentException("Servisni interval mora biti između 1 i 60 meseci.");
         if (input.EmptyWeightTons is { } empty && input.GrossWeightTons is { } gross && empty > gross)
             throw new ArgumentException("Masa praznog vozila ne može biti veća od ukupne mase.");
 
@@ -413,7 +453,7 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         Require("vehicles.manage", "dispatch.manage");
         if (IsDriverOnly)
         {
-            throw new InvalidOperationException("Vozač ne može menjati dodelu vozila.");
+            throw new PermissionDeniedException("Vozač ne može menjati dodelu vozila.");
         }
 
         var vehicle = await db.Vehicles.SingleOrDefaultAsync(x => x.CompanyId == companyId && x.Id == vehicleId, ct)
@@ -508,6 +548,19 @@ public sealed class VehicleService(ProMapCargoDbContext context, ICurrentUserCon
         audit.Add("Vehicle.Assign", nameof(Vehicle), vehicle.Id, new { vehicle.Registration, vehicle.CurrentDriverId, vehicle.TrailerId }, old);
         await db.SaveChangesAsync(ct);
         return vehicle;
+    }
+
+    private static List<string> NormalizePaymentCards(VehicleInput input)
+    {
+        var cards = input.PaymentCards ?? (Clean(input.FuelCard) is { } legacy ? [legacy] : []);
+        var normalized = cards.Select(Clean).Where(x => x is not null).Select(x => x!)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (normalized.Count > 20 || normalized.Any(x => x.Length > 100))
+        {
+            throw new ValidationException("Unesite najviše 20 naziva kartica, do 100 znakova po kartici.");
+        }
+
+        return normalized;
     }
 
     // ---- Drivers ("Novi vozač") ----

@@ -10,6 +10,9 @@ namespace ProMapCargo.Mobile.Services;
 /// <see cref="ApiAuthHandler"/>: the handler refreshes through this client, so the
 /// two must not depend on each other.
 /// </summary>
+/// <summary>The password was right; the account signs in with an authenticator code too.</summary>
+public sealed class TwoFactorRequiredException(string message) : Exception(message);
+
 public sealed class AuthApiClient(HttpClient httpClient, MobileServerEndpointService serverEndpointService)
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
@@ -38,6 +41,11 @@ public sealed class AuthApiClient(HttpClient httpClient, MobileServerEndpointSer
 
         if (!response.IsSuccessStatusCode)
         {
+            if (response.StatusCode == HttpStatusCode.Unauthorized && payload.Contains("\"TwoFactorRequired\"", StringComparison.Ordinal))
+            {
+                throw new TwoFactorRequiredException(DescribeFailure(response.StatusCode, payload));
+            }
+
             throw new HttpRequestException(DescribeFailure(response.StatusCode, payload), null, response.StatusCode);
         }
 

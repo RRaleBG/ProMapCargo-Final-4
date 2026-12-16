@@ -1,0 +1,146 @@
+@page "/sent/rmpd/{id:guid}/pdf"
+@model ProMapCargo.Api.Pages.Dispatch.RmpdDocumentModel
+@using ProMapCargo.Api.Services.Rmpd
+@{
+    Layout = null;
+    var d = Model.Document;
+}
+@functions {
+    // "Label: value", the only kind of line on the PUESC sheet; an empty value has no line.
+    private Microsoft.AspNetCore.Html.IHtmlContent Line(string label, string? value)
+    {
+        var html = new Microsoft.AspNetCore.Html.HtmlContentBuilder();
+        return string.IsNullOrWhiteSpace(value) ? html : html.AppendHtml("<p>").Append(label).Append(": ").AppendHtml("<b>").Append(value).AppendHtml("</b></p>");
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.FileName</title>
+    <link rel="stylesheet" href="~/css/rmpd-document.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="bar" lang="sr-Latn">
+        <a asp-page="/Dispatch/Rmpd" asp-route-id="@Model.Id">Nazad na prijavu</a>
+        <a class="primary" asp-page-handler="File" asp-route-id="@Model.Id">Preuzmi PDF</a>
+        <button type="button" data-print>Štampaj</button>
+    </nav>
+
+    <main class="sheet">
+        @if (d.Official)
+        {
+            <h1>@d.Message - @(d.Message == "RMPD_110" ? "CONFIRMATION OF THE NOTIFICATION OF THE CARRIAGE AND ASSIGNING THE NUMBER" : "VIEW OF THE NOTIFICATION OF THE CARRIAGE")</h1>
+        }
+        else
+        {
+            <h1>RMPD - CARRIER'S OWN DATA, NOT A CONFIRMATION ISSUED BY PUESC</h1>
+        }
+        <div class="number">
+            <strong>@d.Number@(d.Status.Length > 0 ? "- " + d.Status : "")</strong>
+            @if (d.CarrierKey is not null)
+            {
+                <span>CARRIER KEY: <strong>@d.CarrierKey</strong></span>
+            }
+        </div>
+
+        @if (d.Report is { } r)
+        {
+            <h2>REPORT INFORMATION</h2>
+            <section>
+                <div>@Line("Date of registration", r.Registered)@Line("User registering the notification", r.Creator)@Line("Modification date", r.Modified)@Line("User modifying the notification", r.Modifier)</div>
+                <div>@Line("Checksum of source document", r.Checksum)@Line("Notification status", d.Status.Length > 1 ? d.Status[..1] + d.Status[1..].ToLowerInvariant() : d.Status)</div>
+            </section>
+        }
+
+        @foreach (var (title, p) in new[] { ("CARRIER", d.Carrier), ("SENDER", d.Sender), ("RECIPIENT", d.Recipient) })
+        {
+            if (p is null) { continue; }
+            <h2>INFORMATION ON THE @title</h2>
+            <section>
+                <div>@Line("idSISC identification number", p.IdSisc)@Line("Full name", p.Name)@Line("Identification type", p.IdentityType)@Line("Identification number", p.IdentityNumber)</div>
+                <div><p><u>Address:</u></p><p><b>@p.Address</b></p><p><b>@p.City</b></p></div>
+            </section>
+        }
+
+        <h2>INFORMATION ON THE TRANSPORT OF GOODS</h2>
+        <section>
+            <div>
+                @Line("Start date of the carriage of goods", d.StartDate)
+                @Line("End date of the carriage of goods", d.EndDate)
+                @Line("Information on the load country", d.CountryLoad)
+                @Line("Information on the unload country", d.CountryUnload)
+                @Line("Information about transported goods", d.Loaded ? "With goods" : "Without goods")
+                @Line("Transport document type", d.DocumentType)
+                @Line("Transport document number", d.DocumentNumber)
+            </div>
+            <div>
+                @Line("Type of transport performed", d.TransportType)
+                @Line("Selecting the type of permit or exemption from the obligation to have a permit", d.PermitType)
+                @Line("Basis for exemption from the obligation to have a permit", d.NotObligedLegalBase)
+                @Line("Previous RMPD number", d.PreviousNumber)
+                @Line("Journey direction", d.JourneyDirection)
+            </div>
+        </section>
+
+        @if (d.PermitInfo is { } permit)
+        {
+            <h2>PERMISSION INFO</h2>
+            <section>
+                <div>@Line("Permission Number", permit.Number)@Line("Permission Country", permit.Country)</div>
+                <div>@Line("Valid from", permit.ValidFrom)@Line("Valid to", permit.ValidTo)</div>
+            </section>
+        }
+
+        <h2>PLACE OF START AND END OF THE JOURNEY</h2>
+        @foreach (var (title, border, place) in new[]
+        {
+            ("Place of entry to Poland", d.Entry, (RmpdDocument.Place?)null),
+            ("Place of start of the journey", null, d.Start),
+            ("Place of exit from Poland", d.Exit, null),
+            ("Place of end of the journey", null, d.End),
+        })
+        {
+            if (border is not null)
+            {
+                <h3>@title</h3>
+                <section>
+                    <div>@Line("Place of border crossing", border.Place)@Line("Province", border.Province)</div>
+                    <div>@Line("Route number", border.Road)@Line("Latitude and Longitude", border.Position)</div>
+                </section>
+            }
+            else if (place is not null)
+            {
+                <h3>@title</h3>
+                <section>
+                    <div><p><b>@place.Address</b></p><p><b>@place.City</b></p>@Line("Province", place.Province)</div>
+                    <div>@Line("Identifier of territorial division", place.Terc)@Line("Latitude and Longitude", place.Position)</div>
+                </section>
+            }
+        }
+
+        <h2>INFORMATION ON THE MEANS OF TRANSPORT</h2>
+        <section>
+            <div>
+                @Line("Vehicle country", d.TruckCountry)
+                @Line("Vehicle registration number", d.TruckNumber)
+                @Line("Trailer country", d.TrailerCountry)
+                @Line("Trailer registration number", d.TrailerNumber)
+            </div>
+            <div>@Line("GPS locator number", d.Locator)@Line("Backup GPS locator number", d.FailoverLocator)</div>
+        </section>
+
+        @if (!string.IsNullOrWhiteSpace(d.Comments))
+        {
+            <h2>COMMENTS</h2>
+            <section><div class="wide"><p>@d.Comments</p></div></section>
+        }
+        @if (!d.Official)
+        {
+            <footer>Data entered by the carrier in ProMap Cargo. The official confirmation is the RMPD_110 document on puesc.gov.pl.</footer>
+        }
+    </main>
+    <script src="~/js/core/page-actions.js" asp-append-version="true" defer></script>
+</body>
+</html>

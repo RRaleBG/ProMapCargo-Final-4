@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <Shell
     x:Class="ProMapCargo.Mobile.AppShell"
+    xmlns:loc="clr-namespace:ProMapCargo.Mobile.Localization"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ProMapCargo.Mobile.Views"
-    Title="ProMap Cargo"
+    Title="{loc:T Text='ProMap Cargo'}"
     Shell.NavBarIsVisible="False">
 
     <TabBar Route="dashboard">
         <ShellContent
-            Title="Operacije"
+            Title="{loc:T Text='Operacije'}"
             ContentTemplate="{DataTemplate views:DashboardPage}"
             Icon="ic_tab_operations.svg"
             Route="dashboard-home" 
         />
 
         <ShellContent
-            Title="Navigacija"
+            Title="{loc:T Text='Navigacija'}"
             ContentTemplate="{DataTemplate views:MobileNavigationPage}"
             Icon="ic_tab_navigation.svg"
             Route="mobile-navigation" 
@@ -28,37 +29,37 @@
             Route "trip": "trip-details" is the pushed details page (AppShell.xaml.cs).
         -->
         <ShellContent
-            Title="Tura"
+            Title="{loc:T Text='Tura'}"
             ContentTemplate="{DataTemplate views:TripDetailsPage}"
             Icon="ic_tab_trip.svg"
             Route="trip" 
         />
 
         <ShellContent
-            Title="Poruke"
+            Title="{loc:T Text='Poruke'}"
             ContentTemplate="{DataTemplate views:MessagesPage}"
             Icon="ic_tab_messages.svg"
             Route="messages" />
 
         <ShellContent
-            Title="Profil"
+            Title="{loc:T Text='Profil'}"
             ContentTemplate="{DataTemplate views:ProfilePage}"
             Icon="ic_tab_profile.svg"
             Route="profile" />
     </TabBar>
 
     <ShellContent
-        Title="Mape"
+        Title="{loc:T Text='Mape'}"
         ContentTemplate="{DataTemplate views:MapInstallPage}"
         Route="install-maps" />
 
     <ShellContent
-        Title="Prijava"
+        Title="{loc:T Text='Prijava'}"
         ContentTemplate="{DataTemplate views:LoginPage}"
         Route="login" />
 
     <ShellContent
-        Title="Podešavanja"
+        Title="{loc:T Text='Podešavanja'}"
         ContentTemplate="{DataTemplate views:SettingsPage}"
         Route="settings" />
 

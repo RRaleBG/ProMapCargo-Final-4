@@ -62,7 +62,7 @@
             <input id="vehicleSearch" data-live-search class="pm-search-input" type="search" placeholder="Pretraži registraciju, marku, model, VIN ili vozača..." autocomplete="off" />
         </div>
 
-        <select id="vehicleStatusFilter" data-live-field="status" class="pm-select moderation-select" aria-label="Status vozila">
+        <select id="vehicleStatusFilter" data-live-field="status" class="pm-select" aria-label="Status vozila">
             <option value="">Svi statusi</option>
             <option value="Active">Aktivno</option>
             <option value="OutOfService">Blokirano</option>
@@ -70,7 +70,7 @@
             <option value="Inactive">Neaktivno</option>
         </select>
 
-        <select id="vehicleGpsFilter" data-live-field="gps" class="pm-select moderation-select" aria-label="GPS status">
+        <select id="vehicleGpsFilter" data-live-field="gps" class="pm-select" aria-label="GPS status">
             <option value="">Svi GPS statusi</option>
             <option value="online">GPS online</option>
             <option value="stale">Javio se do 15 min</option>
@@ -81,9 +81,9 @@
     </section>
 
     <section class="pm-vehicles-workspace">
-        <div class="pm-vehicles-card pm-panel pm-card">
+        <div class="pm-vehicles-card pm-card">
             <div class="pm-vehicles-table-wrap">
-                <table class="pm-vehicles-table">
+                <table class="pm-table pm-vehicles-table">
                     <thead>
                         <tr>
                             <th>Vozilo</th>
@@ -99,9 +99,10 @@
                         {
                             <tr>
                                 <td colspan="6">
-                                    <div class="pm-vehicle-empty">
+                                    <div class="pm-empty pm-vehicle-empty">
                                         <div class="pm-vehicle-state-title">Nema vozila</div>
-                                        <div class="pm-vehicle-state-text"><a href="/vehicles/new">Dodajte prvo vozilo</a> ili ga povežite preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
+                                        <div class="pm-vehicle-state-text">
+                                            <a href="/vehicles/new">Dodajte prvo vozilo</a> ili ga povežite preko <a href="/vehicles/itrack">iTrack linka</a>.</div>
                                     </div>
                                 </td>
                             </tr>
@@ -122,7 +123,8 @@
                                         <div class="pm-vehicle-icon"><i data-lucide="@(v.IsTrailer ? "container" : "truck")" aria-hidden="true"></i></div>
                                         <div>
                                             <div class="pm-vehicle-registration">@v.Registration</div>
-                                            <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
+                                            @* <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div> *@
+                                                <div class="pm-vehicle-meta">@(v.Description == v.TypeLabel ? v.TypeLabel : $"{v.Description} · {v.TypeLabel}")</div>
                                         </div>
                                     </div>
                                 </td>
@@ -136,7 +138,8 @@
                                     }
                                     else
                                     {
-                                        <span class="pm-vehicle-gps @v.GpsState"><span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
+                                        <span class="pm-vehicle-gps @v.GpsState">
+                                            <span class="pm-vehicle-gps-dot"></span>@v.GpsLabel</span>
                                         <div class="pm-vehicle-cell-sub">@(v.LastGpsAt is null ? "" : DisplayFormat.Ago(v.LastGpsAt))</div>
                                     }
                                 </td>
@@ -148,7 +151,7 @@
             </div>
         </div>
 
-        <aside class="pm-vehicles-card pm-vehicle-details pm-panel pm-card" id="vehicleDetails" aria-live="polite">
+        <aside class="pm-vehicles-card pm-vehicle-details pm-card" id="vehicleDetails" aria-live="polite">
             @if (Model.Panel is { } panel)
             {
                 <partial name="_VehiclePanel" model="panel" />

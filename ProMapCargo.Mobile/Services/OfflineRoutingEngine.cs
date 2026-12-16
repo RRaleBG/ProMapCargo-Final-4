@@ -17,6 +17,10 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     // Read by the background preload, search-as-you-type and routing at the same time.
     private readonly ConcurrentDictionary<string, GraphBundle.Header?> headers = new();
     private readonly ConcurrentDictionary<string, PlaceIndex> placeIndexes = new();
+    private readonly SemaphoreSlim placeGate = new(1, 1);
+    private readonly SemaphoreSlim alongGate = new(1, 1);
+    // The places of the route shown now: the map and the "Duž rute" list ask for the same ones.
+    private (string Route, List<PlaceAlongRoute> Places)? along;
     private OfflineRouter? router;
     private string? loadedKey;
 
@@ -29,16 +33,24 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// <summary>How long reading the last package took on this phone (diagnostics).</summary>
     public long LastLoadMilliseconds { get; private set; }
 
+    // Closes the mapped package file of the loaded graph (with the gate held).
+    private void Release()
+    {
+        router?.Graph.Dispose();
+        router = null;
+        loadedKey = null;
+    }
+
     /// <summary>Forgets the loaded graph (after a package was deleted or replaced).</summary>
     public async Task UnloadAsync()
     {
         await gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            router = null;
-            loadedKey = null;
+            Release();
             headers.Clear();
             placeIndexes.Clear();
+            along = null;
             LoadProblem = null;
         }
         finally
@@ -130,24 +142,19 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         try
         {
             // Free the previous graph first: two large graphs may not fit together.
-            router = null;
-            loadedKey = null;
+            Release();
 
-            // The whole graph is held in memory (the file plus the search arrays, about half
-            // as much again). A region too large for the device closed the app on a 2 GB
-            // tablet (Istočna Evropa, 257 MB), so it is refused here and routes come from the server.
-            var needed = (long)(new FileInfo(candidate.Bundle.GraphLocalPath).Length * 1.5);
+            // The package is mapped into memory (GraphBundle.Map): the system pages in only what a
+            // route touches. On the heap stay the names and the search state, about a fifth of the
+            // file (Srbija bez polukružnog: 48 MB of 288 MB). The check keeps a 2 GB tablet safe.
+            var needed = (long)(new FileInfo(candidate.Bundle.GraphLocalPath).Length * 0.3);
             if (!DeviceMemory.CanTake(needed))
             {
                 LoadProblem = $"Uređaj nema dovoljno memorije za offline rute regiona „{candidate.Bundle.DisplayName}“ (treba oko {needed / 1024 / 1024} MB). " +
                               "Rute se računaju na serveru dok ima veze; za rad bez interneta instalirajte manji region.";
                 return false;
             }
-            router = await Task.Run(() =>
-            {
-                using var graphStream = new BufferedStream(File.OpenRead(candidate.Bundle.GraphLocalPath), 1 << 20);
-                return new OfflineRouter(GraphBundle.Read(graphStream));
-            }, cancellationToken).ConfigureAwait(false);
+            router = await Task.Run(() => new OfflineRouter(GraphBundle.Map(candidate.Bundle.GraphLocalPath)), cancellationToken).ConfigureAwait(false);
             loadedKey = candidate.Key;
             LoadProblem = null;
         }
@@ -169,7 +176,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         return true;
     }
 
-    public async Task<RouteResponse?> RouteAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default, TruckDimensions? truck = null)
+    /// <param name="startHeading">The truck's direction of travel when the route starts where it is (no U-turn at the start).</param>
+    public async Task<RouteResponse?> RouteAsync(GeoPoint start, GeoPoint destination, CancellationToken cancellationToken = default, TruckDimensions? truck = null, double? startHeading = null)
     {
         LoadProblem = null;
         var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
@@ -185,6 +193,12 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             .ToList();
         if (covering.Count == 0)
         {
+            // Across two packages that overlap (e.g. Zapadni Balkan + Koridor Zapad).
+            if (await RouteAcrossAsync(installed, start, destination, truck, startHeading, cancellationToken).ConfigureAwait(false) is { } across)
+            {
+                return across;
+            }
+
             LoadProblem = await MissingRegionTextAsync(start, destination, cancellationToken).ConfigureAwait(false);
             return null;
         }
@@ -201,7 +215,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                     continue;
                 }
 
-                var route = await Task.Run(() => current.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, truck ?? DefaultTruck), cancellationToken).ConfigureAwait(false);
+                var route = await Task.Run(() => current.Route(start.Lat, start.Lon, destination.Lat, destination.Lon, truck ?? DefaultTruck, startHeading), cancellationToken).ConfigureAwait(false);
                 if (route is not null)
                 {
                     return ToResponse(route, current.Graph.GraphVersion, candidate.Header.Name);
@@ -214,6 +228,94 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A route through two installed packages: one covering the start, one the destination, their
+    /// boxes overlapping. The first routes to a gateway in the common area (RouteJoin.Gateway),
+    /// the second from there; one graph in memory at a time, so it takes two loads.
+    /// </summary>
+    private async Task<RouteResponse?> RouteAcrossAsync(IReadOnlyList<Candidate> installed, GeoPoint start, GeoPoint destination, TruckDimensions? truck, double? startHeading, CancellationToken cancellationToken)
+    {
+        static (double, double, double, double) Box(GraphBundle.Header h) => (h.MinLat, h.MinLon, h.MaxLat, h.MaxLon);
+        var pairs = from a in installed.Where(c => c.Header.Contains(start.Lat, start.Lon))
+                    from b in installed.Where(c => c.Header.Contains(destination.Lat, destination.Lon))
+                    where a != b
+                    let candidates = RouteJoin.GatewayCandidates((start.Lat, start.Lon), (destination.Lat, destination.Lon), Box(a.Header), Box(b.Header))
+                    where candidates.Count > 0
+                    orderby a.Header.Area + b.Header.Area
+                    select (First: a, Second: b, Candidates: candidates);
+
+        foreach (var (first, second, candidates) in pairs.Take(2))
+        {
+            // The gateway must lie on a road both packages have (their common countries):
+            // the destination's package is asked first, then the start's.
+            var onSecond = await OnRoadAsync(second, candidates, cancellationToken).ConfigureAwait(false);
+            var onFirst = await OnRoadAsync(first, candidates, cancellationToken).ConfigureAwait(false);
+            var index = Enumerable.Range(0, candidates.Count).LastOrDefault(i => onSecond[i] && onFirst[i], -1);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var gateway = candidates[index];
+            var leg1 = await LegAsync(first, start.Lat, start.Lon, gateway.Lat, gateway.Lon, truck, startHeading, cancellationToken).ConfigureAwait(false);
+            if (leg1 is null || leg1.Points.Count < 2)
+            {
+                continue;
+            }
+
+            // The second leg starts where the first ended, heading the same way.
+            var (endLat, endLon) = leg1.Points[^1];
+            var (beforeLat, beforeLon) = leg1.Points[^2];
+            var heading = (Math.Atan2(endLon - beforeLon, endLat - beforeLat) * 180 / Math.PI + 360) % 360;
+            var leg2 = await LegAsync(second, endLat, endLon, destination.Lat, destination.Lon, truck, heading, cancellationToken).ConfigureAwait(false);
+            if (leg2 is null)
+            {
+                continue;
+            }
+
+            return ToResponse(RouteJoin.Join(leg1, leg2), 0, $"{first.Header.Name} + {second.Header.Name}");
+        }
+
+        return null;
+    }
+
+    // Which points lie on a road of the package (within 200 m).
+    private async Task<bool[]> OnRoadAsync(Candidate candidate, IReadOnlyList<(double Lat, double Lon)> points, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false) || router is not { } current)
+            {
+                return new bool[points.Count];
+            }
+
+            return await Task.Run(() => points.Select(p => current.Snap(p.Lat, p.Lon) is { DistanceMeters: <= 200 }).ToArray(), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<OfflineRoute?> LegAsync(Candidate candidate, double fromLat, double fromLon, double toLat, double toLon, TruckDimensions? truck, double? heading, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!await LoadUnderGateAsync(candidate, cancellationToken).ConfigureAwait(false) || router is not { } current)
+            {
+                return null;
+            }
+
+            return await Task.Run(() => current.Route(fromLat, fromLon, toLat, toLon, truck ?? DefaultTruck, heading), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>
@@ -250,18 +352,28 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
         {
             if (!placeIndexes.TryGetValue(candidate.Key, out var index))
             {
+                // One at a time: every typed letter asks again, and without this each of them
+                // read the same large file into memory beside the others.
+                await placeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    index = await Task.Run(() =>
+                    if (!placeIndexes.TryGetValue(candidate.Key, out index))
                     {
-                        using var stream = new BufferedStream(File.OpenRead(candidate.Bundle.PlacesLocalPath), 1 << 20);
-                        return PlaceIndex.Read(stream);
-                    }, cancellationToken).ConfigureAwait(false);
-                    placeIndexes[candidate.Key] = index;
+                        index = await Task.Run(() =>
+                        {
+                            using var stream = new BufferedStream(File.OpenRead(candidate.Bundle.PlacesLocalPath), 1 << 20);
+                            return PlaceIndex.Read(stream);
+                        }, CancellationToken.None).ConfigureAwait(false);
+                        placeIndexes[candidate.Key] = index;
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException)
                 {
                     continue;
+                }
+                finally
+                {
+                    placeGate.Release();
                 }
             }
 
@@ -283,28 +395,102 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// </summary>
     public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, int limit, CancellationToken cancellationToken = default)
     {
+        var unique = (await FindAlongAsync(route, cancellationToken).ConfigureAwait(false))
+            .Where(place => place.AlongMeters >= fromMeters).ToList();
+        // A city route has a pump every few hundred metres: a few of each kind, so truck
+        // parking and the border further ahead are not pushed off the list.
+        return unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
+            .Concat(unique.Where(place => place.Kind is PlaceKind.TruckStop or PlaceKind.TruckParking).Take(6))
+            .Concat(unique.Where(place => place.Kind == PlaceKind.BorderCrossing).Take(4))
+            .OrderBy(place => place.AlongMeters)
+            .Take(limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The same places and the warehouses for the whole route, as icons on the map (which hides
+    /// those without room). At most a few hundred of a kind: a route through Europe passes thousands.
+    /// </summary>
+    public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesForMapAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken = default)
+        => (await FindAlongAsync(route, cancellationToken).ConfigureAwait(false))
+            .GroupBy(place => place.Kind)
+            .SelectMany(kind => kind.Take(300))
+            .ToList();
+
+    private static readonly HashSet<PlaceKind> AlongKinds =
+        [PlaceKind.Fuel, PlaceKind.TruckStop, PlaceKind.TruckParking, PlaceKind.BorderCrossing, PlaceKind.Warehouse];
+
+    private async Task<List<PlaceAlongRoute>> FindAlongAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken)
+    {
         if (route.Count < 2)
         {
             return [];
         }
 
-        var indexes = await PlaceIndexesAsync(cancellationToken).ConfigureAwait(false);
-        if (indexes.Count == 0)
+        var key = FormattableString.Invariant($"{route.Count}:{route[0].Lat},{route[0].Lon}:{route[route.Count / 2].Lat},{route[route.Count / 2].Lon}:{route[^1].Lat},{route[^1].Lon}");
+        await alongGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (along is { } known && known.Route == key)
+            {
+                return known.Places;
+            }
+
+            var places = await ReadAlongAsync(route, cancellationToken).ConfigureAwait(false);
+            along = (key, places);
+            return places;
+        }
+        finally
+        {
+            alongGate.Release();
+        }
+    }
+
+    private async Task<List<PlaceAlongRoute>> ReadAlongAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken)
+    {
+        const double margin = 0.03; // degrees, more than the 1.5 km of a border crossing
+        var (minLat, maxLat) = (route.Min(p => p.Lat) - margin, route.Max(p => p.Lat) + margin);
+        var (minLon, maxLon) = (route.Min(p => p.Lon) - margin, route.Max(p => p.Lon) + margin);
+
+        // The smallest region with the whole route; only without one all that touch it.
+        var installed = await InstalledAsync(cancellationToken).ConfigureAwait(false);
+        var regions = installed.Where(c => route.All(p => c.Header.Contains(p.Lat, p.Lon))).OrderBy(c => c.Header.Area).Take(1).ToList();
+        if (regions.Count == 0)
+        {
+            regions = installed.Where(c => c.Header.MinLat <= maxLat && c.Header.MaxLat >= minLat &&
+                                           c.Header.MinLon <= maxLon && c.Header.MaxLon >= minLon).ToList();
+        }
+
+        if (regions.Count == 0)
         {
             return [];
         }
 
         return await Task.Run(() =>
         {
+            var entries = new List<PlaceEntry>();
+            foreach (var region in regions)
+            {
+                try
+                {
+                    using var stream = new FileStream(region.Bundle.PlacesLocalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+                    entries.AddRange(PlaceIndex.ReadWithin(stream, AlongKinds, minLat, minLon, maxLat, maxLon, cancellationToken));
+                }
+                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or IOException)
+                {
+                    // A broken package: the other regions still answer.
+                }
+            }
+
             // Distances along the route and a grid of the segments by cell, so each place is
             // checked only against the few segments near it.
-            var along = new double[route.Count];
+            var distance = new double[route.Count];
             var grid = new Dictionary<(int, int), List<int>>();
             for (var i = 0; i < route.Count; i++)
             {
                 if (i > 0)
                 {
-                    along[i] = along[i - 1] + Meters(route[i - 1], route[i]);
+                    distance[i] = distance[i - 1] + Meters(route[i - 1], route[i]);
                 }
 
                 if (i == route.Count - 1)
@@ -328,11 +514,10 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             }
 
             var found = new List<PlaceAlongRoute>();
-            foreach (var entry in indexes.SelectMany(index => index.Entries))
+            foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (entry.Kind is not (PlaceKind.Fuel or PlaceKind.TruckStop or PlaceKind.TruckParking or PlaceKind.BorderCrossing) ||
-                    !grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
+                if (!grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
                 {
                     continue;
                 }
@@ -344,11 +529,11 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
                     var (offset, fraction) = OffsetFromSegment(entry.Lat, entry.Lon, route[segment], route[segment + 1]);
                     if (offset < best.Offset)
                     {
-                        best = (offset, along[segment] + fraction * (along[segment + 1] - along[segment]));
+                        best = (offset, distance[segment] + fraction * (distance[segment + 1] - distance[segment]));
                     }
                 }
 
-                if (best.Offset <= maxOffset && best.Along >= fromMeters)
+                if (best.Offset <= maxOffset)
                 {
                     found.Add(new PlaceAlongRoute(entry.Kind, TextNormalizer.ToSerbianLatin(entry.Name), TextNormalizer.ToSerbianLatin(entry.Context),
                         entry.Lat, entry.Lon, best.Along, best.Offset));
@@ -356,17 +541,9 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             }
 
             // Regions overlap and a station is mapped as a node and an area: one per name and place.
-            // A city route has a pump every few hundred metres: a few of each kind, so truck
-            // parking and the border further ahead are not pushed off the list.
-            var unique = found
+            return found
                 .OrderBy(place => place.AlongMeters)
                 .DistinctBy(place => (place.Kind, place.Name, Math.Round(place.AlongMeters / 500)))
-                .ToList();
-            return (IReadOnlyList<PlaceAlongRoute>)unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
-                .Concat(unique.Where(place => place.Kind is PlaceKind.TruckStop or PlaceKind.TruckParking).Take(6))
-                .Concat(unique.Where(place => place.Kind == PlaceKind.BorderCrossing).Take(4))
-                .OrderBy(place => place.AlongMeters)
-                .Take(limit)
                 .ToList();
         }, cancellationToken).ConfigureAwait(false);
 
@@ -453,6 +630,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             {
                 Latitude = v.Latitude,
                 Longitude = v.Longitude,
+                LengthMeters = v.LengthMeters,
+                Limit = v.Limit,
             })
             .ToList();
         var safe = violations.Count == 0;

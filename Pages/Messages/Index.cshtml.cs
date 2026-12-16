@@ -11,6 +11,9 @@ namespace ProMapCargo.Api.Pages.Messages;
 /// Conversation), sends (handler Send) and reloads the conversation when SignalR says a
 /// message arrived or was read.
 /// </summary>
+// Sending a phone video (up to 50 MB) from the page: above Kestrel's 30 MB default.
+[RequestSizeLimit(Services.Files.FileStorageService.MaxVideoBytes + 1024 * 1024)]
+[RequestFormLimits(MultipartBodyLengthLimit = Services.Files.FileStorageService.MaxVideoBytes + 1024 * 1024)]
 public sealed class IndexModel(IUserMessageService messages) : PageModel
 {
     public IReadOnlyList<MessageContact> Contacts { get; private set; } = [];
@@ -46,7 +49,7 @@ public sealed class IndexModel(IUserMessageService messages) : PageModel
         return Partial("_Contacts", this);
     }
 
-    /// <summary>Sends a text and/or a file (photo or PDF); answers with the updated conversation.</summary>
+    /// <summary>Sends a text and/or a file (photo, video or PDF); answers with the updated conversation.</summary>
     public async Task<IActionResult> OnPostSendAsync(Guid user, string? text, IFormFile? file, CancellationToken ct)
     {
         try

@@ -62,30 +62,6 @@
     @apply flex flex-wrap items-center gap-2;
   }
 
-  .pm-card {
-    @apply rounded-pm-lg border border-pm-border bg-pm-surface/85 shadow-pm-soft backdrop-blur-pm;
-  }
-
-  .pm-card-header {
-    @apply border-b border-pm-border/70 px-4 py-3 md:px-5;
-  }
-
-  .pm-card-body {
-    @apply px-4 py-4 md:px-5;
-  }
-
-  .pm-card-title {
-    @apply text-base font-semibold text-pm-text md:text-lg;
-  }
-
-  .pm-card-subtitle {
-    @apply mt-1 text-sm text-pm-muted;
-  }
-
-  .pm-card-actions {
-    @apply mt-4 flex flex-wrap items-center gap-2;
-  }
-
   .pm-kpi-grid {
     @apply grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6;
   }
@@ -96,31 +72,6 @@
 
   .pm-map {
     @apply rounded-pm border border-pm-border bg-[color:var(--pm-bg-deep)];
-  }
-
-  .pm-btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm font-medium text-pm-text transition-colors duration-150 ease-out hover:bg-[color:var(--pm-surface-hover)];
-  }
-
-  .pm-btn-primary,
-  .pm-btn--primary,
-  .pm-btn.primary {
-    @apply border-emerald-500/40 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30;
-  }
-
-  .pm-btn-secondary,
-  .pm-btn--secondary {
-    @apply border-cyan-400/35 bg-cyan-500/15 text-cyan-100 hover:bg-cyan-500/25;
-  }
-
-  .pm-btn-ghost,
-  .pm-btn--ghost {
-    @apply border-transparent bg-transparent text-pm-muted hover:border-pm-border hover:bg-pm-surface/70 hover:text-pm-text;
-  }
-
-  .pm-btn-danger,
-  .pm-btn--danger {
-    @apply border-rose-400/35 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25;
   }
 
   .pm-form-grid,
@@ -134,20 +85,11 @@
     @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-pm-muted;
   }
 
-  .pm-input,
-  .pm-select,
-  .pm-search-input,
   .pm-global-search input {
     @apply w-full rounded-pm border border-pm-border bg-[color:var(--pm-surface-strong)] px-3 py-2 text-sm text-pm-text placeholder:text-pm-muted focus:border-emerald-400/60 focus:outline-none;
   }
 
-  .pm-table-primary {
-    @apply overflow-hidden rounded-pm-lg border border-pm-border bg-pm-surface/80;
-  }
 
-  .pm-table-primary table {
-    @apply w-full border-collapse text-sm;
-  }
 
   .pm-badge {
     @apply inline-flex items-center rounded-full border border-pm-border px-2.5 py-0.5 text-xs font-semibold tracking-wide text-pm-text;
@@ -176,41 +118,17 @@
     @apply grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px];
   }
 
-  .pm-toolbar {
-    @apply flex flex-wrap items-center justify-between gap-3;
-  }
-
   .pm-filter-group {
     @apply flex flex-wrap items-center gap-2;
   }
 
   .pm-filter-btn {
-    @apply inline-flex items-center gap-1 rounded-full border border-pm-border bg-pm-surface/70 px-3 py-1.5 text-xs font-semibold text-pm-text transition-colors duration-150 hover:bg-[color:var(--pm-surface-hover)];
+    @apply inline-flex items-center gap-1 rounded-full border border-pm-border bg-pm-surface/70 px-3 py-1.5 text-xs font-semibold text-pm-text hover:bg-[color:var(--pm-surface-hover)];
   }
 
   .pm-filter-btn.active,
   .pm-filter-btn[aria-pressed="true"] {
     @apply border-emerald-400/45 bg-emerald-500/20 text-emerald-100;
-  }
-
-  .pm-panel {
-    @apply rounded-pm-lg border border-pm-border bg-pm-surface/85 shadow-pm-soft;
-  }
-
-  .pm-panel-heading {
-    @apply flex items-start justify-between gap-3 border-b border-pm-border/70 px-4 py-3 md:px-5;
-  }
-
-  .pm-panel-title {
-    @apply text-base font-semibold text-pm-text;
-  }
-
-  .pm-panel-subtitle {
-    @apply mt-1 text-sm text-pm-muted;
-  }
-
-  .pm-panel-body {
-    @apply px-4 py-4 md:px-5;
   }
 
   .pm-list {
@@ -226,6 +144,6 @@
   }
 
   .pm-map-control {
-    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-100 transition-colors duration-150 hover:bg-cyan-500/25;
+    @apply inline-flex items-center justify-center gap-2 rounded-pm border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-500/25;
   }
 }

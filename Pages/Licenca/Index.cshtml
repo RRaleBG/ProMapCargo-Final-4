@@ -1,0 +1,49 @@
+@page "/licenca"
+@model ProMapCargo.Api.Pages.Licenca.IndexModel
+@using ProMapCargo.Api.Infrastructure.Web
+@{
+    Layout = null;
+    ViewData["Title"] = "Licenca";
+}
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080f12" />
+    <title>Licenca · ProMap Cargo</title>
+    <partial name="_SocialMeta" />
+    <link rel="stylesheet" href="~/css/tokens.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/promap-v2.css" asp-append-version="true" />
+</head>
+<body class="pm-page pm-auth-page">
+    <main class="pm-track-shell">
+        <article class="pm-card pm-track-card">
+            <header class="pm-card-header">
+                <div>
+                    <div class="pm-eyebrow">ProMap Cargo</div>
+                    <h1 class="pm-card-title">Licenca</h1>
+                    <p class="pm-card-subtitle">@ProductLicense.ShortNotice</p>
+                </div>
+                <partial name="_PublicBack" />
+            </header>
+            <div class="pm-card-body">
+                <p>
+                    ProMap Cargo (web, API i Android aplikacija) objavljen je pod MIT licencom: slobodno
+                    korišćenje, izmena i deljenje, uz zadržavanje ove napomene o autorskim pravima.
+                </p>
+                <pre class="pm-license-text">@ProductLicense.Text</pre>
+                <h2>Podaci mape</h2>
+                <p>
+                    @ProductLicense.MapDataNotice Mape i putna mreža potiču iz projekta
+                    <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>
+                    i dostupni su pod licencom Open Database License (ODbL).
+                </p>
+                <p><a href="/">Početna</a> · <a href="/privatnost">Politika privatnosti</a></p>
+            </div>
+        </article>
+    </main>
+</body>
+</html>

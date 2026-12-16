@@ -101,6 +101,14 @@ public sealed record RestrictionViolation(
 
     [JsonPropertyName("longitude")]
     public double? Longitude { get; init; }
+
+    /// <summary>How far the route follows the restricted road (offline routes).</summary>
+    [JsonPropertyName("lengthMeters")]
+    public double? LengthMeters { get; init; }
+
+    /// <summary>The posted limit in metres or tonnes (offline routes), for the sign on the map.</summary>
+    [JsonPropertyName("limit")]
+    public double? Limit { get; init; }
 }
 
 public sealed record RouteSummary(

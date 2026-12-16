@@ -15,6 +15,7 @@ public sealed class RoutingController(
                                       IPostGisRoutingService postGis,
                                       IRoutingService legacy,
                                       IRestrictionEngine restrictions,
+                                      Services.TruckBans.RouteBanCheck banCheck,
                                       ILogger<RoutingController> logger)
                                 : ControllerBase
 {
@@ -121,6 +122,7 @@ public sealed class RoutingController(
                         postGisRoute.Distance,
                         postGisRoute.Duration,
                         postGisResult.Diagnostics.FailureReason);
+                    postGisResult.Bans = await BansAsync(postGisResult, normalizedRequest, ct);
                     return Ok(postGisResult);
                 }
 
@@ -534,7 +536,23 @@ public sealed class RoutingController(
             response.Diagnostics.FailureReason
         );
 
+        response.Bans = await BansAsync(response, normalizedRequest, ct);
         return Ok(response);
+    }
+
+    // Bans along the route are information only: a failure here never costs the route.
+    private async Task<IReadOnlyList<RouteBanDto>> BansAsync(RouteResponse response, RouteRequest request, CancellationToken ct)
+    {
+        try
+        {
+            var weight = request.Truck?.GrossWeightTons is { } w && w > 0 ? w : 40m;
+            return await banCheck.FindAsync(response, weight, request.DepartureAt ?? DateTimeOffset.UtcNow, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Truck bans along the route not checked.");
+            return [];
+        }
     }
 
     private static bool ShouldUseOsrmFallback(RouteResponse postGisResult)
