@@ -47,6 +47,19 @@ public class RouteBansTests
     }
 
     [Fact]
+    public void Only_the_part_driven_during_the_ban_is_marked()
+    {
+        var departure = new DateTimeOffset(2026, 12, 12, 6, 0, 0, TimeSpan.Zero);
+        var legs = new[] { new CountryLeg("RS", 0, 2 * 3600), new CountryLeg("HR", 2 * 3600, 5 * 3600) };
+        var startsOnTheWay = new BanWindow("HR", "Hrvatska", departure.AddHours(3), departure.AddHours(12), "");
+        var endsOnTheWay = new BanWindow("RS", "Srbija", departure.AddHours(-1), departure.AddHours(1), "");
+
+        var parts = RouteBans.Stretches(RouteBans.Find(legs, departure, [startsOnTheWay, endsOnTheWay]), departure, 5 * 3600);
+
+        Assert.Equal([(0, 0.2), (0.6, 1)], parts.Select(p => (Math.Round(p.From, 6), Math.Round(p.To, 6))));
+    }
+
+    [Fact]
     public void No_route_no_legs()
     {
         Assert.Empty(RouteBans.Legs([(44.8, 20.4)], 100));

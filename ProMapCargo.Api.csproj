@@ -28,7 +28,9 @@
     <PackageReference Include="Npgsql.NetTopologySuite" Version="10.0.3" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <!-- RMPD confirmation as a PDF file (Services/Rmpd/RmpdPdf.cs). Stay on 6.2.x (MIT): from 6.5 it is AGPL and asks for a licence key. -->
-    <PackageReference Include="PDFsharp-MigraDoc" Version="6.5.1" />
+    <PackageReference Include="PDFsharp-MigraDoc" Version="6.2.4" />
+    <!-- PDFsharp brings 8.0.1, which has known vulnerabilities. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Services\Rmpd\Fonts\*.ttf" LogicalName="rmpd-fonts/%(Filename)%(Extension)" />

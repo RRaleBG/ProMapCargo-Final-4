@@ -90,7 +90,19 @@ public static class RouteBans
         return found.OrderBy(x => x.EnterAt).ThenBy(x => x.Ban.StartUtc).ToList();
     }
 
-    private static double Meters((double Lat, double Lon) a, (double Lat, double Lon) b)
+    /// <summary>
+    /// The parts of the route driven while a ban is in force, as shares of its length (0 to 1):
+    /// in a country from the border, or from the place where the ban starts on the way through.
+    /// </summary>
+    public static IReadOnlyList<(double From, double To)> Stretches(IEnumerable<BanOnRoute> bans, DateTimeOffset departure, double totalSeconds)
+        => bans
+            .Select(b => (
+                From: ((b.Ban.StartUtc > b.EnterAt ? b.Ban.StartUtc : b.EnterAt) - departure).TotalSeconds / totalSeconds,
+                To: ((b.Ban.EndUtc < b.LeaveAt ? b.Ban.EndUtc : b.LeaveAt) - departure).TotalSeconds / totalSeconds))
+            .Where(s => s.To > s.From)
+            .ToList();
+
+    internal static double Meters((double Lat, double Lon) a, (double Lat, double Lon) b)
     {
         const double R = 6371000;
         var dLat = (b.Lat - a.Lat) * Math.PI / 180;

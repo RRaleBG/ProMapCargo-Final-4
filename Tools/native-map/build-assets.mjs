@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Assets of the native map (ProMapCargo.Mobile.Native), made from the web map's own files:
+// Assets of the native map (ProMapCargo.Mobile), made from the web map's own files:
 //   glyphs.zip            label fonts (wwwroot/fonts) with Cyrillic letters drawn as Serbian Latin
-//   sprite.png/.json      the icons of wwwroot/js/promap-map-icons.js + the next-turn markers
+//   sprite.png/.json      the icons of wwwroot/js/promap-map-icons.js + those of the drive (truck-*, the turn)
 // Run again after a change of the fonts or of the icons:
 //   node Tools/native-map/build-assets.mjs
 //
@@ -16,7 +16,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const out = path.join(root, 'ProMapCargo.Mobile.Native', 'Resources', 'Raw', 'map');
+const out = path.join(root, 'ProMapCargo.Mobile', 'Resources', 'Raw', 'map');
 fs.mkdirSync(out, { recursive: true });
 
 // Folder in the zip -> font of wwwroot/fonts; the only two fonts the map styles use.
@@ -157,11 +157,44 @@ function playwright() {
   for (const t of tries) { try { return createRequire(t)('playwright'); } catch { /* next */ } }
   throw new Error('playwright not found: npm i -g @playwright/mcp');
 }
-const turn = (fill, border, arrow) => `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 56 56">
-<circle cx="28" cy="28" r="28" fill="#10b981" fill-opacity=".28"/><circle cx="28" cy="28" r="20.5" fill="${fill}" stroke="${border}" stroke-width="3"/>
-<g transform="translate(15 15) scale(1.0833)"><path d="${arrow}" fill="#031712"/></g></svg>`;
-const ARROW = 'M12 3 5 11h4.5v10h5V11H19z';
-const extra = { 'promap-turn': turn('#10b981', '#ecfdf5', ARROW), 'promap-arrive': turn('#ecfdf5', '#10b981', ARROW) };
+// Icons of the drive: [width, height, svg]. Drawn at twice the size they have on the map.
+const svg = (w, h, body) => [w, h, `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w / 2} ${h / 2}">${body}</svg>`];
+// A badge with a point below, so it is clear where the place is when the map is tilted.
+// The edge and the glyph in the colour of the kind, on the map's dark green.
+const badge = (color, glyph) => svg(96, 112, `<path d="M11 2h26a9 9 0 0 1 9 9v26a9 9 0 0 1-9 9h-7l-6 8-6-8h-7a9 9 0 0 1-9-9V11a9 9 0 0 1 9-9z"
+ fill="#041b15" stroke="${color}" stroke-width="3"/><path transform="translate(8.4 8.4) scale(1.3)" d="${glyph}" fill="${color}" fill-rule="evenodd"/>`);
+const pin = (color, inner) => svg(88, 112, `<path d="M22 2a19 19 0 0 0-19 19c0 14 19 33 19 33s19-19 19-33A19 19 0 0 0 22 2z" fill="${color}" stroke="#ffffff" stroke-width="3"/>${inner}`);
+const GLYPH = {
+  fuel: 'M19.8 7.2 16.1 3.5 15 4.6l2.1 2.1a2.5 2.5 0 0 0 .9 4.8c.4 0 .7-.1 1-.2v7.2a1 1 0 0 1-2 0V14a2 2 0 0 0-2-2h-1V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v16h10v-7.500h1.500v5a2.500 2.500 0 0 0 5 0V9c0-.7-.3-1.300-.7-1.800zM12 10H6V5h6z',
+  parking: 'M6.500 3v18h4v-6H14a6 6 0 0 0 0-12zm4 4H14a2 2 0 0 1 0 4h-3.500z',
+  truck: 'M1 5v12h2a3 3 0 0 0 6 0h6a3 3 0 0 0 6 0h2v-5l-3-4h-3V5zm16 4.500h2.500l2 2.500H17zM6 15.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3zm12 0a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z',
+  border: 'M2 6h20v5H2zm3 1.500L3.500 9.500h3L8 7.500zm6 0L9.500 9.500h3L14 7.500zm6 0-1.500 2h3l1.500-2zM4 12h2.500v8H4zm13.500 0H20v8h-2.500z',
+  warehouse: 'M12 3 2 8v13h3.500v-9h13v9H22V8zM8 14h8v2.200H8zm0 4h8v2.500H8z',
+  company: 'M4 21V3h10v6h6v12h-5v-4h-2v4zM7 6v2h2V6zm0 4v2h2v-2zm0 4v2h2v-2zm9-2v2h2v-2z',
+};
+const extra = {
+  'truck-fuel': badge('#10b981', GLYPH.fuel),
+  'truck-parking': badge('#38bdf8', GLYPH.parking),
+  'truck-truckstop': badge('#fb7185', GLYPH.truck),
+  'truck-border': badge('#facc15', GLYPH.border),
+  'truck-warehouse': badge('#c084fc', GLYPH.warehouse),
+  'truck-company': badge('#34d399', GLYPH.company),
+  // Road signs as on the road: the number of a limit is written by the map.
+  'truck-limit': svg(88, 88, '<circle cx="22" cy="22" r="18" fill="#ffffff" stroke="#dc2626" stroke-width="5"/><circle cx="22" cy="22" r="21" fill="none" stroke="#ffffff" stroke-width="1.500"/>'),
+  'truck-ban': svg(88, 88, `<circle cx="22" cy="22" r="18" fill="#ffffff" stroke="#dc2626" stroke-width="5"/><circle cx="22" cy="22" r="21" fill="none" stroke="#ffffff" stroke-width="1.500"/><path transform="translate(10.500 10.500) scale(.96)" d="${GLYPH.truck}" fill="#111827" fill-rule="evenodd"/>`),
+  'truck-finish': pin('#01120d', '<g transform="translate(12 11)"><rect width="20" height="20" rx="3" fill="#fff"/><path d="M0 0h5v5H0zm10 0h5v5h-5zM5 5h5v5H5zm10 0h5v5h-5zM0 10h5v5H0zm10 0h5v5h-5zM5 15h5v5H5zm10 0h5v5h-5z" fill="#01120d"/></g>'),
+  'truck-target': svg(88, 88, '<circle cx="22" cy="22" r="19" fill="#10d990" fill-opacity=".25" stroke="#10d990" stroke-width="2.5"/><circle cx="22" cy="22" r="8" fill="#ffffff" stroke="#059669" stroke-width="3.5"/>'),
+  // The end of the white line through the next turn; its point lies 14 px ahead of the middle.
+  'promap-turn': svg(96, 96, '<path d="M24 6 42 32 24 26 6 32z" fill="#ffffff" stroke="#01120d" stroke-width="3" stroke-linejoin="round"/>'),
+};
+
+// The same pictures for the card of a tapped place (a picture of its own for each in the app).
+const images = path.join(root, 'ProMapCargo.Mobile', 'Resources', 'Images');
+const WARNING = '<path d="M22 4 41 38H3z" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/><path d="M20.500 15h3v12h-3zm0 14.500h3v3h-3z" fill="#111827"/>';
+for (const [name, body] of Object.entries({
+  fuel: extra['truck-fuel'], parking: extra['truck-parking'], truckstop: extra['truck-truckstop'], border: extra['truck-border'],
+  warehouse: extra['truck-warehouse'], ban: extra['truck-ban'], pin: extra['truck-target'], warning: svg(88, 88, WARNING),
+})) fs.writeFileSync(path.join(images, `place_${name}.svg`), body[2] + '\n');
 
 let browser;
 for (const channel of [undefined, 'msedge', 'chrome']) {
@@ -175,9 +208,9 @@ const sheet = await page.evaluate(async extra => {
   await window.ProMapMapIcons.init(map);
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   const all = [...images].map(([id, d]) => ({ id, w: d.width, h: d.height, draw: (x, y) => ctx.putImageData(d, x, y) }));
-  for (const [id, svg] of Object.entries(extra)) {
+  for (const [id, [w, h, svg]] of Object.entries(extra)) {
     const img = new Image(); img.src = 'data:image/svg+xml,' + encodeURIComponent(svg); await img.decode();
-    all.push({ id, w: 112, h: 112, draw: (x, y) => ctx.drawImage(img, x, y) });
+    all.push({ id, w, h, draw: (x, y) => ctx.drawImage(img, x, y) });
   }
   const columns = 5; canvas.width = columns * 128; canvas.height = Math.ceil(all.length / columns) * 128;
   const index = {};

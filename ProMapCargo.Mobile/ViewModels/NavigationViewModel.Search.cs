@@ -419,16 +419,42 @@ public partial class NavigationViewModel
         return places.Select(place => (place, place.AlongMeters - travelled)).ToList();
     }
 
-    /// <summary>Drives to a stop along the route (fuel, parking) instead of the destination.</summary>
-    public async Task NavigateToPlaceAsync(OfflineRoutingEngine.PlaceAlongRoute place)
+    /// <summary>All places for trucks along the whole route, for the map (from the offline place index).</summary>
+    public async Task<IReadOnlyList<Maps.MapPlace>> PlacesOnRouteAsync(CancellationToken cancellationToken)
+    {
+        var route = RoutePolylinePoints.ToList();
+        // The index of a large region takes tens of MB: not on a device that is short of memory.
+        if (route.Count < 2 || !DeviceMemory.CanTake(64 * 1024 * 1024))
+        {
+            return [];
+        }
+
+        var places = await offlineEngine.PlacesForMapAsync(route, cancellationToken).ConfigureAwait(false);
+        return places.Select(place => new Maps.MapPlace(place.Kind switch
+        {
+            ProMapCargo.OfflineRouting.PlaceKind.Fuel => "fuel",
+            ProMapCargo.OfflineRouting.PlaceKind.TruckStop => "truckstop",
+            ProMapCargo.OfflineRouting.PlaceKind.TruckParking => "parking",
+            ProMapCargo.OfflineRouting.PlaceKind.BorderCrossing => "border",
+            ProMapCargo.OfflineRouting.PlaceKind.Warehouse => "warehouse",
+            _ => "company",
+        }, place.Name, place.Lat, place.Lon, place.AlongMeters)).ToList();
+    }
+
+    /// <summary>How far ahead of the truck a place on the route is; negative behind it, null off the route.</summary>
+    public double? MetersAhead(double alongMeters)
+        => alongMeters - (CurrentLocation is { } truck ? RouteProgressMeters(truck) : 0);
+
+    /// <summary>Drives to a place (fuel, parking) instead of the destination.</summary>
+    public async Task NavigateToPlaceAsync(string name, double latitude, double longitude)
     {
         await MainThread.InvokeOnMainThreadAsync(() =>
         {
             suppressSearch = true;
-            DestinationQuery = place.Name;
-            DestinationLatitude = place.Lat.ToString("0.000000", CultureInfo.InvariantCulture);
-            DestinationLongitude = place.Lon.ToString("0.000000", CultureInfo.InvariantCulture);
-            destinationLabel = place.Name;
+            DestinationQuery = name;
+            DestinationLatitude = latitude.ToString("0.000000", CultureInfo.InvariantCulture);
+            DestinationLongitude = longitude.ToString("0.000000", CultureInfo.InvariantCulture);
+            destinationLabel = name;
             suppressSearch = false;
         });
 

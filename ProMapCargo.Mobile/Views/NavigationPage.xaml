@@ -511,6 +511,56 @@
                 </Border>
             </VerticalStackLayout>
 
+            <!--  A tapped place or sign of the map; under the banner, so the speed stays in sight; closes by itself  -->
+            <Border
+                x:Name="PlaceCard"
+                Grid.Row="1"
+                Margin="0,12,0,0"
+                Padding="12"
+                BackgroundColor="{StaticResource SurfaceElevated}"
+                InputTransparent="False"
+                IsVisible="False"
+                Style="{StaticResource PmMapGlassCard}"
+                VerticalOptions="Start"
+                ZIndex="25">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Image
+                        x:Name="PlaceIcon"
+                        HeightRequest="44"
+                        VerticalOptions="Center"
+                        WidthRequest="44" />
+                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                        <Label
+                            x:Name="PlaceName"
+                            FontFamily="OpenSansSemibold"
+                            FontSize="17"
+                            LineBreakMode="TailTruncation"
+                            MaxLines="2"
+                            TextColor="{StaticResource TextPrimary}" />
+                        <Label
+                            x:Name="PlaceDetail"
+                            FontSize="14"
+                            TextColor="{StaticResource TextSecondary}" />
+                    </VerticalStackLayout>
+                    <Button
+                        x:Name="PlaceDriveButton"
+                        Grid.Column="2"
+                        Clicked="OnPlaceDriveClicked"
+                        Style="{StaticResource PmPrimaryButton}"
+                        Text="{loc:T Text='Vozi'}"
+                        VerticalOptions="Center" />
+                    <Button
+                        Grid.Column="3"
+                        Padding="0"
+                        Clicked="OnPlaceCloseClicked"
+                        SemanticProperties.Description="{loc:T Text='Zatvori'}"
+                        Style="{StaticResource PmMapMiniButton}"
+                        Text="✕"
+                        VerticalOptions="Center"
+                        WidthRequest="44" />
+                </Grid>
+            </Border>
+
             <!--  Route planning bottom sheet  -->
             <Border
                 x:Name="RoutePopupPanel"

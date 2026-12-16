@@ -1,0 +1,240 @@
+{
+ "promap-shield-motorway": {
+  "x": 0,
+  "y": 0,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-shield-trunk": {
+  "x": 128,
+  "y": 0,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-shield-primary": {
+  "x": 256,
+  "y": 0,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-shield-secondary": {
+  "x": 384,
+  "y": 0,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-shield-tertiary": {
+  "x": 512,
+  "y": 0,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-fuel": {
+  "x": 0,
+  "y": 128,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-charging": {
+  "x": 128,
+  "y": 128,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-parking": {
+  "x": 256,
+  "y": 128,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-truck-service": {
+  "x": 384,
+  "y": 128,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-hospital": {
+  "x": 512,
+  "y": 128,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-police": {
+  "x": 0,
+  "y": 256,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-airport": {
+  "x": 128,
+  "y": 256,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-railway": {
+  "x": 256,
+  "y": 256,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-station": {
+  "x": 384,
+  "y": 256,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-mall": {
+  "x": 512,
+  "y": 256,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-university": {
+  "x": 0,
+  "y": 384,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-attraction": {
+  "x": 128,
+  "y": 384,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-sports": {
+  "x": 256,
+  "y": 384,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-park": {
+  "x": 384,
+  "y": 384,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-castle": {
+  "x": 512,
+  "y": 384,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-cemetery": {
+  "x": 0,
+  "y": 512,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-exhibition": {
+  "x": 128,
+  "y": 512,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "promap-events": {
+  "x": 256,
+  "y": 512,
+  "width": 128,
+  "height": 128,
+  "pixelRatio": 2
+ },
+ "truck-fuel": {
+  "x": 384,
+  "y": 512,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-parking": {
+  "x": 512,
+  "y": 512,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-truckstop": {
+  "x": 0,
+  "y": 640,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-border": {
+  "x": 128,
+  "y": 640,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-warehouse": {
+  "x": 256,
+  "y": 640,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-company": {
+  "x": 384,
+  "y": 640,
+  "width": 96,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-limit": {
+  "x": 512,
+  "y": 640,
+  "width": 88,
+  "height": 88,
+  "pixelRatio": 2
+ },
+ "truck-ban": {
+  "x": 0,
+  "y": 768,
+  "width": 88,
+  "height": 88,
+  "pixelRatio": 2
+ },
+ "truck-finish": {
+  "x": 128,
+  "y": 768,
+  "width": 88,
+  "height": 112,
+  "pixelRatio": 2
+ },
+ "truck-target": {
+  "x": 256,
+  "y": 768,
+  "width": 88,
+  "height": 88,
+  "pixelRatio": 2
+ },
+ "promap-turn": {
+  "x": 384,
+  "y": 768,
+  "width": 96,
+  "height": 96,
+  "pixelRatio": 2
+ }
+}

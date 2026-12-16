@@ -43,7 +43,11 @@ public sealed record OfflineRoute(
 public sealed record TruckDimensions(double HeightMeters, double WidthMeters, double LengthMeters, double WeightTons);
 
 /// <summary>A road on the route whose posted limit the truck exceeds.</summary>
-public sealed record OfflineLimitViolation(string Road, string Type, double Limit, double Latitude, double Longitude);
+public sealed record OfflineLimitViolation(string Road, string Type, double Limit, double Latitude, double Longitude)
+{
+    /// <summary>How far the route follows that road, from the point above.</summary>
+    public double LengthMeters { get; init; }
+}
 
 /// <summary>
 /// Truck routing on the phone over a <see cref="GraphBundle"/>: snaps start and
@@ -51,7 +55,7 @@ public sealed record OfflineLimitViolation(string Road, string Type, double Limi
 /// Hierarchies search and turns the result into geometry and Serbian maneuvers
 /// (same rules as the server's PostGIS router). One instance is not thread-safe.
 /// </summary>
-public sealed class OfflineRouter
+public sealed partial class OfflineRouter
 {
     private const double MaxSnapMeters = 3000;
 
@@ -144,7 +148,7 @@ public sealed class OfflineRouter
             Unpack(arc, traversals);
         }
 
-        return Build(start.Value, end.Value, (traversals, firstNode, lastNode), settled);
+        return Build(start.Value, end.Value, WithoutUTurns(start.Value, end.Value, (traversals, firstNode, lastNode)), settled);
     }
 
     // ---- Snapping ----
@@ -575,6 +579,7 @@ public sealed class OfflineRouter
             }
 
             (double Lat, double Lon) point = legPoints[leg].Count > 0 ? legPoints[leg][0] : (0d, 0d);
+            var length = legPoints[leg].Zip(legPoints[leg].Skip(1), RouteBans.Meters).Sum();
             var name = graph.StringAt(graph.RoadName[road]) ?? graph.StringAt(graph.RoadRef[road]) ?? "put bez naziva";
             Add(graph.LimitHeight[i], truck.HeightMeters, "visina");
             Add(graph.LimitWidth[i], truck.WidthMeters, "širina");
@@ -585,7 +590,7 @@ public sealed class OfflineRouter
             {
                 if (limit > 0 && value > limit)
                 {
-                    violations.Add(new OfflineLimitViolation(name, type, limit, point.Lat, point.Lon));
+                    violations.Add(new OfflineLimitViolation(name, type, limit, point.Lat, point.Lon) { LengthMeters = length });
                 }
             }
         }

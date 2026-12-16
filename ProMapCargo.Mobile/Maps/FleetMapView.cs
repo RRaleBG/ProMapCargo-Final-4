@@ -4,7 +4,7 @@ namespace ProMapCargo.Mobile.Maps;
 
 /// <summary>
 /// The map of Flota uživo: the navigation web page with the vehicles handed to
-/// window.ProMapFleet. Its native counterpart is in ProMapCargo.Mobile.Native/Maps (see
+/// window.ProMapFleet. Still a WebView on every platform, unlike the navigation map (
 /// <see cref="NavigationMapView"/>).
 /// </summary>
 public sealed class FleetMapView : WebView

@@ -21,7 +21,8 @@
                 <span class="pm-dispatch-trip-status @(t.Status == "Planned" ? "yellow" : "green")">@DispatchView.TripState(t.State)</span>
             </span>
             <span class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</span>
-            <span class="pm-dispatch-trip-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
+            <span class="pm-dispatch-progress"><span style="width:@DispatchView.Percent(t.ProgressPercent)"></span></span>
+            <span class="pm-dispatch-vehicle-meta">@(t.Vehicle ?? "bez vozila") · @(t.Driver ?? "bez vozača") · @DisplayFormat.Number(t.ProgressPercent, 0, "%")</span>
         </a>
     }
 </details>
@@ -34,7 +35,7 @@
     }
     @foreach (var a in Model.Board.Alerts)
     {
-        <a class="pm-dispatch-event" href="/alerts">
+        <a class="pm-dispatch-event" data-severity="@a.Severity.ToLowerInvariant()" href="/alerts">
             <span class="pm-dispatch-event-title">@a.Type · @(a.Vehicle ?? "flota")</span>
             <span class="pm-dispatch-event-text">@a.Message</span>
             <span class="pm-dispatch-event-time">@DisplayFormat.Ago(a.CreatedAt)</span>

@@ -47,6 +47,7 @@ public partial class MobileNavigationPage : ContentPage
         BindingContext = viewModel;
 
         NavigationMap.MapLoaded += OnMapLoaded;
+        NavigationMap.PlaceTapped += OnPlaceTapped;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.RouteVisualizationChanged += OnRouteVisualizationChanged;
 
@@ -89,6 +90,7 @@ public partial class MobileNavigationPage : ContentPage
         }
 
         StartThenFillAnimation();
+        WatchRouteBans();
 
         var pendingRequest = NavigationRequests.Take();
 
@@ -115,6 +117,35 @@ public partial class MobileNavigationPage : ContentPage
             {
                 await viewModel.ApplyRequestAsync(laterRequest);
             }
+        });
+    }
+
+    private static readonly TimeSpan BanCheckInterval = TimeSpan.FromMinutes(1);
+    private bool watchingBans;
+
+    private void WatchRouteBans()
+    {
+        if (watchingBans)
+        {
+            return;
+        }
+
+        watchingBans = true;
+        Dispatcher.StartTimer(BanCheckInterval, () =>
+        {
+            if (!pageActive)
+            {
+                return watchingBans = false;
+            }
+
+            SafeUi.Run(async () =>
+            {
+                if (await viewModel.RefreshRouteBansAsync())
+                {
+                    await PushStateToMapAsync(force: true);
+                }
+            });
+            return true;
         });
     }
 
@@ -245,6 +276,8 @@ public partial class MobileNavigationPage : ContentPage
         if (viewModel.SelectSuggestionCommand.CanExecute(suggestion))
         {
             viewModel.SelectSuggestionCommand.Execute(suggestion);
+            // Seen on the map before the route is calculated: the right one of several with the same name.
+            NavigationMap.ShowTarget(new Maps.MapPlace("target", suggestion.Title, suggestion.Lat, suggestion.Lon), moveCamera: true);
         }
     }
 
@@ -311,6 +344,12 @@ public partial class MobileNavigationPage : ContentPage
 
     private void OnRouteVisualizationChanged(object? sender, EventArgs e)
     {
+        ClosePlaceCard();
+        if (viewModel.HasRoute)
+        {
+            SafeUi.Run(ShowPlacesOnRouteAsync);
+        }
+
         // A new route (or none): serve the installed map that covers the whole route, and
         // reload the map when that is another file than the one shown.
         var end = viewModel.HasRoute ? viewModel.RouteDestinationPoint : null;
@@ -366,7 +405,101 @@ public partial class MobileNavigationPage : ContentPage
         var place = places[index].Place;
         if (await DisplayAlertAsync(place.Name, "Voziti do ove tačke? Posle toga ponovo izaberite odredište ture.", "Vozi", "Otkaži"))
         {
-            await viewModel.NavigateToPlaceAsync(place);
+            await viewModel.NavigateToPlaceAsync(place.Name, place.Lat, place.Lon);
+        }
+    });
+
+    // ---- Places on the map ----
+
+    private static readonly TimeSpan PlaceCardTime = TimeSpan.FromSeconds(15);
+    private Maps.MapPlace? tappedPlace;
+    private int placeCardVersion;
+    private int placesVersion;
+
+    // After the route is drawn: reading the place index must not hold it up.
+    private async Task ShowPlacesOnRouteAsync()
+    {
+        var version = ++placesVersion;
+        var places = await viewModel.PlacesOnRouteAsync(CancellationToken.None);
+        if (version == placesVersion)
+        {
+            await MainThread.InvokeOnMainThreadAsync(() => NavigationMap.ShowPlaces(places));
+        }
+    }
+
+    private void OnPlaceTapped(object? sender, Maps.MapPlace place)
+    {
+        // The planner is open: the map behind it is only looked at.
+        if (viewModel.IsRouteInputVisible)
+        {
+            return;
+        }
+
+        tappedPlace = place;
+        PlaceName.Text = string.IsNullOrWhiteSpace(place.Name) ? place.KindLabel : place.Name;
+        PlaceDetail.Text = PlaceDistanceText(place) is { Length: > 0 } far ? $"{place.KindLabel} · {far}" : place.KindLabel;
+        PlaceIcon.Source = $"place_{place.Kind switch
+        {
+            "fuel" or "parking" or "truckstop" or "border" or "warehouse" or "ban" => place.Kind,
+            "limit" => "warning",
+            _ => "pin",
+        }}.png";
+        PlaceDriveButton.IsVisible = !place.IsRestriction;
+        PlaceCard.IsVisible = true;
+        if (!place.IsRestriction)
+        {
+            NavigationMap.ShowTarget(place with { Kind = "target", Name = "" });
+        }
+
+        // It goes away by itself: while driving nobody should have to close it.
+        var version = ++placeCardVersion;
+        Dispatcher.DispatchDelayed(PlaceCardTime, () =>
+        {
+            if (version == placeCardVersion)
+            {
+                ClosePlaceCard();
+            }
+        });
+    }
+
+    private string PlaceDistanceText(Maps.MapPlace place)
+    {
+        if (place.AlongMeters is { } along && viewModel.MetersAhead(along) is { } ahead)
+        {
+            return ahead < -50 ? "prošli ste" : ahead < 50 ? "ovde" : $"za {Far(ahead)}";
+        }
+
+        return viewModel.CurrentLocation is { } here
+            ? $"{Far(Location.CalculateDistance(here.Lat, here.Lon, place.Latitude, place.Longitude, DistanceUnits.Kilometers) * 1000)} vazdušno"
+            : "";
+
+        static string Far(double meters) => meters < 1000 ? $"{Math.Round(meters / 10) * 10:0} m" : $"{meters / 1000:0.#} km";
+    }
+
+    private void ClosePlaceCard()
+    {
+        placeCardVersion++;
+        tappedPlace = null;
+        PlaceCard.IsVisible = false;
+        NavigationMap.ShowTarget(null);
+    }
+
+    private void OnPlaceCloseClicked(object? sender, EventArgs e) => ClosePlaceCard();
+
+    private void OnPlaceDriveClicked(object? sender, EventArgs e) => SafeUi.Run(async () =>
+    {
+        if (tappedPlace is not { } place)
+        {
+            return;
+        }
+
+        var name = string.IsNullOrWhiteSpace(place.Name) ? place.KindLabel : place.Name;
+        ClosePlaceCard();
+        // Only a running route is lost by this, so only then it is asked.
+        if (!viewModel.HasRoute ||
+            await DisplayAlertAsync(name, "Voziti do ove tačke? Posle toga ponovo izaberite odredište ture.", "Vozi", "Otkaži"))
+        {
+            await viewModel.NavigateToPlaceAsync(name, place.Latitude, place.Longitude);
         }
     });
 
@@ -439,6 +572,19 @@ public partial class MobileNavigationPage : ContentPage
         if (e.PropertyName == nameof(NavigationViewModel.IsRouteInputVisible))
         {
             _ = ToggleRoutePopupAsync(viewModel.IsRouteInputVisible);
+            if (!viewModel.IsRouteInputVisible)
+            {
+                // The place looked at while planning; with a new route the overview comes right after.
+                NavigationMap.ShowTarget(null);
+                if (!viewModel.IsRouteOverviewVisible)
+                {
+                    SafeUi.Run(async () => await NavigationMap.RecenterAsync());
+                }
+            }
+            else
+            {
+                ClosePlaceCard();
+            }
         }
 
         // Route overview: the whole route from above; closing it follows the truck again.

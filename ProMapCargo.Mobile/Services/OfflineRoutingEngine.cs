@@ -380,6 +380,31 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
     /// </summary>
     public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, int limit, CancellationToken cancellationToken = default)
     {
+        var unique = await FindAlongAsync(route, fromMeters, AlongKinds, cancellationToken).ConfigureAwait(false);
+        // A city route has a pump every few hundred metres: a few of each kind, so truck
+        // parking and the border further ahead are not pushed off the list.
+        return unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
+            .Concat(unique.Where(place => place.Kind is PlaceKind.TruckStop or PlaceKind.TruckParking).Take(6))
+            .Concat(unique.Where(place => place.Kind == PlaceKind.BorderCrossing).Take(4))
+            .OrderBy(place => place.AlongMeters)
+            .Take(limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The same places and the warehouses for the whole route, as icons on the map (which hides
+    /// those without room). At most a few hundred of a kind: a route through Europe passes thousands.
+    /// </summary>
+    public async Task<IReadOnlyList<PlaceAlongRoute>> PlacesForMapAsync(IReadOnlyList<GeoPoint> route, CancellationToken cancellationToken = default)
+        => (await FindAlongAsync(route, 0, [.. AlongKinds, PlaceKind.Warehouse], cancellationToken).ConfigureAwait(false))
+            .GroupBy(place => place.Kind)
+            .SelectMany(kind => kind.Take(300))
+            .ToList();
+
+    private static readonly PlaceKind[] AlongKinds = [PlaceKind.Fuel, PlaceKind.TruckStop, PlaceKind.TruckParking, PlaceKind.BorderCrossing];
+
+    private async Task<List<PlaceAlongRoute>> FindAlongAsync(IReadOnlyList<GeoPoint> route, double fromMeters, PlaceKind[] kinds, CancellationToken cancellationToken)
+    {
         if (route.Count < 2)
         {
             return [];
@@ -428,7 +453,7 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             foreach (var entry in indexes.SelectMany(index => index.Entries))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (entry.Kind is not (PlaceKind.Fuel or PlaceKind.TruckStop or PlaceKind.TruckParking or PlaceKind.BorderCrossing) ||
+                if (Array.IndexOf(kinds, entry.Kind) < 0 ||
                     !grid.TryGetValue((Cell(entry.Lon), Cell(entry.Lat)), out var segments))
                 {
                     continue;
@@ -453,17 +478,9 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             }
 
             // Regions overlap and a station is mapped as a node and an area: one per name and place.
-            // A city route has a pump every few hundred metres: a few of each kind, so truck
-            // parking and the border further ahead are not pushed off the list.
-            var unique = found
+            return found
                 .OrderBy(place => place.AlongMeters)
                 .DistinctBy(place => (place.Kind, place.Name, Math.Round(place.AlongMeters / 500)))
-                .ToList();
-            return (IReadOnlyList<PlaceAlongRoute>)unique.Where(place => place.Kind == PlaceKind.Fuel).Take(6)
-                .Concat(unique.Where(place => place.Kind is PlaceKind.TruckStop or PlaceKind.TruckParking).Take(6))
-                .Concat(unique.Where(place => place.Kind == PlaceKind.BorderCrossing).Take(4))
-                .OrderBy(place => place.AlongMeters)
-                .Take(limit)
                 .ToList();
         }, cancellationToken).ConfigureAwait(false);
 
@@ -550,6 +567,8 @@ public sealed class OfflineRoutingEngine(OfflineRoutingBundleService bundles)
             {
                 Latitude = v.Latitude,
                 Longitude = v.Longitude,
+                LengthMeters = v.LengthMeters,
+                Limit = v.Limit,
             })
             .ToList();
         var safe = violations.Count == 0;

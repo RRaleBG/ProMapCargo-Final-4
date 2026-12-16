@@ -1,5 +1,7 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using ProMapCargo.OfflineRouting;
 
 namespace ProMapCargo.Api.Pages.Dispatch;
 
@@ -37,7 +39,7 @@ public sealed record DispatchView(DispatchBoard Board, Guid? SelectedId)
         new DispatchBoard(new DispatchKpi(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), [], [], [], DateTimeOffset.UtcNow), null);
 
     /// <summary>Driving and rest time of the chosen vehicle (EU 561/2006, from its GPS); null without one.</summary>
-    public ProMapCargo.OfflineRouting.DrivingStatus? Driving { get; init; }
+    public DrivingStatus? Driving { get; init; }
 
     public DispatchVehicle? Selected => SelectedId is Guid id ? Board.Vehicles.FirstOrDefault(x => x.Id == id) : null;
 
@@ -52,6 +54,27 @@ public sealed record DispatchView(DispatchBoard Board, Guid? SelectedId)
         "stopped" => ("yellow", "STOJI"),
         _ => ("red", "BEZ SIGNALA"),
     };
+
+    /// <summary>Where the vehicle is: the address, else its coordinates.</summary>
+    public static string Place(DispatchVehicle v) => v switch
+    {
+        { Address: { Length: > 0 } address } => address,
+        { Latitude: { } lat, Longitude: { } lon } => string.Create(CultureInfo.InvariantCulture, $"{lat:0.000}, {lon:0.000}"),
+        _ => "bez pozicije",
+    };
+
+    /// <summary>A CSS width for a progress bar; the value may be over its limit.</summary>
+    public static string Percent(double value) => string.Create(CultureInfo.InvariantCulture, $"{Math.Clamp(value, 0, 100):0}%");
+
+    /// <summary>The regulation's clocks, each with its limit, for the bars of the chosen vehicle.</summary>
+    public static IEnumerable<(string Name, TimeSpan Used, TimeSpan Limit, string Note)> Clocks(DrivingStatus d) =>
+    [
+        ("Od poslednje pauze", d.SinceBreak, DrivingRules.MaxContinuous,
+            d.BreakNeeded > TimeSpan.Zero && d.SinceBreak > TimeSpan.Zero ? $"sledeća pauza {(int)d.BreakNeeded.TotalMinutes} min" : ""),
+        ("Danas", d.Today, d.DailyLimit, $"preostalo {DrivingRules.Format(d.TodayLeft < TimeSpan.Zero ? TimeSpan.Zero : d.TodayLeft)}"),
+        ("Ova sedmica", d.Week, DrivingRules.WeeklyDriving, d.ExtendedDaysThisWeek > 0 ? $"produženih dana {d.ExtendedDaysThisWeek}/2" : ""),
+        ("Dve sedmice", d.Fortnight, DrivingRules.FortnightDriving, ""),
+    ];
 
     public static string TripState(string state) => TripLabels.State(state);
 }

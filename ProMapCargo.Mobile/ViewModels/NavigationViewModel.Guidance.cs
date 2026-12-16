@@ -1,3 +1,4 @@
+using ProMapCargo.Mobile.Maps;
 using ProMapCargo.Mobile.Models;
 using ProMapCargo.Mobile.Services;
 using System.Collections.ObjectModel;
@@ -481,6 +482,53 @@ public partial class NavigationViewModel
             : string.Empty;
     }
 
+    // Parts of the route driven during a truck ban (BansOnRoute).
+    private IReadOnlyList<RouteAlert> routeBanStretches = [];
+    private IReadOnlyList<RouteAlert> routeLimitStretches = [];
+
+    /// <summary>
+    /// Looks the bans up again for the way that is left, from here and now: a ban may begin, end
+    /// or be published long after the route was calculated. True when the map has to change.
+    /// </summary>
+    public async Task<bool> RefreshRouteBansAsync()
+    {
+        var points = RoutePolylinePoints.ToList();
+        if (!HasRoute || HasArrived || points.Count < 2 || routeTotalDurationSeconds <= 0)
+        {
+            return false;
+        }
+
+        EnsureCumulativeMeters(points);
+        var length = routeCumulativeMeters[^1];
+        var driven = CurrentLocation is { } truck ? RouteProgressMeters(truck) ?? 0 : 0;
+        var segment = driven > 0 ? Math.Min(lastProgressSegment, points.Count - 2) : 0;
+        // From the start of the current segment; the rest of the route is the rest of the time.
+        var share = length > 0 ? routeCumulativeMeters[segment] / length : 0;
+        var version = routeRequestVersion;
+        var (warning, parts) = await Task.Run(() => BansOnRoute(points.Skip(segment).ToList(), routeTotalDurationSeconds * (1 - share)));
+        if (version != routeRequestVersion || points.Count != RoutePolylinePoints.Count)
+        {
+            return false;
+        }
+
+        parts = parts.Select(part => part with { From = share + part.From * (1 - share), To = share + part.To * (1 - share) }).ToList();
+        if (parts.SequenceEqual(routeBanStretches))
+        {
+            return false;
+        }
+
+        routeBanStretches = parts;
+        RouteBanWarning = warning;
+        RouteAlertStretches = [.. parts, .. routeLimitStretches];
+        return true;
+    }
+
+    /// <summary>
+    /// Parts of the route the map marks: driven during a truck ban, or on a road whose limit
+    /// the truck exceeds.
+    /// </summary>
+    public IReadOnlyList<RouteAlert> RouteAlertStretches { get; private set; } = [];
+
     /// <summary>Speed limits and restriction warnings of a newly applied route.</summary>
     private void PrepareRoadAhead(RouteResponse? route)
     {
@@ -491,18 +539,30 @@ public partial class NavigationViewModel
 
         var points = RoutePolylinePoints;
         routeWarnings = [];
+        routeLimitStretches = [];
+        RouteAlertStretches = routeBanStretches;
         if (points.Count >= 2)
         {
             EnsureCumulativeMeters(points);
+            var limits = new List<RouteAlert>();
             foreach (var violation in RouteViolations)
             {
                 if (violation.Latitude is not { } lat || violation.Longitude is not { } lon) continue;
                 if (MatchSegment(new GeoPoint(lat, lon), points, 0) is { } match)
                 {
                     var length = routeCumulativeMeters[match.Segment + 1] - routeCumulativeMeters[match.Segment];
-                    routeWarnings.Add((routeCumulativeMeters[match.Segment] + match.Fraction * length, $"⚠ {Latin(violation.Reason)}"));
+                    var along = routeCumulativeMeters[match.Segment] + match.Fraction * length;
+                    routeWarnings.Add((along, $"⚠ {Latin(violation.Reason)}"));
+                    // At least 30 m, so a low bridge on a short piece of road is seen too.
+                    limits.Add(new RouteAlert(
+                        along / routeCumulativeMeters[^1],
+                        (along + Math.Max(30, violation.LengthMeters ?? 0)) / routeCumulativeMeters[^1],
+                        Hard: true, "limit", Latin(violation.Reason), violation.Limit?.ToString("0.#", CultureInfo.GetCultureInfo("sr-Latn-RS"))));
                 }
             }
+
+            routeLimitStretches = limits;
+            RouteAlertStretches = [.. routeBanStretches, .. limits];
 
             routeWarnings.Sort((a, b) => a.AlongMeters.CompareTo(b.AlongMeters));
         }

@@ -18,12 +18,21 @@ public sealed class ValidationMessages : IValidationMetadataProvider
     {
         foreach (var rule in context.ValidationMetadata.ValidatorMetadata.OfType<ValidationAttribute>())
         {
-            if (rule.ErrorMessage is null && rule.ErrorMessageResourceName is null && Text(rule, context.Attributes.Contains(rule)) is { } text)
+            if (IsStandard(rule) && rule.ErrorMessageResourceName is null && Text(rule, context.Attributes.Contains(rule)) is { } text)
             {
                 rule.ErrorMessage = text;
             }
         }
     }
+
+    // [EmailAddress], [Url] and [Phone] carry their English text from the start, the others have none.
+    private static bool IsStandard(ValidationAttribute rule) => rule.ErrorMessage is null || rule.ErrorMessage == rule switch
+    {
+        EmailAddressAttribute => new EmailAddressAttribute().ErrorMessage,
+        UrlAttribute => new UrlAttribute().ErrorMessage,
+        PhoneAttribute => new PhoneAttribute().ErrorMessage,
+        _ => null,
+    };
 
     private static string? Text(ValidationAttribute rule, bool declared) => rule switch
     {

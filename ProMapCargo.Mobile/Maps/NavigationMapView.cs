@@ -1,3 +1,4 @@
+#if !ANDROID
 using System.Globalization;
 using ProMapCargo.Mobile.ViewModels;
 
@@ -5,14 +6,20 @@ namespace ProMapCargo.Mobile.Maps;
 
 /// <summary>
 /// The navigation map: the web page /navigation in a WebView (window.proMapMobile).
-/// ProMapCargo.Mobile.Native compiles every file of this app except this folder and has its
-/// own class of the same name and members, drawn by MapLibre Native; a change of the public
-/// members here belongs there too.
+/// Only outside Android: there Platforms/Android/Maps has a class of the same name and members,
+/// drawn by MapLibre Native; a change of the public members here belongs there too.
 /// </summary>
 public sealed class NavigationMapView : WebView
 {
     /// <summary>The map asked for with <see cref="Load"/> is ready (true) or could not be loaded.</summary>
     public event EventHandler<bool>? MapLoaded;
+
+    /// <summary>Never raised here: the web map shows its own popups.</summary>
+    public event EventHandler<MapPlace>? PlaceTapped
+    {
+        add { }
+        remove { }
+    }
 
     public NavigationMapView()
     {
@@ -25,6 +32,15 @@ public sealed class NavigationMapView : WebView
     }
 
     public void Load(string navigationUrl) => Source = navigationUrl;
+
+    /// <summary>The web map draws its own places.</summary>
+    public void ShowPlaces(IReadOnlyList<MapPlace> along)
+    {
+    }
+
+    public void ShowTarget(MapPlace? place, bool moveCamera = false)
+    {
+    }
 
     /// <summary>Once after loading: hides the web page's own route panels, the app draws them.</summary>
     public async Task PrepareAsync()
@@ -73,3 +89,4 @@ public sealed class NavigationMapView : WebView
 
     private static bool IsTrue(string? result) => string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
 }
+#endif

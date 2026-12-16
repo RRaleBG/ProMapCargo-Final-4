@@ -24,6 +24,8 @@
         markers: new Map(),
         positions: [],
         track: null,
+        trackCasing: null,
+        heading: new Map(),
         trackFor: null,
         selectedId: root.dataset.selected || null,
         fitted: false,
@@ -112,16 +114,49 @@
         state.map.on("dragstart", () => { state.follow = false; });
         void window.ProMap?.MapLayers?.attachToLeaflet(state.map, { archiveUrl: element.dataset.mapArchive || "/maps/europe.pmtiles" }).catch(console.error);
         setTimeout(() => state.map.invalidateSize(), 150);
+        state.map.on("zoomend", thinTags);
         if (window.ResizeObserver) new ResizeObserver(() => state.map.invalidateSize()).observe(element);
     }
 
+    // Plates must not cover each other: the chosen vehicle's comes first, then those that drive;
+    // a plate that would lie on an earlier one stays hidden until the map is closer.
+    const TAG_ORDER = { moving: 1, stopped: 2, offline: 3 };
+    const TAG_WIDTH = 112;
+    const TAG_HEIGHT = 26;
+
+    function thinTags() {
+        if (!state.map) return;
+        const rank = vehicle => vehicle.id === state.selectedId ? 0 : TAG_ORDER[vehicle.motion] ?? 3;
+        const placed = [];
+        [...state.positions].sort((a, b) => rank(a) - rank(b)).forEach(vehicle => {
+            const marker = state.markers.get(vehicle.id);
+            if (!marker) return;
+            const point = state.map.latLngToContainerPoint(marker.getLatLng());
+            const free = placed.every(other => Math.abs(other.x - point.x) >= TAG_WIDTH || Math.abs(other.y - point.y) >= TAG_HEIGHT);
+            if (free) placed.push(point);
+            marker.getElement()?.classList.toggle("is-tag-hidden", !free);
+        });
+    }
+
+    // iTrack sends no direction: it is taken from the last move of at least 30 m.
+    function bearingBetween(from, to) {
+        const rad = Math.PI / 180;
+        const dLon = (to.lng - from.lng) * rad;
+        const y = Math.sin(dLon) * Math.cos(to.lat * rad);
+        const x = Math.cos(from.lat * rad) * Math.sin(to.lat * rad) - Math.sin(from.lat * rad) * Math.cos(to.lat * rad) * Math.cos(dLon);
+        return (Math.atan2(y, x) / rad + 360) % 360;
+    }
+
     function icon(vehicle, selected) {
+        const bearing = vehicle.bearing ?? state.heading.get(vehicle.id);
         const color = COLORS[vehicle.motion] || COLORS.offline;
         const size = selected ? 34 : 26;
-        const shape = vehicle.motion === "moving" && vehicle.bearing != null
-            ? `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="transform:rotate(${Math.round(vehicle.bearing)}deg)"><path d="M12 2 20 21 12 16 4 21Z" fill="${color}" stroke="#04201b" stroke-width="1.5"/></svg>`
+        const shape = vehicle.motion === "moving" && bearing != null
+            ? `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="transform:rotate(${Math.round(bearing)}deg)"><path d="M12 2 20 21 12 16 4 21Z" fill="${color}" stroke="${selected ? "#ecfdf5" : "#04201b"}" stroke-width="1.5" stroke-linejoin="round"/></svg>`
             : `<svg viewBox="0 0 24 24" width="${size}" height="${size}"><circle cx="12" cy="12" r="8" fill="${color}" stroke="${selected ? "#ecfdf5" : "#04201b"}" stroke-width="2"/></svg>`;
-        return L.divIcon({ className: `pm-telematics-marker${selected ? " is-selected" : ""}`, html: shape, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+        const speed = vehicle.motion === "moving" && vehicle.speedKmh != null ? ` <small>${Math.round(vehicle.speedKmh)}</small>` : "";
+        const tag = `<span class="pm-dispatch-tag" data-motion="${escapeHtml(vehicle.motion)}">${escapeHtml(vehicle.registration)}${speed}</span>`;
+        return L.divIcon({ className: `pm-telematics-marker${selected ? " is-selected" : ""}`, html: shape + tag, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
     }
 
     // ---- Live motion: a vehicle glides from where it is shown to its new position ----
@@ -140,6 +175,8 @@
         const target = L.latLng(latitude, longitude);
         if (anim && anim.to.equals(target)) return;
         const jump = current.distanceTo(target);
+        const moved = (anim?.to ?? current).distanceTo(target);
+        if (moved >= 30) state.heading.set(id, bearingBetween(anim?.to ?? current, target));
         let interval = anim?.interval ?? REFRESH_MS;
         if (anim?.receivedAt) interval = interval * 0.7 + Math.min(Math.max(now - anim.receivedAt, 2000), 30000) * 0.3;
         // A long jump (signal back after a gap, first fix) or no motion wanted: shown at once.
@@ -150,7 +187,7 @@
             if (state.trackLive) points[points.length - 1] = current; else points.push(current);
             points.push(current);
             state.trackLive = true;
-            state.track.setLatLngs(points);
+            drawTrack(points);
         }
         state.motion.set(id, { from: current, to: target, start: now, duration, interval, receivedAt: now });
         if (!state.animating) {
@@ -174,7 +211,7 @@
                 if (state.trackLive && state.trackFor === id && state.track) {
                     const points = state.track.getLatLngs();
                     points[points.length - 1] = position;
-                    state.track.setLatLngs(points);
+                    drawTrack(points);
                 }
             }
             if (t < 1) running = true; else anim.done = true;
@@ -206,6 +243,7 @@
                 marker.remove();
                 state.markers.delete(id);
                 state.motion.delete(id);
+                state.heading.delete(id);
             }
         }
         const count = $("mapFleetCount");
@@ -214,12 +252,13 @@
             state.fitted = true;
             if (state.selectedId) focusSelected(); else fitMap();
         }
+        thinTags();
     }
 
     function fitMap() {
         if (!state.map || state.markers.size === 0) return;
         state.follow = false;
-        state.map.fitBounds(L.latLngBounds([...state.markers.values()].map(m => m.getLatLng())), { padding: [40, 40], maxZoom: 13 });
+        state.map.fitBounds(L.latLngBounds([...state.markers.values()].map(m => m.getLatLng())), { paddingTopLeft: [70, 70], paddingBottomRight: [70, 50], maxZoom: 13 });
     }
 
     function focusSelected() {
@@ -229,9 +268,15 @@
         state.map.setView(marker.getLatLng(), Math.max(state.map.getZoom(), 14), { animate: true });
     }
 
+    function drawTrack(points) {
+        state.track.setLatLngs(points);
+        state.trackCasing?.setLatLngs(points);
+    }
+
     function dropTrack() {
         state.track?.remove();
-        state.track = null;
+        state.trackCasing?.remove();
+        state.track = state.trackCasing = null;
         state.trackFor = null;
         state.trackLive = false;
         closeReplay();
@@ -250,6 +295,8 @@
             const fixes = await response.json();
             const points = fixes.map(p => [p.lat, p.lon]);
             dropTrack();
+            // A dark edge under the path keeps it apart from the roads it lies on.
+            if (points.length > 1) state.trackCasing = L.polyline(points, { color: "#04131c", weight: 8, opacity: 0.8, lineJoin: "round", interactive: false }).addTo(state.map);
             state.track = points.length > 1 ? L.polyline(points, { color: "#38bdf8", weight: 4, opacity: 0.85, lineJoin: "round" }).addTo(state.map) : null;
             state.trackFor = state.track ? vehicleId : null;
             state.trackLive = false;

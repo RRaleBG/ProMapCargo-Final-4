@@ -420,6 +420,8 @@ html[data-theme="white"] .pm-dispatch-vehicle { background: #fff; border-color: 
 html[data-theme="white"] .pm-dispatch-vehicle-top strong, html[data-theme="white"] .pm-dispatch-detail-title, html[data-theme="white"] .pm-dispatch-detail-grid dd { color: #0f172a; }
 /* Status chip colours of /dispatch (the chips used these variables, but nothing defined them). */
 .pm-page--dispatch {
+  --dispatch-text: var(--pm-text); --dispatch-muted: var(--pm-text-soft); --dispatch-dim: var(--pm-text-dim);
+  --dispatch-teal: #2dd4bf; --dispatch-border-strong: rgba(45, 212, 191, 0.4);
   --dispatch-green: #34d399; --dispatch-green-soft: rgba(16, 185, 129, 0.14);
   --dispatch-yellow: #fbbf24; --dispatch-yellow-soft: rgba(245, 158, 11, 0.14);
   --dispatch-red-soft: rgba(244, 63, 94, 0.14);

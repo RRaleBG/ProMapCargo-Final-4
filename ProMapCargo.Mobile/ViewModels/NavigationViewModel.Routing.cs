@@ -536,7 +536,7 @@ public partial class NavigationViewModel
             selectedRoute?.Geometry,
             route?.Maneuvers ?? []);
         ReplaceItems(RoutePolylinePoints, routePoints);
-        RouteBanWarning = BanWarning(routePoints, durationSeconds);
+        (RouteBanWarning, routeBanStretches) = BansOnRoute(routePoints, durationSeconds);
         ComputeManeuverPositions();
         PrepareRoadAhead(route);
 
@@ -556,25 +556,33 @@ public partial class NavigationViewModel
     private double? StartHeadingFor(GeoPoint start)
         => CurrentHeading is { } heading && CurrentLocation is { } here && DistanceMeters(here, start) < 150 ? heading : null;
 
-    // Truck bans the truck would drive into on this route, leaving now (saved ban calendar, works offline).
-    private static string BanWarning(IReadOnlyList<GeoPoint> points, double durationSeconds)
+    // Truck bans the truck would drive into on this route, leaving now (saved ban calendar, works offline):
+    // the text for the driver and the parts of the route the map draws red.
+    private static (string Warning, IReadOnlyList<Maps.RouteAlert> Stretches) BansOnRoute(IReadOnlyList<GeoPoint> points, double durationSeconds)
     {
         var windows = TruckBanSummary.Windows(TruckBanSummary.LoadSaved());
         if (windows.Count == 0 || points.Count < 2 || durationSeconds <= 0)
         {
-            return string.Empty;
+            return (string.Empty, []);
         }
 
         var legs = ProMapCargo.OfflineRouting.RouteBans.Legs(points.Select(p => (p.Lat, p.Lon)).ToList(), durationSeconds);
-        var bans = ProMapCargo.OfflineRouting.RouteBans.Find(legs, DateTimeOffset.UtcNow, windows);
+        var departure = DateTimeOffset.UtcNow;
+        var bans = ProMapCargo.OfflineRouting.RouteBans.Find(legs, departure, windows);
         if (bans.Count == 0)
         {
-            return string.Empty;
+            return (string.Empty, []);
         }
 
-        return "Zabrana vožnje na ruti: " + string.Join("; ", bans.Take(3).Select(b =>
+        var warning = "Zabrana vožnje na ruti: " + string.Join("; ", bans.Take(3).Select(b =>
             $"{b.Ban.CountryName} {b.Ban.Label}, ulazite oko {b.EnterAt.ToLocalTime():HH:mm}"))
             + (bans.Count > 3 ? $" (+{bans.Count - 3})" : string.Empty);
+        // A ban for a part of the roads only may not concern this road: amber on the map, not red.
+        var stretches = bans.SelectMany(ban => ProMapCargo.OfflineRouting.RouteBans.Stretches([ban], departure, durationSeconds)
+            .Select(part => new Maps.RouteAlert(part.From, part.To,
+                Hard: !ban.Ban.Label.Contains("deo puteva", StringComparison.Ordinal), "ban", $"{ban.Ban.CountryName} {ban.Ban.Label}")))
+            .ToList();
+        return (warning, stretches);
     }
 
     private async Task RefreshRoutingModeAsync()

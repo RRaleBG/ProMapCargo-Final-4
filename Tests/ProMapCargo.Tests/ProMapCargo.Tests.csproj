@@ -19,6 +19,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\ProMapCargo.Api.csproj" />
     <Compile Include="..\..\ProMapCargo.Mobile\Services\IdleLockPolicy.cs" Link="Mobile\IdleLockPolicy.cs" />
+    <!-- Native map: the parts without Android types, checked with the real style files. -->
+    <Compile Include="..\..\ProMapCargo.Mobile\Platforms\Android\Maps\RouteTrack.cs" Link="Mobile\RouteTrack.cs" />
+    <Compile Include="..\..\ProMapCargo.Mobile\Platforms\Android\Maps\DriveCamera.cs" Link="Mobile\DriveCamera.cs" />
+    <Compile Include="..\..\ProMapCargo.Mobile\Platforms\Android\Maps\MapStyle.cs" Link="Mobile\MapStyle.cs" />
+    <None Include="..\..\wwwroot\styles\promap-d*.json" LinkBase="map-styles" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\ProMapCargo.Mobile\Resources\Raw\map\sprite.json" LinkBase="map-styles" CopyToOutputDirectory="PreserveNewest" />
     <!-- Official PUESC schemas: SentTests validates the generated SENT supplements against them. -->
     <None Include="..\..\docs\sent\xsd\*.xsd" LinkBase="sent-xsd" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\sent\rmpd-xsd\*.xsd" LinkBase="rmpd-xsd" CopyToOutputDirectory="PreserveNewest" />

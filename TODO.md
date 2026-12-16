@@ -10,6 +10,16 @@ history; their unchecked lines are no longer tracked there). Developer's go-ahea
 
 ## Open work (2026-12-06), in this order
 
+### 0. Native map and Dispečing 2026-12-16 (not committed, not released)
+- [x] Android navigation on native MapLibre: route/passed/ban/limit lines, next-turn line, truck places with tap, camera by speed and turn, bans looked up again every minute. Seen on the SM-S928B in simulation.
+- [x] Dispečing: plates and speed on the map, direction from the last move, trip progress, EU 561 bars. The `--dispatch-text/-muted/-dim/-teal/-border-strong` colours were used but never defined, so progress bars had no fill.
+- [ ] Not tried yet: real GPS drive, day style, limits of a tall/heavy truck, tablet SM-T290 and Release/AOT APK.
+- [ ] Next, in the agreed order: trip stops on the map, Flota uživo on the native map, search UI; then "Dodaj usput".
+- [x] The 3 failing tests: PDFsharp-MigraDoc back to 6.2.4 (MIT; 6.5.1 from commit 9c7705d is AGPL and needs a key, so the RMPD PDF download threw), Pkcs 10.0.16 pinned, Serbian texts for [EmailAddress]/[Url]/[Phone]. 422 passed, 0 failed.
+- [x] Map look "Cargo 3D Belgrade Max" (file from the developer) carried over to promap-dark3.json, shared by web and phone: our PMTiles, fonts and icons, not OpenFreeMap. The day style is unchanged; scripts/make-day-style.py was written for the old dark colours: check its result before running it again.
+- [ ] Offline router: out and back over the same road at a junction (Miška Jovanovića -> Ustanička, 44.785477, 20.48223: 47 m right, U-turn at the next junction, 47 m back), not possible for a truck. Proposal: forbid turning back onto the same road at a junction (or a large penalty) unless it is a dead end; check the region packages.
+- [ ] The repo folder has a Windows Low integrity label (likely the Codex sandbox): programs started from it cannot write to AppData. Fixed only for `ProMapCargo.Mobile/bin`; the whole repo: `icacls . /setintegritylevel "(OI)(CI)M"` (developer decides).
+
 ### 1. Now
 - [x] Commit the Poruke work (f57ea03) and bring `main` up to date (fast-forward).
 - [ ] iTrack share link expires 2026-12-31: make a new link in iTrack, add it on /vehicles/itrack, remove the old one (developer: needs the iTrack account).

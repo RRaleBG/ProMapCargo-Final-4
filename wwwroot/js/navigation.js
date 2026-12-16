@@ -151,7 +151,7 @@ window.ProMap = window.ProMap || {};
 
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
 
-    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261130-promap-dark-v20";
+    const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261216-promap-dark-v25";
 
     // Day or night map (M7): ?theme=day|night|auto from the phone's setting, else the choice kept
     // in this browser; "auto" is the day style from 7 to 19 h. Both style files are named here so

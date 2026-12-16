@@ -45,7 +45,7 @@
     <section class="pm-dispatch-side-block">
         <div class="pm-dispatch-side-title">Tura @t.TripNumber · @DispatchView.TripState(t.State)</div>
         <div class="pm-dispatch-trip-route">@(string.IsNullOrEmpty(t.Route) ? "Ruta nije definisana" : t.Route)</div>
-        <div class="pm-dispatch-progress" role="progressbar" aria-valuenow="@((int)t.ProgressPercent)" aria-valuemin="0" aria-valuemax="100"><span style="width:@(Math.Clamp(t.ProgressPercent, 0, 100).ToString("0", invariant))%"></span></div>
+        <div class="pm-dispatch-progress" role="progressbar" aria-valuenow="@((int)t.ProgressPercent)" aria-valuemin="0" aria-valuemax="100"><span style="width:@DispatchView.Percent(t.ProgressPercent)"></span></div>
         <dl class="pm-dispatch-detail-grid">
             <dt>Napredak</dt><dd>@DisplayFormat.Number(t.ProgressPercent, 0, "%")@(t.RemainingMeters > 0 ? $" · preostalo {DisplayFormat.Distance(t.RemainingMeters)}" : "")</dd>
             <dt>Sledeća stanica</dt><dd>@(t.NextStop ?? "—")@(t.NextStopPlannedAt is null ? "" : $" · plan {DisplayFormat.Time(t.NextStopPlannedAt)}")</dd>
@@ -64,11 +64,19 @@
         {
             <div class="pm-dispatch-driving-warning@(w.Exceeded ? " is-exceeded" : "")" role="@(w.Exceeded ? "alert" : "status")">@w.Text</div>
         }
+        @foreach (var (name, used, limit, note) in DispatchView.Clocks(d))
+        {
+            var share = used / limit;
+            <div class="pm-dispatch-clock@(share >= 1 ? " is-over" : share >= 0.85 ? " is-near" : "")">
+                <span>@name</span><strong>@F(used) <small>od @F(limit)</small></strong>
+                <span class="pm-dispatch-progress"><span style="width:@DispatchView.Percent(share * 100)"></span></span>
+                @if (note.Length > 0)
+                {
+                    <small>@note</small>
+                }
+            </div>
+        }
         <dl class="pm-dispatch-detail-grid">
-            <dt>Od poslednje pauze</dt><dd>@F(d.SinceBreak) od 4 h 30 min@(d.BreakNeeded > TimeSpan.Zero && d.SinceBreak > TimeSpan.Zero ? $" · sledeća pauza {(int)d.BreakNeeded.TotalMinutes} min" : "")</dd>
-            <dt>Danas</dt><dd>@F(d.Today) od @F(d.DailyLimit) · preostalo @F(d.TodayLeft)</dd>
-            <dt>Ova sedmica</dt><dd>@F(d.Week) od 56 h@(d.ExtendedDaysThisWeek > 0 ? $" · produženih dana {d.ExtendedDaysThisWeek}/2" : "")</dd>
-            <dt>Dve sedmice</dt><dd>@F(d.Fortnight) od 90 h</dd>
             <dt>Nedeljni odmor</dt><dd>@(d.WeeklyRestDueIn is { } due ? (due <= TimeSpan.Zero ? "kasni" : $"najkasnije za {F(due)}") : "—")</dd>
         </dl>
         <div class="pm-dispatch-detail-foot">Procena iz kretanja vozila (GPS), ne iz tahografa.</div>
