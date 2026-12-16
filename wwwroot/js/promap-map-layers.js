@@ -12,8 +12,7 @@
     const LOCAL_PMTILES_JS = "/lib/pmtiles/dist/pmtiles.js";
     const LOCAL_LEAFLET_BRIDGE_JS = "/lib/maplibre-gl-leaflet/leaflet-maplibre-gl.js";
     const LOCAL_MAP_STYLE = "/styles/promap-dark3.json?v=20261216-promap-dark-v25";
-
-    // Day or night map (M7): ?theme=day|night|auto from the phone's setting, else the choice kept
+     // Day or night map (M7): ?theme=day|night|auto from the phone's setting, else the choice kept
     // in this browser; "auto" is the day style from 7 to 19 h. Both style files are named here so
     // the phone's offline copy of the page keeps both.
     const LOCAL_DAY_MAP_STYLE = "/styles/promap-day.json?v=20261208-promap-day-v1";
